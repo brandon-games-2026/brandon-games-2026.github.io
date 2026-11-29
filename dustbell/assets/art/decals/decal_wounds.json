@@ -1,0 +1,478 @@
+{
+ "texture": "decal_wounds.webp",
+ "normal": "decal_wounds_n.webp",
+ "roughness": "decal_wounds_r.webp",
+ "atlas_px": [
+  1024,
+  1024
+ ],
+ "cell_px": 256,
+ "uv_convention": "uv=[u0,v0,u1,v1], GL bottom-left origin (flipY=true); px=[x,y,w,h] from the top-left",
+ "pick": "material role of the hit triangle: skin -> *_skin_*, shirt/pants/vest/coat/breechcloth/headband/belt/boots -> *_cloth_*. entry at the bullet entry point, exit (only on a through-shot or penetration) at the far side, random variant a/b/c, random rotation, scale x0.85-1.2",
+ "placement": "bone-attached quad: find the nearest skinned bone (highest weight at the hit vertex), convert hit point + normal to that bone's local space, add a small PlaneGeometry (size_m x wound_scale) with this material as a child of the bone, offset 1 mm along the normal; polygonOffset -4. For a curved fit use DecalGeometry on the posed mesh at hit time and parent the result to the same bone.",
+ "material": "MeshStandardMaterial transparent:true, depthWrite:false, alphaTest:0.02, normalMap + roughnessMap from this atlas (same UV rect)",
+ "characters": {
+  "char_marshal.glb": {
+   "skin": [
+    "Body_Head",
+    "Limb_LeftArm",
+    "Limb_RightArm"
+   ],
+   "cloth": [
+    "Body_Torso",
+    "Limb_LeftArm",
+    "Limb_RightArm",
+    "Limb_LeftLeg",
+    "Limb_RightLeg"
+   ],
+   "skin_roles": [
+    "skin"
+   ],
+   "cloth_roles": [
+    "shirt",
+    "pants",
+    "vest"
+   ],
+   "leather_roles_use": "cloth",
+   "wound_scale": 1.0
+  },
+  "char_drifter.glb": {
+   "skin": [
+    "Body_Head",
+    "Limb_LeftArm",
+    "Limb_RightArm"
+   ],
+   "cloth": [
+    "Body_Torso",
+    "Limb_LeftArm",
+    "Limb_RightArm",
+    "Limb_LeftLeg",
+    "Limb_RightLeg"
+   ],
+   "skin_roles": [
+    "skin"
+   ],
+   "cloth_roles": [
+    "shirt",
+    "pants"
+   ],
+   "leather_roles_use": "cloth",
+   "wound_scale": 0.97,
+   "notes": "rolled sleeves: forearms are skin"
+  },
+  "char_apache.glb": {
+   "skin": [
+    "Body_Head",
+    "Limb_LeftArm",
+    "Limb_RightArm"
+   ],
+   "cloth": [
+    "Body_Torso",
+    "Limb_LeftArm",
+    "Limb_RightArm",
+    "Limb_LeftLeg",
+    "Limb_RightLeg",
+    "Gear_Breechcloth"
+   ],
+   "skin_roles": [
+    "skin"
+   ],
+   "cloth_roles": [
+    "shirt",
+    "pants",
+    "vest",
+    "breechcloth",
+    "headband"
+   ],
+   "leather_roles_use": "cloth",
+   "wound_scale": 1.0,
+   "notes": "Nalin; breechcloth panels are skinned to Flap_Front/Flap_Back, parent wound quads to the flap bone when hit there"
+  },
+  "cosmetics_coats.glb": {
+   "cloth": [
+    "Coat_Duster_Body",
+    "Coat_Duster_ArmL",
+    "Coat_Duster_ArmR",
+    "Coat_LeatherVest_Body",
+    "Coat_Poncho_Body"
+   ],
+   "cloth_roles": [
+    "coat"
+   ],
+   "wound_scale": 1.0,
+   "notes": "if a coat covers the hit point, put the cloth wound on the coat instead of the body"
+  }
+ },
+ "decals": {
+  "entry_skin_a": {
+   "px": [
+    0,
+    0,
+    256,
+    256
+   ],
+   "uv": [
+    0.0,
+    0.75,
+    0.25,
+    1.0
+   ],
+   "kind": "entry",
+   "surfaces": [
+    "skin"
+   ],
+   "size_m": [
+    0.035,
+    0.035
+   ],
+   "notes": ""
+  },
+  "entry_skin_b": {
+   "px": [
+    256,
+    0,
+    256,
+    256
+   ],
+   "uv": [
+    0.25,
+    0.75,
+    0.5,
+    1.0
+   ],
+   "kind": "entry",
+   "surfaces": [
+    "skin"
+   ],
+   "size_m": [
+    0.035,
+    0.035
+   ],
+   "notes": ""
+  },
+  "entry_skin_c": {
+   "px": [
+    512,
+    0,
+    256,
+    256
+   ],
+   "uv": [
+    0.5,
+    0.75,
+    0.75,
+    1.0
+   ],
+   "kind": "entry",
+   "surfaces": [
+    "skin"
+   ],
+   "size_m": [
+    0.035,
+    0.035
+   ],
+   "notes": ""
+  },
+  "entry_cloth_a": {
+   "px": [
+    768,
+    0,
+    256,
+    256
+   ],
+   "uv": [
+    0.75,
+    0.75,
+    1.0,
+    1.0
+   ],
+   "kind": "entry",
+   "surfaces": [
+    "cloth"
+   ],
+   "size_m": [
+    0.045,
+    0.045
+   ],
+   "notes": ""
+  },
+  "entry_cloth_b": {
+   "px": [
+    0,
+    256,
+    256,
+    256
+   ],
+   "uv": [
+    0.0,
+    0.5,
+    0.25,
+    0.75
+   ],
+   "kind": "entry",
+   "surfaces": [
+    "cloth"
+   ],
+   "size_m": [
+    0.045,
+    0.045
+   ],
+   "notes": ""
+  },
+  "entry_cloth_c": {
+   "px": [
+    256,
+    256,
+    256,
+    256
+   ],
+   "uv": [
+    0.25,
+    0.5,
+    0.5,
+    0.75
+   ],
+   "kind": "entry",
+   "surfaces": [
+    "cloth"
+   ],
+   "size_m": [
+    0.045,
+    0.045
+   ],
+   "notes": ""
+  },
+  "exit_skin_a": {
+   "px": [
+    512,
+    256,
+    256,
+    256
+   ],
+   "uv": [
+    0.5,
+    0.5,
+    0.75,
+    0.75
+   ],
+   "kind": "exit",
+   "surfaces": [
+    "skin"
+   ],
+   "size_m": [
+    0.11,
+    0.11
+   ],
+   "notes": ""
+  },
+  "exit_skin_b": {
+   "px": [
+    768,
+    256,
+    256,
+    256
+   ],
+   "uv": [
+    0.75,
+    0.5,
+    1.0,
+    0.75
+   ],
+   "kind": "exit",
+   "surfaces": [
+    "skin"
+   ],
+   "size_m": [
+    0.11,
+    0.11
+   ],
+   "notes": ""
+  },
+  "exit_skin_c": {
+   "px": [
+    0,
+    512,
+    256,
+    256
+   ],
+   "uv": [
+    0.0,
+    0.25,
+    0.25,
+    0.5
+   ],
+   "kind": "exit",
+   "surfaces": [
+    "skin"
+   ],
+   "size_m": [
+    0.11,
+    0.11
+   ],
+   "notes": ""
+  },
+  "exit_cloth_a": {
+   "px": [
+    256,
+    512,
+    256,
+    256
+   ],
+   "uv": [
+    0.25,
+    0.25,
+    0.5,
+    0.5
+   ],
+   "kind": "exit",
+   "surfaces": [
+    "cloth"
+   ],
+   "size_m": [
+    0.13,
+    0.13
+   ],
+   "notes": ""
+  },
+  "exit_cloth_b": {
+   "px": [
+    512,
+    512,
+    256,
+    256
+   ],
+   "uv": [
+    0.5,
+    0.25,
+    0.75,
+    0.5
+   ],
+   "kind": "exit",
+   "surfaces": [
+    "cloth"
+   ],
+   "size_m": [
+    0.13,
+    0.13
+   ],
+   "notes": ""
+  },
+  "exit_cloth_c": {
+   "px": [
+    768,
+    512,
+    256,
+    256
+   ],
+   "uv": [
+    0.75,
+    0.25,
+    1.0,
+    0.5
+   ],
+   "kind": "exit",
+   "surfaces": [
+    "cloth"
+   ],
+   "size_m": [
+    0.13,
+    0.13
+   ],
+   "notes": ""
+  },
+  "graze_a": {
+   "px": [
+    0,
+    768,
+    256,
+    256
+   ],
+   "uv": [
+    0.0,
+    0.0,
+    0.25,
+    0.25
+   ],
+   "kind": "graze",
+   "surfaces": [
+    "skin",
+    "cloth"
+   ],
+   "size_m": [
+    0.12,
+    0.04
+   ],
+   "notes": "long axis = +u, align with bullet path"
+  },
+  "graze_b": {
+   "px": [
+    256,
+    768,
+    256,
+    256
+   ],
+   "uv": [
+    0.25,
+    0.0,
+    0.5,
+    0.25
+   ],
+   "kind": "graze",
+   "surfaces": [
+    "skin",
+    "cloth"
+   ],
+   "size_m": [
+    0.12,
+    0.04
+   ],
+   "notes": "long axis = +u, align with bullet path"
+  },
+  "soak_cloth_a": {
+   "px": [
+    512,
+    768,
+    256,
+    256
+   ],
+   "uv": [
+    0.5,
+    0.0,
+    0.75,
+    0.25
+   ],
+   "kind": "soak",
+   "surfaces": [
+    "cloth"
+   ],
+   "size_m": [
+    0.16,
+    0.16
+   ],
+   "notes": "spreading stain under a cloth wound: scale 0.4 -> 1.3 over ~6 s, render under the wound decal"
+  },
+  "soak_cloth_b": {
+   "px": [
+    768,
+    768,
+    256,
+    256
+   ],
+   "uv": [
+    0.75,
+    0.0,
+    1.0,
+    0.25
+   ],
+   "kind": "soak",
+   "surfaces": [
+    "cloth"
+   ],
+   "size_m": [
+    0.16,
+    0.16
+   ],
+   "notes": "spreading stain under a cloth wound: scale 0.4 -> 1.3 over ~6 s, render under the wound decal"
+  }
+ }
+}
