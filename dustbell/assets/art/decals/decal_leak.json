@@ -1,0 +1,528 @@
+{
+ "texture": "decal_leak_atlas.webp",
+ "normal": "decal_leak_atlas_n.webp",
+ "roughness": "decal_leak_atlas_r.webp",
+ "atlas_px": [
+  1024,
+  1024
+ ],
+ "cell_px": 256,
+ "small_cell_px": 128,
+ "uv_convention": "uv=[u0,v0,u1,v1], GL bottom-left origin (three.js TextureLoader default flipY=true). px=[x,y,w,h] from the top-left of the image. Rows 0-2 are 256 px cells, row 3 (y 768-895) is 128 px cells (drips, splashes); the bottom 128 px row is spare.",
+ "size_m_note": "world size [w,h] of the quad at scale 1 (hole cells: 0.12 m = ~9-11 mm hole; randomise scale 0.85-1.2). Image-up must be world-up (wood splinters follow the plank grain, wet runs fall image-down), then add a random roll of +-15 deg only.",
+ "material": "MeshStandardMaterial transparent:true, depthWrite:false, alphaTest:0.02, normalMap + roughnessMap from this atlas (same UV rect), polygonOffset factor -4 (units -4). For the stream use the second texture below.",
+ "target": {
+  "tank_node": "wood_thin_water_tower_tank (town_terrain.glb, material mat_wood_weathered): 16-sided stave cylinder, circumradius 2.0 m, centre world x=58, z=-20, base y = 6.93 m (ground ~ -0.3 m), staves ~3.3 m tall, facets 0.78 m wide and flat (decals sit flush, no curve fit needed). Staves are vertical.",
+  "hoops_node": "metal_water_tower_hoops (mat_iron): 4 hoops 0.06 m tall at +0.5 / +1.5 / +2.5 / +3.2 m above the tank base, radius 2.03 m.",
+  "pick": "triangle hit on wood_* node -> wood_hole_* ; hit on metal_* node (hoops, tower iron, troughs rims) -> metal_hole_*. On the tank, a hit within 0.06 m of a hoop centre height uses metal_hole.",
+  "tint": "decals are authored for silvered mat_wood_weathered and near-black mat_iron; for darker wood (mat_wood_dark) multiply material.color by 0.7."
+ },
+ "placement": "1) on hit: quad (size_m x scale) centred on the hit point, offset 1 mm along the hit normal, aligned to the hit triangle (up = world up projected on the face), random variant, hole decal on top. 2) tank only (isLeaking when the hit y is below the water line): also add the wet_* decal of the same surface under it (offset the quad centre 0.103 m below the hit point so its anchor_px [128,40] sits on the hole), plus a stream (below). 3) ground splash billboard at the stream foot. Cap 12 leaks/tank, 40 hole decals total (recycle oldest).",
+ "stream": {
+  "texture": "leak_stream.webp",
+  "normal": "leak_stream_n.webp",
+  "px": [
+   128,
+   512
+  ],
+  "uv_wrap": "RepeatWrapping on v only (tiles seamlessly in v; ClampToEdge on u)",
+  "shape": "vertical ribbon of water, brighter streaks and bright rim lines; core fills ~90% of the width, soft edges. alpha <= 0.85.",
+  "size": "quad width 0.06-0.10 m for a single 9 mm hole jet (0.12 for a big leak), length = drop to the ground; face the camera around the vertical axis (cylindrical billboard) or use two crossed quads",
+  "scroll": "scroll the v offset at v_scroll = fall_speed / 0.6 per second (one texture height = 0.6 m of stream); typical 6-10 /s; tile v by length / 0.6",
+  "material": "MeshBasicMaterial or MeshStandardMaterial {transparent:true, depthWrite:false, roughness 0.1, opacity 0.9}; blending Normal",
+  "jet_hint": "water leaves the hole horizontally with v0 = sqrt(2*g*d) (d = water depth above the hole, g 9.81) and then falls: x(t) = v0*t, y = -g*t^2/2. For the ~7 m drop to the ground the stream lands ~2*sqrt(d*7) m from the wall (d=2 m -> ~7.5 m), so build the ribbon as 6-8 short quads along the parabola, or simply cheat with a vertical ribbon and a 0.4 m horizontal arc. Stream stops when the water level drops below the hole (level drains at ~0.02 m/s for a 9 mm hole - purely cosmetic; suggested: stream lives 30-60 s, thinning width to 30% in the last 5 s, then drips)."
+ },
+ "drip": {
+  "frames": [
+   "drip_01",
+   "drip_02",
+   "drip_03",
+   "drip_04"
+  ],
+  "hint": "after the stream ends, play the drip sprite at the hole lip every 0.6-1.4 s (bead -> bulb -> teardrop -> thin drop); the falling drop should move at gravity 9.81 m/s^2, spawn drip_03/04 as a small billboard. 6 fps for the bead growth, 1 frame for the fall."
+ },
+ "splash": {
+  "frames": [
+   "splash_01",
+   "splash_02",
+   "splash_03",
+   "splash_04"
+  ],
+  "hint": "ground billboard (or ground-flat quad) at the stream foot; anchor_px [64,90] is the contact point; 12 fps, then fade out; size_m 0.30 for a hole stream, 0.5 for the trough overflow. Optionally darken the ground with a wet puddle decal (not included - reuse decal_blood_pool.webp multiplied to blue-grey if wanted)."
+ },
+ "audio_hint": "bullet through the tank: short dull knock + water pour loop (gain falls with stream width), drips later; no new audio is shipped.",
+ "decals": {
+  "wood_hole_a": {
+   "px": [
+    0,
+    0,
+    256,
+    256
+   ],
+   "uv": [
+    0.0,
+    0.75,
+    0.25,
+    1.0
+   ],
+   "size_m": [
+    0.12,
+    0.12
+   ],
+   "surface": "wood",
+   "anchor_px": [
+    128,
+    128
+   ],
+   "hole_diameter_m": 0.0122,
+   "notes": "splintered 9-11 mm hole; hole centre = cell centre. splinters are longer along image-vertical = plank grain, so image-up = world-up on the tank staves"
+  },
+  "wood_hole_b": {
+   "px": [
+    256,
+    0,
+    256,
+    256
+   ],
+   "uv": [
+    0.25,
+    0.75,
+    0.5,
+    1.0
+   ],
+   "size_m": [
+    0.12,
+    0.12
+   ],
+   "surface": "wood",
+   "anchor_px": [
+    128,
+    128
+   ],
+   "hole_diameter_m": 0.0159,
+   "notes": "splintered 9-11 mm hole; hole centre = cell centre. splinters are longer along image-vertical = plank grain, so image-up = world-up on the tank staves"
+  },
+  "wood_hole_c": {
+   "px": [
+    512,
+    0,
+    256,
+    256
+   ],
+   "uv": [
+    0.5,
+    0.75,
+    0.75,
+    1.0
+   ],
+   "size_m": [
+    0.12,
+    0.12
+   ],
+   "surface": "wood",
+   "anchor_px": [
+    128,
+    128
+   ],
+   "hole_diameter_m": 0.0187,
+   "notes": "splintered 9-11 mm hole; hole centre = cell centre. splinters are longer along image-vertical = plank grain, so image-up = world-up on the tank staves"
+  },
+  "wood_hole_d": {
+   "px": [
+    768,
+    0,
+    256,
+    256
+   ],
+   "uv": [
+    0.75,
+    0.75,
+    1.0,
+    1.0
+   ],
+   "size_m": [
+    0.12,
+    0.12
+   ],
+   "surface": "wood",
+   "anchor_px": [
+    128,
+    128
+   ],
+   "hole_diameter_m": 0.0141,
+   "notes": "splintered 9-11 mm hole; hole centre = cell centre. splinters are longer along image-vertical = plank grain, so image-up = world-up on the tank staves"
+  },
+  "metal_hole_a": {
+   "px": [
+    0,
+    256,
+    256,
+    256
+   ],
+   "uv": [
+    0.0,
+    0.5,
+    0.25,
+    0.75
+   ],
+   "size_m": [
+    0.12,
+    0.12
+   ],
+   "surface": "metal",
+   "anchor_px": [
+    128,
+    128
+   ],
+   "hole_diameter_m": 0.0094,
+   "notes": "punched hole, bright petals + dent, rust bleed runs image-down. image-up = world-up; also use on the iron hoops"
+  },
+  "metal_hole_b": {
+   "px": [
+    256,
+    256,
+    256,
+    256
+   ],
+   "uv": [
+    0.25,
+    0.5,
+    0.5,
+    0.75
+   ],
+   "size_m": [
+    0.12,
+    0.12
+   ],
+   "surface": "metal",
+   "anchor_px": [
+    128,
+    128
+   ],
+   "hole_diameter_m": 0.0112,
+   "notes": "punched hole, bright petals + dent, rust bleed runs image-down. image-up = world-up; also use on the iron hoops"
+  },
+  "metal_hole_c": {
+   "px": [
+    512,
+    256,
+    256,
+    256
+   ],
+   "uv": [
+    0.5,
+    0.5,
+    0.75,
+    0.75
+   ],
+   "size_m": [
+    0.12,
+    0.12
+   ],
+   "surface": "metal",
+   "anchor_px": [
+    128,
+    128
+   ],
+   "hole_diameter_m": 0.0131,
+   "notes": "punched hole, bright petals + dent, rust bleed runs image-down. image-up = world-up; also use on the iron hoops"
+  },
+  "metal_hole_d": {
+   "px": [
+    768,
+    256,
+    256,
+    256
+   ],
+   "uv": [
+    0.75,
+    0.5,
+    1.0,
+    0.75
+   ],
+   "size_m": [
+    0.12,
+    0.12
+   ],
+   "surface": "metal",
+   "anchor_px": [
+    128,
+    128
+   ],
+   "hole_diameter_m": 0.0103,
+   "notes": "punched hole, bright petals + dent, rust bleed runs image-down. image-up = world-up; also use on the iron hoops"
+  },
+  "wet_wood_a": {
+   "px": [
+    0,
+    512,
+    256,
+    256
+   ],
+   "uv": [
+    0.0,
+    0.25,
+    0.25,
+    0.5
+   ],
+   "size_m": [
+    0.3,
+    0.3
+   ],
+   "surface": "wood",
+   "anchor_px": [
+    128,
+    40
+   ],
+   "notes": "dark wet stain + runnel under a wood hole. Hole centre sits at anchor_px (0 m across, 0.103 m above the quad centre), so offset the quad centre 0.103 m BELOW the hit point; image-down = world-down"
+  },
+  "wet_wood_b": {
+   "px": [
+    256,
+    512,
+    256,
+    256
+   ],
+   "uv": [
+    0.25,
+    0.25,
+    0.5,
+    0.5
+   ],
+   "size_m": [
+    0.3,
+    0.3
+   ],
+   "surface": "wood",
+   "anchor_px": [
+    128,
+    40
+   ],
+   "notes": "dark wet stain + runnel under a wood hole. Hole centre sits at anchor_px (0 m across, 0.103 m above the quad centre), so offset the quad centre 0.103 m BELOW the hit point; image-down = world-down"
+  },
+  "wet_metal_a": {
+   "px": [
+    512,
+    512,
+    256,
+    256
+   ],
+   "uv": [
+    0.5,
+    0.25,
+    0.75,
+    0.5
+   ],
+   "size_m": [
+    0.3,
+    0.3
+   ],
+   "surface": "metal",
+   "anchor_px": [
+    128,
+    40
+   ],
+   "notes": "glossy wet streak under a metal hole; image-down = world-down"
+  },
+  "wet_metal_b": {
+   "px": [
+    768,
+    512,
+    256,
+    256
+   ],
+   "uv": [
+    0.75,
+    0.25,
+    1.0,
+    0.5
+   ],
+   "size_m": [
+    0.3,
+    0.3
+   ],
+   "surface": "metal",
+   "anchor_px": [
+    128,
+    40
+   ],
+   "notes": "glossy wet streak under a metal hole; image-down = world-down"
+  },
+  "drip_01": {
+   "px": [
+    0,
+    768,
+    128,
+    128
+   ],
+   "uv": [
+    0.0,
+    0.125,
+    0.125,
+    0.25
+   ],
+   "size_m": [
+    0.06,
+    0.06
+   ],
+   "surface": "any",
+   "role": "drip",
+   "frame": 1,
+   "notes": "droplet life: bead -> bulb -> falling teardrop -> thin fast drop. Quad is camera-facing (billboard) or wall-aligned; drop path runs image-down. Use as a loop at ~6 fps on the leak lip; or spawn a drop sprite and fall it at gravity"
+  },
+  "drip_02": {
+   "px": [
+    128,
+    768,
+    128,
+    128
+   ],
+   "uv": [
+    0.125,
+    0.125,
+    0.25,
+    0.25
+   ],
+   "size_m": [
+    0.06,
+    0.06
+   ],
+   "surface": "any",
+   "role": "drip",
+   "frame": 2,
+   "notes": "droplet life: bead -> bulb -> falling teardrop -> thin fast drop. Quad is camera-facing (billboard) or wall-aligned; drop path runs image-down. Use as a loop at ~6 fps on the leak lip; or spawn a drop sprite and fall it at gravity"
+  },
+  "drip_03": {
+   "px": [
+    256,
+    768,
+    128,
+    128
+   ],
+   "uv": [
+    0.25,
+    0.125,
+    0.375,
+    0.25
+   ],
+   "size_m": [
+    0.06,
+    0.06
+   ],
+   "surface": "any",
+   "role": "drip",
+   "frame": 3,
+   "notes": "droplet life: bead -> bulb -> falling teardrop -> thin fast drop. Quad is camera-facing (billboard) or wall-aligned; drop path runs image-down. Use as a loop at ~6 fps on the leak lip; or spawn a drop sprite and fall it at gravity"
+  },
+  "drip_04": {
+   "px": [
+    384,
+    768,
+    128,
+    128
+   ],
+   "uv": [
+    0.375,
+    0.125,
+    0.5,
+    0.25
+   ],
+   "size_m": [
+    0.06,
+    0.06
+   ],
+   "surface": "any",
+   "role": "drip",
+   "frame": 4,
+   "notes": "droplet life: bead -> bulb -> falling teardrop -> thin fast drop. Quad is camera-facing (billboard) or wall-aligned; drop path runs image-down. Use as a loop at ~6 fps on the leak lip; or spawn a drop sprite and fall it at gravity"
+  },
+  "splash_01": {
+   "px": [
+    512,
+    768,
+    128,
+    128
+   ],
+   "uv": [
+    0.5,
+    0.125,
+    0.625,
+    0.25
+   ],
+   "size_m": [
+    0.3,
+    0.3
+   ],
+   "surface": "ground",
+   "role": "splash",
+   "frame": 1,
+   "notes": "impact crown, elongated ring seen from ~25 deg above; billboard on the ground at the stream foot (anchor_px = [64,90]); play 1-4 at ~12 fps, fade out on 4"
+  },
+  "splash_02": {
+   "px": [
+    640,
+    768,
+    128,
+    128
+   ],
+   "uv": [
+    0.625,
+    0.125,
+    0.75,
+    0.25
+   ],
+   "size_m": [
+    0.3,
+    0.3
+   ],
+   "surface": "ground",
+   "role": "splash",
+   "frame": 2,
+   "notes": "impact crown, elongated ring seen from ~25 deg above; billboard on the ground at the stream foot (anchor_px = [64,90]); play 1-4 at ~12 fps, fade out on 4"
+  },
+  "splash_03": {
+   "px": [
+    768,
+    768,
+    128,
+    128
+   ],
+   "uv": [
+    0.75,
+    0.125,
+    0.875,
+    0.25
+   ],
+   "size_m": [
+    0.3,
+    0.3
+   ],
+   "surface": "ground",
+   "role": "splash",
+   "frame": 3,
+   "notes": "impact crown, elongated ring seen from ~25 deg above; billboard on the ground at the stream foot (anchor_px = [64,90]); play 1-4 at ~12 fps, fade out on 4"
+  },
+  "splash_04": {
+   "px": [
+    896,
+    768,
+    128,
+    128
+   ],
+   "uv": [
+    0.875,
+    0.125,
+    1.0,
+    0.25
+   ],
+   "size_m": [
+    0.3,
+    0.3
+   ],
+   "surface": "ground",
+   "role": "splash",
+   "frame": 4,
+   "notes": "impact crown, elongated ring seen from ~25 deg above; billboard on the ground at the stream foot (anchor_px = [64,90]); play 1-4 at ~12 fps, fade out on 4"
+  }
+ }
+}
