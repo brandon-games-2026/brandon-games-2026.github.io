@@ -1,0 +1,8 @@
+
+Standalone files from Quaternius’s own Poly Pizza listings, each explicitly marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). No pack license inferred.
+
+| File under public/assets | Original model | Adaptation |
+|---|---|---|
+| characters/ranger.glb | [Hooded Adventurer](https://poly.pizza/m/y9KWOVG21R) | Native Idle_Gun and Run. Sword hidden and cloth tinted at runtime. |
+| weapons/rifle.glb | [Rifle](https://poly.pizza/m/neEjwx9bBJ) | Period-style visual stand-in, scaled and positioned in scene. Creator lists it as Rifle. |
+| creatures/wolf.glb | [Wolf](https://poly.pizza/m/P1gU3Qkr9r) | GLB skin skeleton root changed from Body (2) to AnimalArmature (1) to include leg joints. Native Idle and Gallop. |
