@@ -1,1 +1,0 @@
-export{d as AnimationPropertyInfo,f as RegisterGLTFLoaderAnimation,p as TransformNodeAnimationPropertyInfo,m as WeightAnimationPropertyInfo,h as getQuaternion,g as getVector3,_ as getWeights}from"./glTF-BswmEBz2.js";
