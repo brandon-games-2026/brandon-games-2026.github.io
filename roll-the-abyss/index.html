@@ -70,7 +70,7 @@
   document.addEventListener("dblclick", e => e.preventDefault(), true);
 })();
 </script>
-<script type="module" src="./game-2bc2e0ce30.js"></script>
+<script type="module" src="./game-72642856dc.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -383,6 +383,15 @@ body.raiding:has(#raidHUD[data-phase="2"]){background:radial-gradient(ellipse,#f
 #raidHUD:has(#raidResult:not([hidden])) :is(.raidHead,.raidCorner,.raidControls,#raidTeam){visibility:hidden}
 
 #raidHUD.victory> :not(#raidResult){visibility:hidden}
+
+body.raiding,body.raiding:has(#raidHUD[data-phase]){background:#060e18!important}
+#raidHUD.aisle :is(.raidHead,#raidTeam,#raidTimer,#raidDash){display:none}
+#raidHUD.aisle .raidCorner{background:none;border:none;box-shadow:none}
+#raidHUD.aisle #raidLeave,#raidHUD.aisle #raidCast{background:#09121ec9;color:#d3dce2;font-size:13px;border:1px solid #a2b1c153;min-height:44px;width:94px;box-shadow:none;border-radius:12px}
+#raidHUD.aisle .raidControls{justify-items:end}
+body.raiding:has(.aisle) #stick{opacity:.55}
+
+#raidHUD.aisle::after{content:"";position:absolute;inset:0;pointer-events:none;background:#02060b;opacity:var(--dark,1)}
 section.atlas{
  width:min(690px,100vw - var(--left) - var(--right) - 16px);
  max-height:calc(100dvh - max(12px,env(safe-area-inset-bottom)) - max(8px,env(safe-area-inset-top)));
