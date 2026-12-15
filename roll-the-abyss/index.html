@@ -63,7 +63,7 @@
   document.addEventListener("dblclick", e => e.preventDefault(), true);
 })();
 </script>
-<script type="module" src="./game-2fbc1ca955.js"></script>
+<script type="module" src="./game-9d80aa8e47.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -369,6 +369,13 @@ body.raiding:has(#raidHUD[data-phase="2"]){background:radial-gradient(ellipse,#f
 .raidRecap>div:nth-child(3)>div{background:#53f7ff}
 .raidRecap>div:nth-child(4)>div{background:#b6ff78}
 #raidResult{min-width:min(290px,80vw)}
+
+#raidHUD[data-state=gold] #raidCast{background:linear-gradient(#fff6bb,#ffd643);box-shadow:0 0 22px #ffc44a99;color:#492509}
+.raidWhy{max-width:275px;font-size:14px;line-height:1.38;margin:8px auto;color:#ffd293}
+#raidHUD #raidAlert{font-size:clamp(12px,1.76vw,16px)}
+#raidHUD:has(#raidResult:not([hidden])) :is(.raidHead,.raidCorner,.raidControls,#raidTeam){visibility:hidden}
+
+#raidHUD.victory> :not(#raidResult){visibility:hidden}
 </style></head>
 <body>
 <style>
