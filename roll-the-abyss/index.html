@@ -32,45 +32,57 @@
 
 
 <script>
-// Some mobile browsers still interpret closely spaced taps as page zoom.
-// Leave drags, menu scrolling, holds and two-finger camera input alone.
+// A browser may omit click while another finger owns the joystick.
+// Track taps independently, and never forward a release to a new control.
 (() => {
-  const passive = {capture:true, passive:true};
-  let down, last;
-  function reset() { down = last = null; }
-  function moved(t) {
-    return t.identifier !== down.identifier ||
-      Math.hypot(t.clientX-down.clientX, t.clientY-down.clientY) > 12;
+ const presses=new Map(),passive={capture:true,passive:true};
+ let last;
+ function reset(){presses.clear();last=null}
+ function moved(p,t){return Math.hypot(p.x-t.clientX,p.y-t.clientY)>12}
+ document.addEventListener("touchstart",e=>{
+  const multi=e.touches.length>1;
+  if(multi)for(const p of presses.values())p.multi=true;
+  for(const t of e.changedTouches){
+   const button=t.target.closest?.("button,[role=button],small,[tabindex]");
+   presses.set(t.identifier,{x:t.clientX,y:t.clientY,multi,button:button?.disabled?null:button})
   }
-  document.addEventListener("touchstart", e => {
-    if (e.touches.length !== 1) return reset();
-    down = e.touches[0];
-  }, passive);
-  document.addEventListener("touchmove", e => {
-    if (down && (e.touches.length !== 1 || moved(e.touches[0]))) reset();
-  }, passive);
-  document.addEventListener("touchcancel", reset, passive);
-  window.addEventListener("blur", reset);
-  document.addEventListener("touchend", e => {
-    const t = e.changedTouches[0];
-    if (!down || e.touches.length || !t || moved(t)) return reset();
-    down = null;
-    const repeat = last && e.timeStamp-last.time < 400 &&
-      Math.hypot(t.clientX-last.x, t.clientY-last.y) < 50;
-    last = {time:e.timeStamp, x:t.clientX, y:t.clientY};
-    if (!repeat || !e.cancelable || e.defaultPrevented) return;
-    e.preventDefault();
-    // Canceling touchend also cancels the browser's click. Activate only
-    // the original control if the finger is still on it at release.
-    const target = e.target.closest?.("button, [role=button], small, [tabindex]");
-    if (target && !target.disabled && target.contains(document.elementFromPoint(t.clientX,t.clientY))) {
-      target.click();
-    }
-  }, {capture:true, passive:false});
-  document.addEventListener("dblclick", e => e.preventDefault(), true);
+ },passive);
+ document.addEventListener("touchmove",e=>{
+  for(const t of e.changedTouches){
+   const p=presses.get(t.identifier);
+   if(p&&moved(p,t))presses.delete(t.identifier)
+  }
+ },passive);
+ document.addEventListener("touchcancel",e=>{
+  for(const t of e.changedTouches)presses.delete(t.identifier);
+  last=null
+ },passive);
+ for(const name of ["blur","pagehide","orientationchange"])window.addEventListener(name,reset);
+ document.addEventListener("visibilitychange",reset);
+ document.addEventListener("touchend",e=>{
+  const native=e.cancelable&&!e.defaultPrevented;
+  for(const t of e.changedTouches){
+   const p=presses.get(t.identifier);
+   presses.delete(t.identifier);
+   if(!p||moved(p,t)){last=null;continue}
+   const x=t.clientX,y=t.clientY,button=p.button;
+   const repeat=last&&e.timeStamp-last.time<400&&Math.hypot(x-last.x,y-last.y)<50;
+   last=p.multi?null:{time:e.timeStamp,x,y};
+   if(!native)continue;
+   if(button&&(!button.isConnected||button.disabled||!button.contains(document.elementFromPoint(x,y)))){
+    e.preventDefault();continue
+   }
+   if(!p.multi&&!repeat)continue;
+   // Keep canvas gestures native. Close rapid taps still suppress page zoom.
+   if(!button&&p.multi)continue;
+   e.preventDefault();
+   if(button)button.click()
+  }
+ },{capture:true,passive:false});
+ document.addEventListener("dblclick",e=>e.preventDefault(),true);
 })();
 </script>
-<script type="module" src="./game-7913432ffa.js"></script>
+<script type="module" src="./game-3c3ece78a3.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -599,7 +611,7 @@ section.oddsCard{width:min(464px,90vw);max-height:96dvh;padding:10px 14px}.oddsC
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none}body{margin:0;overflow:hidden;background:radial-gradient(ellipse at 80% 5%,#ffcaff77,transparent 36%),linear-gradient(#4788e2,#79c6fa 22%,#c6f1ff 44%,#e8e2ff 68%);font:bold 14px system-ui;color:white;--left:max(16px,env(safe-area-inset-left));--right:max(16px,env(safe-area-inset-right))}
 canvas{width:100vw;height:100dvh;display:block;outline:none}
 button,article,section,aside,footer{background:#17102cef;border:1px solid #b6a2ed80;color:white;border-radius:16px;padding:9px 15px;box-shadow:0 3px 0 #100a25aa;font:inherit}
-button{cursor:pointer;min-height:44px;background:linear-gradient(#593e86,#30204f)}button:active{transform:translateY(3px)}button:disabled{opacity:.58}
+button{cursor:pointer;min-height:44px;background:linear-gradient(#593e86,#30204f)}button:active:not(:disabled){filter:brightness(1.23)}button:disabled{opacity:.58}
 article,aside,footer,nav,#act,#stick,small,strong{position:fixed}article,aside,nav{top:max(10px,env(safe-area-inset-top))}article{left:var(--left);color:#82ffe3;font-size:18px}aside,footer{left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}aside{width:min(33vw,295px);font-size:12px;padding:6px 12px;letter-spacing:.6px}i{display:block;background:#481a46;height:8px;border-radius:6px;margin-top:4px;overflow:hidden}b{display:block;background:linear-gradient(90deg,#ee398c,#ff906a);height:100%}nav{right:var(--right)}
 footer{bottom:max(12px,env(safe-area-inset-bottom));font-size:13px;max-width:46vw}#act{right:calc(var(--right) + 16px);bottom:15%;background:linear-gradient(#cd56ff,#7c25da);border:2px solid #f0c2ff;box-shadow:0 5px #481185,0 0 24px #ba50ff99;min-width:121px;min-height:58px;font-size:17px}
 #stick{bottom:12%;left:calc(var(--left) + 30px);border-radius:50%;border:2px solid #ffffff88;background:#17102c55;width:110px;height:110px;display:grid;place-items:center;pointer-events:none}em{background:#fffe;width:43px;height:43px;border-radius:50%;box-shadow:0 3px 8px #0005}
