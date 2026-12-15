@@ -70,7 +70,7 @@
   document.addEventListener("dblclick", e => e.preventDefault(), true);
 })();
 </script>
-<script type="module" src="./game-3c3e034c9d.js"></script>
+<script type="module" src="./game-f642db27e8.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -433,6 +433,35 @@ section.atlas{
  .atlasPlaces em{font-size:11px}
  .atlasPlaces i{width:28px}
  .atlasPlaces svg{width:20px}
+}
+#panel.moonPanel{width:min(590px,100vw - var(--left) - var(--right) - 8px);padding:10px 15px 13px;max-height:96dvh;background:radial-gradient(ellipse at 16% 44%,#423372,#1b1737 49%,#100e23);border:1px solid #b19bdc;border-radius:22px;box-shadow:0 0 0 100vmax #08041ab0;color:#fff;font-size:14px;text-align:left}
+.moonHead,.moonBody,.moonActions,.moonLine{display:flex;align-items:center;gap:12px}
+.moonHead h2{font-size:20px;color:#ffdeef;margin:0 auto 0 0}
+.moonHead span,.moonLine span+span{color:#ffe299;font-variant-numeric:tabular-nums}
+.moonPanel button{min-height:44px;margin:0;padding:5px 9px;border-radius:13px}
+#moonClose{width:44px;font-size:21px;background:#ffffff0b;box-shadow:none}
+.moonPic{width:32%;text-align:center;font-size:15px;color:#ffe6fd}
+.moonPic svg{display:block;width:100%;max-height:32dvh}
+.moonGems{letter-spacing:4px;color:#726295;margin:0 0 3px 4px}
+.moonGems .lit{color:#ffda88;text-shadow:0 0 8px #ff9999}
+.moonBody{margin:5px 0 12px}
+.moonPlan{flex:1;padding:0 6px}
+.moonKicker{font-size:11px;letter-spacing:1.6px;color:#ffaada}
+.moonReward{font-size:clamp(16px,2.35vw,20px);margin:3px 0;color:#fff3c3}
+.moonSmall,.moonText{font-size:13px;line-height:1.3;font-weight:550;color:#d8cbea}
+.moonText{color:#8ff3e0;margin:5px 0}
+.moonLine{justify-content:space-between;margin-top:8px}
+.moonTrack{height:6px;border-radius:6px;background:#45385c;margin:5px 0 7px;overflow:hidden}
+.moonTrack>div{height:100%;background:linear-gradient(90deg,#9564ff,#ffa7eb)}
+.moonTrack.funds>div{background:linear-gradient(90deg,#ff9e50,#ffe590)}
+#moonBack{width:32%;background:#352e56}
+#moonPlant{flex:1;color:#35182a;background:linear-gradient(#ffe8a9,#ffb074);border-color:#fff0bc}
+#moonPlant:disabled{opacity:1;background:#3a3155;color:#c2b6d7;border-color:#675e85}
+@media(max-height:365px){
+ #panel.moonPanel{padding:5px 12px 8px;font-size:13px}
+ .moonBody{margin:1px 0 6px}
+ .moonSmall,.moonText{font-size:12px}
+ .moonLine,.moonTrack,.moonText,.moonReward{margin-block:3px}
 }
 </style></head>
 <body>
