@@ -63,7 +63,7 @@
   document.addEventListener("dblclick", e => e.preventDefault(), true);
 })();
 </script>
-<script type="module" src="./game-995247c5ef.js"></script>
+<script type="module" src="./game-37bbd03b9c.js"></script>
 </head>
 <body>
 <style>
@@ -215,6 +215,22 @@ small.target{min-width:52px;min-height:44px;display:grid;place-content:center}
 #restingCard>div{grid-column:1/-1;padding:1px 0}
 #restingCard button{min-height:44px;padding:4px 2px;border-radius:8px;font-size:12px}
 #restingCard #pickUp{color:#17132b;background:linear-gradient(#abffeb,#52d6c0);border-color:#dbfff7}
+
+#panel.unitDetail{max-height:94dvh;padding:12px}
+#panel.unitDetail h2{font-size:18px;min-height:46px;display:flex;align-items:center}
+#panel.unitDetail .portrait{width:46px;height:46px}
+#panel.unitDetail button{margin-top:5px;font-size:13px;padding:6px}
+#panel.unitDetail button:nth-last-child(2),#panel.unitDetail button:last-child{width:calc(50% - 3px)}
+#panel.unitDetail button:last-child{margin-left:6px}
+#panel.unitDetail .saleOffer{background:#47354c;color:#ffdb97;border-color:#c49861}
+#panel.sale{padding:16px;text-align:center;border-color:#a68bcf;background:linear-gradient(140deg,#312150,#141127)}
+.saleSummary{display:grid;grid-template-columns:72px 1fr;align-items:center;background:#100e26;border-radius:12px;padding:5px 9px;margin:10px 0;font-size:14px}
+.saleSummary img{width:70px;height:70px;grid-row:span 2}
+.saleSummary div:last-child,.saleReceipt{color:#87fcdc}
+.saleWarning{font-size:13px;color:#ffdbaf}
+.saleButtons{display:flex;gap:10px;margin-top:5px}
+.saleButtons button{font-size:14px;padding:6px}
+.sellNow{color:#311631;background:linear-gradient(#ffdf8f,#ffab52)}
 #padinfo #slotTrait{font-size:11px;color:#ffe295}
 @media(max-height:355px){#panel.inspection .details{padding:6px}}
 </style>
