@@ -63,8 +63,60 @@
   document.addEventListener("dblclick", e => e.preventDefault(), true);
 })();
 </script>
-<script type="module" src="./game-de8630b09d.js"></script>
-</head>
+<script type="module" src="./game-ffc004360f.js"></script>
+<style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
+.tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
+.tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
+.tTop h2{flex:1;margin:0;font-size:19px;color:#bdfff0}
+.tTop button{width:44px;font-size:23px;padding:0}
+.tTop .tClose{background:#872046}
+.tide img{width:52px;height:52px;object-fit:contain}
+.tHint,.tNote{font-size:13px;margin:7px 0;color:#cbe4fa}
+.tList,.tRoutes,.tLoot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.tList{max-height:58dvh;overflow-y:auto;overscroll-behavior:contain}
+.tList button{text-align:left;background:#191837;border:1px solid #5a5886;font-size:12px;line-height:1.5}
+.tList b{font-size:14px;color:white}
+.tCrew span{margin-left:auto;color:#bfdae9;font-size:13px}
+.tRoutes button{display:grid;gap:3px;justify-items:center;background:linear-gradient(155deg,#20616c,#12394b);border:1px solid #3cc8b7}
+.tRoutes button:nth-child(2){background:linear-gradient(155deg,#2d548d,#151c48);border-color:#679ae8}
+.tRoutes button:nth-child(3){background:linear-gradient(155deg,#703f89,#311553);border-color:#bf83fa}
+.tRoutes b{font-size:16px}
+.tRoutes span{font-size:12px;color:#e0d8ff}
+.tide output{color:#ffde85;font-weight:800}
+.tRoutes em{font-size:13px;color:#93ffdb;background:#091635a6;border-radius:8px;padding:4px 6px;font-style:normal}
+.tide .danger{color:#ffacba}
+.tLoot{grid-template-columns:1.12fr repeat(3,1fr);font-size:13px;gap:2px;padding:7px 10px;background:#090a21a3;border-radius:12px;text-align:center;margin-top:8px}
+.tLoot :nth-child(4n+1){text-align:left}
+.tLoot b{color:#7bffe7}
+.tNote{text-align:center;margin-bottom:0;font-size:12px}
+.tReport{display:flex;align-items:center;flex-direction:column;text-align:center;gap:7px;line-height:1.35;margin-bottom:12px;color:#d4dcff}
+.tReport b,.tReport output{font-size:18px;color:white}
+.tReport img{width:clamp(54px,19dvh,100px);height:clamp(54px,19dvh,100px);background:radial-gradient(#3b808b,#142343);border-radius:50%;border:2px solid #77ecdc}
+.tMeter{width:80%;height:10px;background:#0f0d21;border-radius:10px;overflow:hidden}
+.tMeter i{display:block;background:linear-gradient(90deg,#917aff,#42ffe6);height:100%}
+.tide .tRisk{background:linear-gradient(#b83a5b,#7c234c);border-color:#ff8f9b}
+.tide .tGo{background:linear-gradient(#198675,#125974)}
+@media(max-height:400px){
+ #panel.tide{padding:7px 12px}
+ .tCrew img{width:38px;height:36px}
+ .tRoutes button{padding:4px;gap:1px;font-size:13px}
+ .tLoot{margin-top:5px;font-size:12px;gap:0;padding:4px 8px}
+ .tNote{margin-top:3px}
+ .tReport{gap:4px;font-size:13px;margin-bottom:6px}
+ .tReport output{font-size:16px}
+}
+@media(max-width:650px){.tList{grid-template-columns:repeat(2,minmax(0,1fr))}.tRoutes em{font-size:12px}.tRoutes b{font-size:14px}}
+#panel.tide b{background:none;height:auto}
+#panel.tide em{position:static;width:auto;height:auto;box-shadow:none;white-space:nowrap}
+#panel.tide .tMeter i{margin:0}
+@media(max-height:360px){
+ #panel.tide{max-height:97dvh;padding:4px 12px}
+ .tLoot{line-height:1.17}
+ .tCrew img{height:32px}
+ .tNote{font-size:11px}
+ .tRoutes button{line-height:1.17}
+}
+</style></head>
 <body>
 <style>
 section.oddsCard{width:min(464px,90vw);max-height:96dvh;padding:10px 14px}.oddsCard h2{margin:0 0 6px;font-size:16px}.oddsCard button{min-height:38px;margin-top:5px}.oddsCard .loot div:nth-child(3n+2){color:#7edcff}.oddsCard .loot div:not(:nth-child(3n+1)){text-align:center}
