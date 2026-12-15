@@ -70,7 +70,7 @@
   document.addEventListener("dblclick", e => e.preventDefault(), true);
 })();
 </script>
-<script type="module" src="./game-33914117b1.js"></script>
+<script type="module" src="./game-d4e6f71c92.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -491,6 +491,23 @@ section.atlas{
 .ixFoot{justify-content:space-between;background:#251f40;color:#b6f4eb;font-size:12px;padding-block:3px}
 .ixEmpty{grid-column:1/-1;padding:6vh 10%;text-align:center;color:#cec4e4;font-size:14px}
 @media(max-height:370px),(max-width:700px){.ixTop,.ixTabs,.ixFoot{padding:3px 6px;gap:3px}#panel.codex button{padding:4px 7px;font-size:12px}.ixGrid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));padding:6px;gap:6px}.ixName{font-size:12px}.ixStat,.ixFoot{font-size:10px}}
+#worldCard{padding:6px 9px 8px;width:clamp(155px,22vw,192px);min-width:0;line-height:1.25;box-shadow:0 5px 14px #07061955;background:linear-gradient(125deg,#19182ef7,#141124ed)}
+#worldCard div:first-child{font-size:13px}
+#worldCard div:nth-child(2){margin:3px 0}
+#worldCard div:nth-child(3){font-size:12px;font-weight:800;color:var(--sky)}
+#worldCard.strikeNow,#worldCard.victorySky{background:#173d42;border-color:#afffe3}
+#worldCard.strikeNow div:nth-child(3){color:white}
+.weatherTrack{display:block;background:#514968;height:4px;border-radius:4px;margin-top:5px;overflow:hidden}
+.weatherTrack span{display:block;height:100%;transform-origin:left;background:var(--sky)}
+.weatherTrack.catchMeter{height:10px;background:linear-gradient(90deg,#514968 var(--from),#e5a627 var(--from) var(--to),#514968 var(--to))}
+
+#bloomKeys:not([hidden]){position:fixed;display:flex;left:50%;bottom:max(12%,env(safe-area-inset-bottom));transform:translateX(-50%);padding:6px;gap:7px;z-index:5;border-radius:20px;border:1px solid #cc95e4;background:#1a122fea}
+#bloomKeys button{width:clamp(54px,8vw,74px);height:52px;font-size:26px;padding:0;color:var(--petal);background:#271e42;border:2px solid var(--petal);box-shadow:none;opacity:1;filter:none;border-radius:15px}
+#bloomKeys button.sing{background:var(--petal);color:#181029;box-shadow:0 0 0 3px #fff}
+@media(max-height:360px){#worldCard{padding:4px 7px;font-size:11px}#worldCard div:nth-child(2){margin:1px 0}#bloomKeys button{height:45px}}
+body:has(#worldCard:not([hidden])) #goal,body:has(#bloomKeys:not([hidden])) #guide{visibility:hidden}
+body:has(#worldCard:not([hidden])) :is(#cargo,#awardToast){left:calc(var(--left) + clamp(155px,22vw,192px) + 8px)}
+.catchMeter span{width:100%;background:linear-gradient(90deg,#fff 4px,transparent 4px);box-shadow:none}
 </style></head>
 <body>
 <style>
