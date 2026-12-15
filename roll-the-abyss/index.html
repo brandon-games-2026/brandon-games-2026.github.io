@@ -70,7 +70,7 @@
   document.addEventListener("dblclick", e => e.preventDefault(), true);
 })();
 </script>
-<script type="module" src="./game-72642856dc.js"></script>
+<script type="module" src="./game-d6d137e70a.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -328,15 +328,15 @@ body.summoning.secret[data-celestial="100"]{--halo:#fff6a7;background:radial-gra
 body.raiding{background:radial-gradient(ellipse at 50% 60%,#bf4250 0,#521945 43%,#170f2f 68%,#050414 96%)!important}
 body.raiding> :not(#c,#raidHUD,#stick,#rotate){display:none!important}
 body.raiding #stick{display:grid!important;opacity:.86}
-#raidHUD{position:fixed;inset:0;pointer-events:none;z-index:6;font-size:14px;color:white;font-weight:850;font-variant-numeric:tabular-nums}
+#raidHUD{position:fixed;inset:0;pointer-events:none;z-index:6;isolation:isolate;transform:translateZ(0);font-size:14px;color:white;font-weight:850;font-variant-numeric:tabular-nums}
 #raidHUD button{pointer-events:auto;min-height:44px;font-size:14px;touch-action:none}
-.raidHead{position:absolute;left:50%;transform:translateX(-50%);width:min(41vw,390px);top:max(5px,env(safe-area-inset-top));text-align:center;color:#ffebac;text-shadow:0 2px 4px #120920}
+.raidHead{position:absolute;inset-inline:0;margin-inline:auto;width:min(41vw,390px);top:max(5px,env(safe-area-inset-top));text-align:center;color:#ffebac;text-shadow:0 2px 4px #120920}
 #raidPhase,.raidMeter,#raidAlert:not(:empty),#raidTeam,.raidCorner,#raidResult{background:#10091eed;border:1px solid #c39ded66;border-radius:13px}
 #raidPhase{padding:4px 4px 12px;letter-spacing:1.4px;font-size:12px;white-space:pre}
 .raidMeter{height:8px;overflow:hidden;border:0;background:#533452}
 .raidHead .raidMeter{height:7px;margin:-10px 10px 3px}
 .raidMeter>div{height:100%;background:linear-gradient(90deg,#c41a62,#ff8469)}
-#raidAlert:not(:empty){display:inline-block;color:#8fffe0;font-size:13px;padding:5px 12px}
+#raidAlert:not(:empty){display:block;width:100%;box-sizing:border-box;line-height:1.2;color:#8fffe0;font-size:13px;padding:5px 12px}
 #raidHUD[data-state=danger] #raidAlert{background:#8c122e;color:white;border-color:#ffa184}
 #raidHUD[data-state=phase] #raidAlert{font-size:17px;color:#ffe7a1}
 #raidTeam{position:absolute;left:var(--left);top:max(8px,env(safe-area-inset-top));width:min(22vw,172px);padding:8px 10px}
@@ -358,8 +358,6 @@ body.raiding #stick{display:grid!important;opacity:.86}
 #raidHUD[data-phase="2"] #raidLife{background:linear-gradient(90deg,#fa1767,#f297ff)}
 body.raiding:has(#raidHUD[data-phase="1"]){background:radial-gradient(ellipse,#ff9c24,#72152c 52%,#1b071c 86%)!important}
 body.raiding:has(#raidHUD[data-phase="2"]){background:radial-gradient(ellipse,#ff195f,#541163 52%,#030216 86%)!important}
-#raidHUD.north #raidAlert:not(:empty){position:fixed;top:36vh;left:var(--left);max-width:21vw;padding:6px 7px}
-#raidHUD.north .raidHead{transform:none;left:29.5vw;width:41vw;max-width:none}
 
 #raidHUD[data-state=gold] #raidAlert{background:#552b0b;color:#ffe89b;border-color:#ffc253}
 #raidHUD:is([data-state=gold],[data-state=safe],[data-state=danger]) #raidAlert{background-image:linear-gradient(white,white);background-repeat:no-repeat;background-position:left bottom;background-size:var(--cast) 3px;padding-bottom:8px}
