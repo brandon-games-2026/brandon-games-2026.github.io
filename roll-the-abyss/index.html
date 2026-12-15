@@ -24,6 +24,45 @@
 
 
 
+<script>
+// Some mobile browsers still interpret closely spaced taps as page zoom.
+// Leave drags, menu scrolling, holds and two-finger camera input alone.
+(() => {
+  const passive = {capture:true, passive:true};
+  let down, last;
+  function reset() { down = last = null; }
+  function moved(t) {
+    return t.identifier !== down.identifier ||
+      Math.hypot(t.clientX-down.clientX, t.clientY-down.clientY) > 12;
+  }
+  document.addEventListener("touchstart", e => {
+    if (e.touches.length !== 1) return reset();
+    down = e.touches[0];
+  }, passive);
+  document.addEventListener("touchmove", e => {
+    if (down && (e.touches.length !== 1 || moved(e.touches[0]))) reset();
+  }, passive);
+  document.addEventListener("touchcancel", reset, passive);
+  window.addEventListener("blur", reset);
+  document.addEventListener("touchend", e => {
+    const t = e.changedTouches[0];
+    if (!down || e.touches.length || !t || moved(t)) return reset();
+    down = null;
+    const repeat = last && e.timeStamp-last.time < 400 &&
+      Math.hypot(t.clientX-last.x, t.clientY-last.y) < 50;
+    last = {time:e.timeStamp, x:t.clientX, y:t.clientY};
+    if (!repeat || !e.cancelable || e.defaultPrevented) return;
+    e.preventDefault();
+    // Canceling touchend also cancels the browser's click. Activate only
+    // the original control if the finger is still on it at release.
+    const target = e.target.closest?.("button, [role=button], small, [tabindex]");
+    if (target && !target.disabled && target.contains(document.elementFromPoint(t.clientX,t.clientY))) {
+      target.click();
+    }
+  }, {capture:true, passive:false});
+  document.addEventListener("dblclick", e => e.preventDefault(), true);
+})();
+</script>
 <script type="module" src="./game-c49d7c9967.js"></script>
 </head>
 <body>
