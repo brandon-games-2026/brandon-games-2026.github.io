@@ -63,7 +63,7 @@
   document.addEventListener("dblclick", e => e.preventDefault(), true);
 })();
 </script>
-<script type="module" src="./game-1b2b6627f1.js"></script>
+<script type="module" src="./game-040fc2794f.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -196,6 +196,23 @@
 .oddScope,.oddNote{font-size:13px;color:#dadbf7;line-height:1.3;margin:6px 0}
 .oddScope{color:#ffdb83}
 @media(max-height:370px){#panel.rates{padding:9px 13px;font-size:13px}.rates .oddGrid{gap:2px;padding:5px 9px}.rates h2{font-size:17px}.oddNote,.oddScope{margin:3px 0;font-size:12px}}
+</style><style>#coveVisit{position:fixed;left:50%;bottom:6%;transform:translateX(-50%);z-index:4;border:1px solid #6cf5c7;background:linear-gradient(#19575b,#132744);color:#c5ffe8;border-radius:24px;min-height:44px;padding:8px 19px;font-size:14px;touch-action:manipulation}
+#panel.covePanel{width:min(620px,90vw);padding:12px 16px;border:1px solid #6fbec6;border-radius:20px;background:radial-gradient(ellipse at 4% 0,#19565e,transparent 65%),#121630;max-height:93dvh}
+.coveHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.coveHead h2{margin:0;color:#caffed;font-size:19px}
+.coveHead button{margin:0;width:auto;min-height:42px;background:#206563;padding:6px 20px}
+.coveRow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.coveRow .covePet,.coveEmpty{display:flex;align-items:center;border-radius:12px;min-width:0;min-height:62px;border:1px solid #74ebc6;background:#16404b;margin:0;padding:4px;font-size:13px;text-align:left;line-height:1.25;touch-action:pan-y}
+.coveRow .covePet img{width:31%;max-width:52px}
+.coveRow .covePet strong{color:var(--accent)}
+.coveRow .covePet span{display:block;color:#cef6f2;font-size:11px;margin-top:3px}
+.coveEmpty{justify-content:center;border:1px dashed #508994;background:#162739;color:#98cbd4}
+.coveHint{font-size:13px;margin:10px 0;color:#b4dcd9}
+.coveList{max-height:calc(88dvh - 178px);overflow:auto;touch-action:pan-y}
+.coveList .covePet{background:#282849;border-color:#504f74}
+body:has(#coveVisit:not([hidden])) #note{visibility:hidden}
+.covePet .petName{font-weight:800;color:var(--accent)}
+.coveLove{position:fixed;left:0;top:0;font-size:18px;line-height:1;color:#ff6596;pointer-events:none;text-shadow:0 1px 2px #561651,-1px 0 #fff,1px 0 #fff,0 -1px #fff}
 </style></head>
 <body>
 <style>
