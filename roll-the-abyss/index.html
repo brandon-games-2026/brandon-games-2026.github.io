@@ -70,7 +70,7 @@
   document.addEventListener("dblclick", e => e.preventDefault(), true);
 })();
 </script>
-<script type="module" src="./game-ccb5b74715.js"></script>
+<script type="module" src="./game-de951eef2e.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -540,6 +540,10 @@ button.padLock{position:fixed;top:0;left:0;width:44px;height:44px;margin:0;paddi
 .padLock[aria-pressed=false] .latch{display:none}
 .padLock[aria-pressed=true] svg{color:#ffdc6f;border-color:#ffdb76;background:#352038}
 .raiding .padLock{display:none}
+#panel .roleNote,.cards button .bandLabel{color:#8afae1;background:#1d364a;border:1px solid #3e667c;border-radius:8px;line-height:1.25;padding:5px 7px;margin:4px 0;font-size:12px;font-weight:700}
+.cards button .bandLabel{padding:3px;font-size:11px;margin:4px 2px 0}
+#panel .roleNote:after{content:"Strongest team bonus per hit";display:block;color:#c5d3ee;font-size:10px;margin-top:2px}
+@media(max-height:380px){#panel .roleNote{font-size:11px;margin:2px;padding:3px}}
 </style></head>
 <body>
 <style>
