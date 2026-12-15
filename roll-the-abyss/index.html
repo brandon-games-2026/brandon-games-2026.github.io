@@ -63,7 +63,7 @@
   document.addEventListener("dblclick", e => e.preventDefault(), true);
 })();
 </script>
-<script type="module" src="./game-b1e287918a.js"></script>
+<script type="module" src="./game-e4d5d4f5fe.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -213,6 +213,39 @@
 body:has(#coveVisit:not([hidden])) #note{visibility:hidden}
 .covePet .petName{font-weight:800;color:var(--accent)}
 .coveLove{position:fixed;left:0;top:0;font-size:18px;line-height:1;color:#ff6596;pointer-events:none;text-shadow:0 1px 2px #561651,-1px 0 #fff,1px 0 #fff,0 -1px #fff}
+</style><style>#awards{position:fixed;z-index:4;top:max(10px,env(safe-area-inset-top));left:calc(var(--left) + 151px);width:44px;height:44px;padding:6px;border:1px solid #ffce78;border-radius:13px;color:#ffda82;background:linear-gradient(#59416b,#2d2147);touch-action:manipulation}
+#awards.unread:after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:100%;background:#64ffde;border:2px solid #1d1b35}
+@media(max-width:759px){#awards{display:none}}
+body:has(#panel:not([hidden])) #awards,.drawing #awards,.showboss #awards,.inspecting #awards{visibility:hidden}
+#awardToast{pointer-events:none;position:fixed;z-index:5;top:calc(max(10px,env(safe-area-inset-top)) + 51px);left:var(--left);color:white;border-radius:15px;border:1px solid var(--gem);background:linear-gradient(105deg,#313458fa,#131229fa);box-shadow:0 4px 16px #0c071e55;padding:8px 13px 8px 9px}
+#awardToast:not([hidden]),.aHead,.aTabs{display:flex;gap:10px;align-items:center}
+.aEyebrow{font:800 9px system-ui;letter-spacing:1.1px;color:var(--gem);margin-bottom:2px}
+.aMark{display:grid;place-items:center;width:38px;height:42px;background:linear-gradient(#50476d,#221a36);color:var(--gem);clip-path:polygon(50% 0,100% 24%,100% 76%,50% 100%,0 76%,0 24%)}
+.aName{font:800 15px system-ui}
+#panel.medalBook{width:min(710px,93vw);height:min(510px,94dvh);max-height:94dvh;border:1px solid #8878b6;border-radius:20px;background:radial-gradient(ellipse at 0 0,#3b3263,transparent 60%),#14132d;display:flex;flex-direction:column;gap:9px;padding:13px 16px;overflow:hidden;text-align:left;--gem:#ffdb87}
+#panel.medalBook[hidden]{display:none}
+.aHead{color:var(--gem)}
+.aHead svg{width:34px;height:34px}
+.aCount{margin-left:auto;white-space:nowrap;font-size:17px}
+.aHead h2{font-size:20px;color:white;line-height:1.2;margin:0;text-align:left}
+.aRank,.aText{font:600 12px system-ui;color:#d5d4ee;margin-top:2px}
+.aTrack{height:5px;border-radius:6px;background:#514766;overflow:hidden;flex:none}
+.aTrack div{background:var(--gem);height:100%}
+.medalBook button{padding:4px 7px;margin:0;background:#2e284b;border:1px solid #554f75;border-radius:11px;width:auto;min-height:40px;font-size:13px;touch-action:manipulation}
+.aHead button{width:44px;font-size:22px}
+.aTabs{gap:5px}
+.aTabs button{flex:auto}
+.aTabs button[aria-pressed=true]{background:#ffdb87;border-color:#ffe9bf;color:#2c1c30}
+.aGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;padding-bottom:5px;align-content:start}
+.aCard{border-radius:13px;border:1px solid #494268;display:grid;grid-template-columns:38px 1fr auto;gap:8px;align-items:center;background:#24213e;padding:10px 9px}
+.aScore{font-size:11px;color:var(--gem);white-space:nowrap}
+.aCard .aTrack{height:4px;margin-top:7px}
+.aWon{border-color:var(--gem);background:linear-gradient(105deg,#313855,#24213e)}
+.aWon .aScore{font-size:21px}
+.aWon .aTrack{display:none}
+.aWon .aMark{background:var(--gem);color:#282040}
+@media(max-height:360px),(max-width:700px){#panel.medalBook{gap:6px;padding:8px 10px}.aCard{padding:6px;gap:5px}.aName{font-size:13px}.aTabs button{font-size:11px;padding:3px}.aText,.aRank{font-size:11px}}
+@media(max-width:540px){.aGrid{grid-template-columns:1fr}.aTabs{overflow:auto}.aHead svg{display:none}}
 </style></head>
 <body>
 <style>
@@ -444,7 +477,7 @@ body:has(#guide:not([hidden])) :is(#note,#goal){display:none}
 #fDesc{font-size:12px}
 #fStats{padding:4px 0;font-size:16px}
 }
-</style><canvas id=c></canvas><div hidden id=goal></div><button id=map>Map</button><article id=money>◆ 35</article><aside id=bossbar role=button tabindex=0><span id=enemy></span>　<span id=hp></span><i><b id=bar></b></i></aside><nav><button id=locks hidden>Locks</button> <button hidden id=best>Best</button> <button id=book>Index</button> <button id=bag>Pack</button> <button id=opts>⚙</button></nav><div id=stick><em id=thumb></em></div><button hidden id=cargo></button><button hidden id=quick></button><button hidden id=act></button><footer id=note>Opening the Abyss…</footer><div hidden id=padinfo><img id=mini alt=""><div><div id=padname></div><span id=padstats></span></div><button id=remove>Recall</button></div><div id=shrine hidden><div id=shrineRank></div><div id=shrineGain></div><button id=buyBoss></button></div><div hidden id=reveal><div id=flash></div><div id=rank></div><h2 id=title></h2><div id=compare></div><button id=skip>Skip</button></div><section hidden id=panel></section><div id=rotate class=splash><div><b>ROLL THE ABYSS</b><svg width="90" height="78" viewBox="0 0 90 78" fill="none" stroke="#92ffdd" stroke-width="4" stroke-linecap="round"><rect x="9" y="29" width="72" height="40" rx="9"/><path d="M71 45v8M23 21Q40 -6 65 15M64 5l2 12-13 1"/></svg><span>Turn your phone sideways to play</span></div></div>
+</style><canvas id=c></canvas><div hidden id=goal></div><button id=awards aria-label="Achievements" title="Achievements"></button><div id=awardToast role=status aria-live=polite hidden></div><button id=map>Map</button><article id=money>◆ 35</article><aside id=bossbar role=button tabindex=0><span id=enemy></span>　<span id=hp></span><i><b id=bar></b></i></aside><nav><button id=locks hidden>Locks</button> <button hidden id=best>Best</button> <button id=book>Index</button> <button id=bag>Pack</button> <button id=opts>⚙</button></nav><div id=stick><em id=thumb></em></div><button hidden id=cargo></button><button hidden id=quick></button><button hidden id=act></button><footer id=note>Opening the Abyss…</footer><div hidden id=padinfo><img id=mini alt=""><div><div id=padname></div><span id=padstats></span></div><button id=remove>Recall</button></div><div id=shrine hidden><div id=shrineRank></div><div id=shrineGain></div><button id=buyBoss></button></div><div hidden id=reveal><div id=flash></div><div id=rank></div><h2 id=title></h2><div id=compare></div><button id=skip>Skip</button></div><section hidden id=panel></section><div id=rotate class=splash><div><b>ROLL THE ABYSS</b><svg width="90" height="78" viewBox="0 0 90 78" fill="none" stroke="#92ffdd" stroke-width="4" stroke-linecap="round"><rect x="9" y="29" width="72" height="40" rx="9"/><path d="M71 45v8M23 21Q40 -6 65 15M64 5l2 12-13 1"/></svg><span>Turn your phone sideways to play</span></div></div>
 </body></html>
 <!-- Babylon.js and Babylon.js Loaders 7.54.3 • Microsoft and contributors
 # Apache License 2.0 (Apache)
