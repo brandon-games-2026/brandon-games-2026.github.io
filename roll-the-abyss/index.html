@@ -63,7 +63,7 @@
   document.addEventListener("dblclick", e => e.preventDefault(), true);
 })();
 </script>
-<script type="module" src="./game-e4d5d4f5fe.js"></script>
+<script type="module" src="./game-0a5e9cd2e9.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -246,6 +246,44 @@ body:has(#panel:not([hidden])) #awards,.drawing #awards,.showboss #awards,.inspe
 .aWon .aMark{background:var(--gem);color:#282040}
 @media(max-height:360px),(max-width:700px){#panel.medalBook{gap:6px;padding:8px 10px}.aCard{padding:6px;gap:5px}.aName{font-size:13px}.aTabs button{font-size:11px;padding:3px}.aText,.aRank{font-size:11px}}
 @media(max-width:540px){.aGrid{grid-template-columns:1fr}.aTabs{overflow:auto}.aHead svg{display:none}}
+</style><style>#panel.eclipsePanel{padding:10px 15px;width:min(740px,94vw);height:min(440px,96dvh);max-height:96dvh;border:1px solid #b49472;border-radius:22px;background:radial-gradient(ellipse at 19% 50%,#543070 0,transparent 51%),linear-gradient(135deg,#24173d,#11132e 70%);box-shadow:0 0 0 100vmax #07051cbd,inset 0 1px #ffe9ba44;overflow:auto;box-sizing:border-box}
+.eclipsePanel .ecHead{display:flex;align-items:center;gap:12px;font:bold 21px system-ui;color:#ffe2a1;padding-bottom:6px;border-bottom:1px solid #ffeeaa30}
+#ecBalance{color:#9fffe4;font:bold 13px system-ui;margin-left:auto}
+#ecClose{font-size:21px;width:42px;height:40px;padding:0;margin:0;background:#332a4f;border:1px solid #917cae}
+.ecBody{display:grid;grid-template-columns:42% 1fr;gap:12px;height:calc(100% - 48px);align-items:center}
+.ecSide,.ecMenu{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:7px;min-width:0}
+.ecOrbit{width:min(34vw,67dvh,290px);aspect-ratio:1;position:relative;filter:drop-shadow(0 5px 9px #11062290)}
+#ecFace{display:block;width:100%;height:100%;position:absolute;inset:0;will-change:transform}
+.ecNeedle,.ecGem{position:absolute;background:linear-gradient(120deg,#fffceb 40%,#ffac39 42%);width:13%;height:15%;left:43.5%;top:-3%;clip-path:polygon(0 10%,50% 0,100% 10%,50% 100%)}
+.ecGem{background:linear-gradient(120deg,#d8fff9 35%,#32f8df 36%,#029bbb);width:10%;height:10%;left:45%;top:45%;clip-path:polygon(50% 0,100% 30%,100% 70%,50% 100%,0 70%,0 30%)}
+#ecResult{font:800 14px system-ui;min-height:21px;text-align:center}
+.ecOdds{font:700 13px system-ui;color:#e5d6ff;letter-spacing:.5px}
+.ecGrid{display:grid;width:100%;grid-template-columns:repeat(2,1fr);gap:6px}
+.ecChoice{display:flex;align-items:center;gap:9px;min-height:clamp(42px,13dvh,58px);padding:2px 8px;border:1px solid #494068;background:#292346;border-radius:11px;color:var(--tone);font:800 14px system-ui;text-align:left}
+.ecChoice>div>div:last-child{color:#f6f1ff;font:600 12px system-ui}
+.ecChoice:nth-child(5){background:#491930;border-color:#a93654}
+.ecChoice.hit{border-color:var(--tone);box-shadow:inset 0 0 0 1px var(--tone);background:#42345f}
+#ecTerms{color:#d8cfea;font:600 12px system-ui;text-align:center}
+#ecSpin{width:100%;margin:0;min-height:44px;padding:4px;background:linear-gradient(#ffebad,#ffb33f);border:1px solid #ffeaab;color:#341630;font:bold 16px system-ui}
+#ecSpin:disabled{opacity:1;background:#24274a;border-color:#605984;color:#b2fff4}
+@media(max-height:360px),(max-width:700px){#panel.eclipsePanel{padding:6px 10px}.ecBody{gap:6px;grid-template-columns:39% 1fr}.ecMenu,.ecGrid{gap:4px}.ecChoice{gap:5px;min-height:36px;font-size:12px;padding:1px 5px}.ecChoice>div>div:last-child,#ecTerms,#ecResult{font-size:11px}.ecChoice svg{width:20px}.ecOrbit{width:min(32vw,61dvh)}.ecOdds{font-size:11px}#ecSpin{min-height:40px;font-size:14px}}
+@media(max-width:520px){.ecBody{display:flex;flex-direction:column;height:auto}.ecOrbit{width:48vw;margin-top:10px}.ecMenu{width:100%}.eclipsePanel .ecHead{font-size:16px}}
+@media(min-width:521px){
+ .ecBody{height:calc(100% - 52px)}
+ .ecMenu{gap:5px}
+ .ecChoice{min-height:clamp(36px,11.6dvh,55px)}
+ .ecOrbit{width:min(34vw,63dvh,290px)}
+ .ecSide{padding-top:6px}
+ .ecChoice:nth-child(5).hit{background:#641c38}
+}
+@media(max-height:374px) and (min-width:521px){
+ #panel.eclipsePanel{padding:6px 10px}
+ .ecBody{gap:6px;grid-template-columns:39% 1fr}
+ .ecMenu,.ecGrid{gap:4px}
+ .ecChoice{min-height:clamp(32px,11dvh,38px);font-size:12px;padding:1px 5px}
+ .ecOrbit{width:min(32vw,60dvh)}
+ #ecSpin{min-height:40px}
+}
 </style></head>
 <body>
 <style>
