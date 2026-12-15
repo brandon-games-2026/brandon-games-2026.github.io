@@ -82,7 +82,7 @@
  document.addEventListener("dblclick",e=>e.preventDefault(),true);
 })();
 </script>
-<script type="module" src="./game-3c3ece78a3.js"></script>
+<script type="module" src="./game-e5510a6f50.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -594,6 +594,36 @@ button.padLock{position:fixed;top:0;left:0;width:44px;height:44px;margin:0;paddi
  #panel.vistas p{margin:0 10px 5px}
  .coastPreview>div{padding:0 10px 5px}
 }
+button.quaySign{position:fixed;left:0;top:0;margin:0;min-height:37px;font-size:13px;background:#21142dec;border:1px solid #ffc675;box-shadow:0 3px 0 #351b32;border-radius:13px;color:#ffeac1;padding:4px 10px;z-index:2}
+button.quaySign.local{background:#ffda83;color:#311531}
+section.bazaar{left:auto;right:max(12px,var(--right));transform:translateY(-50%);padding:0;width:min(395px,45vw);max-height:94dvh;box-shadow:0 8px 28px #160e3e70;background:linear-gradient(144deg,#35203e,#151128);border:1px solid #bc8358;border-radius:19px;color:#fff8ed;text-align:left;line-height:1.23;font-size:14px}
+.bazaar button{margin:3px 0 0;min-height:42px;border:1px solid #96759c;border-radius:11px;background:#49335b;color:#fff;padding:6px 10px;font-size:14px;box-shadow:none}
+.bazaar button.pay{background:linear-gradient(#ffdd89,#ffab57);color:#31172a;border-color:#ffda92}
+.bazaar button:disabled{opacity:.57;filter:saturate(.4)}
+.bzTop,.bzRow{display:flex;align-items:center;gap:8px}
+.bzTop{position:sticky;top:0;background:#291934;padding:9px 13px;z-index:1;border-bottom:1px solid #996964}
+.bzTop h2{font-size:18px;margin:1px 0;color:white}
+.bzTop small{font-size:9px;font-weight:900;letter-spacing:1.6px;color:#ffbf73}
+.bzTop b,.bzRow>b{margin-left:auto;color:#ffce81;font-size:13px}
+.bzTop button.exit{font-size:23px;width:42px;margin:0}
+.bzList{padding:9px 12px;display:grid;gap:7px}
+.bzCard,.bzLock{border:1px solid #644261;border-radius:13px;background:#ffffff09;padding:10px}
+.bazaar p,.bazaar em{display:block;font-size:13px;color:#e5daea;margin:4px 0;font-style:normal}
+.bazaar em{color:#84fddd}
+.bazaar .risk{color:#ffb699}
+.bazaar .bzRow img{width:44px;height:44px;border-radius:10px;background:#170f28}
+.bazaar button.bzRow{text-align:left;font-size:12px}
+.bzCard>button+button{margin-left:6px}
+.bzRow button,.bzCard>button:only-of-type{flex:1;width:auto}
+#panel.bazaar :is(b,em,small){height:auto;width:auto;position:static;background:none;border:0;box-shadow:none;transform:none;padding:0;display:block;white-space:normal}
+#panel.bazaar small{pointer-events:none}
+#panel.bazaar button{width:auto}
+#panel.bazaar .bzCard>button:only-of-type{width:100%}
+#panel.bazaar .bzCard:first-child:has(img){background:linear-gradient(110deg,#61403870,#242042);border-color:#ad764e}
+#panel.bazaar .bzCard img{background:radial-gradient(#733e59,#241833);border:1px solid #d99a5d}
+#panel.bazaar .bzCard b{color:#ffe0a1;font-size:16px}
+#panel.bazaar button.bzRow{width:100%}
+body:has(#panel.bazaar:not([hidden])) #stick{visibility:hidden}
 </style></head>
 <body>
 <style>
