@@ -63,7 +63,7 @@
   document.addEventListener("dblclick", e => e.preventDefault(), true);
 })();
 </script>
-<script type="module" src="./game-0a5e9cd2e9.js"></script>
+<script type="module" src="./game-51f07d6c14.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -284,6 +284,15 @@ body:has(#panel:not([hidden])) #awards,.drawing #awards,.showboss #awards,.inspe
  .ecOrbit{width:min(32vw,60dvh)}
  #ecSpin{min-height:40px}
 }
+</style><style>html body[data-weather="0"]{background:radial-gradient(circle at 24% 15%,#fff2a0 0 3vh,#ffb64d 3.3vh,transparent 3.7vh),linear-gradient(#1e1447,#853871 21%,#ffd28a 39%,#664f9c)}
+html body[data-weather="1"]{background:radial-gradient(ellipse at 50% 28%,#b9faff,transparent 45%),linear-gradient(#111334,#414477 19%,#668eca 38%,#262652)}
+html body[data-weather="2"]{background:radial-gradient(circle at 70% 11%,#ffe6ff 0 3.3vh,transparent 3.6vh),linear-gradient(#51236b,#fd90cc 24%,#b9ffe7 42%,#473080)}
+#worldCard{position:fixed;left:var(--left);top:calc(max(10px,env(safe-area-inset-top)) + 52px);z-index:4;background:linear-gradient(115deg,#1e2039f7,#221534ed);border:1px solid var(--sky);border-left-width:4px;border-radius:13px;color:white;font:600 12px system-ui;text-align:left;line-height:1.35;padding:7px 10px;touch-action:manipulation;box-shadow:0 3px 8px #11082955;min-width:160px}
+#worldCard div:first-child{color:var(--sky);font-size:14px;font-weight:800;white-space:pre;font-variant-numeric:tabular-nums}
+#worldCard div:last-child{color:var(--sky);font-size:11px}
+#worldCard:disabled{opacity:1;filter:none;pointer-events:none}
+#panel.skyGuide button:disabled{opacity:1;filter:none;white-space:pre-line;font-size:13px;line-height:1.45;padding:6px;background:#272342;color:#f0e7ff}
+@media(max-height:350px){#worldCard{padding:4px 6px;font-size:11px;min-width:143px}#worldCard div:first-child{font-size:12px}}
 </style></head>
 <body>
 <style>
@@ -515,7 +524,7 @@ body:has(#guide:not([hidden])) :is(#note,#goal){display:none}
 #fDesc{font-size:12px}
 #fStats{padding:4px 0;font-size:16px}
 }
-</style><canvas id=c></canvas><div hidden id=goal></div><button id=awards aria-label="Achievements" title="Achievements"></button><div id=awardToast role=status aria-live=polite hidden></div><button id=map>Map</button><article id=money>◆ 35</article><aside id=bossbar role=button tabindex=0><span id=enemy></span>　<span id=hp></span><i><b id=bar></b></i></aside><nav><button id=locks hidden>Locks</button> <button hidden id=best>Best</button> <button id=book>Index</button> <button id=bag>Pack</button> <button id=opts>⚙</button></nav><div id=stick><em id=thumb></em></div><button hidden id=cargo></button><button hidden id=quick></button><button hidden id=act></button><footer id=note>Opening the Abyss…</footer><div hidden id=padinfo><img id=mini alt=""><div><div id=padname></div><span id=padstats></span></div><button id=remove>Recall</button></div><div id=shrine hidden><div id=shrineRank></div><div id=shrineGain></div><button id=buyBoss></button></div><div hidden id=reveal><div id=flash></div><div id=rank></div><h2 id=title></h2><div id=compare></div><button id=skip>Skip</button></div><section hidden id=panel></section><div id=rotate class=splash><div><b>ROLL THE ABYSS</b><svg width="90" height="78" viewBox="0 0 90 78" fill="none" stroke="#92ffdd" stroke-width="4" stroke-linecap="round"><rect x="9" y="29" width="72" height="40" rx="9"/><path d="M71 45v8M23 21Q40 -6 65 15M64 5l2 12-13 1"/></svg><span>Turn your phone sideways to play</span></div></div>
+</style><canvas id=c></canvas><div hidden id=goal></div><button id=worldCard hidden></button><button id=awards aria-label="Achievements" title="Achievements"></button><div id=awardToast role=status aria-live=polite hidden></div><button id=map>Map</button><article id=money>◆ 35</article><aside id=bossbar role=button tabindex=0><span id=enemy></span>　<span id=hp></span><i><b id=bar></b></i></aside><nav><button id=locks hidden>Locks</button> <button hidden id=best>Best</button> <button id=book>Index</button> <button id=bag>Pack</button> <button id=opts>⚙</button></nav><div id=stick><em id=thumb></em></div><button hidden id=cargo></button><button hidden id=quick></button><button hidden id=act></button><footer id=note>Opening the Abyss…</footer><div hidden id=padinfo><img id=mini alt=""><div><div id=padname></div><span id=padstats></span></div><button id=remove>Recall</button></div><div id=shrine hidden><div id=shrineRank></div><div id=shrineGain></div><button id=buyBoss></button></div><div hidden id=reveal><div id=flash></div><div id=rank></div><h2 id=title></h2><div id=compare></div><button id=skip>Skip</button></div><section hidden id=panel></section><div id=rotate class=splash><div><b>ROLL THE ABYSS</b><svg width="90" height="78" viewBox="0 0 90 78" fill="none" stroke="#92ffdd" stroke-width="4" stroke-linecap="round"><rect x="9" y="29" width="72" height="40" rx="9"/><path d="M71 45v8M23 21Q40 -6 65 15M64 5l2 12-13 1"/></svg><span>Turn your phone sideways to play</span></div></div>
 </body></html>
 <!-- Babylon.js and Babylon.js Loaders 7.54.3 • Microsoft and contributors
 # Apache License 2.0 (Apache)
