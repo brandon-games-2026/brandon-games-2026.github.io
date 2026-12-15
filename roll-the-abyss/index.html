@@ -70,7 +70,7 @@
   document.addEventListener("dblclick", e => e.preventDefault(), true);
 })();
 </script>
-<script type="module" src="./game-6ee9cf50bc.js"></script>
+<script type="module" src="./game-3c3e034c9d.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -383,6 +383,57 @@ body.raiding:has(#raidHUD[data-phase="2"]){background:radial-gradient(ellipse,#f
 #raidHUD:has(#raidResult:not([hidden])) :is(.raidHead,.raidCorner,.raidControls,#raidTeam){visibility:hidden}
 
 #raidHUD.victory> :not(#raidResult){visibility:hidden}
+section.atlas{
+ width:min(690px,100vw - var(--left) - var(--right) - 16px);
+ max-height:calc(100dvh - max(12px,env(safe-area-inset-bottom)) - max(8px,env(safe-area-inset-top)));
+ padding:clamp(9px,3dvh,16px) clamp(12px,2vw,20px) clamp(12px,4dvh,20px);
+ background:radial-gradient(ellipse at 4% -10%,#3f396f,transparent 54%),linear-gradient(155deg,#211940,#100e26);
+ border:1px solid #8270b4;border-radius:22px;box-shadow:0 0 0 100vmax #08071bc4,0 9px 28px #030119aa;
+ color:#fcf9ff;--gap:clamp(6px,2dvh,11px)
+}
+.atlas button{margin:0;min-height:44px;box-shadow:none;padding:0;border:1px solid transparent}
+.atlasHead,.atlasHead button,.atlasTabs,.atlasPlaces button,.atlasPlaces i{display:flex;align-items:center}
+.atlas svg{width:25px;height:25px;flex:none}
+.atlasHead>svg{color:#88f2df;margin:0 9px 0 3px}
+.atlasHead h2{font-size:clamp(18px,2.7vw,23px);letter-spacing:-.5px;color:white;margin:0 auto 0 0}
+.atlasHead button{justify-content:center;width:auto}
+#atlasClose{width:44px;border-radius:14px;background:#ffffff0d;border-color:#ffffff23;margin-left:10px}
+#raidMap{padding:0 12px;gap:7px;border:1px solid #9165a0;background:linear-gradient(115deg,#573562,#322146);border-radius:14px;color:#ffddd1}
+#raidMap svg{width:21px;color:#ffce7b}
+#raidMap b{font-size:12px;font-variant-numeric:tabular-nums;color:#e9c7ff}
+#raidMap.available{background:linear-gradient(120deg,#922953,#552049);border-color:#ff9c83}
+#raidMap.available b{color:#ffdf90}
+.atlasTabs{margin:var(--gap) 0 calc(var(--gap) + 2px);background:#0c0a20;border-radius:14px;padding:3px;gap:4px}
+.atlasTabs button{flex:1;color:#c2bcd9;background:none;border-radius:11px;font-size:14px}
+.atlasTabs [aria-pressed=true]{color:#aeffef;border-color:#59c8c5;background:linear-gradient(#235567,#173d52)}
+.atlasPlaces{--row:clamp(50px,17dvh,82px);min-height:calc(3 * var(--row) + 2 * var(--gap));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
+.atlasPlaces button{gap:clamp(7px,1.25vw,13px);text-align:left;min-height:var(--row);padding:4px clamp(8px,1.5vw,14px);background:linear-gradient(112deg,#37305a,#272140);border-color:#514769;border-radius:14px;line-height:1.2}
+.atlasPlaces i{color:var(--tint);border-radius:12px;justify-content:center;width:clamp(34px,10.7dvh,49px);aspect-ratio:1;flex:none;background:#18132f;background:color-mix(in srgb,var(--tint) 14%,#120e29)}
+.atlasPlaces b,.atlasPlaces em{display:block}
+.atlasPlaces b{font-size:clamp(14px,1.95vw,17px)}
+.atlasPlaces em{font-size:clamp(12px,1.55vw,14px);font-weight:550;font-style:normal;color:#d1cbe5;margin-top:3px}
+.atlasPlaces button>:last-child{margin-left:auto;font-size:24px;color:#aba3cb;width:17px;text-align:right}
+.atlasPlaces button:disabled{opacity:.75}
+.atlas button:active:not(:disabled){transform:none;filter:brightness(1.32)}
+.atlas button:focus-visible{outline:2px solid #ffda7d}
+#panel.atlas b,#panel.atlas em{background:none;height:auto;width:auto;box-shadow:none;border-radius:0;position:static}
+#panel.atlas i{height:auto;margin:0}
+@media(max-height:365px){
+ section.atlas{--gap:5px;padding-block:6px 8px}
+ .atlasPlaces{--row:clamp(46px,16dvh,58px)}
+ .atlasPlaces i{width:34px}
+ .atlasPlaces b{font-size:14px}
+ .atlasPlaces em{font-size:12px;margin-top:1px}
+}
+@media(max-height:310px) and (min-width:600px){
+ .atlasPlaces{min-height:0;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .atlasPlaces button{padding:5px 7px;min-height:56px;gap:6px}
+ .atlasPlaces button>span:last-child{display:none}
+ .atlasPlaces b{font-size:13px}
+ .atlasPlaces em{font-size:11px}
+ .atlasPlaces i{width:28px}
+ .atlasPlaces svg{width:20px}
+}
 </style></head>
 <body>
 <style>
