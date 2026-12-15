@@ -63,7 +63,7 @@
   document.addEventListener("dblclick", e => e.preventDefault(), true);
 })();
 </script>
-<script type="module" src="./game-8168235546.js"></script>
+<script type="module" src="./game-2fbc1ca955.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -356,6 +356,19 @@ body.raiding:has(#raidHUD[data-phase="2"]){background:radial-gradient(ellipse,#f
 
 #raidHUD[data-state=gold] #raidAlert{background:#552b0b;color:#ffe89b;border-color:#ffc253}
 #raidHUD:is([data-state=gold],[data-state=safe],[data-state=danger]) #raidAlert{background-image:linear-gradient(white,white);background-repeat:no-repeat;background-position:left bottom;background-size:var(--cast) 3px;padding-bottom:8px}
+
+#raidTeam span,.raidRecap span{float:right;font-size:12px;font-weight:900;margin-left:3px}
+#raidTeam>div:nth-child(3) .raidMeter>div{background:#b6ff78}
+#raidTeam .focused{outline:1.5px solid #ff855f;border-radius:6px;outline-offset:3px;color:#ffa77e}
+#raidTeam .snared{outline-color:#d09bff;color:#edc2ff}
+#raidHUD[data-state=chain] #raidAlert{background:#57237f;color:white;border-color:#f4cbff;background-image:linear-gradient(#fff,#fff);background-repeat:no-repeat;background-position:left bottom;background-size:var(--cast) 3px;padding-bottom:8px}
+.raidRecap{margin-top:9px;font-size:12px;color:#edeafe;text-align:left;min-width:210px}
+.raidRecap>div:first-child{color:#ffe693;text-align:center}
+.raidRecap>div{margin-top:6px}
+.raidRecap>div>div{height:4px;background:#ffdf6c;border-radius:4px;margin-top:3px}
+.raidRecap>div:nth-child(3)>div{background:#53f7ff}
+.raidRecap>div:nth-child(4)>div{background:#b6ff78}
+#raidResult{min-width:min(290px,80vw)}
 </style></head>
 <body>
 <style>
