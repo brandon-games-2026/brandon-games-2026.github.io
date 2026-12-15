@@ -70,7 +70,7 @@
   document.addEventListener("dblclick", e => e.preventDefault(), true);
 })();
 </script>
-<script type="module" src="./game-ad5cbca7ef.js"></script>
+<script type="module" src="./game-33914117b1.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -470,6 +470,27 @@ section.atlas{
  .moonSmall,.moonText{font-size:12px}
  .moonLine,.moonTrack,.moonText,.moonReward{margin-block:3px}
 }
+#panel.codex{width:min(850px,100vw - var(--left) - var(--right));height:92dvh;max-height:540px;background:linear-gradient(135deg,#21193b,#0c0d22);border:1px solid #765da0;color:#f7f3ff;text-align:left}
+#panel.codex button{margin:0;width:auto;background:#241f40;box-shadow:none;border:1px solid #41385e;border-radius:9px;min-height:38px;font-size:13px;color:#cfc4ea;padding:4px 12px;line-height:1.2}
+#panel.codex button[aria-pressed=true]{background:#94f4e2;color:#122537;border-color:transparent}
+.ixTop,.ixFoot,.ixTabs{display:flex;align-items:center;gap:6px;padding:6px 12px;flex:none}
+.ixTop{background:#30264d}
+#panel .ixTop h2{margin:0 4px;font-size:20px;color:white}
+.ixTotal{margin-right:auto;font-size:14px;color:#9bf9e4;font-weight:bold}
+#panel.codex .ixClose{background:#56304c;color:#ffd4e3;font-size:21px;width:42px}
+.ixTabs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;padding:4px 10px;border-bottom:1px solid #ffffff18}
+#panel.codex .ixTabs button{padding:5px 0;color:var(--ink);background:none;border-color:transparent;font-size:clamp(10px,1.55vw,14px)}
+#panel.codex .ixTabs button[aria-pressed=true]{border-color:var(--ink);background:color-mix(in srgb,var(--ink) 13%,transparent)}
+.ixTabs span{display:block;font-size:11px;margin-top:2px;color:#ded7f0;font-weight:500}
+.ixGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));grid-auto-rows:max-content;align-content:start;gap:6px;padding:5px 12px;flex:1;min-height:0;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+#panel.codex .ixCard{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;min-height:max-content;padding:4px 2px 6px;border-color:color-mix(in srgb,var(--ink) 36%,#19192e);background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--ink) 19%,#1a1734),#17152f 80%);color:white;touch-action:pan-y}
+.ixCard img{width:clamp(48px,13vh,82px);aspect-ratio:1;object-fit:contain}
+.ixName{font-size:13px;overflow-wrap:anywhere}
+.ixStat{font-size:11px;color:var(--ink);margin-top:auto;font-weight:600}
+.ixCheck{position:absolute;right:4px;top:4px;background:#0d2230;color:#94f4e2;border-radius:8px;font-size:11px;padding:2px 5px}
+.ixFoot{justify-content:space-between;background:#251f40;color:#b6f4eb;font-size:12px;padding-block:3px}
+.ixEmpty{grid-column:1/-1;padding:6vh 10%;text-align:center;color:#cec4e4;font-size:14px}
+@media(max-height:370px),(max-width:700px){.ixTop,.ixTabs,.ixFoot{padding:3px 6px;gap:3px}#panel.codex button{padding:4px 7px;font-size:12px}.ixGrid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));padding:6px;gap:6px}.ixName{font-size:12px}.ixStat,.ixFoot{font-size:10px}}
 </style></head>
 <body>
 <style>
