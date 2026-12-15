@@ -63,7 +63,7 @@
   document.addEventListener("dblclick", e => e.preventDefault(), true);
 })();
 </script>
-<script type="module" src="./game-c49d7c9967.js"></script>
+<script type="module" src="./game-995247c5ef.js"></script>
 </head>
 <body>
 <style>
@@ -210,6 +210,11 @@ small.target{min-width:52px;min-height:44px;display:grid;place-content:center}
 .details{overflow:auto;max-height:94dvh;touch-action:pan-y}
 @media(max-height:370px){.details p{margin:3px 0}.details button{margin-top:4px}.details h2{margin:3px 0}.packbottom{font-size:11px}}
 #panel.inspection .details{background:linear-gradient(145deg,#251c47f7,#100f29f5);border-radius:18px;border:1px solid #bfa9f385;padding:12px;box-shadow:0 8px 30px #0a092533}
+
+#restingCard{position:fixed;z-index:5;background:#16112df5;border:1px solid #75f7dc;padding:4px;border-radius:12px;box-shadow:0 3px 0 #110d26;display:grid;grid-template-columns:1fr 1fr;gap:3px;text-align:center;width:150px;font-size:11px}
+#restingCard>div{grid-column:1/-1;padding:1px 0}
+#restingCard button{min-height:44px;padding:4px 2px;border-radius:8px;font-size:12px}
+#restingCard #pickUp{color:#17132b;background:linear-gradient(#abffeb,#52d6c0);border-color:#dbfff7}
 #padinfo #slotTrait{font-size:11px;color:#ffe295}
 @media(max-height:355px){#panel.inspection .details{padding:6px}}
 </style>
