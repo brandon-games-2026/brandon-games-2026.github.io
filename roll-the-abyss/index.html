@@ -82,7 +82,7 @@
  document.addEventListener("dblclick",e=>e.preventDefault(),true);
 })();
 </script>
-<script type="module" src="./game-9aee905985.js"></script>
+<script type="module" src="./game-58960deda7.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -698,6 +698,30 @@ body:has(#panel.colPanel:not([hidden]))> :is(small,strong,nav,aside,footer,#stic
 #pitHUD .pitBar b{height:auto}
 #pitHUD .pitTop b{min-width:131px}
 #pitHUD #pitResult[data-won] h2{color:#ffda85}
+#pitHUD .pitBar{width:clamp(34px,10.8dvh,50px)}
+#pitHUD .pitBar div{height:4px;box-shadow:0 1px 3px #100925a0}
+#pitHUD .pitBar b{position:absolute;bottom:7px;left:50%;transform:translateX(-50%);background:#18122eef;line-height:15px;border-radius:5px;padding:0 5px;color:white;letter-spacing:.3px;font-size:11px}
+#pitHUD .pitBar b:empty{display:none}
+.pitRail{--t:#55f2e0;position:absolute;top:51%;transform:translateY(-50%);width:clamp(64px,10.6vw,112px);display:grid;gap:1.4dvh;pointer-events:none}
+.pitRail.home{left:max(7px,env(safe-area-inset-left))}
+.pitRail.rival{--t:#ff726f;right:max(7px,env(safe-area-inset-right))}
+.pitRail>div{border:1px solid #ccab813b;border-radius:12px;background:linear-gradient(#262240ec,#120f27ec);font-size:clamp(10px,2.72dvh,13px);padding:4px 5px;text-align:center;color:#fffaee;box-shadow:0 3px 7px #0b07163a;transition:opacity .29s}
+.pitRail img{display:block;object-fit:contain;margin:auto;width:100%;height:min(9dvh,49px);filter:drop-shadow(0 2px 2px #030115)}
+.pitRail>div>div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pitRail i{display:block;margin:3px 2px;height:4px;background:#574465;border-radius:4px;overflow:hidden}
+.pitRail u{display:block;height:100%;transform-origin:left;background:var(--t)}
+.pitRail .out{opacity:.47;filter:grayscale(1)}
+.pitRail .hurt{border-color:#ffd77f;background:#6c364e}
+#pitHUD:has(#pitResult) .pitRail{visibility:hidden}
+#pitCall{font-size:clamp(25px,8dvh,45px);letter-spacing:3px;font-style:italic;padding:5px 30px;background:linear-gradient(90deg,transparent,#140a23d9 24%,#140a23d9 76%,transparent)}
+#pitCall:empty{display:none}
+#pitHUD #pitBottom{border:1px solid #cfac6b73;letter-spacing:.5px;bottom:max(4px,env(safe-area-inset-bottom))}
+@media(max-aspect-ratio:19/10){.pitRail{width:9.5vw}.pitRail.home{left:5px}.pitRail.rival{right:5px}}
+@media(max-aspect-ratio:3/2){.pitRail{display:none}}
+#pitHUD .pitStats{grid-template-columns:1.55fr 1fr .79fr .87fr .44fr;align-items:center;gap:7px}
+#pitHUD .pitStats>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pitHUD .pitBar div{box-sizing:content-box;padding:0;border:1px solid #16112b;background:#352944}
+@media(max-height:340px){#pitHUD #pitResult{padding:11px 15px}.pitRail>div{padding:3px}.pitRail img{height:8dvh}}
 </style></head>
 <body>
 <style>
