@@ -82,7 +82,7 @@
  document.addEventListener("dblclick",e=>e.preventDefault(),true);
 })();
 </script>
-<script type="module" src="./game-f9ecd0fafa.js"></script>
+<script type="module" src="./game-9b63c9d116.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -631,6 +631,29 @@ body:has(#panel.bazaar:not([hidden])) #stick{visibility:hidden}
 #panel.bazaar .regent .pay:not(:disabled){background:linear-gradient(#ffe997,#ffac56);box-shadow:inset 0 0 0 2px #ffdc9140,0 3px 0 #7f4835}
 .fund,.fund div{height:6px;border-radius:6px;background:#151024;margin:8px 0 4px}
 .fund div{background:linear-gradient(to right,#23aa9b,#90ffe6)}
+#panel.brineShop{max-height:95dvh;width:min(415px,46vw);background:radial-gradient(ellipse at 34% 40%,#223954,#151127 82%);border-color:#dcaf69}
+.brineShop .bzTop{justify-content:space-between;background:#23162c}
+.brineBody{padding:9px 14px 13px}
+.brineTabs,.manifest,.cargoActions{display:flex;align-items:center;gap:6px;text-align:center}
+.brineTabs button,.cargoActions button{flex:1;margin:0}
+.brineTabs .lit{color:#85ffec;border-color:#66e6cc;background:#15414a}
+.manifest{justify-content:space-between;border-block:1px solid #fed98442;padding:7px 0}
+.manifest h3{font-size:20px;color:#ffe0a0;line-height:1.12;margin:2px 0}
+.manifest small{font-size:10px;color:#ffc664;letter-spacing:1px}
+#panel .manifest button{min-width:42px;font-size:24px;margin:0;padding:1px}
+.cargoClock{font-size:12px;color:#ddd4e0;margin:7px 0;text-align:center;font-variant-numeric:tabular-nums}
+.cargoCost{color:#ffcf73;font-size:16px;font-weight:900;text-align:center;margin:7px 0}
+.cargoText em{font-weight:bold;font-size:14px}
+.cargoText p:last-child{font-size:11px;color:#c6bed4}
+@media(max-height:400px){
+ #panel.brineShop .bzTop{padding:3px 11px}
+ .brineBody{padding:4px 10px 7px}
+ .brineBody button{min-height:38px;padding:3px;font-size:13px}
+ .manifest{padding:3px 0}
+ .manifest h3{font-size:17px}
+ .cargoClock,.cargoCost{margin:4px 0}
+ .brineBody p,.brineBody em{margin:3px 0;font-size:12px}
+}
 #panel.colPanel,#pitResult{width:min(768px,95vw);max-height:96dvh;padding:12px 16px;box-sizing:border-box;text-align:left;color:#fff5e6;background:radial-gradient(ellipse at top left,#25456395,transparent 62%),#16132bf9;border:1px solid #ecbb65;border-radius:19px;overflow:auto;box-shadow:0 9px 38px #100d2b99;font-weight:700;line-height:1.2}
 #panel.colPanel button,#pitHUD button{margin:0;width:auto;min-height:40px;padding:6px 10px;border-radius:11px;box-shadow:none;background:#332b50;color:#eeeaff;border:1px solid #655881;font-size:13px;white-space:normal}
 #panel.colPanel button:disabled{opacity:.4}
