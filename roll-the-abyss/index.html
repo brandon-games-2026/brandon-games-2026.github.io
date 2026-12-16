@@ -82,7 +82,7 @@
  document.addEventListener("dblclick",e=>e.preventDefault(),true);
 })();
 </script>
-<script type="module" src="./game-92b090d753.js"></script>
+<script type="module" src="./game-ad9e11125c.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -797,6 +797,16 @@ body:has(#panel.colPanel:not([hidden]))> :is(small,strong,nav,aside,footer,#stic
 .pitTop{flex-direction:row-reverse}
 .pitTop b:first-child{border-radius:0 10px 10px 0;text-align:left}
 .pitTop b:last-child{border-radius:10px 0 0 10px;text-align:right}
+
+#pitScout{font-size:11px;color:#ffac97;white-space:nowrap}
+#panel.colPanel .colBody h3{display:flex;align-items:center;justify-content:space-between;gap:3px}
+#pitWeather{font-size:12px;color:#8ff1eb;line-height:1.25}
+#pitHUD #pitBottom{white-space:normal;text-align:center;width:max-content;max-width:68vw}
+@media(max-width:730px),(max-height:350px){
+ #pitWeather,#pitScout{font-size:10.5px}
+ #panel.colPanel .colBody h3{font-size:16px}
+ .colBody small{font-size:10px;letter-spacing:.65px}
+}
 </style></head>
 <body>
 <style>
