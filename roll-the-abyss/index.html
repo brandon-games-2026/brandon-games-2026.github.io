@@ -82,7 +82,7 @@
  document.addEventListener("dblclick",e=>e.preventDefault(),true);
 })();
 </script>
-<script type="module" src="./game-e68d4ecd6b.js"></script>
+<script type="module" src="./game-c4513b9b57.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -631,6 +631,73 @@ body:has(#panel.bazaar:not([hidden])) #stick{visibility:hidden}
 #panel.bazaar .regent .pay:not(:disabled){background:linear-gradient(#ffe997,#ffac56);box-shadow:inset 0 0 0 2px #ffdc9140,0 3px 0 #7f4835}
 .fund,.fund div{height:6px;border-radius:6px;background:#151024;margin:8px 0 4px}
 .fund div{background:linear-gradient(to right,#23aa9b,#90ffe6)}
+#panel.colPanel,#pitResult{width:min(768px,95vw);max-height:96dvh;padding:12px 16px;box-sizing:border-box;text-align:left;color:#fff5e6;background:radial-gradient(ellipse at top left,#25456395,transparent 62%),#16132bf9;border:1px solid #ecbb65;border-radius:19px;overflow:auto;box-shadow:0 9px 38px #100d2b99;font-weight:700;line-height:1.2}
+#panel.colPanel button,#pitHUD button{margin:0;width:auto;min-height:40px;padding:6px 10px;border-radius:11px;box-shadow:none;background:#332b50;color:#eeeaff;border:1px solid #655881;font-size:13px;white-space:normal}
+#panel.colPanel button:disabled{opacity:.4}
+.colHead,.colFoot,.pitEnd,#pitPlans,#pitLadder{display:flex;gap:6px;align-items:center}
+.colHead{justify-content:space-between;border-bottom:1px solid #fff2;padding-bottom:8px}
+#panel.colPanel h2,#panel.colPanel h3,#pitResult h2{font-size:19px;text-align:left;margin:1px 0;color:white;letter-spacing:0}
+.colPanel small,.colPanel strong,#pitResult small,.pitTop small{color:#ffcf78;font-size:10px;letter-spacing:1.3px}
+#panel.colPanel #pitClose{font-size:20px;min-width:41px}
+#pitLadder button{min-width:38px}
+#panel.colPanel button.lit{background:#226067;border-color:#73f4de;color:#a5fff0}
+.colBody{display:grid;grid-template-columns:1.11fr 1fr;gap:14px;margin:8px 0;font-size:12px}
+.colBody>div{min-width:0}
+.colBody>div+div{padding-left:13px;border-left:1px solid #fff2}
+#pitTeam,#pitPool,#pitRival{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:4px 0 7px}
+#pitPool{max-height:clamp(64px,21dvh,160px);overflow-y:auto;touch-action:pan-y;align-content:start;scrollbar-width:thin;margin-bottom:0;color:#c7bcde}
+#pitRival{margin:5px 0}
+#panel.colPanel :is(#pitTeam,#pitRival,#pitPool) button{display:grid;justify-items:center;padding:3px;min-width:0;min-height:62px;align-items:center;background:#141427bd;border-color:#54e3cd}
+#panel.colPanel #pitPool button{border-color:#625576;touch-action:pan-y}
+#panel.colPanel #pitRival button{border-color:#ea6376}
+.colPanel img{width:34px;height:31px;object-fit:contain}
+.colBody b,.colBody span{display:block;font-size:11px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.colBody span{color:var(--role);font-size:10px}
+#pitPlans{margin:4px 0}
+#pitPlans button{flex:1}
+#pitHint,#pitInfo,#pitResult p{font-size:12px;color:#dad4ec}
+.colFoot{border-top:1px solid #fff2;padding-top:7px;justify-content:space-between}
+#panel.colPanel #pitFight,#pitHUD #pitNext{background:linear-gradient(#ffdc7e,#ff9934);color:#391b2c;border-color:#fff0a4;font-size:15px;min-width:122px;min-height:43px}
+@media(max-height:380px){#panel.colPanel{padding:6px 10px}.colBody{margin:3px 0}.colHead,.colFoot{padding:2px 0}#pitPool{max-height:60px}}
+@media(max-width:570px){.colBody{display:block}.colBody>div+div{padding:4px 0;border:0}.colHead{flex-wrap:wrap}#pitLadder{order:3}}
+body.inPit>:not(#c):not(#pitHUD):not(script){display:none!important}
+body.inPit #c{pointer-events:none}
+#pitHUD{position:fixed;inset:0;z-index:99;color:white;font-weight:900;pointer-events:auto;background:linear-gradient(#130e2c55,transparent 18%,transparent 84%,#130e2cb0);font-variant-numeric:tabular-nums}
+.pitTop{position:absolute;display:flex;align-items:center;justify-content:center;top:max(5px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:2}
+.pitTop b{font-size:12px;white-space:nowrap;color:#74fff3;padding:9px 12px;background:#0e1f32ee;border-bottom:2px solid #2da99d;border-radius:10px 0 0 10px;text-align:right}
+.pitTop b:last-child{color:#ffada8;background:#32172bee;border-color:#ff606c;border-radius:0 10px 10px 0;text-align:left}
+.pitTop>div{border:1px solid #ffce79;background:#23172e;text-align:center;min-width:65px;border-radius:10px;padding:2px}
+#pitClock{font-size:19px}
+#pitHUD #pitOut,#pitHUD #pitFast{position:absolute;top:9px;min-width:58px;min-height:44px;background:#16102be6;z-index:3}
+#pitOut{left:max(12px,env(safe-area-inset-left))}
+#pitFast{right:max(12px,env(safe-area-inset-right))}
+#pitCall,#pitBottom{position:absolute;left:50%;top:42%;transform:translateX(-50%);font-size:32px;color:#ffecad;text-shadow:0 3px #35162b,0 0 12px #22122f;white-space:pre;z-index:2}
+#pitBottom{font-size:12px;top:auto;bottom:max(5px,env(safe-area-inset-bottom));background:#151227d4;border-radius:14px;padding:5px 15px}
+.pitBar{position:absolute;left:0;top:0;width:67px;text-align:center;font-size:10px;color:white;text-shadow:1px 1px 2px #100821,-1px -1px 2px #100821;pointer-events:none}
+.pitBar b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 3px;background:#18162acc;border-radius:5px 5px 0 0}
+.pitBar span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:12px;white-space:nowrap}
+.pitBar div{height:5px;background:#1d1126;padding:1px;border-radius:4px}
+.pitBar i{display:block;height:100%;transform-origin:left;background:var(--team);border-radius:3px}
+#pitResult{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,93vw);z-index:6;padding:18px}
+#pitResult h2{font-size:25px;margin:5px 0}
+.pitStats{display:grid;grid-template-columns:1.65fr 1fr .85fr .5fr;gap:8px;font-size:13px;padding:12px 0;border-block:1px solid #ffffff29}
+.pitStats b{color:#74f7e2;font-size:11px}
+.pitEnd button{flex:1}
+#panel.colPanel :is(small,strong),#pitHUD small{position:static;display:block;text-align:inherit;white-space:normal;cursor:default;pointer-events:none;text-shadow:none;animation:none;padding:0;background:none;border:0;line-height:1.18}
+#panel.colPanel b,#pitResult b{height:auto;background:none;box-shadow:none}
+.pitTop b,.pitBar b{height:auto}
+#pitHUD .pitBar b{line-height:14px;border-radius:5px 5px 0 0}
+#pitHUD .pitTop small{font-size:9px}
+.pitTop b{min-width:113px}
+#pitHUD .pitTop>div{padding:2px 4px}
+.pitBar span{display:none}
+#pitHUD #pitBottom{font-size:11px;padding:4px 12px}
+#pitHUD:has(#pitResult) :is(.pitBar,#pitFast,#pitOut,#pitBottom){visibility:hidden}
+@media(max-height:365px){#panel.colPanel :is(#pitTeam,#pitRival,#pitPool) button{min-height:52px}.colPanel img{height:22px}.colBody{margin:4px 0}#pitHint,#pitInfo{font-size:11px}}
+body:has(#panel.colPanel:not([hidden]))> :is(small,strong,nav,aside,footer,#stick,#map,#money,#bossbar){visibility:hidden}
+#pitHUD .pitBar b{height:auto}
+#pitHUD .pitTop b{min-width:131px}
+#pitHUD #pitResult[data-won] h2{color:#ffda85}
 </style></head>
 <body>
 <style>
