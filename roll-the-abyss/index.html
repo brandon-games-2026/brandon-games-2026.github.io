@@ -82,7 +82,7 @@
  document.addEventListener("dblclick",e=>e.preventDefault(),true);
 })();
 </script>
-<script type="module" src="./game-65be514af3.js"></script>
+<script type="module" src="./game-995caee6f9.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -754,6 +754,22 @@ body:has(#panel.colPanel:not([hidden]))> :is(small,strong,nav,aside,footer,#stic
 #panel.colPanel #pitTeam button{position:relative}
 #panel.colPanel #pitTeam .orderBadge{position:absolute;right:2px;top:2px;font-size:9px;line-height:13px;padding:0 3px;border-radius:4px;background:#16535a;color:#adfff5}
 #panel.colPanel #pitTeam button:has(.orderBadge) img{transform:translateX(-13px)}
+#panel.colPanel :is(#pitLadder,.showPrizes #pitGuide),#panel.colPanel.showPrizes :is(#pitGuide,.colBody,.colFoot),#panel.colPanel:is(.readingClasses,.ordering) #pitPrizes{display:none}
+#panel.colPanel #pitPrizes{background:linear-gradient(#63345f,#392348);color:#ffdc88;border-color:#b78655;margin-left:auto}
+#panel.colPanel #pitFight{white-space:nowrap;min-width:max-content;font-size:14px}
+#panel.colPanel #pitRival button{position:relative}
+#panel.colPanel #pitRival .orderBadge{position:absolute;right:2px;top:2px;font-size:9px;line-height:13px;padding:0 3px;border-radius:4px;background:#753142;color:#ffd6ca}
+#panel.colPanel #pitRival button:has(.orderBadge) img{transform:translateX(-13px)}
+.prizeGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.prizeGrid>div{display:grid;justify-items:center;align-items:center;gap:4px;background:radial-gradient(ellipse at 50% 36%,color-mix(in srgb,var(--glory) 20%,#1a1531),#141329 72%);border:1px solid color-mix(in srgb,var(--glory) 64%,#241332);border-radius:14px;padding:10px 2px;font-size:16px}
+.prizeGrid img{height:clamp(60px,26dvh,154px);width:95%;object-fit:contain;filter:drop-shadow(0 4px 6px #0008)}
+.prizeGrid span{font-size:12px;color:var(--glory)}
+.gloryState{font-size:11px;color:#fbd895;background:#48344a;padding:4px 8px;border-radius:12px}
+.pitRules{font-size:12px;color:#ddd2ed;line-height:1.4}
+#pitResult .prizeNotice{display:flex;align-items:center;gap:8px;font-size:13px;color:#ffdb88}
+.wonGlory{height:48px;width:53px;object-fit:contain}
+@media(max-height:360px){.prizeGrid{margin:6px 0}.prizeGrid>div{padding:5px 2px}.pitRules{font-size:11px}.wonGlory{height:37px}.prizeGrid img{height:23dvh}}
+@media(max-width:540px){.prizeGrid{grid-template-columns:repeat(2,1fr)}.colFoot{flex-wrap:wrap}}
 </style></head>
 <body>
 <style>
