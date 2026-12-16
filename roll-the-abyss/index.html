@@ -82,7 +82,7 @@
  document.addEventListener("dblclick",e=>e.preventDefault(),true);
 })();
 </script>
-<script type="module" src="./game-58960deda7.js"></script>
+<script type="module" src="./game-abf190ffa0.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -722,6 +722,20 @@ body:has(#panel.colPanel:not([hidden]))> :is(small,strong,nav,aside,footer,#stic
 #pitHUD .pitStats>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pitHUD .pitBar div{box-sizing:content-box;padding:0;border:1px solid #16112b;background:#352944}
 @media(max-height:340px){#pitHUD #pitResult{padding:11px 15px}.pitRail>div{padding:3px}.pitRail img{height:8dvh}}
+#panel.colPanel #pitGuide{border:1px solid #dcad63;background:#43304a;color:#ffda91;min-width:104px}
+#panel.colPanel.readingClasses :is(.colBody,.colFoot,#pitLadder){display:none}
+.readingClasses #pitGuide{margin-left:auto}
+#pitClasses>div{display:grid;grid-template-columns:114px 1fr 13% 13%;align-items:center;gap:6px;min-height:clamp(41px,12.6dvh,58px);border-bottom:1px solid #fff1;font-size:13px}
+#pitClasses>div:last-child{border:none}
+#pitClasses>div>div:first-child{display:flex;align-items:center;color:var(--role);gap:9px;font-size:14px}
+#pitClasses svg{width:24px;height:24px;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;fill:currentColor;fill-opacity:.15}
+#pitClasses .classHead,#pitClasses .classHead>div:first-child{font-size:10px;letter-spacing:1px;color:#ffd183;min-height:24px}
+#pitClasses>div>div:nth-child(n+3){display:flex;align-items:center;justify-content:center;color:#837b99}
+#pitClasses .classHead>div:nth-child(3){color:#7cfce4}
+#pitClasses .classHead>div:nth-child(4){color:#ff9396}
+#pitClasses img{width:32px;max-width:33.33%;height:32px;object-fit:contain}
+@media(max-width:730px){#pitClasses>div{grid-template-columns:100px 1fr 12% 12%;font-size:12px}#panel.colPanel #pitLadder{gap:3px}#panel.colPanel #pitLadder button{min-width:34px;padding:3px}#pitClasses>div>div:first-child{font-size:13px;gap:6px}}
+@media(max-width:570px){#pitClasses>div{grid-template-columns:1fr 24% 24%;gap:2px;padding:5px 0}#pitClasses>div>div:nth-child(2){grid-row:2;grid-column:1/-1}#pitClasses .classHead>div:nth-child(2){display:none}}
 </style></head>
 <body>
 <style>
