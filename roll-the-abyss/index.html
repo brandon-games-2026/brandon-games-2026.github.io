@@ -82,7 +82,7 @@
  document.addEventListener("dblclick",e=>e.preventDefault(),true);
 })();
 </script>
-<script type="module" src="./game-abf190ffa0.js"></script>
+<script type="module" src="./game-65be514af3.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -736,6 +736,24 @@ body:has(#panel.colPanel:not([hidden]))> :is(small,strong,nav,aside,footer,#stic
 #pitClasses img{width:32px;max-width:33.33%;height:32px;object-fit:contain}
 @media(max-width:730px){#pitClasses>div{grid-template-columns:100px 1fr 12% 12%;font-size:12px}#panel.colPanel #pitLadder{gap:3px}#panel.colPanel #pitLadder button{min-width:34px;padding:3px}#pitClasses>div>div:first-child{font-size:13px;gap:6px}}
 @media(max-width:570px){#pitClasses>div{grid-template-columns:1fr 24% 24%;gap:2px;padding:5px 0}#pitClasses>div>div:nth-child(2){grid-row:2;grid-column:1/-1}#pitClasses .classHead>div:nth-child(2){display:none}}
+#panel.colPanel:not(.ordering) #pitClear,.colPanel.ordering :is(.colBody,#pitLadder,#pitGuide){display:none}
+#panel.colPanel #pitOrders{min-width:91px;color:#95fff0;border-color:#5bdaca;background:#204455}
+#pitBook:not([hidden]){display:grid;grid-template-columns:1.57fr 1fr;gap:13px;margin:9px 0}
+#pitBook>div+div{border-left:1px solid #ffffff26;padding-left:12px}
+.pitOrderRow,.pitOrderRow>div,#pitWhen,#pitThen{display:flex;gap:4px;align-items:center}
+.pitOrderRow{margin-top:7px}
+.pitOrderRow>div:first-child{width:31%;font-size:12px}
+.pitOrderRow>div:first-child>div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pitOrderRow>div+div{flex:1}
+#panel.colPanel #pitBook button{flex:1;padding:3px;font-size:12px;min-width:0}
+#pitBook #pitWhen,#pitThen{margin:6px 0 10px}
+#pitRule{font-size:12px;color:#c5ebe9}
+.pitRail span{display:block;color:var(--t);font-size:10px}
+@media(max-width:730px){#pitBook:not([hidden]){gap:7px}#pitBook>div+div{padding-left:6px}#panel.colPanel #pitBook button{font-size:11px;padding:1px}.pitOrderRow img{width:24px}}
+@media(max-width:570px){#pitBook:not([hidden]){display:block}.pitOrderRow{margin-bottom:6px}}
+#panel.colPanel #pitTeam button{position:relative}
+#panel.colPanel #pitTeam .orderBadge{position:absolute;right:2px;top:2px;font-size:9px;line-height:13px;padding:0 3px;border-radius:4px;background:#16535a;color:#adfff5}
+#panel.colPanel #pitTeam button:has(.orderBadge) img{transform:translateX(-13px)}
 </style></head>
 <body>
 <style>
