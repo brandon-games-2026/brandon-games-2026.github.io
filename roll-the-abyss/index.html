@@ -82,7 +82,7 @@
  document.addEventListener("dblclick",e=>e.preventDefault(),true);
 })();
 </script>
-<script type="module" src="./game-a5ff77af28.js"></script>
+<script type="module" src="./game-8cc4a89bf4.js"></script>
 <style>#panel.tide{width:min(644px,92vw);max-height:94dvh;padding:12px 16px;border:1px solid #7886bb;border-radius:22px;background:radial-gradient(ellipse at 8% -10%,#21657a,transparent 54%),linear-gradient(155deg,#202244,#130e2c);font-size:14px}
 .tide button{margin:0;min-height:44px;padding:7px;font-size:14px}
 .tTop,.tCrew,.tList button{display:flex;align-items:center;gap:9px}
@@ -654,6 +654,55 @@ body:has(#panel.bazaar:not([hidden])) #stick{visibility:hidden}
  .cargoClock,.cargoCost{margin:4px 0}
  .brineBody p,.brineBody em{margin:3px 0;font-size:12px}
 }
+
+body.tailoring>:not(#panel,#c,.silkMirror){visibility:hidden!important}
+.silkMirror{position:fixed;inset:0 51% 0 0;z-index:3;display:flex;justify-content:center;align-items:flex-end;pointer-events:auto}
+.silkDrag{position:absolute;inset:0;touch-action:none;cursor:grab}
+.silkSpin{position:relative;min-height:39px;box-shadow:none;font-size:13px;border:1px solid #e1ad71;border-radius:24px;padding:4px 18px;background:#291d3ddf;color:#ffeec4;margin-bottom:max(6px,env(safe-area-inset-bottom))}
+#panel.atelier{right:max(12px,var(--right));width:min(49vw,520px);overflow:hidden;max-height:97dvh;--thread:#ffe4bc;background:linear-gradient(150deg,#382445,#17122b 75%)}
+#panel.atelier .bzTop{padding:7px 12px;gap:6px}
+#panel.atelier .bzTop b{white-space:nowrap;font-size:clamp(11px,1.58vw,14px)}
+#panel.atelier .bzList{padding:9px 12px 7px;gap:6px}
+.silkTabs,.silkNav,.silkFoot,.silkDots,.silkRow,.silkTry,.silkConfirm>div:last-child{display:flex;align-items:center;gap:5px}
+#panel.atelier button{margin:0;min-height:41px}
+.silkTabs{gap:2px;border-radius:11px;background:#190f27;padding:2px}
+#panel.atelier .silkTabs button{flex:1 1 auto;background:transparent;border:1px solid transparent;border-radius:9px;font-size:clamp(10px,1.37vw,13px);color:#cfbfdc;padding:3px 4px}
+#panel.atelier .silkTabs [aria-pressed=true]{background:#573654;color:#ffe0a2;border-color:#db9f60}
+.silkNav,.silkFoot{justify-content:space-between;text-align:center}
+#panel.atelier .silkNav button{width:46px;font-size:27px;line-height:1;background:#32203e;border-color:#856184;padding:2px}
+.silkNav h3{font-size:clamp(17px,2.5vw,25px);font-weight:900;color:#fff1d8;margin:0;line-height:1.12}
+.silkDots{justify-content:center;margin:6px auto 1px}
+.silkDots div{width:6px;height:5px;background:#745478;border-radius:4px}
+.silkDots .lit{width:19px;background:var(--thread)}
+.silkRows{display:grid;grid-template-rows:1fr 1fr;gap:6px;height:clamp(112px,34dvh,158px)}
+.silkRow{padding:3px 8px 3px 0;border:1px solid #533c60;border-radius:14px;background:#211833;gap:3px;min-height:0}
+.silkRow:has([aria-pressed=true]){border-color:color-mix(in srgb,var(--thread) 65%,#533c60);background:linear-gradient(95deg,#493451,#281c39)}
+#panel.atelier .silkTry{background:none;border:none;flex:1;text-align:left;padding:2px 6px;gap:8px;font-size:clamp(12px,1.77vw,16px);min-width:0;height:100%;line-height:1.16}
+.silkPrice{font-size:clamp(11px,1.51vw,14px);color:#ffdb91;margin-top:3px;font-variant-numeric:tabular-nums}
+.silkIcon{flex:none;display:grid;place-items:center;width:clamp(28px,4.7vw,41px);aspect-ratio:1;background:#1b142e;border-radius:10px}
+.silkIcon svg{width:73%;fill:#8b759e}
+[aria-pressed=true]>.silkIcon svg{fill:var(--thread)}
+#panel.atelier .pay{min-width:22%;font-size:clamp(12px,1.7vw,15px)}
+#panel.atelier .silkFoot button{font-size:12px;background:#2f2241;border-color:#735581}
+.silkFoot{font-size:clamp(10px,1.52vw,13px);color:#d5c7e6}
+.silkConfirm{grid-row:1/3;display:grid;align-content:center;text-align:center;border-radius:14px;background:#301f41;padding:6px;font-size:16px;box-shadow:inset 0 0 0 1px #ba865c}
+.silkConfirm>div:last-child{margin-top:9px}
+.silkConfirm button{flex:1}
+@media(max-height:365px),(max-width:725px){
+ #panel.atelier .bzList{gap:3px;padding:4px 7px}
+ #panel.atelier .bzTop{padding:3px 8px}
+ #panel.atelier .bzTop h2{font-size:15px}
+ #panel.atelier .bzTop small{font-size:8px;letter-spacing:1px}
+ #panel.atelier button{min-height:36px}
+ #panel.atelier .silkRows{height:clamp(102px,33dvh,119px);gap:4px}
+ #panel.atelier .silkTabs button{padding:2px}
+ #panel.atelier .silkTry{gap:4px;font-size:12px}
+ #panel.atelier .pay{padding:3px 5px}
+ .silkSpin{min-height:34px;margin-bottom:4px}
+}
+@media(max-width:610px){.silkIcon{display:none}#panel.atelier .bzTop small{display:none}#panel.atelier{width:52vw}#panel.atelier .silkTabs button{font-size:9px}}
+
+.silkName{font-weight:850;text-wrap:balance;color:#fff7e6}.silkTry .silkName{line-height:1.1}.silkConfirm .silkName{font-size:clamp(14px,1.82vw,17px)}
 #panel.colPanel,#pitResult{width:min(768px,95vw);max-height:96dvh;padding:12px 16px;box-sizing:border-box;text-align:left;color:#fff5e6;background:radial-gradient(ellipse at top left,#25456395,transparent 62%),#16132bf9;border:1px solid #ecbb65;border-radius:19px;overflow:auto;box-shadow:0 9px 38px #100d2b99;font-weight:700;line-height:1.2}
 #panel.colPanel button,#pitHUD button{margin:0;width:auto;min-height:40px;padding:6px 10px;border-radius:11px;box-shadow:none;background:#332b50;color:#eeeaff;border:1px solid #655881;font-size:13px;white-space:normal}
 #panel.colPanel button:disabled{opacity:.4}
