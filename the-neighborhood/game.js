@@ -1567,7 +1567,7 @@ function wake(loop = false) {
   releaseRoom();
   mountRoom(0);
   mode = loop ? "wake" : "bed";
-  stride = elapsed = nextAlarm = 0;
+  stride = travel = elapsed = nextAlarm = 0;
   place(home.a - 3.57, home.b - 8.417, -0.68, -0.17, 1.306);
   driverDoor.rotation.y = home.angle;
   ignition.rotation.z = 0;
@@ -2369,18 +2369,24 @@ function walk(dt) {
       (held.KeyS || held.ArrowDown || 0) -
       (held.KeyW || held.ArrowUp || 0);
   if (!a && !b) return;
-  let s = (dt * (mode === "walk" ? 1.94 : 1.83)) / Math.max(1, dist(a, b)),
+  // Keep small thumb movements precise while allowing a brisk full stride.
+  const input = dist(a, b);
+  const speed = mode === "walk" ? 3.6 : 2.5;
+  const pace = mix(1.85, speed, smooth((input - 0.2) / 0.8));
+  let s = (dt * pace) / Math.max(1, input),
     u = x,
     v = z;
   let dx = (a * Math.cos(yaw) + b * Math.sin(yaw)) * s,
     dz = (b * Math.cos(yaw) - a * Math.sin(yaw)) * s;
   if (clear(x + dx, z)) x += dx;
   if (clear(x, z + dz)) z += dz;
-  stride += dist(x - u, z - v);
-  travel += dist(x - u, z - v);
+  // Lengthen the step at speed so footfalls and head bob stay in sync.
+  const steps = dist(x - u, z - v) / (0.79 + (pace - 1.85) * 0.24);
+  stride += steps;
+  travel += steps;
   threshold();
-  if (travel > 0.79) {
-    travel = 0;
+  if (travel >= 1) {
+    travel -= 1;
     const grass =
       mode === "walk" &&
       Math.abs(x - Math.round(x / 72) * 72) > 7 &&
@@ -2509,7 +2515,7 @@ function frame(t) {
 
   const bob =
     mode === "walk" || mode === "room"
-      ? Math.sin((stride * pi) / 0.79) * 0.018
+      ? Math.sin(stride * pi) * 0.018
       : 0;
   const idle = active && !motion && !grab ? 0.005 * Math.sin(t * 0.0017) : 0;
   camera.position.set(x, height + idle + bob + jitter, z);
