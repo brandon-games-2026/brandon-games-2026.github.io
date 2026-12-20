@@ -3,14 +3,15 @@ import * as T from "./three.js";
 // Keep the light pools fixed in the floor plan, including when a house faces west.
 export const intoRoom = { value: new T.Matrix4() };
 export const daylightThroughBlinds = { value: 1 };
-export function roomLight(shader) {
+export function roomLight(shader, visitor) {
+  shader.uniforms.visitor = visitor;
   shader.uniforms.intoRoom = intoRoom;
   shader.uniforms.morningLight = daylightThroughBlinds;
   shader.vertexShader =
     "uniform mat4 intoRoom;\n" +
     shader.vertexShader.replace("lot=p.xyz;", "lot=(intoRoom*p).xyz;");
   shader.fragmentShader =
-    "uniform float morningLight;\n" +
+    "uniform vec4 visitor;uniform float morningLight;\n" +
     shader.fragmentShader.replace(
       /if\(bend>0\.\)\{[\s\S]*?#include <opaque_fragment>/,
       `
@@ -54,6 +55,33 @@ export function roomLight(shader) {
        d=min(d,length((q.xz-vec2(-2.575,-3.989))*vec2(.8,1.15)));
        light*=1.-.84*exp(-23.*d);
      }
+   }
+   if(visitor.x>0.){
+     // Only the lamp on the table, the cold face of the television
+     // and the opening to the street cast light into these rooms.
+     float stage=visitor.x;
+     float meal=max(mod(stage,2.),step(4.5,stage));
+     float tv=max(1.-mod(stage,2.),step(4.5,stage));
+     vec3 pool=q-vec3(-2.35+visitor.z,1.86,2.13);
+     float cone=1.-smoothstep(.4,1.24+.58*max(0.,-pool.y),length(pool.xz));
+     float shade=1.-smoothstep(.15,.57,pool.y);
+     float lit=visitor.y;
+     vec3 base=vec3(.081,.13,.153)*(.26+.74*lit);
+     light=base+light*vec3(.12,.096,.079)*(.29+lit*.71);
+     light+=vec3(4.6,2.32,.84)*cone*shade*meal*(.08+lit)/(1.+dot(pool,pool));
+     vec3 screen=q-vec3(2.45,1.31,1.57);
+     light+=vec3(.45,1.06,1.37)*tv*(1.31-.36*lit)/(1.+.86*dot(screen,screen));
+     vec3 lamp=q-vec3(-4.94,1.71,4.4);
+     light+=vec3(2.38,1.19,.38)*lit/(1.+1.76*dot(lamp,lamp));
+     vec3 vanity=q-vec3(2.,2.41,-4.52);
+     light+=vec3(.51,1.,1.27)*lit*1.82/(1.+dot(vanity,vanity));
+     vec3 shower=q-vec3(5.18,2.13,-3.81);
+     light+=vec3(.36,.56,.54)*(.39+.61*lit)/(1.+1.28*dot(shower,shower));
+     vec3 alarm=q-vec3(-3.,1.1,-4.18);
+     light+=vec3(2.48,.71,.18)/(1.+2.2*dot(alarm,alarm));
+     vec3 leak=q-vec3(0.,1.12,4.84);
+     light+=mix(vec3(.21,.32,.39),vec3(1.78,.81,.27),visitor.w)*
+       (1.-smoothstep(.58,1.32+.17*abs(leak.z),abs(leak.x)))/(1.+.21*dot(leak,leak));
    }
    outgoingLight*=light*occlusion;
    #include <opaque_fragment>`,
@@ -355,7 +383,7 @@ export function furnish({ part: b, block, shadow, level }) {
       0.133,
       0.133,
       0xfff6cf,
-      "lit",
+      level ? "wick" : "lit",
       "round",
     );
   b(3.785, 1.758, -4.704, 1.023, 0.037, 0.057, brass);
@@ -372,7 +400,7 @@ export function furnish({ part: b, block, shadow, level }) {
   plant(1.126, 0.917, -4.589, 0.71);
   // Galley kitchen.
   b(4.114, 1.435, 4.745, 3.482, 1.104, 0.072, 0x92a499, "tile");
-  b(4.115, 1.87, 4.322, 3.292, 0.017, 0.128, 0xffdf9e, "lit");
+  b(4.115, 1.87, 4.322, 3.292, 0.017, 0.128, 0xffdf9e, level ? "wick" : "lit");
   for (let j = 0; j < 4; j++) {
     const x = 2.86 + 0.82 * j;
     wood(x, 0.447, 3.65, 0.64, 0.617, 0.037, 0x637770);
@@ -489,7 +517,7 @@ export function furnish({ part: b, block, shadow, level }) {
     0.538,
     0.418,
     level > 3 ? 0x89937b : 0xffdb88,
-    "lit",
+    level ? "wick" : "lit",
   );
   plant(-3.637, 0.032, 4.402, 1.518);
   if (!level) {
@@ -518,16 +546,23 @@ export function furnish({ part: b, block, shadow, level }) {
     wood(-0.106, 1.742, -z, 0.079, 0.164, 0.103, walnut);
     b(-0.18, 1.746, -z, 0.078, 0.04, 0.046, brass);
   }
-  // Even from the front door you can recognize the sequence on this wall.
   if (level) {
-    for (let j = 0; j < Math.min(level, 3); j++) {
-      art(-4.42, 1.99 + (j - 1) * 0.873, 0.137, 1.465, 0.817, 0, j, j);
-    }
+    // A copy of the paper from the breakfast table, framed on the wall.
+    wood(-4.37, 1.763, 0.105, 1.86, 1.34, 0.06);
+    b(-4.37, 1.763, 0.146, 1.747, 1.24, 0.023, ivory);
+    b(
+      -4.37,
+      1.763,
+      0.16,
+      1.605,
+      1.128,
+      1,
+      0xffffff,
+      level > 2 ? "missed" : "savedSeat",
+      "plane",
+    );
+    if (level > 1) art(4.25, 1.76, 0.124, 1.48, 0.91, 0, 1, 0);
   }
-  // The same view returns, even when it shouldn't.
-  if (level >= 2)
-    for (let i = 0; i < Math.min(7, level); i++)
-      art(2.842 + i * 0.432, 2.361, 0.134, 0.393, 0.514, 0, 1);
 }
 
 // Used by the real bedroom and the one outside.

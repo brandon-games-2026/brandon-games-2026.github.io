@@ -1,3 +1,5 @@
+import { visits, visitor } from "./visits.js?v=19";
+import { porches } from "./porches.js?v=19";
 import { crossing } from "./crossing.js?v=18";
 import { rearMirror, lamps } from "./mirror.js?v=18";
 import { court, ride } from "./court.js?v=16";
@@ -5,14 +7,14 @@ import { tailor } from "./oxford.js?v=14";
 import { details, bedside } from "./keepsake.js?v=14";
 import { weather, mistShader } from "./weather.js?v=18";
 import { pressure, closing } from "./pressure.js?v=12";
-import { playback } from "./echoes.js?v=11";
+import { playback } from "./echoes.js?v=19";
 import { foley } from "./foley.js";
 import {
   afterDark,
   collectWindows,
   uncanny,
   watching,
-} from "./after-dark.js?v=18";
+} from "./after-dark.js?v=19";
 import { vehicles } from "./vehicles.js?v=18";
 import { cockpit, starterMotor, starterBeat } from "./cabin.js?v=18";
 import {
@@ -31,7 +33,7 @@ import {
   intoRoom,
   roomLight,
   daylightThroughBlinds,
-} from "./interior.js?v=14";
+} from "./interior.js?v=19";
 import * as T from "./three.js";
 import { morningRoutine } from "./morning.js?v=14";
 import { makeHands } from "./hands.js?v=17";
@@ -390,7 +392,9 @@ function part(
     "snooze",
   ].includes(type);
   const inside =
-    buildingRoom && !display && !["lit", "glow", "shade"].includes(type);
+    buildingRoom &&
+    !display &&
+    !["lit", "glow", "shade", "feed0", "feed1", "rewind"].includes(type);
   const material = inside ? "house-" + type : fixture;
   const key = shape + material;
   if (!mats[material]) {
@@ -441,7 +445,7 @@ function part(
       : inside
         ? (shader) => {
             lightMaterial(shader);
-            roomLight(shader);
+            roomLight(shader, visitor);
           }
         : type === "paneLight"
           ? blinds
@@ -777,9 +781,8 @@ function house(id) {
     door.pivot.rotation.y = door.angle;
     door.pivot.userData.dynamic = true;
   } else {
-    part(0, 1.2, 0.06, 1.44, 2.4, 0.2, 0xeee5d4);
-    part(0, 1.14, 0.18, 1.21, 2.28, 0.1, paint);
-    part(0.45, 1.03, 0.26, 0.11, 0.11, 0.11, 0xd1a05b, "", "round");
+    door.paint = paint;
+    part(0, 1.2, 0.055, 1.44, 2.4, 0.11, 0xeee5d4);
   }
   for (let s of [-1, 1]) part(1.4 * s, 1.5, 1.68, 0.15, 3, 0.15, 0xede6cf);
   part(0, 2.98, 1, 3.4, 0.22, 2.25, roof, "roof", "box", 0.15);
@@ -1316,7 +1319,7 @@ function interior(id) {
   houseId = id;
   props = {};
   routine = {};
-  let level = id ? visited.indexOf(id) + 1 : 0;
+  const level = id ? visited.indexOf(id) + 1 || visited.length + 1 : 0;
   world.children[0].intensity = 1.08;
   world.children[1].intensity = 0.5;
   function wall(a, b, w, d, c = 0xd5c6ab) {
@@ -1346,7 +1349,7 @@ function interior(id) {
   wall(4.15, 0, 3.7, 0.15);
   for (let a of [-3, 3])
     for (let b of [-2.5, 2.5]) {
-      part(a, 3, b, 0.58, 0.08, 0.58, 0xffefcb, "lit", "pole");
+      if (!level) part(a, 3, b, 0.58, 0.08, 0.58, 0xffefcb, "lit", "pole");
     }
   let lamp = new T.PointLight(0xffcb8a, 0.66, 4);
   lamp.position.set(-3.114, 1.213, -4.474);
@@ -1393,7 +1396,7 @@ function interior(id) {
   part(-4.59, 0.51, -3.65, 1.93, 0.226, 2.142, 0xe2dacd, "linen");
   part(-4.59, 0.641, -3.34, 1.973, 0.162, 1.542, 0x6e857e, "linen");
   furniture(-2.89, -4.25, 1, 0.72, 0.93, 0x724528, "veneer");
-  props.alarm = bedside(part, prop, shadow, late, level);
+  props.alarm = bedside(part, prop, shadow, late || level > 0, level);
   // A recessed shower with a low tray, tiled side wall and a sliding curtain.
   furniture(5.25, -3.9, 1.28, 0.14, 1.93, 0xc3d6d0, "tile");
   part(4.56, 1.14, -4, 0.08, 2.28, 1.89, 0xc3d6d0, "tile");
@@ -1564,34 +1567,10 @@ function interior(id) {
     task(4.8, 4.01, "Make coffee", "Just how I like it.", 1.31);
     task(3.11, 4.15, "Pack lunch", "Lunch packed.", 1.29);
   } else {
-    const count = Math.min(level * 3, 18);
-    for (let j = 0; j < count; j++) {
-      let a = [-3, -1.86, -0.82, 0.83, 2, 3.17][j % 6],
-        b = 0.95 + Math.floor(j / 6) * 1.17;
-      furniture(a, b, 0.58, 0.51, 0.56, 0x69462e);
-      part(a, 0.84, b - 0.25, 0.58, 0.72, 0.09, 0x775437, "wood");
-      if (level >= 3) clock(a, b, 0.66);
-    }
-    if (level >= 2)
-      for (let j = 0; j < Math.min(16, level * 3); j++)
-        part(-5 + j * 0.66, 2.54, 4.73, 0.43, 0.43, 0.05, 0x392f26);
-    if (level >= 4) world.children[0].intensity = 0.55;
-    if (level >= 5)
-      for (let j = 0; j < Math.min(level - 4, 9); j++) {
-        let a = -4.8 + 1.19 * j;
-        part(a, 1.2, -4.84, 1.1, 2.4, 0.08, 0x594131, "wood");
-        part(a + 0.37, 1, -4.77, 0.1, 0.1, 0.1, 0xefcb73, "lit", "round");
-      }
-    if (level >= 6)
-      for (let j = 0; j < level - 5; j++) {
-        let a = -4 + (j % 5) * 2,
-          b = -3 + Math.floor(j / 5) * 2;
-        part(a, 2.86, b, 0.69, 0.31, 0.6, 0x513922, "wood");
-        part(a, 2.49, b - 0.27, 0.69, 0.61, 0.07, 0x513922, "wood");
-      }
-    if (level >= 8) lamp.color.set(0xfe5d2a);
-    if (level >= 10) world.children[1].intensity = 0.08;
-    if (level >= 13) world.fog = new T.FogExp2(0x261e19, level * 0.011);
+    world.children[0].intensity = 0.94;
+    world.children[1].intensity = 0.44;
+    lamp.intensity = 0.38;
+    neighbors.build(id, level, morning, props);
   }
   flush();
   buildingRoom = false;
@@ -1688,6 +1667,7 @@ function offset(id, a, b) {
 function releaseRoom() {
   if (!room) return;
   if (!houseId && !grab && !motion) hands.reset();
+  if (houseId) neighbors.reset();
   room.removeFromParent();
   room.traverse((m) => {
     if (m.isInstancedMesh) m.dispose();
@@ -1703,7 +1683,7 @@ function releaseRoom() {
 function mountRoom(id) {
   if (room && houseId === id) return;
   releaseRoom();
-  if (id && !visited.includes(id)) visited.push(id);
+
   interior(id);
   room = new T.Group();
   room.userData.light = world.children[0].intensity;
@@ -1714,6 +1694,7 @@ function mountRoom(id) {
   room.position.set(u, 0.18, v);
   room.rotation.y = door.angle;
   room.updateMatrix();
+  if (id) neighbors.mount(room);
   intoRoom.value.copy(room.matrix).invert();
   for (const node of [...world.children].slice(2)) room.add(node);
   const localBlocks = blocks.map(([a, b, w, d]) => [
@@ -1739,10 +1720,25 @@ function mountRoom(id) {
 function threshold() {
   if (!room) return;
   const [, b] = offset(houseId, x, z);
-  if (b < 0 && mode === "walk") mode = "room";
-  else if (b >= 0 && mode === "room") mode = "walk";
+  if (b < 0 && mode === "walk") {
+    mode = "room";
+    if (houseId && !visited.includes(houseId)) visited.push(houseId);
+  } else if (b >= 0 && mode === "room") mode = "walk";
 }
+const neighbors = visits({
+  tex,
+  mats,
+  shapes,
+  part,
+  block,
+  shadow,
+  prop,
+  bend,
+  lightMaterial,
+  tapes,
+});
 const home = doors[0];
+const streetDoors = porches(outside, doors, unlocked, bend);
 const bicycle = ride({ part, prop, shadow, glow, tex, shapes, home });
 let closer = 0,
   opened = 0,
@@ -1964,6 +1960,8 @@ function wake(loop = false) {
   home.pivot.rotation.y = home.angle;
   silence.value.set(0, 0, -1);
   evening.reset();
+  streetDoors.reset();
+  neighbors.wake();
   bicycle.reset();
   tapes.reset();
   dark.reset();
@@ -2474,7 +2472,6 @@ function cancelAction(g) {
   displayAction(g, 0);
   if (g.firstVisit) {
     releaseRoom();
-    visited.pop();
   }
   if (g.target.o.label === "Ignition") starter.stop();
   if (g.target.o.label === "Ignition" && !failed && ceiling.visible) {
@@ -3149,6 +3146,7 @@ const finish = new T.ShaderMaterial({
     shock,
     lamps,
     closing,
+    pursuit: evening.pursuit,
     eye: { value: camera.position },
     rays: { value: new T.Matrix4() },
     colorMap: { value: target.texture },
@@ -3162,7 +3160,7 @@ const finish = new T.ShaderMaterial({
  uniform float mood;
  uniform vec4 shock;
  uniform vec3 lamps;
- uniform vec4 closing;
+ uniform vec4 closing,pursuit;
  uniform mat4 rays;
  uniform vec3 eye;
  ${mistShader}
@@ -3208,6 +3206,20 @@ const finish = new T.ShaderMaterial({
    float distant=smoothstep(8.,37.,range);
    float falloff=mood*climate.z*(1.-.83*bright);
    c*=mix(vec3(1.),vec3(.72,.825,.815)*(1.-.72*distant),falloff);
+   if(pursuit.w>0. && p.y<3.){
+     // A pair of warm beams sweeps over curbs and the walls ahead.
+     // Their source is on the path a few paces behind, never on screen.
+     vec2 rel=p.xz-pursuit.xy;
+     vec2 axis=vec2(sin(pursuit.z),cos(pursuit.z));
+     float along=dot(rel,axis);
+     float across=abs(dot(rel,vec2(axis.y,-axis.x)));
+     vec2 focus=vec2(across-.92-.081*along,p.y-.78+.043*along);
+     focus/=vec2(.48,.35)+.075*max(0.,along);
+     float lobe=exp(-dot(focus,focus)*.72);
+     float pool=smoothstep(0.,3.6,along)*(1.-smoothstep(9.,25.,along));
+     float cutoff=1.-smoothstep(1.12,1.72,p.y+.018*along);
+     c+=pursuit.w*pool*lobe*cutoff*vec3(1.,.728,.419)*(.149+2.14*c);
+   }
    if(closing.w>0.){
    // Switch each diffuser together while the shade on the surrounding
    // ceiling remains continuous across panel boundaries.
@@ -3304,7 +3316,7 @@ function render() {
   renderer.setRenderTarget(target);
   renderer.render(world, camera);
   hall.glass.visible = false;
-  if (active) tapes.record(renderer, target, mode, failed);
+  if (active) tapes.record(renderer, target, mode, failed, !!grab || passable);
   renderer.setRenderTarget(null);
   renderer.render(screen, flat);
 }
@@ -3332,11 +3344,32 @@ function frame(t) {
     const travelled = dist(x - startX, z - startZ);
     transitions(dt);
     doorsAndLights(dt);
+    if (room && houseId) {
+      const [a, b] = offset(houseId, x, z);
+      neighbors.tick(
+        dt,
+        mode === "room",
+        a,
+        b,
+        yaw - doors[houseId].angle,
+        pitch,
+        shoes,
+        (u, v) => evening.source(...localPoint(houseId, u, v - 4.98), 2.7),
+        noise,
+      );
+    }
     sounds(t);
     const free = failed && mode === "walk" && !motion && !grab;
     bicycle.tick(dt, x, z, yaw, free, evening.bell, message);
     tapes.tick(dt, x, z, free);
-    dark.update(dt, x, z, yaw, travelled, free);
+    dark.update(
+      dt,
+      x,
+      z,
+      yaw,
+      travelled,
+      free && !air.arriving && !streetDoors.active,
+    );
     airEffects.tick(
       dt,
       x,
@@ -3344,6 +3377,18 @@ function frame(t) {
       pitch,
       failed && mode === "walk",
       closing.value.w,
+    );
+    streetDoors.tick(
+      dt,
+      x,
+      z,
+      yaw,
+      travelled,
+      failed,
+      free && !air.arriving,
+      closing.value.w > 0.02,
+      dusk.value,
+      evening.latchAt,
     );
     evening.update({
       dt,
@@ -3355,7 +3400,7 @@ function frame(t) {
       failed,
       travelled,
       shoes,
-      busy: !!motion || !!grab || air.arriving,
+      busy: !!motion || !!grab || air.arriving || streetDoors.active,
       blackoutActive: closing.value.w > 0,
       audio,
       master,
@@ -3409,6 +3454,7 @@ function frame(t) {
   const surrounded =
     mode === "car" && crossingLight.value.x >= 1.013 && air.foreseen;
   for (const bin of bins.values()) bin.mesh.visible = !enclosed && !surrounded;
+  streetDoors.cull(x, z, enclosed);
   if (room) doors[houseId].pivot.visible = true;
 
   const bob =

@@ -35,7 +35,26 @@ The room in `crossing.js` uses the same 3D geometry for the driver's view and th
 
 After the car fails, the neighborhood reacts to pauses and changes in where you look. You can keep walking through every event. The visual effects work with sound muted. Some scenery reuses low-resolution views of your playthrough. They stay in local graphics memory for the session. The game does not use your device camera, store screenshots or upload images.
 
-Design references include [ANATOMY](https://kittyhorrorshow.itch.io/anatomy) for the unease of familiar domestic spaces, [The Exit 8](https://store.steampowered.com/app/2653790/) for the importance of small changes on a familiar route, [I’m on Observation Duty](https://store.steampowered.com/app/1046820/) for surveillance and visual memory, and [Visage](https://store.steampowered.com/app/594330/) for pacing environmental scares.
+### Exploring the houses
+
+Look for chalk hopscotch squares and a parcel by the front step. The scenes follow the order you step inside. You can open a door, change your mind and keep walking. After entering, look around and check the way out.
+
+<details>
+<summary>House scenes and design references (spoilers)</summary>
+
+![A table set for two under a pendant light](breakfast.jpg)
+
+The first table echoes the player's morning. Later sets change the number of chairs, the picture on the wall and what is playing on the television. A short loop of up to 16 in-game views leading up to the door stays in GPU memory. It uses the existing game render and is never saved to disk or sent anywhere.
+
+![The open front door seen from the living room](passage.jpg)
+
+The hallway is drawn through the opening in the door using the player's position in the house. It clears as you approach, including if you hurry out. None of the events change street connections or require you to complete a puzzle.
+
+[ANATOMY](https://kittyhorrorshow.itch.io/anatomy) suggested treating the house itself as a source of unease. [Anemoiapolis](https://store.steampowered.com/app/1522960/) informed the repeated hallway and its ordinary fixtures. [From the Darkness](https://store.steampowered.com/app/1517340/) inspired the use of personal belongings to make an unfamiliar home feel intimate.
+
+</details>
+
+Other references include [The Exit 8](https://store.steampowered.com/app/2653790/) for the importance of small changes on a familiar route, [I’m on Observation Duty](https://store.steampowered.com/app/1046820/) for surveillance and visual memory, and [Visage](https://store.steampowered.com/app/594330/) for pacing environmental scares.
 
 ## Credits
 

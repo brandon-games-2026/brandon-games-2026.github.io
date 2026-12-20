@@ -57,6 +57,30 @@ export function playback({ tex, mats, part, prop, lightMaterial }) {
     screen.defines = { KEEP_LIGHT: 1 };
     mats["feed" + i] = screen;
   }
+  // A short, silent loop of the actual walk up to the door. Freeze
+  // recording during the door gesture so it never records the room.
+  const trail = Array.from(
+    { length: 16 },
+    () => new T.WebGLRenderTarget(256, 144, { depthBuffer: false }),
+  );
+  let savedViews = 0,
+    deadline = 0;
+  const monitor = (mats.rewind = mats.feed0.clone());
+  monitor.onBeforeCompile = mats.feed0.onBeforeCompile;
+  function play(t) {
+    const index = Math.floor((t - 0.45) * 5);
+    if (index < 0 || !savedViews) monitor.map = frames[0].texture;
+    else {
+      const current = index % (savedViews + 7);
+      monitor.map =
+        current < savedViews
+          ? trail[
+              (headOfWalk - savedViews + current + trail.length) % trail.length
+            ].texture
+          : frames[1].texture;
+    }
+  }
+  let headOfWalk = 0;
   function build(door, draw) {
     shutter = prop(door.a, 0, door.b, draw);
     shutter.rotation.y = door.angle;
@@ -139,6 +163,7 @@ export function playback({ tex, mats, part, prop, lightMaterial }) {
     reset();
   }
   function reset() {
+    headOfWalk = savedViews = deadline = 0;
     saved = [false, false, false];
     age = tape = head = until = clock.value = 0;
     live = approached = false;
@@ -162,7 +187,7 @@ export function playback({ tex, mats, part, prop, lightMaterial }) {
     rack.visible = lift > 0.001;
     live = approached && range < 14;
   }
-  function record(renderer, target, mode, failed) {
+  function record(renderer, target, mode, failed, atDoor) {
     const slot =
       mode === "bed" || mode === "wake"
         ? 0
@@ -182,6 +207,11 @@ export function playback({ tex, mats, part, prop, lightMaterial }) {
       head = (head + 1) % delay.length;
       // The picture continues to turn for a moment after you stop.
       if (++tape >= delay.length) mats.feed2.map = delay[head].texture;
+    } else if (slot === 2 && !atDoor && age >= deadline) {
+      deadline = age + 0.2;
+      out = trail[headOfWalk];
+      savedViews = Math.min(savedViews + 1, trail.length);
+      headOfWalk = (headOfWalk + 1) % trail.length;
     } else return;
     const aspect = target.width / target.height / (16 / 9);
     material.uniforms.scale.value.set(
@@ -192,5 +222,5 @@ export function playback({ tex, mats, part, prop, lightMaterial }) {
     renderer.setRenderTarget(out);
     renderer.render(copy, camera);
   }
-  return { build, tick, record, reset };
+  return { build, tick, record, reset, play };
 }

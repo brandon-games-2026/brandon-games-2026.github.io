@@ -44,6 +44,7 @@ export function collectWindows(bins, material) {
 export function afterDark({ windows, refresh, home, noise, tone }) {
   const unlit = new T.Color(0x202624);
   const voices = new Set();
+  const pursuit = { value: new T.Vector4() };
   let time,
     meters,
     quietUntil,
@@ -72,6 +73,7 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
     quietUntil = 0;
     locked = false;
     light.set(0, 0, 0, 0);
+    pursuit.value.set(0, 0, 0, 0);
     trail.length = 0;
     chase = flash = null;
     firstPane = windows.find(
@@ -81,8 +83,8 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
     nextCurtain = 125;
     watcher = null;
     watching.value.set(0, 0, 0, 0);
-    nextBank = 10;
-    nextStop = 15;
+    nextBank = 83;
+    nextStop = 10;
     nextWindow = 5;
     nextSound = 24;
     bankAge = null;
@@ -175,6 +177,22 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
         shoes.play(11, 0.17, 0.72, source(point.x, point.z), 0.2, 2050);
       return;
     }
+    // Headlights left behind at the car have found this stretch of road.
+    // Follow the recorded path rather than turning with the camera.
+    const onRoad =
+      Math.min(
+        Math.abs(x - 72 * Math.round(x / 72)),
+        Math.abs(z - 72 * Math.round(z / 72)),
+      ) < 6.9;
+    if (onRoad && Math.hypot(dx, dz) > 1.26) {
+      const angle = Math.atan2(-dx, -dz);
+      const r = pursuit.value,
+        lag = r.w > 0 ? 1 - Math.exp(-dt * 7) : 1;
+      r.x += (point.x - r.x) * lag;
+      r.y += (point.z - r.y) * lag;
+      r.z += Math.atan2(Math.sin(angle - r.z), Math.cos(angle - r.z)) * lag;
+      r.w = smooth(c.age, 0.31, 2.99) * (1 - smooth(c.age, 4.45, 4.8));
+    }
     if (c.beat > 0) return;
     // Slightly off the player's cadence. Two more strides can land in
     // the silence when they stop, unless they turn towards the sound.
@@ -213,7 +231,8 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
       if (firstPane) blackout(firstPane);
       shoes.play(10, 0.34, 0.87, source(12.35, 15.815), 0, 1500);
     }
-    follow(dt, x, z, yaw, travelled, shoes);
+    if (time > quietUntil || chase || meters < 28)
+      follow(dt, x, z, yaw, travelled, shoes);
     if (meters >= nextFlash && !chase && flash === null && time > quietUntil) {
       flash = 0;
       nextFlash = meters + between(150, 241);
@@ -338,6 +357,8 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
     context = audio;
     output = master;
     const walking = failed && mode === "walk";
+    pursuit.value.w =
+      walking && !blackoutActive ? Math.max(0, pursuit.value.w - dt * 6) : 0;
     const free = walking && !busy;
     if (free) time += dt;
     if (!chase) light.w = Math.max(0, light.w - dt * 0.66);
@@ -438,7 +459,7 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
       }
     }
     curtains(dt, x, z, yaw, pitch, free, blackoutActive);
-    orient(x, z, yaw, mode === "walk");
+    orient(x, z, yaw, mode === "walk" || mode === "room");
   }
   reset();
   function bell(x, z, delay = 0) {
@@ -453,5 +474,18 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
     nextStop = Math.max(nextStop, meters + 10);
     chase = null;
   }
-  return { reset, update, bell };
+  function latchAt(x, z, delay, shut) {
+    const out = source(x, z, delay + 2);
+    noise(0.132, 0.39, 1350, delay, out);
+    noise(0.285, 0.44, 447, delay + 0.058, out);
+    tone(146, 0.4, 0.051, delay + 0.06, out);
+    if (shut) {
+      noise(0.54, 0.55, 335, delay + 0.095, out);
+      tone(92, 0.59, 0.115, delay + 0.089, out);
+    } else {
+      tone(357, 0.66, 0.019, delay + 0.16, out);
+      tone(363, 0.57, 0.021, delay + 0.27, out);
+    }
+  }
+  return { reset, update, bell, latchAt, source, pursuit };
 }
