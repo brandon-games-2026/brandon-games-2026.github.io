@@ -1735,7 +1735,26 @@ const verbs = {
   hold: "Hold",
 };
 const marks = [];
+const sprintButton = $("sprint");
+let sprintOn = false;
+function sprinting() {
+  return mode === "walk" && (sprintOn || held.ShiftLeft || held.ShiftRight);
+}
+function toggleSprint() {
+  if (active && mode === "walk" && !motion && !grab) sprintOn = !sprintOn;
+}
+// A second thumb may not generate a click while the joystick is captured.
+sprintButton.onpointerdown = toggleSprint;
+sprintButton.onclick = (e) => {
+  if (e.detail === 0) toggleSprint();
+};
 function ui() {
+  if (mode !== "walk") sprintOn = false;
+  const hideSprint = mode !== "walk" || !!motion || !!grab;
+  if (sprintButton.hidden !== hideSprint) sprintButton.hidden = hideSprint;
+  const pressed = sprinting() ? "true" : "false";
+  if (sprintButton.getAttribute("aria-pressed") !== pressed)
+    sprintButton.setAttribute("aria-pressed", pressed);
   const list = grab
     ? [grab.target]
     : motion
@@ -2205,6 +2224,7 @@ function reset() {
     grab = null;
     jitter = 0;
   }
+  sprintOn = false;
   held = {};
   move = look = null;
   mx = mz = 0;
@@ -2267,7 +2287,7 @@ addEventListener("keyup", (e) => {
 });
 const pad = $("play");
 pad.onpointerdown = (e) => {
-  if (e.target.closest("#pause") || motion) return;
+  if (e.target.closest("#pause, #sprint") || motion) return;
   pad.setPointerCapture(e.pointerId);
   const p = { id: e.pointerId, x: e.clientX, y: e.clientY };
   let index = marks.indexOf(e.target.closest(".handle"));
@@ -2371,7 +2391,7 @@ function walk(dt) {
   if (!a && !b) return;
   // Keep small thumb movements precise while allowing a brisk full stride.
   const input = dist(a, b);
-  const speed = mode === "walk" ? 3.6 : 2.5;
+  const speed = sprinting() ? 6 : mode === "walk" ? 3.6 : 2.5;
   const pace = mix(1.85, speed, smooth((input - 0.2) / 0.8));
   let s = (dt * pace) / Math.max(1, input),
     u = x,

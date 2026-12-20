@@ -6,7 +6,7 @@ A first-person browser game for phones and desktop. Serve this directory over HT
 
 Turn your phone sideways to begin. Turning it upright pauses the game. Turn it sideways again and press Resume.
 
-Drag with your left thumb to walk and your right to look around. Follow the arrows on objects. Slide the alarm switch down, lift the keys and pull doors open. Hold the ignition to crank the engine, then look right to find the door handle. On desktop use WASD to walk, drag to look, and either drag the indicated controls or hold E. Escape pauses the game.
+Drag with your left thumb to walk and your right to look around. Outdoors, tap SPRINT to toggle running or hold Shift on a keyboard. Entering a house or car clears the toggle. Follow the arrows on objects. Slide the alarm switch down, lift the keys and pull doors open. Hold the ignition to crank the engine, then look right to find the door handle. On desktop use WASD to walk, drag to look, and either drag the indicated controls or hold E. Escape pauses the game.
 
 Only the keys are required to leave home. For the full routine, open the shower curtain, turn on the water, wash, and turn it off before dressing. Pull the top drawer toward you, lift out the folded shirt and push the drawer shut. Putting the shirt on first skips the shower for this morning.
 
