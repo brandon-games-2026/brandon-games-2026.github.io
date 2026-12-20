@@ -294,7 +294,7 @@ function door(m, s, front, interior) {
     m.box(s * 1.039, 1.082, -0.681, 0.218, 0.111, 0.022, rubber, 0.044);
     m.box(s * 1.039, 1.083, -0.67, 0.19, 0.087, 0.015, 0x647478, 0.039, 0.74);
   }
-  if (interior) {
+  if (interior && !front) {
     const x = s * 0.838;
     m.box(x, 0.687, (a + b) / 2, 0.115, 0.553, b - a, 0x363436, 0.04);
     m.box(x, 0.948, (a + b) / 2, 0.147, 0.089, b - a, 0x232429, 0.025);
@@ -309,22 +309,6 @@ function door(m, s, front, interior) {
       0.025,
     );
     m.box(x * 0.916, 0.876, (a + b) / 2, 0.03, 0.013, b - a - 0.08, 0xb69d74);
-    if (front) {
-      m.box(s * 0.733, 0.697, -0.008, 0.173, 0.094, 0.802, 0x222226, 0.038);
-      m.box(s * 0.773, 0.85, 0.17, 0.051, 0.11, 0.293, 0x100f12, 0.034);
-      m.box(s * 0.74, 0.852, 0.164, 0.049, 0.034, 0.19, alloy, 0.014, 0.56);
-      for (const i of signs)
-        m.box(
-          s * 0.704,
-          0.747,
-          -0.187 + i * 0.05,
-          0.063,
-          0.022,
-          0.067,
-          rubber,
-          0.008,
-        );
-    }
   }
 }
 function sideWindow(m, g, s, corners) {
@@ -516,7 +500,7 @@ function buildBody(player = false, wagon = false, distant = false) {
   );
   car.shell(
     [
-      [0, 0.924, 1.008, 1.749, 0.223],
+      [0, 0.924, player ? 1.233 : 1.008, 1.749, 0.223],
       [0, 0.95, 1.68, 1.78, 0.218],
       [0, 0.94, 2.17, 1.754, 0.192],
       [0, 0.904, 2.319, 1.641, 0.159],
@@ -683,224 +667,4 @@ export function vehicles(shapes, mats, lightMaterial) {
   shapes.sedan.userData.distant = buildBody(false, false, true);
   shapes.wagon.userData.distant = buildBody(false, true, true);
   Object.assign(shapes, buildBody(true));
-}
-
-// The instruments are drawn at high resolution once. Only the warning lights
-// and the ignition need to move when the starter is engaged.
-function panelTexture(w, h, draw) {
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  draw(canvas.getContext("2d"));
-  const map = new T.CanvasTexture(canvas);
-  map.colorSpace = T.SRGBColorSpace;
-  map.anisotropy = 4;
-  return map;
-}
-function instruments(ctx) {
-  ctx.fillStyle = "#111317";
-  ctx.fillRect(0, 0, 1024, 400);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  for (const [x, limit, unit, step, angle] of [
-    [302, 8, "RPM x 1000", 1, 2.44],
-    [722, 14, "MPH", 10, 2.44],
-  ]) {
-    ctx.save();
-    ctx.translate(x, 201);
-    const dial = ctx.createRadialGradient(0, 0, 13, 0, 0, 194);
-    for (const [stop, color] of [
-      [0, "#242527"],
-      [0.84, "#101114"],
-      [0.94, "#161719"],
-      [0.96, "#797776"],
-      [1, "#1a1916"],
-    ])
-      dial.addColorStop(stop, color);
-    ctx.fillStyle = dial;
-    ctx.beginPath();
-    ctx.arc(0, 0, 194, 0, 2 * pi);
-    ctx.fill();
-    for (let i = 0; i <= 5 * limit; i++) {
-      const a = angle + (i / (limit * 5)) * 4.53;
-      ctx.fillStyle = x < 400 && i > 32 ? "#ee5d32" : "#f2dfb9";
-      ctx.save();
-      ctx.rotate(a);
-      ctx.fillRect(i % 5 ? 154 : 143, -2, i % 5 ? 10 : 22, i % 5 ? 3 : 5);
-      ctx.restore();
-      ctx.font = "bold 25px sans-serif";
-      if (i % 5 === 0)
-        ctx.fillText((i / 5) * step, 120 * Math.cos(a), 120 * Math.sin(a));
-    }
-    ctx.font = "16px sans-serif";
-    ctx.fillStyle = "#dfc7a5";
-    ctx.fillText(unit, 0, -59);
-    ctx.fillStyle = "#bbb18c";
-    ctx.fillRect(-72, 68, 144, 38);
-    ctx.fillStyle = "#29282b";
-    ctx.font = "bold 28px monospace";
-    ctx.fillText(x > 400 ? "138044" : "  P R N D ", 0, 88);
-    ctx.rotate(angle);
-    ctx.fillStyle = "#ff5025";
-    ctx.fillRect(-27, -4, 167, 8);
-    ctx.fillStyle = "#474439";
-    ctx.beginPath();
-    ctx.arc(0, 0, 19, 0, pi * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-}
-function stereo(ctx) {
-  ctx.fillStyle = "#181719";
-  ctx.fillRect(0, 0, 512, 392);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = "#070709";
-  ctx.fillRect(88, 35, 336, 19);
-  ctx.fillStyle = "#302923";
-  ctx.fillRect(86, 91, 340, 69);
-  ctx.fillStyle = "#f1ac4c";
-  ctx.font = "43px monospace";
-  ctx.fillText("FM  96.3   8:01", 256, 128);
-  for (let i = 0; i < 6; i++) {
-    ctx.fillStyle = "#343439";
-    ctx.fillRect(24 + 78 * i, 192, 69, 41);
-    ctx.fillStyle = "#eedbbb";
-    ctx.font = "22px sans-serif";
-    ctx.fillText(i + 1, 58 + 78 * i, 212);
-  }
-  for (let i = 0; i < 3; i++) {
-    const x = 97 + i * 159;
-    ctx.fillStyle = "#333134";
-    ctx.beginPath();
-    ctx.arc(x, 318, 49, 0, pi * 2);
-    ctx.fill();
-    for (let k = 0; k <= 21; k++) {
-      ctx.save();
-      ctx.translate(x, 318);
-      ctx.rotate(2.55 + k * 0.208);
-      ctx.fillStyle = i === 2 ? (k > 11 ? "#bd6337" : "#5272a6") : "#c0babb";
-      ctx.fillRect(53, -2, 10, 4);
-      if (k === 5 + i * 3) ctx.fillRect(14, -4, 30, 8);
-      ctx.restore();
-    }
-  }
-}
-
-function cabin() {
-  const m = new Surface(),
-    vinyl = 0x28272a,
-    trim = 0x7b5133;
-  m.box(0, 0.378, 0.32, 1.7, 0.154, 2.42, rubber);
-  m.box(0, 1.522, 0.239, 1.472, 0.033, 1.345, 0x514c47, 0.018);
-  m.box(0, 0.725, 1.211, 1.62, 0.593, 0.27, cloth, 0.086);
-  m.box(0, 0.635, 0.963, 1.566, 0.192, 0.573, cloth, 0.068);
-  for (const s of signs) {
-    // Cloth bolsters, stitched center panel, separate head restraints.
-    const x = s * 0.417;
-    m.box(x, 0.578, 0.352, 0.659, 0.203, 0.635, cloth, 0.085);
-    m.shell(
-      [
-        [x, 0.873, 0.51, 0.48, 0.511],
-        [x, 0.9, 0.569, 0.607, 0.6],
-        [x, 0.921, 0.731, 0.574, 0.633],
-      ],
-      cloth,
-      0.12,
-    );
-    m.box(x, 0.903, 0.504, 0.396, 0.463, 0.07, 0x514c48, 0.033);
-    for (let i = -2; i <= 2; i++)
-      m.box(x + 0.065 * i, 0.914, 0.466, 0.004, 0.347, 0.006, 0x352e29);
-    m.box(x, 1.298, 0.662, 0.356, 0.231, 0.175, 0x393535, 0.065);
-    m.box(x, 1.1, 1.256, 0.342, 0.21, 0.15, cloth, 0.068);
-    for (let t of signs) {
-      m.box(x + t * 0.101, 1.187, 0.655, 0.015, 0.125, 0.019, alloy);
-      m.box(x + t * 0.25, 0.885, 0.512, 0.115, 0.529, 0.18, cloth, 0.057);
-    }
-    m.box(s * 0.41, 1.481, -0.265, 0.54, 0.047, 0.242, 0x635d56, 0.022);
-    m.box(s * 0.841, 1.014, 0.498, 0.069, 0.101, 0.085, vinyl, 0.018);
-    m.box(s * 0.801, 0.715, -0.898, 0.095, 0.536, 0.291, vinyl);
-  }
-  // Dashboard, binnacle, wood strip, vents and center console.
-  m.shell(
-    [
-      [0, 0.796, -1.11, 1.59, 0.415],
-      [0, 0.863, -0.854, 1.656, 0.413],
-      [0, 0.864, -0.549, 1.611, 0.401],
-      [0, 0.818, -0.431, 1.574, 0.374],
-    ],
-    vinyl,
-    0.073,
-  );
-  m.box(0, 0.933, -0.422, 1.56, 0.099, 0.039, trim, 0.014);
-  m.box(0, 0.98, -0.417, 1.524, 0.008, 0.04, 0xb09b81);
-  m.box(-0.451, 0.791, -0.417, 0.578, 0.151, 0.023, 0x343336, 0.015);
-  m.box(-0.451, 0.829, -0.402, 0.161, 0.027, 0.015, rubber);
-  m.box(0.406, 0.986, -0.527, 0.475, 0.268, 0.276, 0x1f1e21, 0.086);
-  m.box(0.406, 0.999, -0.372, 0.417, 0.186, 0.053, black, 0.024);
-  m.box(0.417, 1.106, -0.415, 0.427, 0.037, 0.18, 0x1b191c, 0.018);
-  for (const x of [-0.702, -0.083, 0.078, 0.71]) {
-    m.box(x, 0.969, -0.39, 0.134, 0.112, 0.075, 0x131416, 0.011);
-    for (let i = -2; i <= 2; i++)
-      m.box(x, 0.969 + i * 0.017, -0.349, 0.111, 0.005, 0.026, 0x4d4b48);
-  }
-  m.box(0, 0.803, -0.399, 0.342, 0.264, 0.109, 0x191a1c, 0.026);
-  m.box(0, 0.589, -0.026, 0.282, 0.154, 0.753, 0x2b2929, 0.05);
-  m.box(0, 0.655, -0.067, 0.173, 0.041, 0.273, 0x141214, 0.017);
-  m.box(0, 0.728, -0.078, 0.031, 0.174, 0.033, alloy, 0.007, 0.58);
-  m.box(0, 0.812, -0.078, 0.069, 0.082, 0.102, 0x272224, 0.027);
-  m.box(0, 0.692, 0.298, 0.265, 0.157, 0.34, cloth, 0.064);
-  // Ignition bezel and steering column, control stalks and padded horn.
-  m.box(0.649, 0.898, -0.356, 0.14, 0.129, 0.08, 0x18191a, 0.024);
-  m.box(0.41, 0.894, -0.315, 0.132, 0.118, 0.206, 0x171619, 0.038);
-  for (let i of signs) {
-    m.box(0.41 + i * 0.137, 0.907, -0.274, 0.219, 0.02, 0.022, 0x212124);
-    m.box(
-      0.41 + i * 0.224,
-      0.909,
-      -0.274,
-      0.068,
-      0.037,
-      0.034,
-      0x171619,
-      0.013,
-    );
-  }
-  m.box(0.41, 0.943, -0.201, 0.354, 0.044, 0.044, 0x1f1e21, 0.019);
-  m.box(0.41, 0.9, -0.197, 0.055, 0.148, 0.036, 0x1d1d1e, 0.016);
-  m.box(0.41, 0.951, -0.193, 0.178, 0.119, 0.066, 0x222224, 0.036);
-  m.box(0.41, 0.953, -0.155, 0.044, 0.018, 0.01, alloy, 0.008, 0.61);
-  // Rear-view mirror.
-  m.box(0, 1.446, -0.446, 0.026, 0.163, 0.035, rubber);
-  m.box(0, 1.387, -0.44, 0.28, 0.085, 0.055, rubber, 0.021);
-  // Windshield wipers and lower window seals.
-  for (const s of signs) {
-    m.box(0.39 * s, 1.022, -1.043, 0.617, 0.013, 0.022, black, 0.006);
-    m.box(
-      0.39 * s + 0.173,
-      1.014,
-      -1.025,
-      0.332,
-      0.017,
-      0.024,
-      0x222326,
-      0.006,
-    );
-  }
-  return m.geometry();
-}
-
-export function cockpit({ part, shapes, tex }) {
-  shapes.cabin = cabin();
-  tex.dials = panelTexture(1024, 400, instruments);
-  tex.stereo = panelTexture(512, 392, stereo);
-  part(0, 0, 0, 1, 1, 1, 0xffffff, "lacquer", "cabin");
-  part(0.406, 0.999, -0.343, 0.409, 0.16, 1, 0xffffff, "dials", "plane");
-  part(0, 0.799, -0.341, 0.298, 0.222, 1, 0xffffff, "stereo", "plane");
-  for (const x of [-0.123, 0.123])
-    part(x, 0.84, -0.327, 0.035, 0.035, 0.034, rubber, "", "pole", pi / 2);
-  part(0.41, 0.995, -0.209, 0.403, 0.403, 0.413, 0x17171a, "", "ring", -0.259);
-  part(0.649, 0.898, -0.305, 0.081, 0.081, 0.026, 0x888885, "", "pole", pi / 2);
-  part(0.649, 0.898, -0.289, 0.061, 0.061, 0.02, 0x232321, "", "pole", pi / 2);
-  part(0, 1.387, -0.41, 0.257, 0.064, 1, 0xc6cbc9, "mirror", "rearGlass");
 }

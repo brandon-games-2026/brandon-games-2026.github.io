@@ -6,7 +6,9 @@ A first-person browser game for phones and desktop. Serve this directory over HT
 
 Turn your phone sideways to begin. Turning it upright pauses the game. Turn it sideways again and press Resume.
 
-Drag with your left thumb to walk and your right to look around. Outdoors, tap SPRINT to toggle running or hold Shift on a keyboard. Entering a house or car clears the toggle. Follow the arrows on objects. Slide the alarm switch down, lift the keys and pull doors open. Hold the ignition to crank the engine, then look right to find the door handle. On desktop use WASD to walk, drag to look, and either drag the indicated controls or hold E. Escape pauses the game.
+Drag with your left thumb to walk and your right to look around. Outdoors, tap SPRINT to toggle running or hold Shift on a keyboard. Entering a house or car clears the toggle. Follow the arrows on objects. Slide the alarm switch down, lift the keys and pull doors open. Hold the ignition to insert the key and crank the engine. Release early to pull the key back out. Look right to find the door handle. On desktop use WASD to walk, drag to look, and either drag the indicated controls or hold E. Escape pauses the game.
+
+![Driver’s view while turning the key](driver.jpg)
 
 Slide down on the little bicycle bell to ring it. You can explore the court to the right of the house and come back whenever you like.
 
@@ -31,7 +33,7 @@ Design references include [ANATOMY](https://kittyhorrorshow.itch.io/anatomy) for
 - [Three.js r169](https://github.com/mrdoob/three.js/tree/r169) is bundled under the MIT license in THREE-LICENSE.txt. The [instancing](https://github.com/mrdoob/three.js/blob/r169/examples/webgl_instancing_performance.html), [hemisphere light](https://github.com/mrdoob/three.js/blob/r169/examples/webgl_lights_hemisphere.html) and [first-person movement](https://github.com/mrdoob/three.js/blob/r169/examples/misc_controls_pointerlock.html) examples informed the rendering and control design.
 - [nipplejs](https://github.com/yoannmoinet/nipplejs) provided a reference for joystick behavior. The touch controls use native pointer events.
 - Poly Haven [CC0](https://polyhaven.com/license) diffuse maps include [Clean Asphalt](https://polyhaven.com/a/clean_asphalt), [Grass Ground](https://polyhaven.com/a/grass_ground), [White Plaster 02](https://polyhaven.com/a/white_plaster_02), and [Plank Flooring 02](https://polyhaven.com/a/plank_flooring_02).
-- The [Three.js car materials](https://github.com/mrdoob/three.js/blob/r169/examples/webgl_materials_car.html) and [sky shader](https://github.com/mrdoob/three.js/blob/r169/examples/jsm/objects/Sky.js) examples informed the lighting. The cars, gauges, glass and ceiling are custom procedural models and shaders. One panoramic street view supplies the three mirrors, with updates during the change in daylight.
+- The [Three.js car materials](https://github.com/mrdoob/three.js/blob/r169/examples/webgl_materials_car.html) and [sky shader](https://github.com/mrdoob/three.js/blob/r169/examples/jsm/objects/Sky.js) examples informed the lighting. The cars, gauges, glass and ceiling are custom procedural models and shaders. One panoramic street view supplies the three mirrors, with updates during the change in daylight. The cabin in `cabin.js` uses a shared texture for the instrument faces and console. The sound of the starter, the tachometer and the brightness of the dash follow the same compression cycle.
 - The remaining scenery, textures, and Web Audio effects are generated at runtime.
 
 ### Audio credits

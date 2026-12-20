@@ -289,11 +289,14 @@ export async function makeHands(world) {
     heldBrush = null;
   }
   function start(g, anchor, kind) {
+    active?.g.insertKey?.(0);
+    g.insertKey?.(1);
     const continuing = g.step?.pickup && heldBrush === g.step.pickup;
     if (!continuing) parkBrush();
     heldBrush = null;
-    reachTime = g.step ? 0.19 : g.pull ? 0.215 : 0.26;
+    reachTime = g.insertKey ? 0.4 : g.step ? 0.19 : g.pull ? 0.215 : 0.26;
     const p = anchor();
+    g.insertKey?.(0);
     if (g.pull && kind !== "pinch") {
       const distance = Math.hypot(g.from[0] - p.x, g.from[1] - p.z);
       reachTime += 0.135 * smooth((distance - 1.1) / 0.94);
@@ -326,6 +329,7 @@ export async function makeHands(world) {
     active.holding = heldBrush;
   }
   function reset() {
+    active?.g.insertKey?.(0);
     parkBrush();
     standingAt = null;
     posture.set(0, 0, 0);
@@ -352,7 +356,7 @@ export async function makeHands(world) {
         1 - smooth(wheel),
       );
       const q = new T.Quaternion().setFromEuler(
-        new T.Euler(0.52, homeYaw - 0.16, 0.94, "YXZ"),
+        new T.Euler(0.31, homeYaw - 0.04, 0.71, "YXZ"),
       );
       left.show(
         target,
@@ -360,7 +364,7 @@ export async function makeHands(world) {
         q,
         "wheel",
         smooth(wheel),
-        1.28,
+        1.08,
       );
     }
     right.group.visible = false;
@@ -386,6 +390,7 @@ export async function makeHands(world) {
       a.hold -= dt;
     }
     if (a.out >= 0.3) {
+      g.insertKey?.(0);
       if (a.holding) a.holding(0);
       if (g.value === 0) g.step?.pickup?.(0);
       active = null;
@@ -394,6 +399,7 @@ export async function makeHands(world) {
     const enter = smooth(a.age / reachTime),
       leave = smooth(a.out / 0.3);
     const amount = enter * (1 - leave);
+    g.insertKey?.(amount);
     if (g.step?.pickup && g.value === 0) g.step.pickup(amount);
     if (a.holding) a.holding(amount);
     const initial = a.p.clone().sub(camera.position);
@@ -424,7 +430,9 @@ export async function makeHands(world) {
       );
     const target = bend(a.anchor());
     const gazePoint =
-      g.step?.near || keys || door ? bend(a.p.clone()) : target.clone();
+      g.step?.near || keys || door || g.insertKey
+        ? bend(a.p.clone())
+        : target.clone();
     if (g.step?.second && !g.step.near)
       gazePoint.lerp(bend(g.step.second()), 0.32);
     // Follow the first part of a pull with the eyes; leave the player's aim intact.
@@ -572,8 +580,8 @@ export async function makeHands(world) {
     }
     if (name === "Ignition") {
       tilt = 0.12;
-      roll = -0.2 - 1.05 * Math.min(1, g.value * 5);
-      angle = 0.57;
+      roll = -0.2 - 1.05 * smooth(g.value * 5);
+      angle = 0.14;
       scale = 1.09;
     }
     if (kind === "knob") {
@@ -597,8 +605,8 @@ export async function makeHands(world) {
     );
     const reach = amount * (door ? 1 - smooth((g.value - 0.43) / 0.34) : 1);
     if (reach <= 0.001) return;
-    target.lerp(rel(0.23, -0.62, -0.28), 1 - reach);
-    const arc = Math.sin(reach * Math.PI);
+    if (!g.insertKey) target.lerp(rel(0.23, -0.62, -0.28), 1 - reach);
+    const arc = g.insertKey ? 0 : Math.sin(reach * Math.PI);
     target.addScaledVector(
       V(1, 0, 0).applyQuaternion(camera.quaternion),
       0.075 * arc,
@@ -606,10 +614,14 @@ export async function makeHands(world) {
     target.y += 0.082 * arc;
     right.show(
       target,
-      rel(0.375 + 0.052 * arc, -0.47, -0.08),
+      name === "Ignition"
+        ? V(0.22, -0.57, -0.065)
+            .applyAxisAngle(up, homeYaw)
+            .add(camera.position)
+        : rel(0.375 + 0.052 * arc, -0.47, -0.08),
       q,
       kind,
-      smooth((reach - 0.67) / 0.33),
+      g.insertKey ? 1 : smooth((reach - 0.67) / 0.33),
       scale,
     );
   }

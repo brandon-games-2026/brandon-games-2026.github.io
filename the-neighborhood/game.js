@@ -11,7 +11,8 @@ import {
   uncanny,
   watching,
 } from "./after-dark.js?v=14";
-import { vehicles, cockpit } from "./vehicles.js?v=10";
+import { vehicles } from "./vehicles.js?v=15";
+import { cockpit, starterMotor, starterBeat } from "./cabin.js?v=15";
 import { atmosphere, immersion, dusk, outage, circuit } from "./sky.js?v=10";
 import {
   furnish,
@@ -22,7 +23,7 @@ import {
 } from "./interior.js?v=14";
 import * as T from "./three.js";
 import { morningRoutine } from "./morning.js?v=14";
-import { makeHands } from "./hands.js?v=14";
+import { makeHands } from "./hands.js?v=15";
 const $ = (id) => document.getElementById(id),
   pi = Math.PI,
   dist = Math.hypot;
@@ -1079,7 +1080,7 @@ function street() {
             angle,
             out: point(0, 2.7),
             car: point(-2.94, 5),
-            seat: point(-3.89, 5.46),
+            seat: point(-3.92, 5.508),
           });
           if (id % 13 === 4 || id === 2 || id === 10) {
             unlocked.push(id);
@@ -1565,6 +1566,7 @@ function interior(id) {
   buildingRoom = false;
 }
 let shoes,
+  starter,
   audio,
   master,
   muted = false,
@@ -1576,6 +1578,7 @@ function sound() {
     master = audio.createGain();
     master.connect(audio.destination);
     shoes = foley(audio, master);
+    starter = starterMotor(audio, master);
   }
   audio.resume();
   master.gain.value = muted ? 0 : 0.65;
@@ -1794,8 +1797,8 @@ const evening = afterDark({
   noise,
   tone,
 });
-let ignition, driverDoor, lamps;
-const mirror = new T.WebGLRenderTarget(384, 96);
+let ignition, driverDoor, dash;
+const mirror = new T.WebGLRenderTarget(640, 160);
 mirror.texture.wrapS = T.RepeatWrapping;
 mirror.texture.repeat.x = -1;
 const rearView = new T.PerspectiveCamera(36, 4, 0.06, 145);
@@ -1826,24 +1829,18 @@ function buildCar() {
   driverDoor.rotation.y = home.angle;
   chunk(...localPoint(0, -4.3, 5.05), home.angle);
   part(-1.039, 1.083, -0.661, 0.17, 0.073, 1, 0xb0b9b5, "mirror", "leftGlass");
-  cockpit({ part, shapes, tex });
+  part(0, 1.387, -0.351, 0.284, 0.074, 1, 0xcbd1cf, "mirror", "rearGlass");
   flush();
-  const [k, l] = localPoint(0, -3.651, 4.78);
-  ignition = prop(k, 0.898, l, () => {
-    part(0, 0, -0.012, 0.016, 0.026, 0.051, 0xd5c7a3);
-    part(0, 0, 0.026, 0.022, 0.05, 0.065, 0x151517);
-    part(0, -0.027, 0.056, 0.047, 0.047, 0.045, 0xc9ad72, "", "ring");
-    part(0, -0.077, 0.056, 0.028, 0.061, 0.008, 0xad3219);
+  dash = cockpit({
+    part,
+    prop,
+    shapes,
+    mats,
+    lightMaterial,
+    driverDoor,
+    origin: new T.Vector3(home.a - 4.3, 0, home.b + 5.05),
   });
-  lamps = prop(k - 0.239, 1.043, l - 0.066, () => {
-    for (const s of [-1, 1]) {
-      const color = s === 1 ? 0xff2512 : 0xffa133;
-      part(0.024 * s, 0, 0, 0.022, 0.011, 0.004, color, "lit");
-      part(0.024 * s, 0.008, 0, 0.006, 0.003, 0.004, color, "lit");
-      glow(0.024 * s, 0, 0.002, 0.082);
-    }
-  });
-  lamps.visible = false;
+  ignition = dash.key;
 }
 // The pointer stays attached to the object until the player lets go.
 const clamp = (v) => T.MathUtils.clamp(v, 0, 1);
@@ -1940,8 +1937,7 @@ function wake(loop = false) {
   stride = travel = elapsed = nextAlarm = 0;
   place(home.a - 3.604, home.b - 8.485, -0.888, -0.22, 1.28);
   driverDoor.rotation.y = home.angle;
-  ignition.rotation.z = 0;
-  lamps.visible = false;
+  dash.reset();
   message("");
 }
 buildCar();
@@ -1959,7 +1955,7 @@ const hands = await makeHands(outside).catch((error) => {
     dress() {},
   };
 });
-const wheelPoint = new T.Vector3(home.a - 4.045, 1.099, home.b + 4.817);
+const wheelPoint = dash.hand;
 function reach(g) {
   const o = g.target.o;
   if (g.step) {
@@ -1995,10 +1991,11 @@ function reach(g) {
       follow(driverDoor, 0.074, 0.36, 1.204, "handle");
       break;
     case "Get out":
-      follow(driverDoor, -0.19, 0.31, 1.074, "handle");
+      follow(driverDoor, -0.236, 0.31, 1.074, "handle");
       break;
     case "Ignition":
-      follow(ignition, 0, 0.01, 0.063, "pinch");
+      g.insertKey = dash.insertKey;
+      follow(ignition, 0, 0.004, 0.041, "pinch");
       break;
   }
 }
@@ -2025,8 +2022,13 @@ function contacts() {
     ];
   if (mode === "car")
     return [
-      { a: home.a - 3.651, b: home.b + 4.833, y: 0.898, label: "Ignition" },
-      { a: home.a - 3.56, b: home.b + 5.214, y: 0.85, label: "Get out" },
+      {
+        a: dash.barrel.x,
+        b: dash.barrel.z,
+        y: dash.barrel.y,
+        label: "Ignition",
+      },
+      { a: home.a - 3.62, b: home.b + 5.214, y: 0.858, label: "Get out" },
     ];
   if (mode !== "walk" && mode !== "room") return [];
   const list = [];
@@ -2298,8 +2300,8 @@ function begin(target, id) {
 }
 function contactSound(o) {
   if (o.label === "Ignition") {
-    noise(0.19, 0.15, 2000);
-    lamps.visible = true;
+    noise(0.08, 0.19, 2200);
+    noise(0.053, 0.11, 3600, 0.043);
   }
   if (
     o.label === "Front door" ||
@@ -2394,9 +2396,14 @@ function displayAction(g, t) {
       driverDoor.rotation.y = home.angle + 1.18 * smooth((t - 0.21) / 0.79);
       break;
     case "Ignition":
-      ignition.rotation.z = -1.25 * clamp(t * 5);
-      jitter = t > 0.03 ? 0.006 * Math.sin(92 * t) : 0;
-      lamps.visible = t > 0.01 && Math.sin(49 * t) > -0.42;
+      ignition.rotation.z = -1.25 * smooth(t * 5);
+      if (!g.releasing && t > 0.13) {
+        const phase = 2 * pi * starterBeat(t);
+        jitter =
+          0.0045 *
+          (Math.sin(phase) + 0.29 * Math.sin(phase * 3)) *
+          (1 - smooth((t - 0.82) / 0.18));
+      }
       break;
     case "Sit and wait":
       height = g.from[4] - 0.15 * t;
@@ -2410,6 +2417,7 @@ function cancelAction(g) {
     releaseRoom();
     visited.pop();
   }
+  if (g.target.o.label === "Ignition") starter.stop();
   if (g.target.o.label === "Ignition" && !failed && ceiling.visible) {
     // The street has already changed. Releasing the starter keeps it that way.
     failToStart();
@@ -2423,7 +2431,10 @@ function failToStart() {
 }
 function settle(g) {
   g.releasing = true;
-  if (g.target.o.label === "Ignition") noise(0.19, 0.24, 380);
+  if (g.target.o.label === "Ignition") {
+    starter.stop();
+    noise(0.12, 0.18, 1100);
+  }
 }
 function finishStep(g, o) {
   const stage = g.step;
@@ -2542,7 +2553,7 @@ function finishAction(g) {
       const start = pose();
       g.clearance = null;
       const end = enter
-        ? [...home.seat, home.angle - 0.167, -0.29, 1.33]
+        ? [...home.seat, home.angle - 0.075, -0.354, 1.328]
         : [home.a - 2.46, home.b + 5.95, home.angle + pi, -0.05, 1.64];
       noise(0.72, 0.12, 650);
       animate(
@@ -2565,10 +2576,12 @@ function finishAction(g) {
         () => {
           shoes.play(10, 0.47, 0.81, master, 0, 1900);
           mode = enter ? "car" : "walk";
+          dash.doorShut();
           nextSound = performance.now() + 12000;
         },
       );
       motion.exiting = !enter;
+      motion.entering = enter;
       return;
     }
     case "Ignition":
@@ -2576,8 +2589,11 @@ function finishAction(g) {
         g.value = 0.2 * (1 - smooth(t));
         ignition.rotation.z = -1.25 * (1 - smooth(t));
       });
-      lamps.visible = false;
-      noise(0.38, 0.4, 420);
+
+      starter.stop();
+      noise(0.095, 0.31, 1210);
+      noise(0.072, 0.14, 2850, 0.096);
+      tone(118, 0.16, 0.055);
       failToStart();
       return;
   }
@@ -2656,14 +2672,18 @@ function transitions(dt) {
         pace,
       );
       displayAction(g, g.value);
+      if (name === "Ignition") {
+        const beat = Math.floor(starterBeat(g.value));
+        if (beat >= 0 && beat !== g.beat && g.value < 0.9) {
+          g.beat = beat;
+          if (beat === 0) noise(0.115, 0.43, 1280);
+          starter.play(g.value);
+        }
+        if (g.value > 0.47 && !ceiling.visible) air.start();
+      }
       if (g.value > 0.02 && g.age >= g.next) {
         g.next = g.age + 0.16;
         if (g.step) stepSound(g);
-        else if (name === "Ignition") {
-          noise(0.26, 0.67, 570);
-          tone(69 - 10 * g.value, 0.23, 0.21);
-          if (g.value > 0.47 && !ceiling.visible) air.start();
-        }
         g.lastPosition = g.value;
       }
       if (g.locked && g.value > 0.29) {
@@ -3175,6 +3195,35 @@ function frame(t) {
   camera.rotation.set(pitch + jitter * 0.6, yaw, 0, "YXZ");
   const steering =
     mode === "car" && !motion?.exiting && grab?.target.o.label !== "Get out";
+  const phase = motion ? motion.time / motion.duration : 0;
+  const seated = motion?.entering
+    ? smooth((phase - 0.21) / 0.65)
+    : motion?.exiting
+      ? 1 - smooth(phase / 0.69)
+      : mode === "car"
+        ? 1
+        : 0;
+  // Lean past the headrest to look through the rear glass.
+  if (seated) {
+    const turn = seated * smooth((-0.02 - Math.cos(yaw - home.angle)) / 0.81);
+    camera.position.x -= turn * 0.337;
+    camera.position.z -= turn * 0.068;
+  }
+  if (camera.aspect >= 1) {
+    const lens = 67 - seated * 5;
+    if (lens !== camera.fov) {
+      camera.fov = lens;
+      camera.updateProjectionMatrix();
+    }
+  }
+  dash.tick(
+    active ? dt : 0,
+    camera.position,
+    seated,
+    grab?.target.o.label === "Ignition" && !grab.releasing ? grab.value : 0,
+    failed,
+    enclosed,
+  );
   hands.update(camera, active ? dt : 0, steering, wheelPoint, home.angle);
   camera.updateMatrixWorld();
   if (finish.uniforms.mood.value > 0)
