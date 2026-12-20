@@ -1,0 +1,16 @@
+# The Neighborhood
+
+![Street-level view from the game](street.jpg)
+
+A first-person browser game for phones and desktop. Serve this directory over HTTP with WebGL 2 enabled. No build step or external asset requests are required.
+
+Drag with your left thumb to walk and your right to look around. Tap contextual buttons to interact. On desktop use WASD, drag to look, and press E or click the action button. Escape pauses the game.
+
+The street layout is fixed. The house interiors depend on the order of first visits and retain that order until the game ends. Progress lasts for the current page session.
+
+## Credits
+
+- [Three.js r169](https://github.com/mrdoob/three.js/tree/r169) is bundled under the MIT license in THREE-LICENSE.txt. The [instancing](https://github.com/mrdoob/three.js/blob/r169/examples/webgl_instancing_performance.html), [hemisphere light](https://github.com/mrdoob/three.js/blob/r169/examples/webgl_lights_hemisphere.html) and [first-person movement](https://github.com/mrdoob/three.js/blob/r169/examples/misc_controls_pointerlock.html) examples informed the rendering and control design.
+- [nipplejs](https://github.com/yoannmoinet/nipplejs) provided a reference for joystick behavior. The touch controls use native pointer events.
+- Poly Haven [CC0](https://polyhaven.com/license) diffuse maps include [Clean Asphalt](https://polyhaven.com/a/clean_asphalt), [Grass Ground](https://polyhaven.com/a/grass_ground), [White Plaster 02](https://polyhaven.com/a/white_plaster_02), and [Plank Flooring 02](https://polyhaven.com/a/plank_flooring_02).
+- The remaining scenery, textures, and Web Audio effects are generated at runtime.

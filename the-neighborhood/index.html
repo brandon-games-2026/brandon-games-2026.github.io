@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+  />
+  <title>The Neighborhood</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background: #171811;
+      color: #fff9e6;
+      margin: 0;
+      overflow: hidden;
+      font: 14px system-ui;
+    }
+    canvas,
+    #film,
+    #veil,
+    #menu,
+    #play {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #film {
+      pointer-events: none;
+      background: radial-gradient(ellipse, #22180005 35%, #120d0880);
+      mix-blend-mode: multiply;
+    }
+    #veil {
+      pointer-events: none;
+      background: #080906;
+      opacity: 0;
+      transition: opacity 0.45s;
+      z-index: 4;
+    }
+    #menu {
+      background: linear-gradient(#080a06a8, transparent 57%, #060703bd);
+      text-align: center;
+      text-shadow: 0 2px 17px #000;
+    }
+    h1 {
+      font:
+        normal min(11.7vw, 15vh) Georgia,
+        serif;
+      letter-spacing: -0.052em;
+      margin: 0;
+      position: absolute;
+      top: 19%;
+      width: 100%;
+      line-height: 1.12;
+    }
+    h1 small {
+      display: block;
+      font: normal 0.19em Georgia;
+      letter-spacing: 0.62em;
+      padding-left: 0.62em;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      background: #10100980;
+      border: 1px solid #fff9da75;
+      padding: 13px 22px;
+      border-radius: 3px;
+      min-height: 44px;
+    }
+    button:hover,
+    button:active {
+      background: #fff8dd30;
+    }
+    #begin {
+      position: absolute;
+      top: 72%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font: 13px Georgia;
+      letter-spacing: 0.32em;
+      padding: 16px 37px 16px 41px;
+      border-color: #f7edd3b0;
+      background: #16170ead;
+      white-space: nowrap;
+    }
+    #begin:hover {
+      background: #38392dcc;
+    }
+    footer {
+      position: absolute;
+      bottom: 6%;
+      width: 100%;
+      letter-spacing: 0.08em;
+      font-size: 12px;
+      color: #eee9d9;
+    }
+    svg {
+      vertical-align: middle;
+      width: 21px;
+      height: 21px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.5;
+    }
+    #sound,
+    #pause {
+      position: fixed;
+      right: max(18px, env(safe-area-inset-right));
+      top: max(14px, env(safe-area-inset-top));
+      border-radius: 50%;
+      padding: 10px;
+      width: 45px;
+    }
+    #pause {
+      right: max(72px, calc(env(safe-area-inset-right) + 54px));
+    }
+    #stick {
+      position: absolute;
+      bottom: 10%;
+      left: 8%;
+      width: 108px;
+      height: 108px;
+      border-radius: 50%;
+      border: 1px solid #fff6;
+      background: #0002;
+      pointer-events: none;
+    }
+    #stick i {
+      display: block;
+      border-radius: 50%;
+      background: #fff6;
+      margin: 33px;
+      width: 40px;
+      height: 40px;
+    }
+    #dot {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      border-radius: 50%;
+      width: 4px;
+      height: 4px;
+      background: white;
+      box-shadow: 0 0 3px black;
+    }
+    #actions {
+      position: absolute;
+      bottom: 10%;
+      right: 6%;
+      display: grid;
+      gap: 9px;
+    }
+    #actions button {
+      background: #101008bb;
+    }
+    #note {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      top: 14%;
+      width: 80%;
+      font: italic 19px Georgia;
+      text-align: center;
+      text-shadow:
+        0 1px 4px black,
+        0 0 8px black;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 600px) and (orientation: portrait) {
+      h1 {
+        top: 25%;
+      }
+      h1 small {
+        font-size: 0.29em;
+      }
+    }
+  </style>
+  <body>
+    <canvas></canvas>
+    <div id="film"></div>
+    <div id="menu">
+      <h1><small>THE</small>Neighborhood</h1>
+      <button id="begin" disabled>LOADING</button>
+      <footer>
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M3 16v-5a9 9 0 0 1 18 0v5M3 14h4v7H5q-2 0-2-2zm18 0h-4v7h2q2 0 2-2z"
+          />
+        </svg>
+        &nbsp; Headphones recommended
+      </footer>
+    </div>
+    <div id="play" hidden>
+      <button id="pause" aria-label="Pause">
+        <svg viewBox="0 0 24 24">
+          <path stroke-width="3" d="M8 5v14m8-14v14" />
+        </svg>
+      </button>
+      <div id="dot"></div>
+      <div id="stick"><i></i></div>
+      <div id="note"></div>
+      <div id="actions"></div>
+    </div>
+    <button id="sound" aria-label="Toggle sound">
+      <svg viewBox="0 0 24 24">
+        <path d="M3 9h4l6-5v16l-6-5H3z" />
+        <path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14" />
+      </svg>
+    </button>
+    <div id="veil"></div>
+    <script type="module" src="game.js"></script>
+  </body>
+</html>
