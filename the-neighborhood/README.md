@@ -4,7 +4,7 @@
 
 A first-person browser game for phones and desktop. Serve this directory over HTTP with WebGL 2 enabled. No build step or external asset requests are required.
 
-Drag with your left thumb to walk and your right to look around. Tap contextual buttons to interact. On desktop use WASD, drag to look, and press E or click the action button. Escape pauses the game.
+Drag with your left thumb to walk and your right to look around. Follow the arrows on objects. Slide the alarm switch down, lift the keys and pull doors open. Hold the ignition to crank the engine, then look right to find the door handle. On desktop use WASD to walk, drag to look, and either drag the indicated controls or hold E. Escape pauses the game.
 
 The street layout is fixed. The house interiors depend on the order of first visits and retain that order until the game ends. Progress lasts for the current page session.
 

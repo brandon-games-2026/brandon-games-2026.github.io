@@ -150,15 +150,64 @@
       background: white;
       box-shadow: 0 0 3px black;
     }
-    #actions {
+
+    .handle {
       position: absolute;
-      bottom: 10%;
-      right: 6%;
+      transform: translate(-50%, -50%);
+      height: 60px;
+      width: 60px;
+      border: none;
+      border-radius: 50%;
+      padding: 0;
+      background: transparent;
+      color: #fff9df;
       display: grid;
-      gap: 9px;
+      place-items: center;
+      outline-offset: 2px;
     }
-    #actions button {
-      background: #101008bb;
+    .handle i {
+      display: grid;
+      place-items: center;
+      width: 39px;
+      height: 39px;
+      border-radius: 50%;
+      font: normal 23px system-ui;
+      background: rgba(18, 16, 11, 0.55);
+      border: 1px solid #fff9ddc9;
+      box-shadow: 0 1px 9px #18140969;
+      pointer-events: none;
+    }
+    .handle:before {
+      content: "";
+      position: absolute;
+      inset: 6px;
+      border-radius: 50%;
+      background: conic-gradient(#ffe0a2 var(--p), transparent 0);
+      mask: radial-gradient(circle closest-side, transparent 85%, #000 88%);
+      pointer-events: none;
+    }
+    .handle span,
+    #hint {
+      position: absolute;
+      white-space: nowrap;
+      transform: translate(-50%, -50%);
+      font: 500 13px system-ui;
+      text-shadow:
+        0 1px 4px #000,
+        0 1px 8px #000;
+      color: white;
+      pointer-events: none;
+    }
+    #hint {
+      left: 50%;
+      bottom: 4%;
+      max-width: 95vw;
+      text-align: center;
+      white-space: normal;
+    }
+    #dot {
+      pointer-events: none;
+      opacity: 0.56;
     }
     #note {
       position: absolute;
@@ -209,6 +258,7 @@
       <div id="stick"><i></i></div>
       <div id="note"></div>
       <div id="actions"></div>
+      <div id="hint"></div>
     </div>
     <button id="sound" aria-label="Toggle sound">
       <svg viewBox="0 0 24 24">
@@ -217,6 +267,6 @@
       </svg>
     </button>
     <div id="veil"></div>
-    <script type="module" src="game.js"></script>
+    <script type="module" src="game.js?v=2"></script>
   </body>
 </html>

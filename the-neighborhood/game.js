@@ -128,11 +128,11 @@ function lightMaterial(shader) {
     shader.vertexShader.replace(
       "#include <project_vertex>",
       `
- vec4 p=instanceMatrix*vec4(transformed,1.);
+ vec4 p=modelMatrix*instanceMatrix*vec4(transformed,1.);
  lot=p.xyz;
  // A continuous change of coordinates keeps fixed lots and streets aligned.
  p.xz+=bend*(sin(p.zx*.045)-sin(cameraPosition.zx*.045));
- vec4 mvPosition=modelViewMatrix*p;
+ vec4 mvPosition=viewMatrix*p;
  gl_Position=projectionMatrix*mvPosition;
  `,
     );
@@ -323,8 +323,22 @@ function block(x, z, w, d) {
     Math.abs(sin * w + cos * d) / 2 + 0.29,
   ]);
 }
-function item(x, z, label, fn, r = 1.85) {
-  items.push([...point(x, z), label, fn, r]);
+function prop(a, h, b, draw, parent = world) {
+  const saved = [group, origin, batches, cos, sin, ox, oz];
+  chunk();
+  draw();
+  flush();
+  const node = group;
+  parent.add(node);
+  node.position.set(a, h, b);
+  [group, origin, batches, cos, sin, ox, oz] = saved;
+  return node;
+}
+function item(x, z, label, fn, r = 1.85, y = 1.1, id) {
+  const [a, b] = point(x, z);
+  const entry = { a, b, label, fn, r, y, id };
+  items.push(entry);
+  return entry;
 }
 function shadow(x, z, w, d, y = 0.062) {
   part(x, y, z, w, d, 1, 0x140f09, "shade", "plane", -pi / 2);
@@ -430,11 +444,27 @@ function house(id) {
   const home = id === 0,
     wall = pick([0xd6cdb5, 0xb7b5a4, 0xdccfb6, 0xc3c3b4, 0xc6b19c]),
     roof = pick([0x544d49, 0x484747, 0x69554a]);
+  const door = doors[id],
+    live = home || unlocked.includes(id);
   block(0, -5, 14, 10);
+  door.solid = blocks.at(-1);
+
   shadow(0, -1, 26, 22);
   shadow(0, 0, 22, 10);
-  part(0, 1.67, -5, 14, 3.34, 10, wall, "siding");
-  part(0, 1.67, 0.009, 14, 3.34, 1, wall, "facade", "plane");
+  if (live) {
+    for (let s of [-1, 1]) {
+      part(6.5 * s, 1.67, -5, 1, 3.34, 10, wall, "siding");
+      part(3.89 * s, 1.67, -0.05, 6.24, 3.34, 0.11, wall, "siding");
+      part(0.75 * s, 1.22, 0.07, 0.14, 2.44, 0.21, 0xeee5d4);
+    }
+    part(0, 2.89, 0, 1.6, 0.92, 0.13, wall, "siding");
+    part(0, 2.43, 0.07, 1.66, 0.13, 0.21, 0xeee5d4);
+    part(0, 1.67, -10, 14, 3.34, 0.24, wall, "siding");
+    part(0, 3.29, -5, 13, 0.1, 10, wall);
+  } else {
+    part(0, 1.67, -5, 14, 3.34, 10, wall, "siding");
+    part(0, 1.67, 0.009, 14, 3.34, 1, wall, "facade", "plane");
+  }
   for (let side of [-1, 1])
     part(side * 6.94, 1.56, 0.04, 0.16, 3.12, 0.14, 0xe7dfcc);
   // Projecting garage with a cross gable and inset panels
@@ -446,10 +476,10 @@ function house(id) {
     part(
       -4.28 + s * 1.49,
       3.77,
-      -0.59,
+      live ? 0.66 : -0.59,
       3.43,
       0.2,
-      4.2,
+      live ? 1.7 : 4.2,
       roof,
       "roof",
       "box",
@@ -497,28 +527,39 @@ function house(id) {
   part(-4.3, 1.43, 1.14, 4.72, 2.86, 0.17, 0xe9e3d4, "siding");
   for (let i = 1; i < 5; i++)
     part(-4.3, i * 0.56, 1.24, 4.7, 0.024, 0.02, 0x8c8578);
-  part(0, 1.2, 0.06, 1.44, 2.4, 0.2, 0xeee5d4);
-  part(
-    0,
-    1.14,
-    0.18,
-    1.21,
-    2.28,
-    0.1,
-    home ? 0x813222 : pick([0x544638, 0x46504b, 0x695543]),
-  );
-  part(0.45, 1.03, 0.26, 0.11, 0.11, 0.11, 0xd1a05b, "", "round");
+  const paint = home ? 0x813222 : pick([0x544638, 0x46504b, 0x695543]);
+  if (live) {
+    const [hx, hz] = point(-0.7, 0.05);
+    door.pivot = prop(hx, 0.16, hz, () => {
+      part(0.7, 1.12, 0, 1.41, 2.26, 0.105, paint);
+      for (let t of [-1, 1]) {
+        for (let u of [0.52, 1.58])
+          part(0.7, u, 0.064 * t, 1.09, 0.77, 0.034, 0x60402d, "wood");
+        part(1.22, 1, 0.118 * t, 0.125, 0.125, 0.125, 0xd1a05b, "", "round");
+      }
+      for (let j = 0; j < 5; j++)
+        part(0.3 + j * 0.2, 1.63, 0, 0.16, 0.49, 0.19, 0xd8b388, "lit");
+    });
+    door.pivot.rotation.y = door.angle;
+    door.pivot.userData.dynamic = true;
+  } else {
+    part(0, 1.2, 0.06, 1.44, 2.4, 0.2, 0xeee5d4);
+    part(0, 1.14, 0.18, 1.21, 2.28, 0.1, paint);
+    part(0.45, 1.03, 0.26, 0.11, 0.11, 0.11, 0xd1a05b, "", "round");
+  }
   for (let s of [-1, 1]) part(1.4 * s, 1.5, 1.68, 0.15, 3, 0.15, 0xede6cf);
   part(0, 2.98, 1, 3.4, 0.22, 2.25, roof, "roof", "box", 0.15);
   part(0, 0.1, 1, 3.4, 0.2, 2.2, 0xbcb49e);
   part(-1, 1.97, 0.23, 0.21, 0.36, 0.2, 0xffecac, "lit");
   glow(-1, 1.97, 0.37, 4.5);
-  for (let s of [-1, 1]) {
-    part(-1, 1.97 + s * 0.21, 0.23, 0.3, 0.067, 0.31, 0x2d2418);
-    part(0, 1.24 + s * 0.49, 0.23, 0.85, 0.7, 0.05, 0x503d2d);
+  if (!live) {
+    for (let s of [-1, 1]) {
+      part(-1, 1.97 + s * 0.21, 0.23, 0.3, 0.067, 0.31, 0x2d2418);
+      part(0, 1.24 + s * 0.49, 0.23, 0.85, 0.7, 0.05, 0x503d2d);
+    }
+    for (let j = 0; j < 5; j++)
+      part(-0.32 + j * 0.16, 1.74, 0.263, 0.135, 0.51, 0.02, 0xd8b388, "lit");
   }
-  for (let j = 0; j < 5; j++)
-    part(-0.32 + j * 0.16, 1.74, 0.263, 0.135, 0.51, 0.02, 0xd8b388, "lit");
   part(0, 0.18, 2.23, 1.58, 0.09, 0.5, 0x877868);
   part(0, 0.12, 2.55, 1.63, 0.09, 0.37, 0x968979);
   shadow(0, 2, 5, 4, 0.116);
@@ -555,8 +596,12 @@ function house(id) {
       5.05,
       home ? 0x7e3024 : pick([0x68423f, 0xb3ad97, 0x42515b, 0x413e39]),
     );
-  if (home) item(-2.94, 5.38, "Get in", enterCar, 2.4);
-  item(0, 1.15, "Open door", () => visit(id), 1.94);
+  if (home) item(-3.31, 5.35, "Driver door", null, 2.55, 0.94);
+  item(0.5, 0.08, "Front door", null, 2.65, 1.15, id);
+  if (home) {
+    flush();
+    chunk(ox, oz, Math.atan2(sin, cos));
+  }
   if (id % 3 === 0) {
     for (let j = 0; j < 6; j++) {
       for (let side of [-1, 1]) {
@@ -807,7 +852,7 @@ function street() {
   part(39, 0.147, -11, 11, 11, 1, 0xffc079, "glow", "plane", -pi / 2);
   shadow(40, -10, 4, 6, 0.155);
   block(40, -10, 1, 3);
-  item(41, -10, "Sit and wait", ending, 2.9);
+  item(40, -10, "Sit and wait", ending, 2.9, 0.72);
   part(43, 1.66, -8, 0.11, 3.3, 0.11, 0x454541);
   part(43, 3, -8, 0.16, 1.22, 1.2, 0x194784);
   for (let s of [-1, 1]) {
@@ -856,7 +901,7 @@ function street() {
 street();
 const bins = new Map();
 for (const g of [...outside.children]) {
-  if (!g.isGroup || g === parked) continue;
+  if (!g.isGroup || g === parked || g.userData.dynamic) continue;
   for (const m of g.children) {
     const key = m.material.uuid + m.geometry.uuid;
     if (!bins.has(key)) bins.set(key, { all: [], mesh: null });
@@ -905,6 +950,7 @@ function neighborhood() {
 }
 function daylight(day) {
   ceiling.visible = ceiling.addedPanels.visible = !day;
+  outside.fog.density = 0.017;
   outside.background.set(day ? 0xa4c5dc : 0x686858);
   outside.fog.color.set(day ? 0xe0d7bc : 0x686858);
   outside.children[0].intensity = day ? 2.2 : 1.41;
@@ -964,22 +1010,26 @@ function clock(a, b, h) {
   for (let s of [-1, 1])
     part(a - 0.07, h + s * 0.035, b + 0.12, 0.02, 0.02, 0.01, 0xff5b33, "lit");
 }
-function task(a, b, label, result) {
+function task(a, b, label, result, y) {
   item(
     a,
     b,
-    () => (morning.has(label) ? null : label),
+    label,
     () => {
       morning.add(label);
-      noise(0.6, 0.09, 1700);
-      message(result);
+      message(result, 1800);
     },
+    2.3,
+    y,
   );
 }
+let props = {},
+  room = null,
+  passable = false;
 function interior(id) {
   scene();
   houseId = id;
-  mode = "room";
+  props = {};
   let level = id ? visited.indexOf(id) + 1 : 0;
   world.children[0].intensity = 1.08;
   world.children[1].intensity = 0.5;
@@ -992,7 +1042,8 @@ function interior(id) {
   part(0, 3.1, 0, 12, 0.1, 10, 0xe2d9cc);
   for (let s of [-1, 1]) {
     wall(s * 6, 0, 0.16, 10);
-    wall(0, s * 5, 12, 0.16);
+    if (s < 0) wall(0, -5, 12, 0.16);
+    wall(3.41 * s, 4.87, 5.26, 0.16);
   }
   wall(0, -2.3, 0.15, 5.4);
   wall(-4.45, 0, 3.1, 0.15);
@@ -1006,12 +1057,12 @@ function interior(id) {
   lamp.position.set(-3.25, 1.41, -4);
   world.add(lamp);
   for (let j = 0; j < 3; j++) {
-    part(-3.2 + j * 0.78, 1.84, 4.87, 0.65, 0.87, 0.06, 0x513c2b);
-    part(-3.2 + j * 0.78, 1.84, 4.82, 0.54, 0.76, 0.04, 0xebe2cd);
+    part(-3.2 + j * 0.78, 1.84, 4.74, 0.65, 0.87, 0.06, 0x513c2b);
+    part(-3.2 + j * 0.78, 1.84, 4.69, 0.54, 0.76, 0.04, 0xebe2cd);
     part(
       -3.2 + j * 0.78,
       1.84,
-      4.79,
+      4.66,
       0.43,
       0.61,
       0.02,
@@ -1025,11 +1076,27 @@ function interior(id) {
   part(-2.89, 1.14, -4.58, 0.065, 0.86, 0.065, 0x674a28);
   part(-2.89, 1.59, -4.58, 0.61, 0.52, 0.61, 0xffdf9f, "lit", "pole");
   part(-2.89, 1.01, -4.13, 0.61, 0.025, 0.23, 0x282320);
-  for (let j = 0; j < 4; j++)
-    part(-1.02, 0.64 + j * 0.53, -3.57, 0.27, 0.05, 0.25, 0xc99e5d);
-  part(0, 1.2, 4.85, 1.5, 2.4, 0.14, 0x734d36, "wood");
-  part(0.55, 1, 4.73, 0.13, 0.13, 0.13, 0xd9ac68, "", "round");
-  item(0, 4.29, "Go outside", leave);
+  for (let j = 0; j < 4; j++) {
+    const drawer = prop(-1.17, 0.48 + j * 0.56, -3.57, () => {
+      part(0, 0, 0, 0.12, 0.54, 1.97, 0x925f38, "wood");
+      part(-0.09, 0, 0, 0.12, 0.055, 0.32, 0xc99e5d);
+      part(0.36, -0.21, 0, 0.65, 0.05, 1.83, 0x59351f);
+      for (let s of [-1, 1])
+        part(0.36, 0, s * 0.88, 0.65, 0.44, 0.06, 0x694125);
+      part(0.34, -0.11, 0, 0.53, 0.15, 1.13, 0x7793ae);
+      part(0.34, 0.015, 0, 0.46, 0.1, 0.99, 0xe1ddcb);
+    });
+    if (j === 1) props.drawer = drawer;
+  }
+  props.alarm = prop(-2.89, 1.06, -4.11, () =>
+    part(0, 0, 0, 0.32, 0.059, 0.11, 0x883a2a),
+  );
+
+  part(0, 2.65, 4.86, 1.65, 0.8, 0.13, 0xd5c6ab);
+  for (const side of [-1, 1])
+    part(0.737 * side, 1.17, 4.89, 0.11, 2.34, 0.36, 0xeee6d3);
+  part(0, 0.021, 4.96, 1.55, 0.064, 0.48, 0x7d5f4e);
+  part(0, 2.25, 4.89, 1.61, 0.135, 0.36, 0xeee6d3);
   windowPane(-2.15, -4.86);
   furniture(-4.63, -3.14, 2.22, 0.55, 3.3, 0x664c3d);
   part(-4.63, 0.69, -3.14, 2.23, 0.36, 3.29, 0xf1e4d1);
@@ -1054,22 +1121,56 @@ function interior(id) {
   }
   for (let j = 0; j < 3; j++)
     part(3.1, 1.1 + j * 0.037, 4.16, 0.64, 0.048, 0.64, 0xede9d5, "", "pole");
-  part(3.7, 1.25, 4.46, 0.47, 0.32, 0.34, 0xbb935b, "road");
+  props.lunch = prop(3.09, 1.24, 4.16, () => {
+    for (let k = -1; k <= 1; k++)
+      part(0, k * 0.05, 0, 0.34, 0.05, 0.28, k === 0 ? 0x6b803a : 0xddac6d);
+  });
+  for (let j of [-1, 1]) {
+    part(3.7 + j * 0.224, 1.26, 4.35, 0.02, 0.36, 0.36, 0xb28555);
+    part(3.7, 1.26, 4.35 + j * 0.18, 0.47, 0.36, 0.02, 0xc79662);
+  }
+  props.lid = prop(3.7, 1.44, 4.53, () =>
+    part(0, 0, -0.18, 0.49, 0.04, 0.38, 0x74372c),
+  );
+  props.lid.rotation.x = 1.68;
   part(2, 1.24, -4.61, 0.066, 0.4, 0.066, 0x989894);
   part(2, 1.43, -4.47, 0.066, 0.066, 0.32, 0xa5a39d);
   part(1.35, 1.14, -4.44, 0.15, 0.26, 0.15, 0x757868, "", "pole");
-  part(1.35, 1.36, -4.44, 0.035, 0.32, 0.035, 0xd7e4d9);
+  props.brush = prop(1.35, 1.36, -4.44, () => {
+    part(0, 0, 0, 0.036, 0.33, 0.036, 0x448d89);
+    part(0.02, 0.13, 0, 0.04, 0.084, 0.039, 0xfff9ee);
+  });
+  props.water = prop(2, 1.24, -4.45, () =>
+    part(0, 0, 0, 0.025, 0.37, 0.025, 0x9dcdd8),
+  );
+  props.water.visible = false;
+
   part(5.26, 2.25, -3.21, 1.43, 0.065, 0.09, 0x403a37);
-  for (let i = 0; i < 9; i++)
-    part(
-      4.66 + i * 0.15,
-      1.3,
-      -3.17 + 0.038 * (i % 2),
-      0.16,
-      1.83,
-      0.054,
-      i % 2 ? 0xa4aeaa : 0xe6e9db,
-    );
+  props.curtain = prop(4.66, 0, 0, () => {
+    for (let i = 0; i < 9; i++)
+      part(
+        i * 0.15,
+        1.3,
+        -3.17 + 0.038 * (i % 2),
+        0.16,
+        1.83,
+        0.054,
+        i % 2 ? 0xa4aeaa : 0xe6e9db,
+      );
+  });
+  props.spray = prop(5.1, 1.28, -3.51, () => {
+    for (let j = 0; j < 17; j++)
+      part(
+        Math.sin(j) * 0.18,
+        0,
+        Math.cos(j) * 0.14,
+        0.008,
+        1.54,
+        0.008,
+        0xa8c0c3,
+      );
+  });
+  props.spray.visible = false;
   for (let i = 0; i < 3; i++) {
     part(-4.56, 0.78, 1.42 + i * 1.09, 0.94, 0.26, 1.05, 0x989679, "road");
     part(
@@ -1088,27 +1189,47 @@ function interior(id) {
     );
   }
   part(4.8, 1.39, 4.35, 0.46, 0.68, 0.54, 0x262221);
-  part(4.8, 1.23, 4.01, 0.22, 0.28, 0.22, 0xe9dbc5, "", "pole");
+  part(4.8, 1.6, 4.05, 0.23, 0.14, 0.22, 0x151516);
+  props.cup = prop(4.8, 1.23, 4.01, () => {
+    part(0, 0, 0, 0.22, 0.28, 0.22, 0xe9dbc5, "", "pole");
+    part(0.126, 0, 0, 0.139, 0.15, 0.15, 0xd6d0bf, "", "ring");
+    part(0, 0.14, 0, 0.19, 0.008, 0.19, 0x553323, "", "pole");
+  });
+  props.pour = prop(4.8, 1.45, 4.01, () =>
+    part(0, 0, 0, 0.015, 0.19, 0.015, 0x49281b),
+  );
+  props.pour.visible = false;
+
   furniture(-4.88, 2.5, 1.53, 0.72, 3.44, 0x736e59, "road");
   part(-5.44, 1, 2.5, 0.42, 0.71, 3.44, 0x736e59, "road");
   furniture(-1.47, 4.45, 1.24, 0.88, 0.74, 0x996851);
   if (!id) {
     if (!keys) {
-      part(-1.45, 0.91, 4.4, 0.24, 0.04, 0.16, 0xeec262);
-      part(-1.31, 0.92, 4.38, 0.22, 0.04, 0.04, 0xc8c4bc);
-      item(-1.46, 4, "Take keys", () => {
-        keys = true;
-        releaseRoom();
-        tone(1240, 0.12, 0.06);
-        interior(0);
-        message("Got my keys.");
+      props.keys = prop(-1.45, 0.91, 4.36, () => {
+        part(-0.085, 0, 0, 0.13, 0.12, 0.13, 0xd9ab63, "", "ring", pi / 2);
+        part(-0.012, 0, 0, 0.111, 0.043, 0.093, 0x232327);
+        part(0.11, 0, 0, 0.145, 0.016, 0.035, 0xe8c57d);
+        for (let k = 0; k < 3; k++)
+          part(0.12 + k * 0.023, 0, 0.021, 0.012, 0.017, 0.027, 0xf7cb83);
+        part(-0.084, 0, 0.115, 0.059, 0.018, 0.16, 0xa03024);
       });
+      item(
+        -1.45,
+        4.36,
+        "Take keys",
+        () => {
+          keys = true;
+          props.keys.visible = false;
+        },
+        2.52,
+        0.91,
+      );
     }
-    task(-1.22, -3.31, "Get dressed", "Ready for work.");
-    task(2, -3.68, "Brush teeth", "Minty.");
-    task(4.43, -3, "Shower", "That woke me up.");
-    task(4.67, 3.48, "Make coffee", "Still too hot to drink.");
-    task(3, 3.48, "Pack lunch", "Lunch packed.");
+    task(-1.27, -3.57, "Get dressed", "Ready for work.", 1.04);
+    task(1.35, -4.39, "Brush teeth", "Minty.", 1.41);
+    task(5.04, -3.13, "Shower", "That woke me up.", 1.53);
+    task(4.8, 4.01, "Make coffee", "Still too hot to drink.", 1.31);
+    task(3.11, 4.15, "Pack lunch", "Lunch packed.", 1.29);
   } else {
     const count = Math.min(level * 3, 18);
     for (let j = 0; j < count; j++) {
@@ -1120,7 +1241,7 @@ function interior(id) {
     }
     if (level >= 2)
       for (let j = 0; j < Math.min(16, level * 3); j++)
-        part(-5 + j * 0.66, 2.54, 4.8, 0.43, 0.43, 0.05, 0x392f26);
+        part(-5 + j * 0.66, 2.54, 4.73, 0.43, 0.43, 0.05, 0x392f26);
     if (level >= 4) world.children[0].intensity = 0.55;
     if (level >= 5)
       for (let j = 0; j < Math.min(level - 4, 9); j++) {
@@ -1155,14 +1276,14 @@ function sound() {
   audio.resume();
   master.gain.value = muted ? 0 : 0.65;
 }
-function envelope(source, length, volume, delay = 0) {
+function envelope(source, length, volume, delay = 0, destination = master) {
   const g = audio.createGain(),
     t = audio.currentTime + delay;
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(volume, t + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t + length);
   source.connect(g);
-  g.connect(master);
+  g.connect(destination);
   return t;
 }
 function tone(f, l, v, d = 0) {
@@ -1172,7 +1293,7 @@ function tone(f, l, v, d = 0) {
   o.start(t);
   o.stop(t + l);
 }
-function noise(l, v, f, d = 0) {
+function noise(l, v, f, d = 0, destination = master) {
   const buf = audio.createBuffer(
       1,
       Math.ceil(audio.sampleRate * l),
@@ -1185,13 +1306,21 @@ function noise(l, v, f, d = 0) {
   filter.frequency.value = f;
   o.buffer = buf;
   o.connect(filter);
-  o.start(envelope(filter, l, v, d));
+  o.start(envelope(filter, l, v, d, destination));
 }
 function thump(d = 0) {
   noise(0.3, 0.42, 350, d);
   tone(84, 0.24, 0.12, d);
 }
+let distant = null;
 function sounds(t) {
+  if (distant) {
+    distant.node.pan.value = Math.sin(distant.angle + yaw);
+    if (t > distant.until) {
+      distant.node.disconnect();
+      distant = null;
+    }
+  }
   if ((mode === "bed" || mode === "wake") && t > nextAlarm) {
     nextAlarm = t + 1200;
     for (let i = 0; i < 3; i++) tone(950, 0.19, 0.1, i * 0.19);
@@ -1205,52 +1334,179 @@ function sounds(t) {
   }
   if (mode === "walk" && failed && t > nextSound) {
     nextSound = t + 18000 + Math.random() * 29000;
+    const pan = audio.createStereoPanner();
+    pan.connect(master);
+    distant = {
+      angle: (Math.random() < 0.5 ? -2.26 : 2.26) - yaw,
+      node: pan,
+      until: t + 4800,
+    };
+    pan.pan.value = Math.sin(distant.angle + yaw);
     if (Math.random() < 0.5) {
-      noise(0.75, 0.12, 1660);
-      thump(0.64);
-    } else for (let i = 0; i < 4; i++) noise(0.32, 0.19, 590, i * 0.54);
+      noise(0.75, 0.12, 1660, 0, pan);
+      noise(0.38, 0.34, 350, 0.64, pan);
+    } else
+      for (let i = 0; i < 4; i++)
+        noise(0.31, 0.17 - i * 0.018, 590, i * 0.54, pan);
   }
+}
+// Interior geometry and collision boxes share the street coordinate system.
+function localPoint(id, a, b) {
+  const { angle, a: u, b: v } = doors[id],
+    c = Math.cos(angle),
+    s = Math.sin(angle);
+  return [u + c * a + s * b, v - s * a + c * b];
+}
+function offset(id, a, b) {
+  const d = doors[id],
+    c = Math.cos(d.angle),
+    s = Math.sin(d.angle);
+  return [(a - d.a) * c - (b - d.b) * s, (a - d.a) * s + (b - d.b) * c];
 }
 function releaseRoom() {
-  if (world === outside) return;
-  world.traverse((m) => {
+  if (!room) return;
+  room.removeFromParent();
+  room.traverse((m) => {
     if (m.isInstancedMesh) m.dispose();
   });
-}
-function visit(id) {
-  if (id && (!unlocked.includes(id) || !failed)) {
-    noise(0.18, 0.14, 1700);
-    message("Locked.", 1200);
-    return;
-  }
-  if (id && !visited.includes(id)) visited.push(id);
-  thump();
-  interior(id);
-  place(0, 3.49);
-}
-function leave() {
-  if (!keys) {
-    message("My keys…");
-    return;
-  }
-  thump();
-  releaseRoom();
-  world = outside;
+  doors[houseId].pivot.rotation.y = doors[houseId].angle;
+  passable = false;
+  room = null;
   blocks = streetBlocks;
   items = streetItems;
-  mode = "walk";
-  const door = doors[houseId];
-  place(...door.out, door.angle + pi);
+}
+function mountRoom(id) {
+  if (room && houseId === id) return;
+  releaseRoom();
+  if (id && !visited.includes(id)) visited.push(id);
+  interior(id);
+  room = new T.Group();
+  room.userData.light = world.children[0].intensity;
+  room.userData.sun = world.children[1].intensity;
+  room.userData.mist = world.fog.density;
+  const door = doors[id];
+  const [u, v] = localPoint(id, 0, -4.98);
+  room.position.set(u, 0.18, v);
+  room.rotation.y = door.angle;
+  for (const node of [...world.children].slice(2)) room.add(node);
+  const localBlocks = blocks.map(([a, b, w, d]) => [
+    ...localPoint(id, a, b - 4.98),
+    ...(Math.abs(Math.cos(door.angle)) > 0.5 ? [w, d] : [d, w]),
+  ]);
+  blocks = streetBlocks.filter((b) => b !== door.solid).concat(localBlocks);
+  items = streetItems.concat(
+    items.map((o) => {
+      const [a, b] = localPoint(id, o.a, o.b - 4.98);
+      return { ...o, a, b, y: o.y + 0.18 };
+    }),
+  );
+  world = outside;
+  world.add(room);
+  if (!id) {
+    if (morning.has("Pack lunch")) {
+      props.lunch.visible = false;
+      props.lid.rotation.x = 0;
+    }
+    if (morning.has("Shower")) props.curtain.scale.x = 0.18;
+  }
+}
+function threshold() {
+  if (!room) return;
+  const [a, b] = offset(houseId, x, z);
+  if (b < 0 && mode === "walk") mode = "room";
+  else if (b >= 0 && mode === "room") mode = "walk";
+  if (mode === "walk" && dist(a, b) > 8) {
+    if (passable) thump();
+    releaseRoom();
+  }
 }
 const home = doors[0];
 let cockpit;
-function enterCar() {
-  mode = "car";
-  thump();
-  place(...home.seat, home.angle, -0.14, 1.34);
+let ignition, driverDoor, lamps;
+function buildCar() {
   parked.visible = false;
   if (!cockpit) {
     chunk(home.a, home.b, home.angle);
+    const red = 0x7e3024;
+    part(-4.3, 1.7, 5.06, 1.92, 0.18, 2.73, red);
+    part(-4.3, 1.04, 6.42, 1.89, 0.27, 0.44, red);
+    for (let s of [-1, 1]) {
+      part(-4.3 + s * 0.94, 0.78, 6.22, 0.12, 0.64, 0.88, red);
+      part(
+        -4.3 + s * 0.86,
+        1.35,
+        6.38,
+        0.22,
+        0.88,
+        0.26,
+        red,
+        "",
+        "box",
+        -0.44,
+      );
+      part(
+        -4.3 + s * 0.905,
+        1.38,
+        4.14,
+        0.095,
+        0.89,
+        0.155,
+        red,
+        "",
+        "box",
+        0.44,
+      );
+      part(-4.3 + s * 0.93, 1.36, 5.81, 0.12, 0.8, 0.15, red);
+      part(-4.3 + s * 0.44, 1.4, 6.04, 0.46, 0.32, 0.21, 0x352e26, "", "round");
+    }
+    part(-4.3, 0.42, 5.05, 1.94, 0.28, 4.5, red);
+    for (let s of [-1, 1]) {
+      part(-4.3, 0.72, 5.05 + s * 1.57, 1.97, 0.52, 1.37, red);
+      part(-4.3, 0.5, 5.05 + s * 2.27, 1.97, 0.15, 0.08, 0xa49d91);
+      part(-4.3, 0.72, 5.05 + s * 2.27, 0.5, 0.2, 0.04, 0xd8ceb9);
+      for (let t of [-1, 1]) {
+        part(
+          -4.3 + 0.68 * t,
+          0.85,
+          5.05 + s * 2.26,
+          0.5,
+          0.19,
+          0.06,
+          s === 1 ? 0xa62319 : 0xffedbc,
+        );
+        part(
+          -4.3 + 0.94 * t,
+          0.43,
+          5.05 + s * 1.45,
+          0.78,
+          0.23,
+          0.78,
+          0x19191b,
+          "",
+          "pole",
+          0,
+          0,
+          pi / 2,
+        );
+        part(
+          -4.3 + 1.04 * t,
+          0.43,
+          5.05 + s * 1.45,
+          0.43,
+          0.08,
+          0.43,
+          0xb7ad9e,
+          "",
+          "pole",
+          0,
+          0,
+          pi / 2,
+        );
+      }
+      part(-4.3 + s * 0.92, 1.29, 6.33, 0.1, 0.99, 0.11, red, "", "box", -0.37);
+      part(-4.3 + s * 0.46, 0.72, 5.43, 0.77, 0.34, 0.99, 0x41352d);
+    }
+    part(-4.3, 1.79, 5, 2.02, 0.14, 2.87, red);
     part(-4.3, 1.82, 5, 2, 0.1, 2.85, 0x242423);
     part(-4.3, 0.87, 4.25, 2, 0.42, 0.78, 0x242527);
     for (let s of [-1, 1]) {
@@ -1266,7 +1522,7 @@ function enterCar() {
         "box",
         0.31,
       );
-      part(-4.3 + s * 0.92, 0.67, 5.3, 0.13, 0.7, 2.62, 0x382f29);
+      if (s < 0) part(-4.3 + s * 0.92, 0.67, 5.3, 0.13, 0.7, 2.62, 0x382f29);
       part(-4.3 + s * 0.92, 1.37, 5.8, 0.14, 1.13, 0.22, 0x302f2d);
       part(-4.3 + s * 0.36, 1, 6.07, 0.65, 1.19, 0.26, 0x342e27);
     }
@@ -1318,145 +1574,654 @@ function enterCar() {
     }
     flush();
     cockpit = group;
+    const [a, b] = localPoint(0, -3.36, 4.25);
+    driverDoor = prop(a, 0.55, b, () => {
+      part(0, 0.22, 0.76, 0.12, 0.5, 1.56, red);
+      part(-0.08, 0.23, 0.76, 0.05, 0.45, 1.56, 0x423633);
+      part(0.08, 0.41, 1.09, 0.05, 0.055, 0.3, 0xbdb6a8);
+      part(-0.12, 0.4, 1.05, 0.05, 0.046, 0.23, 0xc2ac87);
+      part(0, 0.81, 1.48, 0.09, 0.82, 0.08, red);
+      part(0, 1.2, 0.7, 0.08, 0.065, 1.55, red);
+      part(0.14, 0.61, 0.1, 0.32, 0.15, 0.22, red, "", "round");
+    });
+    const [k, l] = localPoint(0, -3.63, 4.71);
+    ignition = prop(k, 0.953, l, () => {
+      part(0, 0, 0, 0.125, 0.125, 0.14, 0xa6a49d, "", "ring");
+      part(0, 0, 0, 0.039, 0.083, 0.116, 0x2b2925);
+      part(0, -0.068, 0.06, 0.067, 0.083, 0.066, 0xd5ae64, "", "ring");
+      part(0, -0.131, 0.06, 0.041, 0.074, 0.01, 0xae3822);
+    });
+    lamps = prop(k - 0.27, 1.04, l, () => {
+      for (let j of [-1, 1])
+        part(
+          0.093 * j,
+          0,
+          0,
+          0.036,
+          0.016,
+          0.02,
+          j === 1 ? 0xff3121 : 0xee9827,
+          "lit",
+        );
+    });
+    lamps.visible = false;
   }
   cockpit.visible = true;
 }
-function crank() {
-  if (mode !== "car") return;
-  mode = "cranking";
-  for (let i = 0; i < 9; i++) {
-    noise(0.26, 0.68, 540, 0.18 * i);
-    tone(62 + (i % 3) * 6, 0.26, 0.24, 0.18 * i);
-  }
+// The pointer stays attached to the object until the player lets go.
+const clamp = (v) => T.MathUtils.clamp(v, 0, 1);
+const smooth = (v) => clamp(v) ** 2 * (3 - 2 * clamp(v));
+const mix = T.MathUtils.lerp;
+const shortest = (t) => Math.atan2(Math.sin(t), Math.cos(t));
+let grab = null,
+  motion = null,
+  elapsed = 0,
+  jitter = 0,
+  stride = 0,
+  targets = [];
+let held = {},
+  move = null,
+  look = null,
+  mx = 0,
+  mz = 0;
+const coarse = matchMedia("(pointer:coarse)").matches;
+function pose() {
+  return [x, z, yaw, pitch, height];
 }
-let elapsed = 0;
-function exitCar() {
-  thump();
-  parked.visible = true;
-  cockpit.visible = false;
-  place(...home.car, home.angle + pi);
-  mode = "walk";
-  nextSound = performance.now() + 12000;
+function between(from, to, t) {
+  const p = from.map((n, i) => mix(n, to[i], t));
+  p[2] = from[2] + shortest(to[2] - from[2]) * t;
+  return p;
+}
+function animate(duration, step, done = () => {}) {
+  motion = { duration, step, done, time: 0 };
+}
+function stand() {
+  if (motion) return;
+  const start = pose(),
+    end = [home.a - 2.24, home.b - 4.98 - 2.63, pi, -0.035, 1.82];
+  noise(0.86, 0.13, 1150);
+  animate(
+    1.25,
+    (t) => {
+      const p = between(start, end, smooth(t));
+      p[3] -= 0.33 * Math.sin(t * pi);
+      p[4] -= 0.18 * Math.sin(pi * t);
+      place(...p);
+    },
+    () => {
+      mode = "room";
+      thump();
+      message(
+        coarse
+          ? "Left thumb to walk · Drag right to look"
+          : "WASD to walk · Drag to look · Hold E to interact",
+        4100,
+      );
+    },
+  );
 }
 function ending() {
-  mode = "sit";
-  place(40.57, -10, -pi / 2, 0, 1.18);
-  message("");
-  elapsed = 0;
-}
-function transitions(dt) {
-  if (mode === "cranking") {
-    elapsed += dt;
-    if (elapsed > 0.72) daylight(false);
-    if (elapsed > 2) {
-      if (!failed)
-        message("Guess I’ll catch the bus out on the main road.", 5400);
-      failed = true;
-      mode = "car";
+  const start = pose();
+  animate(
+    0.86,
+    (t) => {
+      place(...between(start, [472.16, 422, -pi / 2, -0.023, 1.32], smooth(t)));
+      pitch -= 0.31 * Math.sin(pi * t);
+    },
+    () => {
+      thump();
+      mode = "sit";
+      message("");
       elapsed = 0;
-    }
-  } else if (mode === "sit") {
-    elapsed += dt;
-    if (elapsed > 2.3) $("veil").style.opacity = 1;
-    if (elapsed > 3) {
-      interior(0);
-      mode = "wake";
-      place(-3.69, -3.2, -0.68, -0.19, 1.18);
-      $("veil").style.opacity = 0;
-      elapsed = 0;
-    }
-  }
+    },
+  );
 }
-function wake() {
+function wake(loop = false) {
   keys = failed = false;
   visited = [];
   morning.clear();
   daylight(true);
   releaseRoom();
-  interior(0);
-  mode = "bed";
-  place(-3.69, -3.2, -0.68, -0.19, 1.18);
-  elapsed = 0;
-  nextAlarm = 0;
+  mountRoom(0);
+  mode = loop ? "wake" : "bed";
+  stride = elapsed = nextAlarm = 0;
+  place(home.a - 3.69, home.b - 8.18, -0.68, -0.19, 1.36);
+  driverDoor.rotation.y = home.angle;
+  ignition.rotation.z = 0;
+  lamps.visible = false;
   message("");
 }
-function options() {
-  if (mode === "bed")
+buildCar();
+const actions = {
+  Alarm: ["down", "Silence", 0.28],
+  "Take keys": ["up", "Pick up", 0.36],
+  "Front door": ["right", "Open", 0.5],
+  "Driver door": ["right", "Pull open", 0.52],
+  "Get out": ["right", "Get out", 0.45],
+  Ignition: ["hold", "Turn & hold", 1.82],
+  "Get dressed": ["left", "Pull drawer", 0.57],
+  "Brush teeth": ["scrub", "Brush", 1.65],
+  Shower: ["left", "Slide curtain", 0.55],
+  "Make coffee": ["hold", "Pour coffee", 1.86],
+  "Pack lunch": ["right", "Pack lunch", 0.57],
+  "Sit and wait": ["down", "Sit", 0.56],
+  Return: ["down", "End", 0.34],
+};
+function contacts() {
+  if (mode === "bed" || mode === "wake")
     return [
-      [
-        "Silence alarm",
-        () => {
-          mode = "up";
-          message("Time for work.");
-        },
-      ],
-    ];
-  if (mode === "up")
-    return [
-      [
-        "Get up",
-        () => {
-          mode = "room";
-          place(-2.24, -2.63, pi, 0);
-          message(
-            matchMedia("(pointer:coarse)").matches
-              ? "Left thumb to walk · Drag right side to look"
-              : "WASD to walk · Drag to look · E to interact",
-            5500,
-          );
-        },
-      ],
-    ];
-  if (mode === "wake")
-    return [
-      [
-        "End",
-        () => {
-          mode = "title";
-          releaseRoom();
-          world = outside;
-          pause();
-        },
-      ],
+      {
+        a: home.a - 2.89,
+        b: home.b - 9.09,
+        y: 1.24,
+        label: mode === "bed" ? "Alarm" : "Return",
+      },
     ];
   if (mode === "car")
     return [
-      ["Turn key", crank],
-      ["Get out", exitCar],
+      { a: home.a - 3.63, b: home.b + 4.79, y: 0.95, label: "Ignition" },
+      { a: home.a - 3.47, b: home.b + 5.3, y: 0.96, label: "Get out" },
     ];
-  if (!["walk", "room"].includes(mode)) return [];
-  let list = [];
-  for (let [a, b, label, fn, r] of items) {
-    let d = dist(x - a, z - b);
-    if (d > r) continue;
-    let name = typeof label === "function" ? label() : label;
-    if (name) list.push([name, fn, d]);
+  if (mode !== "walk" && mode !== "room") return [];
+  const list = [];
+  for (const o of items) {
+    if (morning.has(o.label) || (keys && o.label === "Take keys")) continue;
+    if (Math.abs(o.a - x) > o.r || dist(o.a - x, o.b - z) > o.r) continue;
+    if (o.label === "Front door") {
+      if (passable && houseId === o.id) continue;
+      const [u, v] = offset(o.id, x, z);
+      if (Math.abs(u) > 1.96 || (v < 0 && mode !== "room")) continue;
+    } else if (o.label === "Driver door") {
+      if (mode !== "walk" || x < home.a - 3.25) continue;
+    } else if (o.label !== "Sit and wait" && mode !== "room") continue;
+    list.push(o);
   }
-  return list.sort((a, b) => a[2] - b[2]).slice(0, 2);
+  return list;
 }
-let last = "",
-  held = {},
-  move = null,
-  look = null,
-  mx = 0,
-  mz = 0;
+function project(o) {
+  // Mirror the curved street projection used by the vertex shader.
+  const a = o.a + 3.45 * (Math.sin(o.b * 0.045) - Math.sin(z * 0.045));
+  const b = o.b + 3.45 * (Math.sin(o.a * 0.045) - Math.sin(x * 0.045));
+  const p = new T.Vector3(a, o.y, b).project(camera);
+  if (p.z > 1 || p.z < 0 || Math.abs(p.x) > 1.12 || Math.abs(p.y) > 1.14)
+    return null;
+  const k = 0.973 + 0.0125 * (p.x * p.x + p.y * p.y);
+  const u = T.MathUtils.clamp(
+    ((1 + p.x / k) * innerWidth) / 2,
+    54,
+    innerWidth - 64,
+  );
+  const v = T.MathUtils.clamp(
+    ((1 - p.y / k) * innerHeight) / 2,
+    55,
+    innerHeight - 62,
+  );
+  return { o, u, v, d: dist(p.x, p.y) };
+}
+const glyph = {
+  down: "↓",
+  up: "↑",
+  left: "←",
+  right: "→",
+  scrub: "↔",
+  hold: "◷",
+};
+const verbs = {
+  down: "Slide down",
+  up: "Slide up",
+  left: "Slide left",
+  right: "Slide right",
+  scrub: "Rub side to side",
+  hold: "Hold",
+};
+const marks = [];
 function ui() {
-  const list = options(),
-    key = list.map((a) => a[0]).join();
-  if (last === key) return;
-  last = key;
-  $("actions").replaceChildren();
-  for (let [i, [name]] of list.entries()) {
-    const b = document.createElement("button");
-    b.textContent = name;
-    b.onclick = () => {
-      if (active) options()[i]?.[1]();
-      ui();
-    };
-    $("actions").append(b);
+  const list = grab
+    ? [grab.target]
+    : motion
+      ? []
+      : contacts()
+          .map(project)
+          .filter(Boolean)
+          .sort((a, b) => a.d - b.d);
+  targets = [];
+  for (const mark of list)
+    if (!targets.some((t) => dist(mark.u - t.u, mark.v - t.v) < 60))
+      targets.push(mark);
+  for (let i = 0; i < Math.max(marks.length, targets.length); i++) {
+    if (!marks[i]) {
+      const el = document.createElement("button");
+      el.innerHTML = "<i></i><span></span>";
+      el.className = "handle";
+      $("actions").append(el);
+      marks.push(el);
+    }
+    const el = marks[i],
+      target = targets[i];
+    el.hidden = !target;
+    if (!target) continue;
+    const { o, u, v } = target,
+      [kind, label] = actions[o.label];
+    el.firstChild.style.opacity = grab ? ".09" : "1";
+    el.style.left = u + "px";
+    el.style.top = v + "px";
+    el.style.setProperty("--p", (grab ? grab.value : 0) * 360 + "deg");
+    const text =
+      kind === "hold"
+        ? "Hold to " + (o.label === "Ignition" ? "start" : "pour")
+        : verbs[kind] + " · " + label;
+    const title = coarse ? text : label + " · Hold E";
+    if (el.title !== title) {
+      el.title = title;
+      el.setAttribute("aria-label", title);
+      el.firstChild.textContent = glyph[kind];
+      el.lastChild.textContent = title;
+    }
+    el.lastChild.hidden = i > 0 || !!grab;
+    el.lastChild.style.top =
+      v > innerHeight - 78 || o.label === "Alarm" || o.label === "Return"
+        ? "-16px"
+        : "69px";
+    el.lastChild.style.left =
+      30 + T.MathUtils.clamp(0, 102 - u, innerWidth - u - 102) + "px";
+  }
+  const hint = $("hint");
+  let line = "";
+  if (!grab && !motion) {
+    if (mode === "up")
+      line = coarse
+        ? "Push up on the stick to get out of bed"
+        : "Move to get out of bed";
+    else if (!targets.length && (mode === "wake" || mode === "bed"))
+      line = "Look back at the alarm";
+    else if (mode === "car" && !targets.length)
+      line = "Look down at the ignition or the door handle";
+    else if (
+      mode === "car" &&
+      failed &&
+      !$("note").textContent &&
+      !targets.some((t) => t.o.label === "Get out")
+    )
+      line = "Look right for the door handle";
+    else if (
+      contacts().some((o) => o.label === "Take keys") &&
+      !targets.some((t) => t.o.label === "Take keys")
+    )
+      line = "Look down at the table";
+    else if (
+      !targets.length &&
+      mode === "room" &&
+      contacts().some((o) => o.label === "Front door")
+    )
+      line = "Look at the door handle";
+    else if (
+      !targets.length &&
+      contacts().some((o) => o.label === "Driver door")
+    )
+      line = "Look at the driver’s door handle";
+  }
+  if (hint.textContent !== line) hint.textContent = line;
+}
+function begin(target, id) {
+  if (!target || grab || motion) return;
+  const o = target.o;
+  const firstVisit =
+    o.id && doors[o.id]?.pivot && failed && !visited.includes(o.id);
+  if (o.label === "Front door") {
+    if (keys && doors[o.id].pivot && (!o.id || failed)) mountRoom(o.id);
+  }
+  const [kind, , duration] = actions[o.label];
+  grab = {
+    target,
+    id,
+    kind,
+    duration,
+    firstVisit,
+    want: 0,
+    value: 0,
+    age: 0,
+    next: 0,
+    stroke: 0,
+    from: pose(),
+  };
+  if (o.label === "Front door")
+    grab.locked = !keys || !doors[o.id].pivot || !!(o.id && !failed);
+  if (o.label === "Ignition") {
+    noise(0.19, 0.15, 2000);
+    lamps.visible = true;
+  }
+  if (
+    o.label === "Front door" ||
+    o.label === "Driver door" ||
+    o.label === "Get out"
+  )
+    noise(0.15, 0.19, 870);
+}
+function drag(g, dx, dy) {
+  const base = Math.min(102, Math.min(innerWidth, innerHeight) * 0.2);
+  const length = Math.min(
+    base,
+    Math.max(
+      27,
+      {
+        right: innerWidth - g.start.x,
+        left: g.start.x,
+        down: innerHeight - g.start.y,
+        up: g.start.y,
+      }[g.kind] - 12 || base,
+    ),
+  );
+  if (g.kind === "scrub") {
+    g.want = clamp(g.want + Math.abs(dx - g.stroke) / (length * 5));
+    g.stroke = dx;
+  } else if (g.kind !== "hold") {
+    g.want = clamp(
+      { up: -dy, down: dy, left: -dx, right: dx }[g.kind] / length,
+    );
+  }
+}
+function displayAction(g, t) {
+  const name = g.target.o.label;
+  if (
+    [
+      "Get dressed",
+      "Take keys",
+      "Make coffee",
+      "Brush teeth",
+      "Pack lunch",
+      "Shower",
+      "Alarm",
+      "Return",
+    ].includes(name)
+  ) {
+    const reach = name === "Alarm" || name === "Return" ? 0.055 : 0.14;
+    height = g.from[4] - reach * t;
+  }
+  switch (name) {
+    case "Alarm":
+    case "Return":
+      props.alarm.position.y = 1.06 - 0.045 * t;
+      break;
+    case "Take keys": {
+      const k = props.keys;
+      k.position.y = 0.91 + 0.46 * t;
+      k.position.z = 4.36 - 0.46 * t;
+      k.rotation.x = -1.16 * t;
+      k.rotation.z = 0.4 * t;
+      break;
+    }
+    case "Front door": {
+      if (g.locked) {
+        pitch = g.from[3] - 0.046 * t;
+        break;
+      }
+      const d = doors[g.target.o.id];
+      d.pivot.rotation.y = d.angle + 1.54 * t;
+      break;
+    }
+    case "Driver door":
+    case "Get out":
+      driverDoor.rotation.y = home.angle + t * 1.18;
+      break;
+    case "Ignition":
+      ignition.rotation.z = -1.25 * clamp(t * 5);
+      jitter = t > 0.03 ? 0.006 * Math.sin(92 * t) : 0;
+      lamps.visible = t > 0.01 && Math.sin(49 * t) > -0.42;
+      break;
+    case "Get dressed":
+      props.drawer.position.x = -1.17 - 0.63 * t;
+      break;
+    case "Brush teeth": {
+      const k = props.brush,
+        amount = Math.min(1, 6 * t);
+      k.position.set(
+        1.35 + (0.23 + 0.1 * Math.sin(36 * t)) * amount,
+        1.36 + 0.31 * amount,
+        -4.44 + 0.65 * amount,
+      );
+      k.rotation.z = -1.37 * amount;
+      props.water.visible = t > 0;
+      break;
+    }
+    case "Shower":
+      props.curtain.scale.x = 1 - 0.82 * t;
+      props.spray.visible = t > 0.45;
+      break;
+    case "Make coffee":
+      props.pour.visible = t > 0.01 && t < 0.83;
+      props.cup.position.y = 1.23 + 0.29 * smooth((t - 0.78) / 0.22);
+      props.cup.position.z = 4.01 - 0.43 * smooth((t - 0.78) / 0.22);
+      break;
+    case "Pack lunch":
+      props.lunch.position.set(
+        3.09 + 0.61 * clamp(t * 1.4),
+        1.24 + 0.42 * Math.sin(pi * clamp(t * 1.4)),
+        4.16 + 0.19 * clamp(t * 1.4),
+      );
+      props.lid.rotation.x = 1.68 * (1 - smooth((t - 0.68) / 0.32));
+      break;
+    case "Sit and wait":
+      height = g.from[4] - 0.15 * t;
+      break;
+  }
+}
+function cancelAction(g) {
+  displayAction(g, 0);
+  if (g.firstVisit) {
+    releaseRoom();
+    visited.pop();
+  }
+  if (g.target.o.label === "Ignition" && !failed && ceiling.visible) {
+    // The street has already changed. Releasing the starter keeps it that way.
+    failToStart();
+  }
+}
+function failToStart() {
+  if (!failed) message("Guess I’ll catch the bus out on the main road.", 5400);
+  failed = true;
+  daylight(false);
+}
+function settle(g) {
+  g.releasing = true;
+  if (g.target.o.label === "Ignition") noise(0.19, 0.24, 380);
+}
+function finishAction(g) {
+  const o = g.target.o;
+  grab = null;
+  jitter = 0;
+  const restore = (duration) =>
+    animate(duration, (t) => displayAction(g, 1 - smooth(t)));
+  switch (o.label) {
+    case "Alarm":
+      mode = "up";
+      noise(0.1, 0.17, 1630);
+      message("Time for work.", 1600);
+      restore(0.18);
+      return;
+    case "Return":
+      releaseRoom();
+      daylight(false);
+      mode = "title";
+      pause();
+      return;
+    case "Take keys": {
+      for (let i = 0; i < 4; i++)
+        tone(1310 + 470 * (i % 3), 0.16, 0.044, 0.071 * i);
+      const k = props.keys;
+      animate(
+        0.37,
+        (t) => {
+          height = g.from[4] - 0.14 * (1 - t);
+          k.position.y = 1.37 - 0.68 * t * t;
+          k.position.z = 3.9 - 0.34 * t;
+          k.rotation.z = 0.4 + 2 * t;
+        },
+        o.fn,
+      );
+      return;
+    }
+    case "Front door":
+      passable = true;
+      noise(0.19, 0.2, 720);
+
+      return;
+    case "Driver door":
+    case "Get out": {
+      const enter = o.label === "Driver door";
+      const end = enter
+        ? [...home.seat, home.angle - 0.24, -0.36, 1.34]
+        : [home.a - 2.46, home.b + 5.95, home.angle + pi, -0.05, 1.64];
+      noise(0.72, 0.12, 650);
+      animate(
+        1.28,
+        (t) => {
+          const p = between(g.from, end, smooth(t / 0.81));
+          if (enter) {
+            const progress = smooth(t / 0.81);
+            p[1] =
+              mix(
+                g.from[1],
+                Math.max(g.from[1], home.b + 5.33),
+                smooth(t / 0.32),
+              ) *
+                (1 - progress) +
+              end[1] * progress;
+          }
+          p[4] -= 0.28 * Math.sin(pi * smooth(t / 0.81));
+          p[3] -= 0.17 * Math.sin(pi * smooth(t / 0.81));
+          place(...p);
+          displayAction(g, 1 - smooth((t - 0.66) / 0.34));
+        },
+        () => {
+          thump();
+          mode = enter ? "car" : "walk";
+          nextSound = performance.now() + 12000;
+        },
+      );
+      return;
+    }
+    case "Ignition":
+      ignition.rotation.z = 0;
+      lamps.visible = false;
+      noise(0.38, 0.4, 420);
+      failToStart();
+      return;
+    case "Get dressed":
+      noise(0.83, 0.23, 1170);
+      restore(0.74);
+      break;
+    case "Brush teeth":
+      displayAction(g, 0);
+      break;
+    case "Shower":
+      noise(2.5, 0.24, 3600);
+      animate(
+        1.6,
+        (t) => {
+          height = g.from[4] - 0.14 * (1 - t);
+          props.spray.scale.y = 0.8 + 0.17 * Math.sin(61 * t);
+        },
+        () => (props.spray.visible = false),
+      );
+      break;
+    case "Make coffee":
+      animate(
+        0.55,
+        (t) => {
+          props.cup.position.y = 1.52 - 0.29 * smooth(t);
+          props.cup.position.z = 3.58 + 0.43 * smooth(t);
+          height = g.from[4] - 0.14 * (1 - t);
+        },
+        () => tone(880, 0.07, 0.024),
+      );
+      break;
+    case "Pack lunch":
+      noise(0.4, 0.21, 1260);
+      break;
+  }
+  o.fn?.();
+}
+function transitions(dt) {
+  jitter = 0;
+  if (motion) {
+    const m = motion;
+    m.time += dt;
+    m.step(clamp(m.time / m.duration));
+    if (m.time >= m.duration) {
+      motion = null;
+      m.done();
+    }
+  } else if (grab) {
+    const g = grab,
+      name = g.target.o.label;
+    g.age += dt;
+    if (g.releasing) {
+      g.value = Math.max(0, g.value - dt * 4.5);
+      displayAction(g, g.value);
+      if (g.value === 0) {
+        cancelAction(g);
+        grab = null;
+      }
+    } else {
+      if (g.id === "keyboard" || g.kind === "hold") g.want = 1;
+      const pace =
+        dt / (g.id === "keyboard" || g.kind === "hold" ? g.duration : 0.19);
+      g.value += T.MathUtils.clamp(g.want - g.value, -pace, pace);
+      displayAction(g, g.value);
+      if (g.value > 0.02 && g.age >= g.next) {
+        g.next = g.age + 0.16;
+        if (name === "Ignition") {
+          noise(0.26, 0.67, 570);
+          tone(69 - 10 * g.value, 0.23, 0.21);
+          if (g.value > 0.47 && !ceiling.visible) daylight(false);
+        } else if (
+          name === "Brush teeth" ||
+          name === "Make coffee" ||
+          name === "Shower"
+        )
+          noise(0.25, 0.125, name === "Make coffee" ? 780 : 2600);
+        else if (
+          (name.includes("door") ||
+            name === "Get out" ||
+            name === "Get dressed") &&
+          g.lastPosition !== g.value
+        )
+          noise(0.28, 0.091, 450);
+        g.lastPosition = g.value;
+      }
+      if (g.locked && g.value > 0.29) {
+        noise(0.15, 0.28, 1200);
+        noise(0.22, 0.23, 720, 0.12);
+        message(keys ? "Locked." : "My keys…", 1500);
+        settle(g);
+      } else if (g.value >= 0.9999) finishAction(g);
+    }
+  } else if (mode === "sit") {
+    elapsed += dt;
+    if (elapsed > 2.3) $("veil").style.opacity = 1;
+    if (elapsed > 3) {
+      wake(true);
+      $("veil").style.opacity = 0;
+    }
+  }
+  if (room && mode === "room" && !motion && !grab) {
+    height = mix(height, 1.82, clamp(dt * 7));
+  } else if (mode === "walk" && !motion && !grab) {
+    const porch = room && offset(houseId, x, z);
+    height = mix(
+      height,
+      porch && Math.abs(porch[0]) < 1.7 && porch[1] < 2.4 ? 1.82 : 1.64,
+      clamp(dt * 7),
+    );
   }
 }
 function reset() {
+  if (grab) {
+    cancelAction(grab);
+    grab = null;
+    jitter = 0;
+  }
   held = {};
   move = look = null;
   mx = mz = 0;
@@ -1478,7 +2243,6 @@ $("begin").onclick = () => {
   $("menu").hidden = true;
   $("play").hidden = false;
   if (mode === "title") wake();
-  ui();
 };
 $("sound").onclick = () => {
   muted = !muted;
@@ -1497,33 +2261,44 @@ addEventListener("keydown", (e) => {
   if (e.code === "Escape") pause();
   if (e.code === "KeyE" || e.code === "Space") {
     e.preventDefault();
-    options()[0]?.[1]();
-    ui();
+    if (mode === "up") stand();
+    else begin(targets[0], "keyboard");
   }
 });
-addEventListener("keyup", (e) => delete held[e.code]);
+addEventListener("keyup", (e) => {
+  delete held[e.code];
+  if ((e.code === "KeyE" || e.code === "Space") && grab?.id === "keyboard")
+    settle(grab);
+});
 const pad = $("play");
 pad.onpointerdown = (e) => {
-  if (e.target.closest("button")) return;
+  if (e.target.closest("#pause") || motion) return;
   pad.setPointerCapture(e.pointerId);
-  let p = { id: e.pointerId, x: e.clientX, y: e.clientY };
-  if (
-    (e.pointerType !== "mouse" && p.x < innerWidth * 0.45) ||
-    dist(p.x - innerWidth * 0.08 - 54, p.y - innerHeight * 0.9 + 54) < 60
+  const p = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  const index = marks.indexOf(e.target.closest(".handle"));
+  if (index >= 0) {
+    begin(targets[index], p.id);
+    if (grab?.id === p.id) grab.start = p;
+  } else if (
+    (mode === "up" || mode === "walk" || mode === "room") &&
+    ((e.pointerType !== "mouse" && p.x < innerWidth * 0.43) ||
+      dist(p.x - innerWidth * 0.08 - 54, p.y - innerHeight * 0.9 + 54) < 60)
   )
     move = p;
   else look = p;
 };
 pad.onpointermove = (e) => {
-  if (move?.id === e.pointerId) {
-    let a = e.clientX - move.x,
+  if (grab?.id === e.pointerId && !grab.releasing) {
+    drag(grab, e.clientX - grab.start.x, e.clientY - grab.start.y);
+  } else if (move?.id === e.pointerId) {
+    const a = e.clientX - move.x,
       b = e.clientY - move.y,
       s = Math.max(39, dist(a, b));
     mx = a / s;
     mz = b / s;
     $("stick").firstChild.style.transform =
       "translate(" + mx * 35 + "px," + mz * 35 + "px)";
-  } else if (look?.id === e.pointerId) {
+  } else if (look?.id === e.pointerId && !motion && !grab) {
     yaw -= (e.clientX - look.x) * 0.005;
     pitch = T.MathUtils.clamp(
       pitch - (e.clientY - look.y) * 0.005,
@@ -1534,10 +2309,15 @@ pad.onpointermove = (e) => {
     look.y = e.clientY;
   }
 };
-pad.onlostpointercapture =
+pad.onpointerup =
   pad.onpointercancel =
-  pad.onpointerup =
+  pad.onlostpointercapture =
     (e) => {
+      if (grab?.id === e.pointerId) {
+        if (e.type === "pointerup" && grab.want >= 1 && grab.kind !== "hold") {
+          grab.id = "finishing";
+        } else settle(grab);
+      }
       if (move?.id === e.pointerId) {
         move = null;
         mx = mz = 0;
@@ -1545,18 +2325,37 @@ pad.onlostpointercapture =
       }
       if (look?.id === e.pointerId) look = null;
     };
+
 function clear(a, b) {
   if (world === outside && (a < -35 || b < -35 || b > 467 || a > 494))
     return false;
+  if (room) {
+    const [u, v] = offset(houseId, a, b);
+    if (!passable && Math.abs(u) < 1 && Math.abs(v) < 0.36) return false;
+    if (passable && Math.abs(u + 0.7) < 0.28 && v < 0 && v > -1.59)
+      return false;
+  }
   return !blocks.some(
     ([u, v, w, d]) => Math.abs(u - a) < w && Math.abs(v - b) < d,
   );
 }
 let travel = 0;
 function walk(dt) {
+  if (grab || motion || mode === "sit") return;
   yaw += dt * 1.9 * ((held.ArrowLeft || 0) - (held.ArrowRight || 0));
   let mobile = mode === "walk" || mode === "room";
-  $("stick").hidden = !mobile;
+  $("stick").hidden = !mobile && mode !== "up";
+  if (
+    mode === "up" &&
+    (dist(mx, mz) > 0.25 ||
+      held.KeyW ||
+      held.KeyS ||
+      held.KeyA ||
+      held.KeyD ||
+      held.ArrowUp ||
+      held.ArrowDown)
+  )
+    stand();
   if (!mobile) return;
   let a = mx + (held.KeyD || 0) - (held.KeyA || 0),
     b =
@@ -1571,10 +2370,21 @@ function walk(dt) {
     dz = (b * Math.cos(yaw) - a * Math.sin(yaw)) * s;
   if (clear(x + dx, z)) x += dx;
   if (clear(x, z + dz)) z += dz;
+  stride += dist(x - u, z - v);
   travel += dist(x - u, z - v);
-  if (travel > 0.97) {
+  threshold();
+  if (travel > 0.79) {
     travel = 0;
-    noise(0.28, 0.19, mode === "room" ? 420 : 810);
+    const grass =
+      mode === "walk" &&
+      Math.abs(x - Math.round(x / 72) * 72) > 7 &&
+      Math.abs(z - Math.round(z / 72) * 72) > 7;
+    noise(
+      grass ? 0.39 : 0.23,
+      grass ? 0.135 : 0.19,
+      mode === "room" ? 420 : grass ? 1550 : 810,
+    );
+    noise(0.13, 0.068, grass ? 2400 : 580, 0.092);
     tone(97, 0.11, 0.033);
   }
 }
@@ -1656,12 +2466,41 @@ function frame(t) {
     walk(dt);
     transitions(dt);
     sounds(t);
-    ui();
   }
-  camera.position.set(x, height + 0.019 * Math.sin(travel * 2 * pi), z);
-  camera.rotation.set(pitch, yaw, 0, "YXZ");
-  bend.value = world === outside ? 3.45 : 0;
-  if (world === outside) neighborhood();
+  const indoor =
+    (room && mode === "room") ||
+    mode === "bed" ||
+    mode === "up" ||
+    mode === "wake";
+  const amount = indoor ? clamp(-offset(houseId, x, z)[1] / 1.1) : 0;
+  if (room) {
+    outside.children[0].intensity = mix(
+      ceiling.visible ? 1.41 : 2.2,
+      room.userData.light,
+      amount,
+    );
+    outside.children[1].intensity = mix(
+      ceiling.visible ? 0.72 : 2.1,
+      room.userData.sun,
+      amount,
+    );
+    outside.fog.density = mix(0.017, room.userData.mist, amount);
+  }
+  bend.value = 3.45;
+  neighborhood();
+  const enclosed = indoor && !passable && grab?.target.o.label !== "Front door";
+  for (const bin of bins.values()) bin.mesh.visible = !enclosed;
+  if (room) doors[houseId].pivot.visible = true;
+
+  const bob =
+    mode === "walk" || mode === "room"
+      ? Math.sin((stride * pi) / 0.79) * 0.018
+      : 0;
+  const idle = active && !motion && !grab ? 0.005 * Math.sin(t * 0.0017) : 0;
+  camera.position.set(x, height + idle + bob + jitter, z);
+  camera.rotation.set(pitch + jitter * 0.6, yaw, 0, "YXZ");
+  camera.updateMatrixWorld();
+  if (active) ui();
   render();
   requestAnimationFrame(frame);
 }
