@@ -8,6 +8,8 @@ Turn your phone sideways to begin. Turning it upright pauses the game. Turn it s
 
 Drag with your left thumb to walk and your right to look around. Outdoors, tap SPRINT to toggle running or hold Shift on a keyboard. Entering a house or car clears the toggle. Follow the arrows on objects. Slide the alarm switch down, lift the keys and pull doors open. Hold the ignition to crank the engine, then look right to find the door handle. On desktop use WASD to walk, drag to look, and either drag the indicated controls or hold E. Escape pauses the game.
 
+Slide down on the little bicycle bell to ring it. You can explore the court to the right of the house and come back whenever you like.
+
 Only the keys are required to leave home. For the full routine, open the shower curtain, turn on the water, wash, and turn it off before dressing. Pull the top drawer toward you, lift out the folded shirt and push the drawer shut. Putting the shirt on first skips the shower for this morning.
 
 Hold to apply toothpaste, scrub side to side and rinse. Place the mug under the machine, brew, then lift it to drink. Layer the sandwich, pack it, close the lunchbox and fasten the latch. You can step away between gestures.
@@ -21,6 +23,9 @@ After the car fails, the neighborhood reacts to pauses and changes in where you 
 Design references include [ANATOMY](https://kittyhorrorshow.itch.io/anatomy) for the unease of familiar domestic spaces, [The Exit 8](https://store.steampowered.com/app/2653790/) for the importance of small changes on a familiar route, [I’m on Observation Duty](https://store.steampowered.com/app/1046820/) for surveillance and visual memory, and [Visage](https://store.steampowered.com/app/594330/) for pacing environmental scares.
 
 ## Credits
+
+- Evie’s note uses a Latin subset of [Patrick Hand](https://github.com/google/fonts/tree/main/ofl/patrickhand) by Patrick Wagesreiter. See [the SIL Open Font License](HANDWRITING-LICENSE.txt).
+- [RoundedBoxGeometry](https://github.com/mrdoob/three.js/blob/r169/examples/jsm/geometries/RoundedBoxGeometry.js) comes from Three.js r169 under [the MIT license](THREE-LICENSE.txt). The local copy imports the bundled Three.js module.
 
 - The [WebXR Input Profiles generic right hand](https://github.com/immersive-web/webxr-input-profiles/tree/main/packages/assets/profiles/generic-hand) is bundled as `right.glb` under the [MIT license](HAND-LICENSE.md). The game poses the fingers, extends the wrist into the sleeve, and mirrors the model for the steering hand.
 - [Three.js r169](https://github.com/mrdoob/three.js/tree/r169) is bundled under the MIT license in THREE-LICENSE.txt. The [instancing](https://github.com/mrdoob/three.js/blob/r169/examples/webgl_instancing_performance.html), [hemisphere light](https://github.com/mrdoob/three.js/blob/r169/examples/webgl_lights_hemisphere.html) and [first-person movement](https://github.com/mrdoob/three.js/blob/r169/examples/misc_controls_pointerlock.html) examples informed the rendering and control design.

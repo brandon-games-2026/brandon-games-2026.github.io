@@ -17,45 +17,17 @@ const step = (kind, label, duration, point, grip, pose, opts = {}) => ({
 
 // Every step can be played backward on early release. Replaying its last pose
 // restores the countertop or dresser when the player comes home again.
-export function morningRoutine(p, part, prop) {
+export function morningRoutine(p, part, prop, cloth) {
   const { drawer, brush, curtain, water, spray, lid } = p;
-  const shirt = prop(-0.851, 0.755, -3.366, () => {
-    part(0, 0, 0, 0.435, 0.11, 0.63, 0x7297af);
-    part(0, 0.06, 0, 0.39, 0.022, 0.038, 0x597b91);
-    for (let i = 0; i < 3; i++)
-      part(
-        -0.153 + i * 0.099,
-        0.076,
-        0,
-        0.016,
-        0.009,
-        0.016,
-        0xe4dfcb,
-        "",
-        "pole",
-      );
-    for (const s of [-1, 1]) {
-      part(
-        0.113,
-        0.087,
-        s * 0.072,
-        0.158,
-        0.029,
-        0.09,
-        0x96b7ca,
-        "",
-        "box",
-        0,
-        -s * 0.65,
-      );
-      part(-0.036, 0.063, 0.188 * s, 0.35, 0.023, 0.145, 0x668da7);
-    }
-    part(0.173, 0.075, 0, 0.06, 0.015, 0.11, 0x334452);
-  });
-  shirt.scale.set(0.75, 0.68, 0.55);
+  cloth.fold(0);
+  const shirt = prop(-0.879, 0.766, -3.366, () =>
+    part(0, 0, 0, 1, 1, 1, 0xffffff, "oxford", "shirt"),
+  );
+  const shoulderGrip = (side) => () =>
+    shirt.localToWorld(V(...cloth.grip(side)));
   function open(t) {
     drawer.position.x = -1.108 - 0.443 * t;
-    if (shirt.visible) shirt.position.x = -0.851 - 0.443 * t;
+    if (shirt.visible) shirt.position.x = -0.879 - 0.443 * t;
   }
   const pull = anchor(drawer, -0.09, 0, 0);
   const dress = [
@@ -66,24 +38,24 @@ export function morningRoutine(p, part, prop) {
       "up",
       "Put on work shirt",
       1.08,
-      anchor(shirt, -0.043, 0.048, 0.26),
+      shoulderGrip(1),
       "fabric",
       (t) => {
         shirt.visible = t < 0.997;
+        cloth.fold(t);
         shirt.position.set(
-          -1.294 - 0.117 * interval(t, 0, 0.28),
-          0.755 + 0.434 * interval(t, 0.05, 0.44),
+          -1.322 - 0.19 * interval(t, 0.03, 0.38),
+          0.766 + 0.393 * interval(t, 0, 0.49),
           -3.366,
         );
-        shirt.rotation.set(0, 0, 1.02 * interval(t, 0.28, 0.6));
-        shirt.scale.set(
-          0.75 + 0.51 * interval(t, 0.35, 0.72),
-          0.68 - 0.28 * interval(t, 0.28, 0.62),
-          0.55 + 0.21 * interval(t, 0.36, 0.7),
+        shirt.rotation.set(
+          0,
+          0.04 * Math.sin(t * Math.PI),
+          1.24 * interval(t, 0.23, 0.6),
         );
       },
       {
-        second: anchor(shirt, -0.043, 0.048, -0.26),
+        second: shoulderGrip(-1),
         near: "shirt",
         node: shirt,
         sound: "cloth",
@@ -483,7 +455,7 @@ export function bringClose(g, camera, relative, bend) {
     t = g.value;
   const m =
     near === "shirt"
-      ? interval(t, 0.33, 0.93)
+      ? interval(t, 0.27, 0.77)
       : near === "brush"
         ? interval(t, 0.12, 0.28) - interval(t, 0.76, 0.89)
         : interval(t, 0.08, 0.43) - interval(t, 0.65, 0.95);
@@ -505,8 +477,8 @@ export function bringClose(g, camera, relative, bend) {
   } else {
     target = relative(
       0,
-      -0.173 - 0.44 * interval(t, 0.78, 1),
-      -0.485 + 0.174 * interval(t, 0.77, 1),
+      -0.037 - 0.506 * interval(t, 0.775, 1),
+      -0.62 + 0.303 * interval(t, 0.71, 1),
     );
     rotation = new T.Euler(0, Math.PI / 2, Math.PI / 2, "YXZ");
   }

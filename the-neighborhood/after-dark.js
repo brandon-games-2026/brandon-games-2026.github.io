@@ -1,7 +1,7 @@
 import * as T from "./three.js";
 import { immersion, dusk, outage } from "./sky.js?v=10";
 
-// Seconds at the first window, street-wide window light, bedside lamp,
+// Seconds at the first window, street-wide window light, reserved channel,
 // and shadow depth during a pursuit. Shared with exterior materials only.
 export const uncanny = { value: new T.Vector4() };
 export const watching = { value: new T.Vector4(0, 0, 0, 0) };
@@ -41,7 +41,7 @@ export function collectWindows(bins, material) {
   return windows;
 }
 
-export function afterDark({ misplaced, windows, refresh, home, noise, tone }) {
+export function afterDark({ windows, refresh, home, noise, tone }) {
   const unlit = new T.Color(0x202624);
   const voices = new Set();
   let time,
@@ -56,16 +56,7 @@ export function afterDark({ misplaced, windows, refresh, home, noise, tone }) {
     nextSound,
     previous;
   const trail = [];
-  let context,
-    output,
-    chase,
-    flash,
-    nextFlash,
-    lampSeen,
-    gone,
-    nextRing,
-    rings,
-    firstPane;
+  let context, output, chase, flash, nextFlash, firstPane;
   let watcher, nextCurtain;
   const light = uncanny.value;
   function reset() {
@@ -86,9 +77,6 @@ export function afterDark({ misplaced, windows, refresh, home, noise, tone }) {
     firstPane = windows.find(
       (w) => Math.hypot(w.x - 12.35, w.z - 15.815) < 0.4,
     );
-    misplaced.visible = false;
-    lampSeen = gone = false;
-    nextRing = rings = 0;
     nextFlash = 64;
     nextCurtain = 125;
     watcher = null;
@@ -146,7 +134,7 @@ export function afterDark({ misplaced, windows, refresh, home, noise, tone }) {
   }
   // Keep a short history of the actual walk, including turns at intersections.
   // Nothing is spawned behind the player. Only sound follows the path.
-  function follow(dt, x, z, yaw, moved, shoes, nearClock) {
+  function follow(dt, x, z, yaw, moved, shoes) {
     const last = trail.at(-1);
     if (!last || meters - last.at > 0.32) {
       trail.push({ x, z, at: meters });
@@ -157,7 +145,6 @@ export function afterDark({ misplaced, windows, refresh, home, noise, tone }) {
       meters >= nextStop &&
       moved > 0.001 &&
       trail.length >= 12 &&
-      !nearClock &&
       flash === null
     ) {
       chase = { age: 0, beat: 0, count: 0, side: Math.random() < 0.5 ? -1 : 1 };
@@ -180,11 +167,11 @@ export function afterDark({ misplaced, windows, refresh, home, noise, tone }) {
       dz = point.z - z;
     const looking =
       -(dx * Math.sin(yaw) + dz * Math.cos(yaw)) > 0.13 * Math.hypot(dx, dz);
-    if (nearClock || looking || c.age > 4.8 || stopped > 0.78) {
+    if (looking || c.age > 4.8 || stopped > 0.78) {
       chase = null;
       nextStop = meters + between(74, 132);
       quietUntil = time + 3;
-      if (!nearClock && !looking && c.age > 2.5)
+      if (!looking && c.age > 2.5)
         shoes.play(11, 0.17, 0.72, source(point.x, point.z), 0.2, 2050);
       return;
     }
@@ -226,29 +213,7 @@ export function afterDark({ misplaced, windows, refresh, home, noise, tone }) {
       if (firstPane) blackout(firstPane);
       shoes.play(10, 0.34, 0.87, source(12.35, 15.815), 0, 1500);
     }
-    const dx = 48 - x,
-      dz = 2.1 - z,
-      d = Math.hypot(dx, dz);
-    const facing = -(dx * Math.sin(yaw) + dz * Math.cos(yaw));
-    if (!gone && d < 12 && facing > 0.56 * d) lampSeen = true;
-    if (!gone && lampSeen && d > 2.35 && facing < -2.3) {
-      gone = true;
-      misplaced.visible = false;
-      light.z = 0;
-      shoes.play(10, 0.35, 0.7, source(48, 2.1), 0, 1600);
-      quietUntil = time + 2.6;
-    }
-    // Leave a few strides of silence between the pursuit and the alarm,
-    // even when sprinting down the middle of the road.
-    const nearClock = !gone && d < 18;
-    follow(dt, x, z, yaw, travelled, shoes, nearClock);
-    if (nearClock && d < 14 && d > 3.4 && time > nextRing && rings < 4) {
-      const clock = source(48.4, 3.8);
-      for (let i = 0; i < 3; i++) tone(950, 0.19, 0.058, i * 0.19, clock);
-      rings++;
-      nextRing = time + 1.33;
-      quietUntil = time + 1.1;
-    }
+    follow(dt, x, z, yaw, travelled, shoes);
     if (meters >= nextFlash && !chase && flash === null && time > quietUntil) {
       flash = 0;
       nextFlash = meters + between(150, 241);
@@ -375,10 +340,6 @@ export function afterDark({ misplaced, windows, refresh, home, noise, tone }) {
     const walking = failed && mode === "walk";
     const free = walking && !busy;
     if (free) time += dt;
-    if (failed && !gone) {
-      misplaced.visible = true;
-      light.z = smooth(immersion.value, 0.22, 0.76);
-    }
     if (!chase) light.w = Math.max(0, light.w - dt * 0.66);
     // The car's headlights never come on. Let the daylight die back as
     // the starter struggles, then deepen the shade after stepping out.
@@ -477,8 +438,20 @@ export function afterDark({ misplaced, windows, refresh, home, noise, tone }) {
       }
     }
     curtains(dt, x, z, yaw, pitch, free, blackoutActive);
-    orient(x, z, yaw, walking);
+    orient(x, z, yaw, mode === "walk");
   }
   reset();
-  return { reset, update };
+  function bell(x, z, delay = 0) {
+    const metal = source(x, z, 2.6 + delay);
+    for (const d of [delay, delay + 0.112]) {
+      tone(1293, 0.71, 0.042, d, metal);
+      tone(2576, 0.36, 0.018, d, metal);
+      tone(1300, 1.3, 0.019, d, metal);
+      noise(0.035, 0.045, 3900, d, metal);
+    }
+    quietUntil = Math.max(time + 3 + delay, quietUntil);
+    nextStop = Math.max(nextStop, meters + 10);
+    chase = null;
+  }
+  return { reset, update, bell };
 }

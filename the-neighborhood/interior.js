@@ -37,9 +37,24 @@ export function roomLight(shader) {
    float h=q.y+.345*(q.z+4.84);
    float shade=(1.-smoothstep(.71,.94,abs(win)))*(1.-smoothstep(.63,.86,abs(h-1.75)));
    float bands=smoothstep(-.6,.22,cos(49.*h));
-   light+=morningLight*shade*(.28+bands)*vec3(2.85,1.92,.92);
+   light+=morningLight*shade*(.06+.47*bands)*vec3(1.78,1.22,.72);
    vec3 diffuseWindow=q-vec3(-2.35,1.8,-4.54);
    light+=morningLight*vec3(.46,.65,.88)/(1.+.4*dot(diffuseWindow,diffuseWindow));
+   if(q.x<0. && q.z<0.){
+     light*=vec3(.84,.89,.97);
+     vec3 base=q-vec3(-3.114,1.13,-4.474);
+     light+=vec3(.69,.34,.12)/(1.+9.*dot(base,base));
+     // Soft contact shadows under the ceramic lamp, radio, books and card.
+     if(abs(q.y-.7625)<.0015){
+       vec2 delta=q.xz-vec2(-3.033,-4.023);
+       vec2 radio=abs(mat2(.81,-.586,.586,.81)*delta)-vec2(.16,.071);
+       float d=length(max(radio,0.));
+       d=min(d,max(0.,length(base.xz)-.076));
+       d=min(d,length(max(vec2(0.),abs(q.xz-vec2(-2.595,-4.39))-vec2(.127,.158))));
+       d=min(d,length((q.xz-vec2(-2.575,-3.989))*vec2(.8,1.15)));
+       light*=1.-.84*exp(-23.*d);
+     }
+   }
    outgoingLight*=light*occlusion;
    #include <opaque_fragment>`,
     );
@@ -276,7 +291,7 @@ export function furnish({ part: b, block, shadow, level }) {
     1.87,
     1.606,
     0.05,
-    level ? 0x555d54 : 0xffedc4,
+    level ? 0x555d54 : 0xb0b6ad,
     "lit",
   );
   for (let j = 0; j < 15; j++)
@@ -285,26 +300,25 @@ export function furnish({ part: b, block, shadow, level }) {
       1.037 + j * 0.106,
       -4.773,
       1.87,
-      0.042,
-      0.077,
-      level ? 0x625944 : 0xe8cda4,
+      0.071,
+      0.068,
+      level ? 0x625944 : 0xd4c7b0,
       "",
       "box",
       -0.26,
     );
   for (const s of [-1, 1]) {
     wood(-2.19 + s * 0.908, 1.789, -4.77, 0.091, 1.685, 0.108, ivory);
-    for (let j = 0; j < 5; j++)
+    b(-2.19 + s * 0.956, 1.706, -4.692, 1, 1, 1, 0x416058, "linen", "drape");
+    for (let j = 0; j < 2; j++)
       b(
-        -2.19 + s * (0.786 + 0.074 * j),
-        1.707,
-        -4.678 + 0.041 * (j % 2),
-        0.105,
-        1.945,
-        0.12,
-        0x845c43,
-        "linen",
-        "round",
+        -2.19 + s * (0.56 + j * 0.026),
+        1.775,
+        -4.711,
+        0.006,
+        1.603,
+        0.006,
+        0x766854,
       );
   }
   b(-2.19, 2.692, -4.661, 2.291, 0.043, 0.045, dark);
@@ -568,7 +582,7 @@ export function bedding(b) {
   b(-4.59, 0.777, -2.879, 2.01, 0.075, 0.413, 0xae704e, "linen");
   for (let i = 0; i < 5; i++)
     b(-4.59, 0.817, -3.036 + i * 0.036, 2.014, 0.007, 0.014, 0xe4c89c);
-  wood(-2.89, 0.734, -4.25, 1.06, 0.057, 0.969);
+
   for (let i = 0; i < 2; i++) {
     wood(-2.89, 0.247 + i * 0.277, -3.769, 0.877, 0.245, 0.056, 0x966041);
     b(-2.89, 0.247 + i * 0.277, -3.715, 0.225, 0.029, 0.045, brass);
