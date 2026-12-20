@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { makeHands } from "./hands.js";
 const $ = (id) => document.getElementById(id),
   pi = Math.PI,
   dist = Math.hypot;
@@ -1053,7 +1054,7 @@ function interior(id) {
     for (let b of [-2.5, 2.5]) {
       part(a, 3, b, 1.1, 0.08, 1.1, 0xffefcb, "lit", "pole");
     }
-  let lamp = new T.PointLight(0xffcc82, 9, 7);
+  let lamp = new T.PointLight(0xffcc82, 2.2, 7);
   lamp.position.set(-3.25, 1.41, -4);
   world.add(lamp);
   for (let j = 0; j < 3; j++) {
@@ -1584,7 +1585,7 @@ function buildCar() {
       part(0, 1.2, 0.7, 0.08, 0.065, 1.55, red);
       part(0.14, 0.61, 0.1, 0.32, 0.15, 0.22, red, "", "round");
     });
-    const [k, l] = localPoint(0, -3.63, 4.71);
+    const [k, l] = localPoint(0, -3.56, 4.71);
     ignition = prop(k, 0.953, l, () => {
       part(0, 0, 0, 0.125, 0.125, 0.14, 0xa6a49d, "", "ring");
       part(0, 0, 0, 0.039, 0.083, 0.116, 0x2b2925);
@@ -1693,6 +1694,47 @@ function wake(loop = false) {
   message("");
 }
 buildCar();
+// A failed model request should still leave all controls playable.
+const hands = await makeHands(outside).catch((error) => {
+  console.warn("Unable to load the hand model", error);
+  return { start() {}, release() {}, update() {}, reset() {} };
+});
+const wheelPoint = new T.Vector3(home.a - 4.084, 1.13, home.b + 4.795);
+function reach(g) {
+  const o = g.target.o;
+  const follow = (node, x, y, z, pose) => {
+    hands.start(g, () => node.localToWorld(new T.Vector3(x, y, z)), pose);
+  };
+  switch (o.label) {
+    case "Alarm":
+    case "Return":
+      follow(props.alarm, -0.016, 0.03, 0.041, "point");
+      break;
+    case "Take keys":
+      follow(props.keys, -0.08, 0.012, 0.045, "pinch");
+      break;
+    case "Front door": {
+      const d = doors[o.id];
+      g.push = mode === "walk";
+      if (d.pivot)
+        follow(d.pivot, 1.22, 1, mode === "room" ? -0.118 : 0.118, "knob");
+      else {
+        const [u, v] = localPoint(o.id, 0.45, 0.26);
+        hands.start(g, () => new T.Vector3(u, 1.03, v), "knob");
+      }
+      break;
+    }
+    case "Driver door":
+      follow(driverDoor, 0.09, 0.41, 1.09, "handle");
+      break;
+    case "Get out":
+      follow(driverDoor, -0.13, 0.4, 1.05, "handle");
+      break;
+    case "Ignition":
+      follow(ignition, 0, 0.01, 0.063, "pinch");
+      break;
+  }
+}
 const actions = {
   Alarm: ["down", "Silence", 0.28],
   "Take keys": ["up", "Pick up", 0.36],
@@ -1720,7 +1762,7 @@ function contacts() {
     ];
   if (mode === "car")
     return [
-      { a: home.a - 3.63, b: home.b + 4.79, y: 0.95, label: "Ignition" },
+      { a: home.a - 3.56, b: home.b + 4.79, y: 0.95, label: "Ignition" },
       { a: home.a - 3.47, b: home.b + 5.3, y: 0.96, label: "Get out" },
     ];
   if (mode !== "walk" && mode !== "room") return [];
@@ -1803,6 +1845,7 @@ function ui() {
     if (!target) continue;
     const { o, u, v } = target,
       [kind, label] = actions[o.label];
+    el.style.opacity = grab?.reach ? "0" : "1";
     el.firstChild.style.opacity = grab ? ".09" : "1";
     el.style.left = u + "px";
     el.style.top = v + "px";
@@ -1887,6 +1930,10 @@ function begin(target, id) {
   };
   if (o.label === "Front door")
     grab.locked = !keys || !doors[o.id].pivot || !!(o.id && !failed);
+  reach(grab);
+  if (!grab.reach) contactSound(o);
+}
+function contactSound(o) {
   if (o.label === "Ignition") {
     noise(0.19, 0.15, 2000);
     lamps.visible = true;
@@ -1945,10 +1992,9 @@ function displayAction(g, t) {
       break;
     case "Take keys": {
       const k = props.keys;
-      k.position.y = 0.91 + 0.46 * t;
-      k.position.z = 4.36 - 0.46 * t;
-      k.rotation.x = -1.16 * t;
-      k.rotation.z = 0.4 * t;
+      const hang = smooth(t);
+      k.rotation.set(-0.52 * hang, 0, -1.16 * hang);
+      k.position.set(-1.45 - 0.07 * hang, 0.91 + 0.37 * t, 4.36 - 0.22 * t);
       break;
     }
     case "Front door": {
@@ -1957,12 +2003,12 @@ function displayAction(g, t) {
         break;
       }
       const d = doors[g.target.o.id];
-      d.pivot.rotation.y = d.angle + 1.54 * t;
+      d.pivot.rotation.y = d.angle + 1.54 * smooth((t - 0.18) / 0.82);
       break;
     }
     case "Driver door":
     case "Get out":
-      driverDoor.rotation.y = home.angle + t * 1.18;
+      driverDoor.rotation.y = home.angle + 1.18 * smooth((t - 0.15) / 0.85);
       break;
     case "Ignition":
       ignition.rotation.z = -1.25 * clamp(t * 5);
@@ -2007,6 +2053,7 @@ function displayAction(g, t) {
   }
 }
 function cancelAction(g) {
+  hands.release(g);
   displayAction(g, 0);
   if (g.firstVisit) {
     releaseRoom();
@@ -2028,6 +2075,16 @@ function settle(g) {
 }
 function finishAction(g) {
   const o = g.target.o;
+  hands.release(
+    g,
+    o.label === "Take keys"
+      ? 0.49
+      : o.label === "Alarm"
+        ? 0.07
+        : o.label === "Ignition"
+          ? 0.11
+          : 0,
+  );
   grab = null;
   jitter = 0;
   const restore = (duration) =>
@@ -2050,12 +2107,12 @@ function finishAction(g) {
         tone(1310 + 470 * (i % 3), 0.16, 0.044, 0.071 * i);
       const k = props.keys;
       animate(
-        0.37,
+        0.62,
         (t) => {
           height = g.from[4] - 0.14 * (1 - t);
-          k.position.y = 1.37 - 0.68 * t * t;
-          k.position.z = 3.9 - 0.34 * t;
-          k.rotation.z = 0.4 + 2 * t;
+          k.position.y = 1.28 - 0.73 * t * t;
+          k.position.z = 4.14 - 0.36 * t;
+          k.rotation.z = -1.16 - 0.36 * t;
         },
         o.fn,
       );
@@ -2099,10 +2156,14 @@ function finishAction(g) {
           nextSound = performance.now() + 12000;
         },
       );
+      motion.exiting = !enter;
       return;
     }
     case "Ignition":
-      ignition.rotation.z = 0;
+      animate(0.16, (t) => {
+        g.value = 0.2 * (1 - smooth(t));
+        ignition.rotation.z = -1.25 * (1 - smooth(t));
+      });
       lamps.visible = false;
       noise(0.38, 0.4, 420);
       failToStart();
@@ -2164,9 +2225,18 @@ function transitions(dt) {
         grab = null;
       }
     } else {
+      if (g.age < (g.reach || 0)) return;
+      if (g.reach && g.age - dt < g.reach) contactSound(g.target.o);
       if (g.id === "keyboard" || g.kind === "hold") g.want = 1;
       const pace =
-        dt / (g.id === "keyboard" || g.kind === "hold" ? g.duration : 0.19);
+        dt /
+        (g.id === "keyboard" || g.kind === "hold"
+          ? g.duration
+          : g.reach
+            ? name === "Front door"
+              ? 0.64
+              : 0.36
+            : 0.19);
       g.value += T.MathUtils.clamp(g.want - g.value, -pace, pace);
       displayAction(g, g.value);
       if (g.value > 0.02 && g.age >= g.next) {
@@ -2217,6 +2287,7 @@ function transitions(dt) {
   }
 }
 function reset() {
+  hands.reset();
   if (grab) {
     cancelAction(grab);
     grab = null;
@@ -2499,6 +2570,9 @@ function frame(t) {
   const idle = active && !motion && !grab ? 0.005 * Math.sin(t * 0.0017) : 0;
   camera.position.set(x, height + idle + bob + jitter, z);
   camera.rotation.set(pitch + jitter * 0.6, yaw, 0, "YXZ");
+  const steering =
+    mode === "car" && !motion?.exiting && grab?.target.o.label !== "Get out";
+  hands.update(camera, active ? dt : 0, steering, wheelPoint, home.angle);
   camera.updateMatrixWorld();
   if (active) ui();
   render();

@@ -10,6 +10,7 @@ The street layout is fixed. The house interiors depend on the order of first vis
 
 ## Credits
 
+- The [WebXR Input Profiles generic right hand](https://github.com/immersive-web/webxr-input-profiles/tree/main/packages/assets/profiles/generic-hand) is bundled as `right.glb` under the [MIT license](HAND-LICENSE.md). The game poses the fingers, extends the wrist into the sleeve, and mirrors the model for the steering hand.
 - [Three.js r169](https://github.com/mrdoob/three.js/tree/r169) is bundled under the MIT license in THREE-LICENSE.txt. The [instancing](https://github.com/mrdoob/three.js/blob/r169/examples/webgl_instancing_performance.html), [hemisphere light](https://github.com/mrdoob/three.js/blob/r169/examples/webgl_lights_hemisphere.html) and [first-person movement](https://github.com/mrdoob/three.js/blob/r169/examples/misc_controls_pointerlock.html) examples informed the rendering and control design.
 - [nipplejs](https://github.com/yoannmoinet/nipplejs) provided a reference for joystick behavior. The touch controls use native pointer events.
 - Poly Haven [CC0](https://polyhaven.com/license) diffuse maps include [Clean Asphalt](https://polyhaven.com/a/clean_asphalt), [Grass Ground](https://polyhaven.com/a/grass_ground), [White Plaster 02](https://polyhaven.com/a/white_plaster_02), and [Plank Flooring 02](https://polyhaven.com/a/plank_flooring_02).
