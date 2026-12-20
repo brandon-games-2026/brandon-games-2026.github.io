@@ -37,7 +37,7 @@ float panel(vec2 p, float blur) {
 export function atmosphere(world, tile) {
   const mist = new T.Color(0xe0d7bc),
     stale = new T.Color(0x706f60),
-    depths = new T.Color(0x343f3d);
+    depths = new T.Color(0x1b2525);
   const overcast = { value: 0 };
   const common = {
     immersion,
@@ -122,7 +122,7 @@ export function atmosphere(world, tile) {
         float bleed=exp(-1.22*distanceToLamp)*power*edgeFade;
         vec3 c=tile*vec3(.214,.205,.15)*(.86+.27*bleed);
         c+=vec3(.18,.22,.127)*bleed*smoothstep(.38,.88,immersion);
-        c*=mix(vec3(1.),vec3(.255,.323,.298)*(.58+.42*supply(v)),dusk);
+        c*=mix(vec3(1.),vec3(.165,.237,.199)*(.58+.42*supply(v)),dusk);
         c*=1.-.31*rim;
         c+=dusk*bleed*vec3(.075,.13,.108);
         c+=vec3(.035,.055,.05)*dusk*power*edgeFade*exp(-.45*dot(q,q));
@@ -132,6 +132,8 @@ export function atmosphere(world, tile) {
         c*=1.-frame*.68*dusk;
         c+=vec3(.035)*dusk*(1.-smoothstep(-width,width,panelEdge));
         c+=vec3(1.38,1.52,1.22)*lit;
+        // Fade distant rows into the same darkness as the end of the road.
+        c*=1.-dusk*.76*smoothstep(15.,39.,d);
         float fog=1.-exp(-density*density*d*d);
         float alpha=smoothstep(.085,.78,immersion+.08*smoothstep(8.,52.,d));
         gl_FragColor=vec4(mix(c,haze,fog),alpha);
@@ -166,7 +168,7 @@ export function atmosphere(world, tile) {
     air.sun = world.children[1].intensity = 2.1 - 1.38 * smooth(t, 0, 0.67);
     world.fog.color.copy(mist).lerp(stale, dim);
     world.fog.color.lerp(depths, dusk.value);
-    common.density.value = world.fog.density = 0.017 + 0.0105 * dusk.value;
+    common.density.value = world.fog.density = 0.017 + 0.014 * dusk.value;
     world.background.copy(world.fog.color);
   }
   reset(false);

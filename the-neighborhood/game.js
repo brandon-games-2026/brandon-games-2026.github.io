@@ -1,13 +1,15 @@
-import { afterDark, collectWindows } from "./after-dark.js";
-import { vehicles, cockpit } from "./vehicles.js?v=9";
-import { atmosphere, immersion, dusk, outage, circuit } from "./sky.js?v=9";
+import { foley } from "./foley.js";
+import { afterDark, collectWindows, uncanny } from "./after-dark.js?v=10";
+import { vehicles, cockpit } from "./vehicles.js?v=10";
+import { atmosphere, immersion, dusk, outage, circuit } from "./sky.js?v=10";
 import {
   furnish,
+  bedding,
   houseTextures,
   intoRoom,
   roomLight,
   daylightThroughBlinds,
-} from "./interior.js";
+} from "./interior.js?v=10";
 import * as T from "./three.js";
 import { morningRoutine } from "./morning.js?v=5";
 import { makeHands } from "./hands.js?v=5";
@@ -139,6 +141,7 @@ function lightMaterial(shader) {
   shader.uniforms.bend = bend;
   shader.uniforms.dusk = dusk;
   shader.uniforms.outage = outage;
+  shader.uniforms.uncanny = uncanny;
   shader.vertexShader =
     "uniform float bend; varying vec3 lot;\n" +
     shader.vertexShader.replace(
@@ -154,7 +157,7 @@ function lightMaterial(shader) {
     );
   shader.fragmentShader =
     circuit +
-    "varying vec3 lot; uniform float bend;\n" +
+    "uniform vec4 uncanny; varying vec3 lot; uniform float bend;\n" +
     shader.fragmentShader.replace(
       "#include <opaque_fragment>",
       `
@@ -180,6 +183,10 @@ function lightMaterial(shader) {
    float wall=smoothstep(.25,1.,lot.y)*(1.-smoothstep(2.5,3.4,lot.y));
    wash*=.82+.18*wall;
    if(lot.y<.19) wash+=vec3(.10,.147,.118)*islands;
+   // A warm pool follows the lamp on the misplaced bedside table.
+   vec3 bulb=lot-vec3(48.93,1.47,3.8);
+   wash+=uncanny.z*vec3(3.8,1.72,.58)/(1.+2.*dot(bulb,bulb));
+   wash*=1.-.35*uncanny.w*(1.-islands*.6);
    outgoingLight*=mix(vec3(1.),wash,dusk);
  }
  #endif
@@ -414,6 +421,14 @@ function blinds(shader) {
   shader.fragmentShader = shader.fragmentShader.replace(
     "#include <opaque_fragment>",
     `
+    // Light sweeps across the blinds, then cuts out in every house.
+    float phase=uncanny.x;
+    float activePane=1.-smoothstep(1.,1.3,length(lot.xz-vec2(12.35,15.815)));
+    float beam=smoothstep(.03,.19,phase)*(1.-smoothstep(1.75,1.92,phase))*activePane;
+    float stripe=lot.x-12.35+.09*(lot.y-1.6);
+    float occluder=1.-smoothstep(.12,.31,abs(stripe-mix(-1.,1.,smoothstep(.61,1.51,phase))));
+    outgoingLight=mix(outgoingLight,vec3(1.64,1.33,.72)*(1.-.99*occluder),beam);
+    outgoingLight=mix(outgoingLight,vec3(1.32,1.20,.84),uncanny.y);
     float slat = smoothstep(.38,.49,abs(fract(lot.y*10.)-.5));
     float shade = .68+.32*smoothstep(1.08,2.31,lot.y);
     float lamp = smoothstep(.12,.4,outgoingLight.r);
@@ -1317,7 +1332,8 @@ function interior(id) {
   flush();
   buildingRoom = false;
 }
-let audio,
+let shoes,
+  audio,
   master,
   muted = false,
   nextAlarm = 0,
@@ -1327,6 +1343,7 @@ function sound() {
     audio = new AudioContext();
     master = audio.createGain();
     master.connect(audio.destination);
+    shoes = foley(audio, master);
   }
   audio.resume();
   master.gain.value = muted ? 0 : 0.65;
@@ -1462,7 +1479,28 @@ function threshold() {
   }
 }
 const home = doors[0];
+// The only road out of the starting junction runs east. Leave the center
+// and both sidewalks clear. These props never move with the camera.
+const misplaced = prop(48, 0.069, 2.1, () => {
+  const piece = (x, y, z, ...details) =>
+    part(x + 4.59, y, z + 3.65, ...details);
+  bedding(piece);
+  part(0, 0.203, 0, 1.926, 0.405, 2.142, 0x623827, "veneer");
+  part(0, 0.51, 0, 1.93, 0.226, 2.142, 0xe2dacd, "linen");
+  part(0, 0.641, 0.31, 1.973, 0.162, 1.542, 0x6e857e, "linen");
+  part(1.7, 0.36, -0.6, 1, 0.72, 0.93, 0x724528, "veneer");
+  part(1.7, 1.14, -0.93, 0.065, 0.86, 0.065, 0x674a28);
+  part(1.7, 1.401, -0.93, 0.405, 0.326, 0.405, 0xffdf9f, "lit", "pole");
+  glow(1.7, 1.401, -0.7, 2.36);
+  clock(1.7, 0.894, -0.39);
+  part(1.7, 1.04, -0.39, 0.163, 0.04, 0.075, 0xba4533);
+  shadow(0, 0, 3.75, 4.21, 0.009);
+  shadow(1.7, -0.6, 2.1, 1.9, 0.008);
+  part(1.6, 0.006, -0.53, 6, 6, 1, 0xaf6b35, "glow", "plane", -pi / 2);
+});
+misplaced.rotation.y = -pi / 2;
 const evening = afterDark({
+  misplaced,
   windows: collectWindows(bins, mats.paneLight),
   refresh: () => {
     cell = "";
@@ -2390,6 +2428,12 @@ pad.onpointerup =
     };
 
 function clear(a, b) {
+  if (
+    misplaced.visible &&
+    ((Math.abs(a - 48) < 1.53 && Math.abs(b - 2.1) < 1.33) ||
+      (Math.abs(a - 48.6) < 0.79 && Math.abs(b - 3.8) < 0.82))
+  )
+    return false;
   if (world === outside && (a < -35 || b < -35 || b > 467 || a > 494))
     return false;
   if (room) {
@@ -2437,29 +2481,42 @@ function walk(dt) {
     dz = (b * Math.cos(yaw) - a * Math.sin(yaw)) * s;
   if (clear(x + dx, z)) x += dx;
   if (clear(x, z + dz)) z += dz;
-  // Lengthen the step at speed so footfalls and head bob stay in sync.
-  const steps = dist(x - u, z - v) / (0.79 + (pace - 1.85) * 0.24);
+  // Count planted feet by actual travel. Keep walking and running at
+  // different cadences, with the same movement speed as before.
+  const speedNow = pace * Math.min(input, 1);
+  const run = smooth((speedNow - 3.6) / 2.4);
+  const stepLength = 0.74 + 0.223 * Math.min(3.6, speedNow) + 0.34 * run;
+  const steps = dist(x - u, z - v) / stepLength;
   stride += steps;
   travel += steps;
   threshold();
   if (travel >= 1) {
     travel -= 1;
-    const grass =
-      mode === "walk" &&
-      Math.abs(x - Math.round(x / 72) * 72) > 7 &&
-      Math.abs(z - Math.round(z / 72) * 72) > 7;
-    noise(
-      grass ? 0.39 : 0.23,
-      grass ? 0.135 : 0.19,
-      mode === "room" ? 420 : grass ? 1550 : 810,
-    );
-    noise(0.13, 0.068, grass ? 2400 : 580, 0.092);
-    tone(97, 0.11, 0.033);
-    if (mode === "walk" && failed && !grass) {
-      noise(0.29, 0.067, 1200, 0.083);
-      noise(0.44, 0.053, 730, 0.178);
-      noise(0.54, 0.038, 580, 0.317);
+    let surface = 0;
+    if (mode === "room") surface = 8;
+    else {
+      const grass =
+        Math.abs(x - Math.round(x / 72) * 72) > 7 &&
+        Math.abs(z - Math.round(z / 72) * 72) > 7 &&
+        x < 468;
+      if (grass) {
+        surface = 4;
+        for (let id = 0; id < doors.length; id++) {
+          const d = doors[id];
+          if (dist(x - d.a, z - d.b) > 12) continue;
+          const [a, b] = offset(id, x, z);
+          if (
+            b >= 0 &&
+            b <= 10 &&
+            (Math.abs(a + 4.3) < 2.45 || Math.abs(a) < 0.75)
+          ) {
+            surface = 0;
+            break;
+          }
+        }
+      }
     }
+    shoes.step(surface, run, Math.floor(stride) % 2 ? 1 : -1);
   }
 }
 let prev = 0;
@@ -2570,6 +2627,7 @@ function frame(t) {
       mode,
       failed,
       travelled,
+      shoes,
       busy: !!motion || !!grab,
       audio,
       master,

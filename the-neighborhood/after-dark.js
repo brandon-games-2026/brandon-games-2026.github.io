@@ -1,6 +1,9 @@
 import * as T from "./three.js";
-import { immersion, dusk, outage } from "./sky.js?v=9";
+import { immersion, dusk, outage } from "./sky.js?v=10";
 
+// Seconds at the first window, street-wide window light, bedside lamp,
+// and shadow depth during a pursuit. Shared with exterior materials only.
+export const uncanny = { value: new T.Vector4() };
 const smooth = T.MathUtils.smoothstep;
 const between = (a, b) => a + Math.random() * (b - a);
 
@@ -37,7 +40,7 @@ export function collectWindows(bins, material) {
   return windows;
 }
 
-export function afterDark({ windows, refresh, home, noise, tone }) {
+export function afterDark({ misplaced, windows, refresh, home, noise, tone }) {
   const unlit = new T.Color(0x202624);
   const voices = new Set();
   let time,
@@ -51,7 +54,18 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
     nextWindow,
     nextSound,
     previous;
-  let context, output;
+  const trail = [];
+  let context,
+    output,
+    chase,
+    flash,
+    nextFlash,
+    lampSeen,
+    gone,
+    nextRing,
+    rings,
+    firstPane;
+  const light = uncanny.value;
   function reset() {
     for (const win of windows) {
       if (!win.dark) continue;
@@ -64,10 +78,20 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
     time = meters = stopped = 0;
     quietUntil = 0;
     locked = false;
-    nextBank = 12;
-    nextStop = 24;
+    light.set(0, 0, 0, 0);
+    trail.length = 0;
+    chase = flash = null;
+    firstPane = windows.find(
+      (w) => Math.hypot(w.x - 12.35, w.z - 15.815) < 0.4,
+    );
+    misplaced.visible = false;
+    lampSeen = gone = false;
+    nextRing = rings = 0;
+    nextFlash = 64;
+    nextBank = 10;
+    nextStop = 15;
     nextWindow = 5;
-    nextSound = 17;
+    nextSound = 24;
     bankAge = null;
     previous = -1;
     dusk.value = 0;
@@ -115,11 +139,124 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
     tone(249, 0.77, 0.012, 0.096, out);
     noise(0.58, 0.088, 1050, 0.215, out);
   }
-  function extraStep(out) {
-    noise(0.32, 0.17, 820, 0, out);
-    noise(0.2, 0.075, 1320, 0.09, out);
-    tone(108, 0.24, 0.025, 0, out);
-    noise(0.38, 0.07, 660, 0.22, out);
+  // Keep a short history of the actual walk, including turns at intersections.
+  // Nothing is spawned behind the player. Only sound follows the path.
+  function follow(dt, x, z, yaw, moved, shoes, nearClock) {
+    const last = trail.at(-1);
+    if (!last || meters - last.at > 0.32) {
+      trail.push({ x, z, at: meters });
+      if (trail.length > 48) trail.shift();
+    }
+    if (
+      !chase &&
+      meters >= nextStop &&
+      moved > 0.001 &&
+      trail.length >= 12 &&
+      !nearClock &&
+      flash === null
+    ) {
+      chase = { age: 0, beat: 0, count: 0, side: Math.random() < 0.5 ? -1 : 1 };
+    }
+    if (!chase) return;
+    const c = chase;
+    c.age += dt;
+    c.beat -= dt;
+    const close = smooth(c.age, 0, 4.15);
+    light.w = smooth(c.age, 0, 1.7);
+    const gap = 10 - 7.8 * close;
+    let point = trail[0];
+    for (let i = trail.length - 1; i >= 0; i--) {
+      if (trail[i].at <= meters - gap) {
+        point = trail[i];
+        break;
+      }
+    }
+    const dx = point.x - x,
+      dz = point.z - z;
+    const looking =
+      -(dx * Math.sin(yaw) + dz * Math.cos(yaw)) > 0.13 * Math.hypot(dx, dz);
+    if (nearClock || looking || c.age > 4.8 || stopped > 0.78) {
+      chase = null;
+      nextStop = meters + between(74, 132);
+      quietUntil = time + 3;
+      if (!nearClock && !looking && c.age > 2.5)
+        shoes.play(11, 0.17, 0.72, source(point.x, point.z), 0.2, 2050);
+      return;
+    }
+    if (c.beat > 0) return;
+    // Slightly off the player's cadence. Two more strides can land in
+    // the silence when they stop, unless they turn towards the sound.
+    const len = Math.max(0.1, Math.hypot(dx, dz));
+    const offset = c.side * (1.25 + close);
+    const out = source(
+      point.x + (offset * dz) / len,
+      point.z - (offset * dx) / len,
+      1,
+    );
+    shoes.step(0, 0, ++c.count % 2 ? 1 : -1, out, 0.13 + 0.29 * close);
+    c.beat = between(0.34, 0.41) - 0.124 * close;
+  }
+
+  function blackout(win) {
+    win.dark = true;
+    win.mesh.setColorAt(win.i, unlit);
+    refresh();
+  }
+  function knocks(shoes, x, z) {
+    const wall = source(x, z);
+    for (const [d, rate] of [
+      [0, 0.77],
+      [0.23, 0.81],
+      [0.73, 0.69],
+    ]) {
+      shoes.play(12, 0.68, rate, wall, d, 1700);
+      shoes.play(12, 0.14, rate * 0.88, wall, d + 0.128, 960);
+    }
+  }
+  function streetEvents(dt, x, z, yaw, travelled, shoes) {
+    const previousTime = time - dt;
+    light.x = Math.min(2, time);
+    if (previousTime < 0.64 && time >= 0.64) knocks(shoes, 12.35, 15.815);
+    if (previousTime < 1.86 && time >= 1.86) {
+      if (firstPane) blackout(firstPane);
+      shoes.play(10, 0.34, 0.87, source(12.35, 15.815), 0, 1500);
+    }
+    const dx = 48 - x,
+      dz = 2.1 - z,
+      d = Math.hypot(dx, dz);
+    const facing = -(dx * Math.sin(yaw) + dz * Math.cos(yaw));
+    if (!gone && d < 12 && facing > 0.56 * d) lampSeen = true;
+    if (!gone && lampSeen && d > 2.35 && facing < -2.3) {
+      gone = true;
+      misplaced.visible = false;
+      light.z = 0;
+      shoes.play(10, 0.35, 0.7, source(48, 2.1), 0, 1600);
+      quietUntil = time + 2.6;
+    }
+    // Leave a few strides of silence between the pursuit and the alarm,
+    // even when sprinting down the middle of the road.
+    const nearClock = !gone && d < 18;
+    follow(dt, x, z, yaw, travelled, shoes, nearClock);
+    if (nearClock && d < 14 && d > 3.4 && time > nextRing && rings < 4) {
+      const clock = source(48.4, 3.8);
+      for (let i = 0; i < 3; i++) tone(950, 0.19, 0.058, i * 0.19, clock);
+      rings++;
+      nextRing = time + 1.33;
+      quietUntil = time + 1.1;
+    }
+    if (meters >= nextFlash && !chase && flash === null && time > quietUntil) {
+      flash = 0;
+      nextFlash = meters + between(150, 241);
+      quietUntil = time + 6;
+      shoes.play(
+        11,
+        0.24,
+        0.61,
+        source(x + 9 * Math.cos(yaw), z - 9 * Math.sin(yaw)),
+        0,
+        2200,
+      );
+    }
   }
   function distant(out) {
     // Separate incidents punctuated by long stretches of silence.
@@ -160,6 +297,7 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
     mode,
     failed,
     travelled,
+    shoes,
     busy,
     audio,
     master,
@@ -168,7 +306,12 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
     output = master;
     const walking = failed && mode === "walk";
     const free = walking && !busy;
-    if (walking) time += dt;
+    if (free) time += dt;
+    if (failed && !gone) {
+      misplaced.visible = true;
+      light.z = smooth(immersion.value, 0.22, 0.76);
+    }
+    if (!chase) light.w = Math.max(0, light.w - dt * 0.66);
     // The car's headlights never come on. Let the daylight die back as
     // the starter struggles, then deepen the shade after stepping out.
     dusk.value =
@@ -177,19 +320,40 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
     if (free) {
       meters += travelled;
       stopped = travelled > 0.001 ? 0 : stopped + dt;
-    } else stopped = 0;
+      streetEvents(dt, x, z, yaw, travelled, shoes);
+    } else {
+      stopped = 0;
+      if (chase) nextStop = meters + between(17, 40);
+      chase = null;
+      trail.length = 0;
+    }
+    if (flash !== null) {
+      const before = flash;
+      flash += dt;
+      light.y = smooth(flash, 0.3, 1.37) * (1 - smooth(flash, 3.04, 3.24));
+      if (before < 3.06 && flash >= 3.06 && free)
+        shoes.play(
+          10,
+          0.51,
+          0.66,
+          source(x - 8 * Math.cos(yaw), z + 8 * Math.sin(yaw)),
+          0,
+          1300,
+        );
+      if (flash >= 3.3) flash = null;
+    }
 
     if (bankAge !== null) {
       const before = bankAge;
       bankAge += dt;
       const cut = outage.value;
-      cut.z = 1 + 14 * smooth(bankAge, 0, 1.37);
+      cut.z = 1 + 23 * smooth(bankAge, 0, 1.86);
       cut.w = smooth(bankAge, 0, 0.19) * (1 - smooth(bankAge, 5.6, 8.6));
       if (free && before < 0.81 && bankAge >= 0.81) relay(source(cut.x, cut.y));
       if (bankAge >= 8.6) bankAge = null;
     }
 
-    if (free && time > quietUntil) {
+    if (free && !chase && time > 2.15 && time > quietUntil) {
       const sx = Math.sin(yaw),
         cz = Math.cos(yaw);
       if (
@@ -199,22 +363,17 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
       ) {
         latch(source(home.a - 3.4, home.b + 5.34));
         locked = true;
-        quietUntil = time + 1.6;
+        quietUntil = time + 0.88;
       } else if (meters >= nextBank && bankAge === null && travelled > 0.001) {
         // Anchor a patch of failing fixtures to the ceiling ahead. It stays
         // put even if the player immediately turns around or sprints away.
-        const u = 6 * Math.floor((x - 13 * sx) / 6) + 3;
-        const v = 6 * Math.floor((z - 13 * cz) / 6) + 3;
+        const u = 6 * Math.floor((x - 17 * sx) / 6) + 3;
+        const v = 6 * Math.floor((z - 17 * cz) / 6) + 3;
         outage.value.set(u, v, 1, 0);
         bankAge = 0;
         relay(source(u, v));
         quietUntil = time + between(6, 9);
         nextBank = meters + between(125, 236);
-      } else if (meters > nextStop && stopped > 0.36 && stopped < 0.72) {
-        const side = Math.random() < 0.5 ? -3.1 : 3.1;
-        extraStep(source(x + 5 * sx + side * cz, z + 5 * cz - side * sx));
-        quietUntil = time + between(4, 7);
-        nextStop = meters + between(62, 142);
       } else if (time > nextSound) {
         const angle =
           yaw + (Math.random() < 0.5 ? -1 : 1) * between(1.12, 2.68);
@@ -236,9 +395,7 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
             dx * sx + dz * cz < 0.67 * distance
           )
             continue;
-          win.dark = true;
-          win.mesh.setColorAt(win.i, unlit);
-          refresh();
+          blackout(win);
           noise(0.21, 0.102, 1230, 0, source(win.x, win.z));
           nextWindow = meters + between(46, 92);
           quietUntil = time + 2.5;

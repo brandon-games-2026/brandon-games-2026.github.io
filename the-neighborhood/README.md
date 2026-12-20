@@ -22,3 +22,12 @@ The walk after the failed start uses spatial audio. Headphones are optional. The
 - Poly Haven [CC0](https://polyhaven.com/license) diffuse maps include [Clean Asphalt](https://polyhaven.com/a/clean_asphalt), [Grass Ground](https://polyhaven.com/a/grass_ground), [White Plaster 02](https://polyhaven.com/a/white_plaster_02), and [Plank Flooring 02](https://polyhaven.com/a/plank_flooring_02).
 - The [Three.js car materials](https://github.com/mrdoob/three.js/blob/r169/examples/webgl_materials_car.html) and [sky shader](https://github.com/mrdoob/three.js/blob/r169/examples/jsm/objects/Sky.js) examples informed the lighting. The cars, gauges, glass and ceiling are custom procedural models and shaders. One panoramic street view supplies the three mirrors, with updates during the change in daylight.
 - The remaining scenery, textures, and Web Audio effects are generated at runtime.
+
+### Audio credits
+
+[footfalls.mp3](footfalls.mp3) is an adapted sound bank distributed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The following recordings were retrieved from the [Minetest Game default sounds](https://github.com/luanti-org/minetest_game/tree/master/mods/default/sounds) and [doors sounds](https://github.com/luanti-org/minetest_game/tree/master/mods/doors/sounds), then trimmed, mixed, filtered, pitch-adjusted and encoded as MP3.
+
+- Mito551, grass, dirt and wood footsteps, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
+- Erdie, [hard footsteps](https://freesound.org/people/Erdie/sounds/41579/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- bennstir, door closing, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- mhtaylor67, [gate opening](https://freesound.org/people/mhtaylor67/sounds/126041/), [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
