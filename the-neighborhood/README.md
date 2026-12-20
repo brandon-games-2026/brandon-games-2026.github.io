@@ -20,7 +20,16 @@ The walk after the failed start uses spatial audio. Headphones are optional. The
 
 ### Visual horror
 
-The failed start includes a brief blackout, a heartbeat and banks of fluorescent lights switching on. You can look around freely. The closest rows wait until you step out of the car.
+Watch the rearview mirror as you turn the key, then look around as the engine dies. The transition includes a heartbeat, fluorescent lights switching on in rows and a brief blackout. You can open the door at any point. The closest lights over the street wait until you step outside.
+
+<details>
+<summary>See the transition from the driver’s seat (spoiler)</summary>
+
+![The empty room outside the car](crossing.jpg)
+
+The room in `crossing.js` uses the same 3D geometry for the driver's view and the mirrors. As the ceiling drops, the reflected lights move across the floor and dashboard. Street geometry is hidden while the room surrounds the car.
+
+</details>
 
 ![The swings across the street under fluorescent lights](swings.jpg)
 

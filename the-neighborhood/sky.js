@@ -8,6 +8,8 @@ export const outage = { value: new T.Vector4(0, 0, 0, 0) };
 // Grid origin, distance to the first live bank, garage circuit.
 export const banks = { value: new T.Vector4(0, 0, -1, 0) };
 // Daylight loss, pulse, light through the windscreen, breaker impact.
+// Window coverage, inner and outer live rows, and light passing over the dash.
+export const crossingLight = { value: new T.Vector4(0, -2, 64, 0) };
 export const shock = { value: new T.Vector4() };
 export const circuit = `
 #ifndef STREET_CIRCUIT
@@ -122,7 +124,14 @@ export function atmosphere(world, tile) {
       uniform sampler2D tiles;
       uniform float density;
       void main(){
-        if(immersion<.56) discard;
+        // A narrowing patch of daylight remains above the drive while the
+        // outer tiles have already closed over the distant houses.
+        if(immersion<.02) discard;
+        if(immersion<.86){
+          vec2 gap=abs(floor(location.xz)-banks.xy+.5);
+          float radius=72.*pow(1.-smoothstep(.03,.86,immersion),2.);
+          if(max(gap.x,gap.y)<radius)discard;
+        }
         vec2 v=location.xz;
         vec2 q=abs(mod(v,6.)-3.)-vec2(.94,.47);
         float d=length(location-cameraPosition);
@@ -177,17 +186,43 @@ export function atmosphere(world, tile) {
     start,
     reflect,
     foreseen: false,
+    roof: { value: 3.37 },
     arriving: false,
     revision: 0,
   };
-  let winding, age, streetAge, bank, beat, impact, lastBeat;
+  let winding,
+    age,
+    streetAge,
+    bank,
+    beat,
+    impact,
+    lastBeat,
+    relay,
+    escape,
+    garageFired;
+  // The last bank stays on long enough to look around as the ceiling drops.
+  const collapse = 4.4;
+  const strike = collapse + 0.79;
+  const clearAt = collapse + 1.47;
   // Banks close from the horizon to the edge of the driveway. The final
   // run waits for the door to shut so a slow look around cannot miss it.
   const far = [
-    [0.74, 51],
-    [1.17, 39],
-    [1.51, 33],
-    [1.86, 27],
+    [0.58, 51],
+    [1.02, 39],
+    [1.41, 33],
+    [1.76, 27],
+  ];
+  // Each relay powers one more band around the car. The last row
+  // comes on directly overhead, then the power fails from the far end.
+  const rows = [
+    [0.36, 30],
+    [0.83, 24],
+    [1.23, 20],
+    [1.58, 16],
+    [1.91, 12],
+    [2.21, 8],
+    [2.48, 4],
+    [2.72, 0],
   ];
   const near = [
     [0.27, 21],
@@ -196,11 +231,17 @@ export function atmosphere(world, tile) {
     [1.53, 3],
     [2.23, -1],
   ];
-  const heart = [0.49, 1.29, 1.96, 2.56, 3.12, 3.67, 4.24, 4.91, 5.72];
+  const heart = [
+    0.29, 1.06, 1.76, 2.39, 2.96, 3.49, 3.99, 4.46, 4.93, 5.43, 5.91, 6.39,
+    6.91, 7.46, 8.07,
+  ];
   const outsideHeart = [0.32, 0.84, 1.31, 1.75, 2.15, 2.61, 3.15, 3.77];
   function reset(day) {
     air.foreseen = false;
-    winding = 0;
+    winding = relay = escape = 0;
+    air.roof.value = 3.37;
+    garageFired = false;
+    crossingLight.value.set(0, -2, 64, 0);
     age = streetAge = lastBeat = -1;
     bank = beat = impact = 0;
     air.arriving = false;
@@ -247,14 +288,15 @@ export function atmosphere(world, tile) {
       dusk.value = oldDusk;
     }
   }
-  function sequence(dt, failed, onFoot, cue) {
+  function sequence(dt, failed, onFoot, cue, exiting) {
     const b = banks.value,
-      fx = shock.value;
+      fx = shock.value,
+      room = crossingLight.value;
     if (!failed) {
       winding += dt;
       const sag = smooth(winding, 0, 1.02);
-      immersion.value = 0.24 * sag;
-      fx.x = 0.42 * sag;
+      immersion.value = 0.19 * sag;
+      fx.x = 0.26 * sag;
       return;
     }
     if (age < 0) {
@@ -263,12 +305,41 @@ export function atmosphere(world, tile) {
     }
     const prior = age;
     age += dt;
-    const down = smooth(age, 0, 0.21),
-      returnLight = smooth(age, 0.45, 1.26);
-    immersion.value = Math.max(immersion.value, smooth(age, 0.04, 0.36));
+    // An early exit lets the view clear before the driver's head crosses
+    // the door frame. This is latched so an ignition retry cannot replay it.
+    if (exiting || onFoot || escape > 0)
+      escape = Math.min(1, escape + dt / 0.32);
+    const time = age - collapse;
+    const was = prior - collapse;
+    const cover =
+      smooth(age, 0, 1.32) * (1 - smooth(time, 0.55, 1.43)) * (1 - escape);
+    air.roof.value = 3.37 - 1.17 * smooth(age, 2.74, collapse + 0.29);
+    room.x = cover * 1.31 - 0.155;
+    if (!relay) room.y = 38;
+    if (relay < rows.length && age >= rows[relay][0]) {
+      room.y = rows[relay++][1] - 0.17;
+      if (!escape) cue("relay", 0.15 + (0.78 * relay) / rows.length);
+      air.revision++;
+    }
+    room.z = 64 - 69 * smooth(time, 0, 0.83);
+    room.w =
+      cover *
+      (0.16 + 0.83 * smooth(age, 1.44, 2.69)) *
+      (1 - smooth(time, 0.3, 0.82));
+    if (was < 0.16 && time >= 0.16 && !escape) cue("rush", 0.86);
+    if (prior < strike && age >= strike && !escape) {
+      cue("strike", 1);
+      impact = 0.85;
+    }
+
+    immersion.value = Math.max(immersion.value, smooth(age, 0, 1.19));
     fx.x =
-      (down + (1 - down) * 0.42 * smooth(winding, 0, 1.02)) *
-      (1 - 0.64 * returnLight - 0.36 * smooth(age, 1.64, 1.83));
+      (0.26 * smooth(winding, 0, 1.02) + 0.29 * smooth(age, 0, 0.48)) *
+        (1 - smooth(age, 0.49, 1.35)) +
+      0.81 *
+        smooth(time, 0.56, 0.81) *
+        (1 - smooth(time, 0.84, 1.26)) *
+        (1 - escape);
     fx.y *= Math.exp(-dt * 8);
     impact *= Math.exp(-dt * 7);
     if (streetAge < 0 && onFoot && age >= 1.98) {
@@ -286,14 +357,14 @@ export function atmosphere(world, tile) {
           ? 1
           : 0.36 + bank * 0.092
         : 0.16 + 0.07 * bank;
-      cue("bank", weight);
+      if (outside || escape) cue("bank", weight);
       impact = weight;
       air.revision++;
     }
     if (beat < pulses.length && clock >= pulses[beat]) {
       const volume = outside
         ? 1 - 0.66 * smooth(clock, 2.23, 3.69)
-        : 0.8 - 0.62 * smooth(clock, 2.32, 5.74);
+        : 0.81 - 0.62 * smooth(clock, 6.68, 8.3);
       if (age - lastBeat > 0.36) {
         cue("heart", volume);
         fx.y = volume;
@@ -303,32 +374,37 @@ export function atmosphere(world, tile) {
     }
     // A single bank over the garage strikes early. Its light reaches
     // the cabin before the lamps above the road have come on.
-    if (prior < 1.64 && age >= 1.64) {
+    if (was < 0.08 && time >= 0.08 && !escape) cue("approach", 1);
+    const garageAt = escape ? 1.64 : collapse + 1.13;
+    if (!garageFired && age >= garageAt) {
+      garageFired = true;
       cue("garage", 0.84);
       impact = 0.74;
       air.revision++;
     }
-    if (prior < 2.37 && age >= 2.37) cue("thought");
-    b.w = smooth(age, 1.64, 1.73) * (1 - smooth(streetAge, 2.23, 2.59));
-    fx.z = b.w * (0.17 + 0.83 * (1 - smooth(age, 1.77, 2.42)));
+    if (prior < clearAt && age >= clearAt) cue("thought");
+    b.w =
+      smooth(age, garageAt, garageAt + 0.12) *
+      (1 - smooth(streetAge, 2.23, 2.59));
+    fx.z =
+      b.w * (0.17 + 0.83 * (1 - smooth(age, garageAt + 0.13, garageAt + 0.78)));
     fx.w = impact;
     if (streetAge >= 4.46) {
       shock.value.set(0, 0, 0, 0);
       air.arriving = false;
     }
   }
-  function update(dt, failed, onFoot, cue) {
-    if (air.arriving && dt > 0) sequence(dt, failed, onFoot, cue);
-    const ahead = air.arriving && (winding > 0.28 || age >= 0) && age < 1.12;
+  function update(dt, failed, onFoot, cue, exiting) {
+    if (air.arriving && dt > 0) sequence(dt, failed, onFoot, cue, exiting);
+    const ahead =
+      air.arriving && (winding > 0.28 || age >= 0) && age < strike && !escape;
     if (ahead !== air.foreseen) {
       air.foreseen = ahead;
       air.revision++;
     }
     const t = immersion.value;
-    // Swap opaque surfaces at the bottom of the voltage drop. No clouds
-    // showing through the tile grid or swimming lights on the horizon.
-    sky.visible = t < 0.56;
-    overcast.value = smooth(t, 0, 0.33);
+    sky.visible = t < 0.86;
+    overcast.value = smooth(t, 0.02, 0.84);
     const dim = smooth(t, 0, 0.87);
     air.ambient = world.children[0].intensity = 2.2 - 0.79 * dim;
     air.sun = world.children[1].intensity = 2.1 - 1.38 * smooth(t, 0, 0.67);

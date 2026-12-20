@@ -1,7 +1,7 @@
-import { mount } from "./mirror.js?v=17";
+import { mount } from "./mirror.js?v=18";
 import * as T from "./three.js";
 import { RoundedBoxGeometry } from "./RoundedBoxGeometry.js";
-import { immersion, shock } from "./sky.js?v=16";
+import { immersion, shock, crossingLight } from "./sky.js?v=18";
 const pi = Math.PI,
   tau = 2 * pi,
   sin = Math.sin,
@@ -340,7 +340,7 @@ function atlas() {
 }
 // Window light, the instrument hood and light reflected by the dash are
 // evaluated in cabin space. The same shader also follows the moving door.
-function material(lightMaterial, power, origin) {
+function material(lightMaterial, power, origin, roof) {
   const m = new T.MeshBasicMaterial({ side: T.DoubleSide });
   m.defines = { KEEP_LIGHT: 1 };
   m.onBeforeCompile = (shader) => {
@@ -351,6 +351,8 @@ function material(lightMaterial, power, origin) {
       origin: { value: origin },
       immersion,
       shock,
+      crossingLight,
+      roof,
     });
     const vars = "varying vec4 surface;varying vec3 N;varying vec2 ink;\n";
     shader.vertexShader =
@@ -370,7 +372,8 @@ function material(lightMaterial, power, origin) {
      uniform vec3 origin;
      uniform vec4 power;
      uniform float immersion;
-     uniform vec4 shock;
+     uniform vec4 shock,crossingLight;
+     uniform float roof;
      uniform sampler2D details;
      float grain(vec2 p){
        vec3 h=fract(vec3(p.xyx)*.1031);
@@ -450,6 +453,18 @@ function material(lightMaterial, power, origin) {
        float beam=1.-smoothstep(1.267,1.339,P.y+.52*P.z-.21*P.x);
        float angle=max(0.,dot(n,normalize(vec3(-.31,.86,-.58))));
        lit+=shock.z*vec3(.51,.85,.89)*beam*depth*(.09+angle)*(c+.045+.24*fres);
+     }
+     if(crossingLight.w>0. && kind<5.5){
+       // Moving reflections sweep from the hood to the rim, across the
+       // dashboard and over the door upholstery as each row catches.
+       float t=crossingLight.w;
+       float edge=1.-smoothstep(1.25,1.46,P.y+.5*P.z);
+       float streak=exp(-52.*pow(abs(P.z+.27*P.x+1.58-2.18*t),2.));
+       vec2 hit=P.xz+ref.xz*(roof-P.y)/max(.025,ref.y);
+       vec2 lamp=abs(mod(hit+2.,4.)-2.)-vec2(.88,.23);
+       float shine=(1.-smoothstep(.0,.24,max(lamp.x,lamp.y)))*smoothstep(.14,.37,ref.y);
+       lit+=vec3(.66,.91,.84)*t*depth*edge*((.92+3.8*streak)*(c+.024)*(.54+.46*abs(n.y))
+         +shine*(kind>.5&&kind<1.5?.49:.044));
      }
      outgoingLight=lit;
      #include <opaque_fragment>
@@ -1249,9 +1264,10 @@ export function cockpit({
   lightMaterial,
   driverDoor,
   origin,
+  roof,
 }) {
   const power = { value: new T.Vector4(0, 0, 0, 0) };
-  mats.upholstery = material(lightMaterial, power, origin);
+  mats.upholstery = material(lightMaterial, power, origin, roof);
   function make(name, p, draw, parent) {
     const b = new Trim();
     draw(b);

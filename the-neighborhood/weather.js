@@ -1,5 +1,5 @@
 import * as T from "./three.js";
-import { dusk, lights, immersion } from "./sky.js?v=16";
+import { dusk, lights, immersion } from "./sky.js?v=18";
 
 // One seamless field in world space. The same height map breaks up the edge
 // of shallow water and gives the fog some slower, larger-scale variation.

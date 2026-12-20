@@ -1,5 +1,5 @@
 import * as T from "./three.js";
-import { immersion, lights } from "./sky.js?v=16";
+import { immersion, lights } from "./sky.js?v=18";
 
 const pi = Math.PI,
   signs = [-1, 1],

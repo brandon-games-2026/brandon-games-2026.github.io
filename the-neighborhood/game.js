@@ -1,8 +1,9 @@
-import { rearMirror, lamps } from "./mirror.js?v=17";
+import { crossing } from "./crossing.js?v=18";
+import { rearMirror, lamps } from "./mirror.js?v=18";
 import { court, ride } from "./court.js?v=16";
 import { tailor } from "./oxford.js?v=14";
 import { details, bedside } from "./keepsake.js?v=14";
-import { weather, mistShader } from "./weather.js?v=16";
+import { weather, mistShader } from "./weather.js?v=18";
 import { pressure, closing } from "./pressure.js?v=12";
 import { playback } from "./echoes.js?v=11";
 import { foley } from "./foley.js";
@@ -11,9 +12,9 @@ import {
   collectWindows,
   uncanny,
   watching,
-} from "./after-dark.js?v=16";
-import { vehicles } from "./vehicles.js?v=16";
-import { cockpit, starterMotor, starterBeat } from "./cabin.js?v=17";
+} from "./after-dark.js?v=18";
+import { vehicles } from "./vehicles.js?v=18";
+import { cockpit, starterMotor, starterBeat } from "./cabin.js?v=18";
 import {
   atmosphere,
   immersion,
@@ -22,7 +23,8 @@ import {
   banks,
   shock,
   circuit,
-} from "./sky.js?v=16";
+  crossingLight,
+} from "./sky.js?v=18";
 import {
   furnish,
   houseTextures,
@@ -1826,7 +1828,7 @@ const evening = afterDark({
   noise,
   tone,
 });
-let ignition, driverDoor, dash, insideMirror, busThought;
+let ignition, driverDoor, dash, insideMirror, busThought, hall;
 const mirror = new T.WebGLRenderTarget(384, 96);
 mirror.texture.wrapS = T.RepeatWrapping;
 mirror.texture.repeat.x = -1;
@@ -1835,6 +1837,7 @@ sideView.position.set(home.a - 4.3, 1.41, home.b + 7.41);
 sideView.rotation.set(0.215, pi, 0, "YXZ");
 let sideLight = -1,
   sideDusk = -1,
+  sideHall = false,
   sideBank = -1,
   mirrorBank = -1,
   lastReflection = -1,
@@ -1870,8 +1873,11 @@ function buildCar() {
     lightMaterial,
     driverDoor,
     origin: new T.Vector3(home.a - 4.3, 0, home.b + 5.05),
+    roof: air.roof,
   });
+  hall = crossing(world, dash.cabin.position, tex, crossingLight, air.roof);
   insideMirror = rearMirror({
+    crossing: hall,
     cabin: dash.cabin,
     bend,
     glazing: mats.glazing,
@@ -2221,7 +2227,8 @@ function ui() {
       el.firstChild.textContent = glyph[kind];
       el.lastChild.textContent = title;
     }
-    el.lastChild.hidden = i > 0 || !!grab;
+    el.lastChild.hidden =
+      i > 0 || !!grab || (failed && air.foreseen && o.label === "Ignition");
     el.lastChild.style.top =
       v > innerHeight - 78 || o.label === "Alarm" || o.label === "Return"
         ? "-16px"
@@ -2256,7 +2263,12 @@ function ui() {
         : "Move to get out of bed";
     else if (!targets.length && (mode === "wake" || mode === "bed"))
       line = "Look back at the alarm";
-    else if (mode === "car" && !targets.length)
+    else if (
+      mode === "car" &&
+      !targets.length &&
+      !air.foreseen &&
+      !insideMirror.active
+    )
       line = "Look down at the ignition or the door handle";
     else if (
       mode === "car" &&
@@ -2494,8 +2506,38 @@ function tripCue(event, level) {
     }
     return;
   }
-  if (event === "cut") {
+  if (event === "approach") {
     insideMirror.start();
+    return;
+  }
+  if (event === "relay") {
+    const delay = 0.096 * (1 - level);
+    knock(320 - 92 * level, 85, 0.36, 0.11, delay);
+    noise(0.09, 0.31 * level, 1840, delay);
+    noise(0.43, 0.22 * level, 677, delay + 0.068);
+    knock(168, 72, 0.65, 0.036, delay + 0.208);
+    if (level > 0.9) dash.tremor();
+    return;
+  }
+  if (event === "rush") {
+    // The distant return grows into the cut. No continuous electrical bed.
+    for (let i = 0; i < 8; i++) {
+      noise(0.34, 0.03 + 0.032 * i, 345 + 110 * i, i * 0.075);
+      knock(73 + 11 * i, 41, 0.4, 0.014 + i * 0.006, i * 0.075);
+    }
+    return;
+  }
+  if (event === "strike") {
+    knock(156, 33, 0.98, 0.24);
+    knock(354, 52, 0.38, 0.13);
+    noise(0.25, 0.46, 1120);
+    for (const t of [0.12, 0.32, 0.58]) noise(0.59, 0.18 * (1 - t), 675, t);
+    dash.tremor();
+    return;
+  }
+  if (event === "cut") {
+    // A single winding-down compression stroke.
+    knock(224, 49, 1.04, 0.099);
     knock(153, 35, 0.48, 0.21);
     knock(278, 75, 0.245, 0.072);
     noise(0.24, 0.46, 374);
@@ -2649,7 +2691,7 @@ function finishAction(g) {
       const start = pose();
       g.clearance = null;
       const end = enter
-        ? [...home.seat, home.angle - 0.075, -0.318, 1.328]
+        ? [...home.seat, home.angle - 0.075, -0.237, 1.328]
         : [home.a - 2.46, home.b + 5.95, home.angle + pi, 0.085, 1.64];
       noise(0.72, 0.12, 650);
       animate(
@@ -3220,16 +3262,22 @@ function render() {
           Math.abs(dusk.value - mirrorDusk) > 0.075 ||
           (immersion.value === 1 && lastReflection < 1))))
   ) {
-    // The door glass sees the real driveway. Refresh this second view
-    // only when the illumination changes appreciably.
+    const inHall = air.foreseen && failed && crossingLight.value.x > 0.18;
+    // The door glass changes when the shadow reaches the side windows.
     if (
       lastReflection < 0 ||
+      sideHall !== inHall ||
+      inHall ||
       Math.abs(immersion.value - sideLight) > 0.23 ||
       Math.abs(dusk.value - sideDusk) > 0.17 ||
       (banks.value.z < 0 && sideBank > 0)
     ) {
-      renderer.setRenderTarget(mirror);
-      renderer.render(world, sideView);
+      sideHall = inHall;
+      if (inHall) hall.draw(renderer, sideView, mirror);
+      else {
+        renderer.setRenderTarget(mirror);
+        renderer.render(world, sideView);
+      }
       sideLight = immersion.value;
       sideDusk = dusk.value;
       sideBank = banks.value.z;
@@ -3241,8 +3289,21 @@ function render() {
   }
   if (mode === "car" && insideMirror.dirty)
     air.reflect(() => insideMirror.capture(renderer, world, air.foreseen));
+  // While the ceiling is moving, refresh only the low-cost hall views.
+  // The cached headrests, window frame and street depth remain fixed.
+  if (air.foreseen && air.roof.value < 3.37) {
+    insideMirror.refreshHall(renderer);
+    hall.draw(renderer, sideView, mirror);
+  }
+  const enveloped =
+    mode === "car" && crossingLight.value.x > -0.136 && air.arriving && failed;
+  if (enveloped) {
+    hall.glass.visible = true;
+    hall.prepare(renderer, camera, target);
+  }
   renderer.setRenderTarget(target);
   renderer.render(world, camera);
+  hall.glass.visible = false;
   if (active) tapes.record(renderer, target, mode, failed);
   renderer.setRenderTarget(null);
   renderer.render(screen, flat);
@@ -3300,7 +3361,13 @@ function frame(t) {
       master,
     });
   }
-  air.update(active ? dt : 0, failed, mode === "walk", tripCue);
+  air.update(
+    active ? dt : 0,
+    failed,
+    mode === "walk",
+    tripCue,
+    motion?.exiting,
+  );
   insideMirror.tick(
     active ? dt : 0,
     mode === "car" && !motion?.exiting && Math.cos(yaw - home.angle) > -0.03,
@@ -3337,7 +3404,11 @@ function frame(t) {
   bend.value = 3.45;
   neighborhood();
   const enclosed = indoor && !passable && grab?.target.o.label !== "Front door";
-  for (const bin of bins.values()) bin.mesh.visible = !enclosed;
+  // When all windows look into the hall the street batches cannot
+  // contribute pixels, even in the rear-view capture.
+  const surrounded =
+    mode === "car" && crossingLight.value.x >= 1.013 && air.foreseen;
+  for (const bin of bins.values()) bin.mesh.visible = !enclosed && !surrounded;
   if (room) doors[houseId].pivot.visible = true;
 
   const bob =

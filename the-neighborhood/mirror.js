@@ -70,7 +70,7 @@ export function mount(b) {
 // A single wide rear frustum is cached until the lighting or scenery changes.
 // Each point on the silvered face samples its own reflected ray as the eye
 // moves. The side glass has a separate view from outside the body.
-export function rearMirror({ cabin, bend, glazing, prop, part }) {
+export function rearMirror({ cabin, bend, glazing, prop, part, crossing }) {
   const target = new T.WebGLRenderTarget(544, 208, {
     depthTexture: new T.DepthTexture(544, 208),
   });
@@ -85,9 +85,11 @@ export function rearMirror({ cabin, bend, glazing, prop, part }) {
     .add(cabin.position);
   cam.rotation.y = Math.PI;
   cam.updateMatrixWorld();
+  const echo = new T.WebGLRenderTarget(384, 148);
   const program = new T.ShaderMaterial({
     uniforms: {
       rear: { value: target.texture },
+      echo: { value: echo.texture },
       bend,
       geometry: { value: target.depthTexture },
       early: { value: false },
@@ -115,7 +117,7 @@ export function rearMirror({ cabin, bend, glazing, prop, part }) {
     fragmentShader: `
       varying vec2 st;
       varying vec3 spot;
-      uniform sampler2D rear;
+      uniform sampler2D rear, echo;
       uniform mat4 modelMatrix;
       uniform vec3 observer;
       uniform vec3 base;
@@ -124,23 +126,6 @@ export function rearMirror({ cabin, bend, glazing, prop, part }) {
       uniform sampler2D geometry;
       uniform bool early;
       uniform vec3 lamps;
-      // During the failed start the same rear window briefly looks into a
-      // fluorescent hall. Its floor and ceiling share a vanishing point.
-      vec3 hall(vec3 ray){
-        vec2 dir=ray.xy/max(ray.z,.05);
-        float h=dir.y+.051;
-        float d=1./max(.006,abs(h));
-        vec2 tile=vec2(dir.x*d,d)/vec2(1.79,4.9);
-        vec2 q=abs(fract(tile)-.5);
-        float blur=clamp(length(fwidth(tile))*.3,.012,.4);
-        float lamp=max(q.x-.241,q.y-.188);
-        float tube=1.-smoothstep(-blur,.035+blur,lamp);
-        float haze=exp(-.028*d);
-        float glow=exp(-6.*length(q));
-        vec3 c=vec3(.11,.174,.146)*(.38+glow)+vec3(1.14,1.32,1.15)*(tube+.4*glow);
-        if(h<0.)c*=.104;
-        return mix(vec3(.015,.024,.021),c,haze);
-      }
       void main(){
         vec2 offset=st-.5;
         vec2 q=abs(offset*vec2(${width},${height}))-vec2(${width / 2 - 0.012},${height / 2 - 0.012});
@@ -160,7 +145,7 @@ export function rearMirror({ cabin, bend, glazing, prop, part }) {
         // With near=1.89 and far=145 this separates the parcel shelf
         // from the reflected driveway at about three metres.
         float rearWindow=smoothstep(.29,.36,distanceZ);
-        if(early)image=mix(image,hall(ray),rearWindow);
+        if(early)image=mix(image,texture2D(echo,u).rgb,rearWindow);
         // Headlights catch the dust on the glass. The headrests occlude
         // their cores but the softer glare spills onto the whole mirror.
         if(lamps.x>0.){
@@ -238,6 +223,7 @@ export function rearMirror({ cabin, bend, glazing, prop, part }) {
     }
   }
   function capture(renderer, world, foreseen) {
+    if (foreseen) crossing.draw(renderer, cam, echo);
     surface.visible = false;
     program.uniforms.early.value = foreseen;
     sedan.visible = step !== 0;
@@ -256,6 +242,9 @@ export function rearMirror({ cabin, bend, glazing, prop, part }) {
   }
   return {
     capture,
+    refreshHall(renderer) {
+      crossing.draw(renderer, cam, echo);
+    },
     tick,
     reset,
     start() {
