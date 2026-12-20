@@ -48,7 +48,7 @@ function impression() {
 
 export const closing = { value: new T.Vector4(0, 0, 0, 0) };
 const smooth = T.MathUtils.smoothstep;
-export function pressure({ outside, lightMaterial, clear, pavement }) {
+export function pressure({ outside, lightMaterial, clear, pavement, ripple }) {
   const wet = new T.MeshBasicMaterial({
     map: impression(),
     transparent: true,
@@ -99,6 +99,7 @@ export function pressure({ outside, lightMaterial, clear, pavement }) {
       b = footZ - (side * 0.104 * dx) / d;
     const h = ground(a, b);
     if (!h) return;
+    ripple(a, b, 1.45);
     stamp.position.set(a, h, b);
     stamp.rotation.set(
       -Math.PI / 2,

@@ -1,4 +1,5 @@
-import { pressure, closing } from "./pressure.js?v=11";
+import { weather, mistShader } from "./weather.js?v=12";
+import { pressure, closing } from "./pressure.js?v=12";
 import { playback } from "./echoes.js?v=11";
 import { foley } from "./foley.js";
 import {
@@ -818,6 +819,7 @@ function fence(x, z, w, vertical) {
   block(x, z, a, b);
   for (let y of [0.6, 2.86]) part(x, y, z, a + 0.09, 0.16, b + 0.09, 0x675c4b);
 }
+const airEffects = weather();
 const pavement = [];
 function street() {
   scene();
@@ -836,6 +838,7 @@ function street() {
       for (let b of [-1, 1])
         part(a * 6, 0.09, b * 6, 2, 0.09, 2, 0xffffff, "concrete");
     part(5.4, 2.4, 5.4, 0.11, 4.8, 0.11, 0x292825, "", "pole");
+    airEffects.addLamp(point(5.4, 5.4), 4.87);
     part(5.4, 4.87, 5.4, 0.36, 0.56, 0.36, 0xffe8b1, "lit", "pole");
     part(5.4, 5.2, 5.4, 0.5, 0.15, 0.5, 0x272727, "", "pole");
     glow(5.4, 4.88, 5.4, 2);
@@ -875,6 +878,7 @@ function street() {
         const t = s > 0 ? 28 : 47;
         part(s * 7.26, 2.31, t, 0.096, 4.6, 0.096, 0x272620, "", "pole");
         part(s * 7.26, 0.49, t, 0.19, 0.91, 0.19, 0x26241e, "", "pole");
+        airEffects.addLamp(point(s * 7.26, t));
         part(s * 7.26, 4.71, t, 0.32, 0.53, 0.32, 0xffe7b0, "lit", "pole");
         part(s * 7.26, 5, t, 0.48, 0.1, 0.48, 0x171711, "", "pole");
         for (let u of [-1, 1])
@@ -957,6 +961,7 @@ function street() {
   for (let side of [-1, 1])
     part(40, 0.83, -10 + side * 1.46, 1.08, 0.08, 0.077, 0x292725);
   part(38, 2.56, -12, 0.129, 5.1, 0.129, 0x262321, "", "pole");
+  airEffects.addLamp(point(38, -12), 5.19);
   part(38, 5.19, -12, 0.44, 0.56, 0.44, 0xffeab4, "lit", "pole");
   part(38, 5.52, -12, 0.58, 0.12, 0.58, 0x211e19, "", "pole");
   part(39, 0.147, -11, 11, 11, 1, 0xffc079, "glow", "plane", -pi / 2);
@@ -978,6 +983,10 @@ function street() {
   streetItems = items;
 }
 street();
+mats.asphalt.onBeforeCompile = (shader) => {
+  lightMaterial(shader);
+  airEffects.road(shader, closing);
+};
 const bins = new Map();
 for (const g of [...outside.children]) {
   if (!g.isGroup || g === parked || g.userData.dynamic) continue;
@@ -1549,7 +1558,13 @@ const misplaced = prop(48, 0.069, 2.1, () => {
   part(1.6, 0.006, -0.53, 6, 6, 1, 0xaf6b35, "glow", "plane", -pi / 2);
 });
 misplaced.rotation.y = -pi / 2;
-const dark = pressure({ outside, lightMaterial, clear, pavement });
+const dark = pressure({
+  outside,
+  lightMaterial,
+  clear,
+  pavement,
+  ripple: airEffects.ripple,
+});
 const evening = afterDark({
   misplaced,
   windows: collectWindows(bins, mats.paneLight),
@@ -1685,6 +1700,7 @@ function wake(loop = false) {
   evening.reset();
   tapes.reset();
   dark.reset();
+  airEffects.reset();
   nextSound = 0;
   visited = [];
   morning.clear();
@@ -2569,7 +2585,15 @@ function walk(dt) {
         }
       }
     }
-    shoes.step(surface, run, Math.floor(stride) % 2 ? 1 : -1);
+    const side = Math.floor(stride) % 2 ? 1 : -1;
+    if (surface === 0 && failed) {
+      airEffects.ripple(
+        x + 0.115 * side * Math.cos(yaw),
+        z - 0.115 * side * Math.sin(yaw),
+        0.78 + 0.32 * run,
+      );
+    }
+    shoes.step(surface, run, side);
   }
 }
 let prev = 0;
@@ -2581,6 +2605,7 @@ const screen = new T.Scene(),
   flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const finish = new T.ShaderMaterial({
   uniforms: {
+    ...airEffects.shared,
     mood: { value: 0 },
     closing,
     eye: { value: camera.position },
@@ -2597,6 +2622,7 @@ const finish = new T.ShaderMaterial({
  uniform vec4 closing;
  uniform mat4 rays;
  uniform vec3 eye;
+ ${mistShader}
  float depth(vec2 u){return .045/(1.-texture2D(depthMap,u).r*.99970968);}
  void main(){
  vec2 q=v-.5,uv=.5+q*(.973+.05*dot(q,q));
@@ -2624,22 +2650,27 @@ const finish = new T.ShaderMaterial({
  vec3 cold=max(vec3(.002),c-vec3(.005,.004,.003));
  cold*=1.-.36*smoothstep(.07,.51,dot(q,q));
  c=mix(c,cold,mood);
- if(closing.w>0.){
+ if(mood>0.&& (climate.z>.001||closing.w>0.)){
    // Reconstruct positions in the street. The transparent ceiling does
    // not write depth, so intersect sky rays with its plane separately.
    vec3 ray=(rays*vec4(uv*2.-1.,1.,1.)).xyz;
    float t=min(z,(10.2-eye.y)/max(.001,ray.y));
    vec3 p=eye+t*ray;
-   float canopy=step(10.17,p.y);
+   c=veil(c,p,length(p-eye));
+   if(closing.w>0.){
+   // Switch each diffuser together while the shade on the surrounding
+   // ceiling remains continuous across panel boundaries.
+   float canopy=step(10.17,p.y)*smoothstep(.18,.72,max(c.r,c.g));
    vec2 pos=mix(p.xz,6.*floor(p.xz/6.)+3.,canopy);
    float d=length(pos-closing.xy);
-   float fade=mix(2.9,.34,canopy);
+   float fade=mix(mix(4.1,8.,step(10.17,p.y)),.78,canopy);
    float dark=closing.w*smoothstep(closing.z-fade,closing.z+fade,d);
    // Leave near surfaces and a faint edge on the street readable.
    float safe=1.-smoothstep(1.2,3.85,length(eye-p));
    float grey=dot(c,vec3(.28,.58,.14));
    vec3 remnant=vec3(.46,.69,.72)*min(.011,.047*grey);
    c=mix(c,remnant,dark*(1.-safe));
+   }
  }
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
@@ -2699,6 +2730,14 @@ function frame(t) {
     const free = failed && mode === "walk" && !motion && !grab;
     tapes.tick(dt, x, z, free);
     dark.update(dt, x, z, yaw, travelled, free);
+    airEffects.tick(
+      dt,
+      x,
+      z,
+      pitch,
+      failed && mode === "walk",
+      closing.value.w,
+    );
     evening.update({
       dt,
       x,
@@ -2748,7 +2787,7 @@ function frame(t) {
     mode === "car" && !motion?.exiting && grab?.target.o.label !== "Get out";
   hands.update(camera, active ? dt : 0, steering, wheelPoint, home.angle);
   camera.updateMatrixWorld();
-  if (closing.value.w > 0)
+  if (finish.uniforms.mood.value > 0)
     finish.uniforms.rays.value
       .copy(camera.matrixWorld)
       .setPosition(0, 0, 0)
