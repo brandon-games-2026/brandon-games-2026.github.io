@@ -1,3 +1,5 @@
+import { vehicles, cockpit } from "./vehicles.js";
+import { atmosphere, immersion } from "./sky.js";
 import {
   furnish,
   houseTextures,
@@ -303,7 +305,15 @@ function part(
         opacity: type === "shade" ? 0.94 : 0.84,
         blending: type === "glow" ? T.AdditiveBlending : T.NormalBlending,
       });
-    mats[material] = ["lit", "glow", "shade", "leaves"].includes(type)
+    mats[material] = [
+      "lit",
+      "glow",
+      "shade",
+      "leaves",
+      "mirror",
+      "dials",
+      "stereo",
+    ].includes(type)
       ? new T.MeshBasicMaterial(opts)
       : new T.MeshLambertMaterial(opts);
     mats[material].onBeforeCompile = inside
@@ -394,70 +404,34 @@ function windowPane(x, z, y = 1.7, w = 1.9) {
   part(x, y, z + 0.16, 0.055, 1.5, 0.05, 0xeee6d8);
   part(x, y, z + 0.16, w, 0.05, 0.05, 0xeee6d8);
 }
-function car(x, z, c) {
-  block(x, z, 2, 4.5);
-  shadow(x, z, 4.6, 8, 0.097);
-  part(x, 0.63, z, 1.95, 0.69, 4.53, c);
-  part(x, 1, z, 1.92, 0.12, 4.36, c);
-  part(x, 1.27, z + 0.18, 1.75, 0.58, 2.35, 0x303539);
-  part(x, 0.31, z, 1.88, 0.14, 3.93, 0x222124);
-  for (let s of [-1, 1]) {
-    part(x + s * 0.99, 0.81, z, 0.035, 0.04, 4.09, 0x292929);
-    part(x + s * 0.99, 0.94, z - 0.29, 0.035, 0.054, 0.3, 0xbdb6a8);
-    part(x + s * 0.99, 0.94, z + 1.23, 0.035, 0.054, 0.3, 0xbdb6a8);
-    part(x + s * 1.04, 1.14, z - 0.91, 0.32, 0.15, 0.25, c, "", "round");
+vehicles(shapes, mats, lightMaterial);
+function car(x, z, c, player = false) {
+  block(x, z, 1.94, 4.78);
+  const road = Math.abs(x) === 3.55;
+  const y = road ? -0.017 : 0;
+  shadow(x, z, 4.36, 7.78, 0.097 + y);
+  shadow(x, z, 3.89, 7.89, 0.098 + y);
+  for (let j of [-1, 1]) shadow(x, z + 1.214 * j, 3.99, 4.32, 0.1 + y);
+  for (let i of [-1, 1])
     for (let j of [-1, 1])
-      part(x + s * 0.889, 1.28, z + 0.18 + j * 1.12, 0.1, 0.61, 0.13, c);
-  }
-  part(x, 1.59, z + 0.18, 1.82, 0.1, 2.48, c);
-  for (let s of [-1, 1]) {
+      shadow(x + 0.809 * i, z + 1.46 * j, 0.88, 1.29, 0.099 + y);
+  if (player) {
+    part(x, 0, z, 1, 1, 1, c, "lacquer", "body");
+    part(x, 0, z, 1, 1, 1, c, "glazing", "windows");
+  } else {
     part(
       x,
-      1.25,
-      z + 0.18 + s * 1.32,
-      1.76,
-      0.7,
-      0.09,
-      0x384043,
-      "",
-      "box",
-      s * 0.51,
+      y,
+      z,
+      1,
+      1,
+      1,
+      c,
+      "lacquer",
+      c === 0x42515b || c === 0xaba89c ? "wagon" : "sedan",
+      0,
+      x > 0 ? pi : 0,
     );
-    part(x + s * 0.89, 1.29, z, 0.08, 0.62, 0.12, c);
-    part(x, 0.44, z + s * 2.27, 1.91, 0.15, 0.08, 0x969287);
-    part(x, 0.72, z + s * 2.28, 0.55, 0.23, 0.05, 0xd2cabb);
-    for (let j = -2; j <= 2; j++)
-      part(x + j * 0.081, 0.71, z + s * 2.31, 0.044, 0.092, 0.01, 0x33373b);
-    part(x, 0.55, z + s * 2.29, 1.86, 0.05, 0.022, 0x343431);
-    for (let t of [-1, 1]) {
-      part(
-        x + s * 0.68,
-        0.84,
-        z + t * 2.27,
-        0.49,
-        0.2,
-        0.08,
-        t > 0 ? 0xa72e1c : 0xe2d8b9,
-      );
-      for (let [r, dx, col] of [
-        [0.76, 0.91, 0x161618],
-        [0.43, 1, 0x948f85],
-      ])
-        part(
-          x + s * dx,
-          0.43,
-          z + t * 1.42,
-          r,
-          0.2,
-          r,
-          col,
-          "",
-          "pole",
-          0,
-          0,
-          pi / 2,
-        );
-    }
   }
 }
 function house(id) {
@@ -614,9 +588,10 @@ function house(id) {
     car(
       -4.3,
       5.05,
-      home ? 0x7e3024 : pick([0x68423f, 0xb3ad97, 0x42515b, 0x413e39]),
+      home ? 0x9f2722 : pick([0x68423f, 0xb3ad97, 0x42515b, 0x413e39]),
+      home,
     );
-  if (home) item(-3.31, 5.35, "Driver door", null, 2.55, 0.94);
+  if (home) item(-3.331, 5.344, "Driver door", null, 2.55, 0.91);
   item(0.5, 0.08, "Front door", null, 2.65, 1.15, id);
   if (home) {
     flush();
@@ -735,6 +710,7 @@ let parked,
   outside,
   doors = [],
   unlocked = [],
+  air,
   ceiling,
   streetBlocks,
   streetItems;
@@ -882,39 +858,8 @@ function street() {
       part(43 + s * 0.11, 2.61, -8 + t * 0.25, 0.06, 0.2, 0.14, 0xffffff);
   }
   flush();
-  const mat = new T.MeshBasicMaterial({
-    map: tex.tile,
-    color: 0x9f9d83,
-    side: T.DoubleSide,
-  });
-  tex.tile.repeat.set(138, 138);
-  ceiling = new T.Mesh(new T.PlaneGeometry(1100, 1100), mat);
-  ceiling.rotation.x = pi / 2;
-  ceiling.position.set(216, 10.2, 216);
-  world.add(ceiling);
-  const bulbs = tex.light;
-  // Preserve the luminous panels while dropping the background.
-  const ctx = bulbs.image.getContext("2d");
-  ctx.clearRect(0, 0, 512, 512);
-  ctx.shadowColor = "#fbffdc";
-  ctx.shadowBlur = 27;
-  ctx.fillStyle = "#fdffea";
-  for (let i = 0; i < 3; i++) ctx.fillRect(180, 248, 152, 80);
-  bulbs.repeat.set(138, 138);
-  const panels = new T.Mesh(
-    ceiling.geometry,
-    new T.MeshBasicMaterial({
-      map: bulbs,
-      transparent: true,
-      depthWrite: false,
-      side: T.DoubleSide,
-    }),
-  );
-  panels.rotation.x = pi / 2;
-  panels.position.copy(ceiling.position);
-  panels.position.y -= 0.025;
-  ceiling.addedPanels = panels;
-  world.add(panels);
+  air = atmosphere(world, tex.tile);
+  ceiling = air.ceiling;
   streetBlocks = blocks;
   streetItems = items;
 }
@@ -931,6 +876,13 @@ for (const g of [...outside.children]) {
   }
   outside.remove(g);
 }
+// Reuse the same transforms for lighter meshes beyond the next few houses.
+for (const [key, bin] of [...bins]) {
+  const far = bin.all[0].geometry.userData.distant;
+  if (!far) continue;
+  bin.detail = true;
+  bins.set(key + "-far", { all: bin.all, mesh: null, far });
+}
 let cell = "";
 function neighborhood() {
   const next = Math.floor(x / 14) + "," + Math.floor(z / 14);
@@ -939,7 +891,9 @@ function neighborhood() {
   for (const bin of bins.values()) {
     const near = bin.all.filter((m) => {
       const b = m.boundingSphere;
-      return dist(x - b.center.x, z - b.center.z) < 113 + b.radius;
+      const range = dist(x - b.center.x, z - b.center.z) - b.radius;
+      if (bin.detail) return range < 43;
+      return range < 113 && (!bin.far || range >= 43);
     });
     let n = near.reduce((v, m) => v + m.count, 0);
     if (!bin.mesh || n > bin.mesh.instanceMatrix.count) {
@@ -949,7 +903,7 @@ function neighborhood() {
       }
       const first = bin.all[0];
       bin.mesh = new T.InstancedMesh(
-        first.geometry,
+        bin.far || first.geometry,
         first.material,
         Math.max(2, Math.ceil(n * 1.6)),
       );
@@ -968,14 +922,7 @@ function neighborhood() {
     m.instanceColor.needsUpdate = true;
   }
 }
-function daylight(day) {
-  ceiling.visible = ceiling.addedPanels.visible = !day;
-  outside.fog.density = 0.017;
-  outside.background.set(day ? 0xa4c5dc : 0x686858);
-  outside.fog.color.set(day ? 0xe0d7bc : 0x686858);
-  outside.children[0].intensity = day ? 2.2 : 1.41;
-  outside.children[1].intensity = day ? 2.1 : 0.72;
-}
+const daylight = air.reset;
 daylight(false);
 let x = 0,
   z = 0,
@@ -1490,192 +1437,55 @@ function threshold() {
   }
 }
 const home = doors[0];
-let cockpit;
 let ignition, driverDoor, lamps;
+const mirror = new T.WebGLRenderTarget(384, 96);
+mirror.texture.wrapS = T.RepeatWrapping;
+mirror.texture.repeat.x = -1;
+const rearView = new T.PerspectiveCamera(36, 4, 0.06, 145);
+rearView.position.set(home.a - 4.3, 1.41, home.b + 7.41);
+rearView.rotation.set(0.132, pi, 0, "YXZ");
+let lastReflection = -1;
 function buildCar() {
-  parked.visible = false;
-  if (!cockpit) {
-    chunk(home.a, home.b, home.angle);
-    const red = 0x7e3024;
-    part(-4.3, 1.7, 5.06, 1.92, 0.18, 2.73, red);
-    part(-4.3, 1.04, 6.42, 1.89, 0.27, 0.44, red);
-    for (let s of [-1, 1]) {
-      part(-4.3 + s * 0.94, 0.78, 6.22, 0.12, 0.64, 0.88, red);
-      part(
-        -4.3 + s * 0.86,
-        1.35,
-        6.38,
-        0.22,
-        0.88,
-        0.26,
-        red,
-        "",
-        "box",
-        -0.44,
-      );
-      part(
-        -4.3 + s * 0.905,
-        1.38,
-        4.14,
-        0.095,
-        0.89,
-        0.155,
-        red,
-        "",
-        "box",
-        0.44,
-      );
-      part(-4.3 + s * 0.93, 1.36, 5.81, 0.12, 0.8, 0.15, red);
-      part(-4.3 + s * 0.44, 1.4, 6.04, 0.46, 0.32, 0.21, 0x352e26, "", "round");
-    }
-    part(-4.3, 0.42, 5.05, 1.94, 0.28, 4.5, red);
-    for (let s of [-1, 1]) {
-      part(-4.3, 0.72, 5.05 + s * 1.57, 1.97, 0.52, 1.37, red);
-      part(-4.3, 0.5, 5.05 + s * 2.27, 1.97, 0.15, 0.08, 0xa49d91);
-      part(-4.3, 0.72, 5.05 + s * 2.27, 0.5, 0.2, 0.04, 0xd8ceb9);
-      for (let t of [-1, 1]) {
-        part(
-          -4.3 + 0.68 * t,
-          0.85,
-          5.05 + s * 2.26,
-          0.5,
-          0.19,
-          0.06,
-          s === 1 ? 0xa62319 : 0xffedbc,
-        );
-        part(
-          -4.3 + 0.94 * t,
-          0.43,
-          5.05 + s * 1.45,
-          0.78,
-          0.23,
-          0.78,
-          0x19191b,
-          "",
-          "pole",
-          0,
-          0,
-          pi / 2,
-        );
-        part(
-          -4.3 + 1.04 * t,
-          0.43,
-          5.05 + s * 1.45,
-          0.43,
-          0.08,
-          0.43,
-          0xb7ad9e,
-          "",
-          "pole",
-          0,
-          0,
-          pi / 2,
-        );
-      }
-      part(-4.3 + s * 0.92, 1.29, 6.33, 0.1, 0.99, 0.11, red, "", "box", -0.37);
-      part(-4.3 + s * 0.46, 0.72, 5.43, 0.77, 0.34, 0.99, 0x41352d);
-    }
-    part(-4.3, 1.79, 5, 2.02, 0.14, 2.87, red);
-    part(-4.3, 1.82, 5, 2, 0.1, 2.85, 0x242423);
-    part(-4.3, 0.87, 4.25, 2, 0.42, 0.78, 0x242527);
-    for (let s of [-1, 1]) {
-      part(
-        -4.3 + s * 0.92,
-        1.35,
-        4.28,
-        0.11,
-        1.2,
-        0.16,
-        0x282624,
-        "",
-        "box",
-        0.31,
-      );
-      if (s < 0) part(-4.3 + s * 0.92, 0.67, 5.3, 0.13, 0.7, 2.62, 0x382f29);
-      part(-4.3 + s * 0.92, 1.37, 5.8, 0.14, 1.13, 0.22, 0x302f2d);
-      part(-4.3 + s * 0.36, 1, 6.07, 0.65, 1.19, 0.26, 0x342e27);
-    }
-    part(-4.3, 0.86, 3.42, 1.9, 0.16, 1.42, 0x89372b);
-    part(-4.3, 1.61, 4.58, 0.48, 0.16, 0.07, 0x66645b);
-    part(-3.89, 1.01, 4.82, 0.4, 0.09, 0.08, 0x181819);
-    part(-3.89, 1.01, 4.82, 0.48, 0.48, 0.48, 0x141414, "", "ring", -0.22);
-    part(-4.3, 0.39, 5.1, 1.95, 0.17, 2.5, 0x211e1c);
-    part(-4.44, 0.88, 4.68, 0.4, 0.32, 0.09, 0x101114);
-    for (let i = 0; i < 4; i++)
-      part(-4.56 + i * 0.08, 0.94, 4.74, 0.05, 0.017, 0.03, 0xc49d5b, "lit");
-    for (let s of [-1, 1]) {
-      part(
-        -3.89 + 0.105 * s,
-        1.077,
-        4.63,
-        0.186,
-        0.186,
-        0.07,
-        0x131415,
-        "",
-        "round",
-      );
-      for (let j = 0; j < 11; j++)
-        part(
-          -3.89 + 0.105 * s + 0.071 * Math.cos(j * 0.31),
-          1.077 + 0.071 * Math.sin(j * 0.31),
-          4.672,
-          0.009,
-          0.016,
-          0.01,
-          0xf0cf8e,
-          "lit",
-        );
-      part(
-        -3.93 + 0.105 * s,
-        1.091,
-        4.678,
-        0.08,
-        0.009,
-        0.012,
-        0xef4329,
-        "lit",
-        "box",
-        0,
-        0,
-        -0.33,
-      );
-    }
-    flush();
-    cockpit = group;
-    const [a, b] = localPoint(0, -3.36, 4.25);
-    driverDoor = prop(a, 0.55, b, () => {
-      part(0, 0.22, 0.76, 0.12, 0.5, 1.56, red);
-      part(-0.08, 0.23, 0.76, 0.05, 0.45, 1.56, 0x423633);
-      part(0.08, 0.41, 1.09, 0.05, 0.055, 0.3, 0xbdb6a8);
-      part(-0.12, 0.4, 1.05, 0.05, 0.046, 0.23, 0xc2ac87);
-      part(0, 0.81, 1.48, 0.09, 0.82, 0.08, red);
-      part(0, 1.2, 0.7, 0.08, 0.065, 1.55, red);
-      part(0.14, 0.61, 0.1, 0.32, 0.15, 0.22, red, "", "round");
-    });
-    const [k, l] = localPoint(0, -3.56, 4.71);
-    ignition = prop(k, 0.953, l, () => {
-      part(0, 0, 0, 0.125, 0.125, 0.14, 0xa6a49d, "", "ring");
-      part(0, 0, 0, 0.039, 0.083, 0.116, 0x2b2925);
-      part(0, -0.068, 0.06, 0.067, 0.083, 0.066, 0xd5ae64, "", "ring");
-      part(0, -0.131, 0.06, 0.041, 0.074, 0.01, 0xae3822);
-    });
-    lamps = prop(k - 0.27, 1.04, l, () => {
-      for (let j of [-1, 1])
-        part(
-          0.093 * j,
-          0,
-          0,
-          0.036,
-          0.016,
-          0.02,
-          j === 1 ? 0xff3121 : 0xee9827,
-          "lit",
-        );
-    });
-    lamps.visible = false;
+  // One panoramic capture supplies all three mirrors, each with its own crop.
+  tex.mirror = mirror.texture;
+  for (const [name, left, width] of [
+    ["rearGlass", 0.19, 0.62],
+    ["leftGlass", 0.005, 0.28],
+    ["rightGlass", 0.715, 0.28],
+  ]) {
+    const surface = new T.PlaneGeometry();
+    const uv = surface.attributes.uv;
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, left + uv.getX(i) * width, 0.15 + 0.72 * uv.getY(i));
+    shapes[name] = surface;
   }
-  cockpit.visible = true;
+  const [a, b] = localPoint(0, -3.39, 4.14);
+  driverDoor = prop(a, 0.55, b, () => {
+    part(-0.91, -0.55, 0.91, 1, 1, 1, 0x9f2722, "lacquer", "moving");
+    part(-0.91, -0.55, 0.91, 1, 1, 1, 0x9f2722, "glazing", "pane");
+    part(0.129, 0.533, 0.249, 0.17, 0.073, 1, 0xb0b9b5, "mirror", "rightGlass");
+  });
+  driverDoor.rotation.y = home.angle;
+  chunk(...localPoint(0, -4.3, 5.05), home.angle);
+  part(-1.039, 1.083, -0.661, 0.17, 0.073, 1, 0xb0b9b5, "mirror", "leftGlass");
+  cockpit({ part, shapes, tex });
+  flush();
+  const [k, l] = localPoint(0, -3.651, 4.78);
+  ignition = prop(k, 0.898, l, () => {
+    part(0, 0, -0.012, 0.016, 0.026, 0.051, 0xd5c7a3);
+    part(0, 0, 0.026, 0.022, 0.05, 0.065, 0x151517);
+    part(0, -0.027, 0.056, 0.047, 0.047, 0.045, 0xc9ad72, "", "ring");
+    part(0, -0.077, 0.056, 0.028, 0.061, 0.008, 0xad3219);
+  });
+  lamps = prop(k - 0.239, 1.043, l - 0.066, () => {
+    for (const s of [-1, 1]) {
+      const color = s === 1 ? 0xff2512 : 0xffa133;
+      part(0.024 * s, 0, 0, 0.022, 0.011, 0.004, color, "lit");
+      part(0.024 * s, 0.008, 0, 0.006, 0.003, 0.004, color, "lit");
+      glow(0.024 * s, 0, 0.002, 0.082);
+    }
+  });
+  lamps.visible = false;
 }
 // The pointer stays attached to the object until the player lets go.
 const clamp = (v) => T.MathUtils.clamp(v, 0, 1);
@@ -1752,6 +1562,7 @@ function wake(loop = false) {
   morning.clear();
   morningSteps.clear();
   hands.dress(false);
+  lastReflection = -1;
   daylight(true);
   releaseRoom();
   mountRoom(0);
@@ -1778,7 +1589,7 @@ const hands = await makeHands(outside).catch((error) => {
     dress() {},
   };
 });
-const wheelPoint = new T.Vector3(home.a - 4.084, 1.13, home.b + 4.795);
+const wheelPoint = new T.Vector3(home.a - 4.045, 1.099, home.b + 4.817);
 function reach(g) {
   const o = g.target.o;
   if (g.step) {
@@ -1808,10 +1619,10 @@ function reach(g) {
       break;
     }
     case "Driver door":
-      follow(driverDoor, 0.09, 0.41, 1.09, "handle");
+      follow(driverDoor, 0.074, 0.36, 1.204, "handle");
       break;
     case "Get out":
-      follow(driverDoor, -0.13, 0.4, 1.05, "handle");
+      follow(driverDoor, -0.19, 0.31, 1.074, "handle");
       break;
     case "Ignition":
       follow(ignition, 0, 0.01, 0.063, "pinch");
@@ -1840,8 +1651,8 @@ function contacts() {
     ];
   if (mode === "car")
     return [
-      { a: home.a - 3.56, b: home.b + 4.79, y: 0.95, label: "Ignition" },
-      { a: home.a - 3.47, b: home.b + 5.3, y: 0.96, label: "Get out" },
+      { a: home.a - 3.651, b: home.b + 4.833, y: 0.898, label: "Ignition" },
+      { a: home.a - 3.56, b: home.b + 5.214, y: 0.85, label: "Get out" },
     ];
   if (mode !== "walk" && mode !== "room") return [];
   const list = [];
@@ -1879,7 +1690,7 @@ function contacts() {
       const [u, v] = offset(o.id, x, z);
       if (Math.abs(u) > 1.96 || (v < 0 && mode !== "room")) continue;
     } else if (o.label === "Driver door") {
-      if (mode !== "walk" || x < home.a - 3.25) continue;
+      if (mode !== "walk" || x < home.a - 3.25 || z < home.b + 4.46) continue;
     } else if (o.label !== "Sit and wait" && mode !== "room") continue;
     list.push(o);
   }
@@ -2157,7 +1968,7 @@ function cancelAction(g) {
 function failToStart() {
   if (!failed) message("Guess I’ll catch the bus out on the main road.", 5400);
   failed = true;
-  daylight(false);
+  air.start();
 }
 function settle(g) {
   g.releasing = true;
@@ -2258,25 +2069,19 @@ function finishAction(g) {
     case "Get out": {
       const enter = o.label === "Driver door";
       const end = enter
-        ? [...home.seat, home.angle - 0.24, -0.36, 1.34]
+        ? [...home.seat, home.angle - 0.167, -0.29, 1.33]
         : [home.a - 2.46, home.b + 5.95, home.angle + pi, -0.05, 1.64];
       noise(0.72, 0.12, 650);
       animate(
         1.28,
         (t) => {
           const p = between(g.from, end, smooth(t / 0.81));
-          if (enter) {
-            const progress = smooth(t / 0.81);
-            p[1] =
-              mix(
-                g.from[1],
-                Math.max(g.from[1], home.b + 5.33),
-                smooth(t / 0.32),
-              ) *
-                (1 - progress) +
-              end[1] * progress;
-          }
-          p[4] -= 0.28 * Math.sin(pi * smooth(t / 0.81));
+          // Duck through the gap in front of the B pillar on both paths.
+          const reach = p[0] - (home.a - 4.3);
+          const through =
+            smooth((reach - 0.42) / 0.31) * (1 - smooth((reach - 1.04) / 0.41));
+          p[1] = mix(p[1], home.b + 5.21, through);
+          p[4] = mix(p[4], 1.208, through);
           p[3] -= 0.17 * Math.sin(pi * smooth(t / 0.81));
           place(...p);
           displayAction(g, 1 - smooth((t - 0.66) / 0.34));
@@ -2358,7 +2163,7 @@ function transitions(dt) {
         else if (name === "Ignition") {
           noise(0.26, 0.67, 570);
           tone(69 - 10 * g.value, 0.23, 0.21);
-          if (g.value > 0.47 && !ceiling.visible) daylight(false);
+          if (g.value > 0.47 && !ceiling.visible) air.start();
         } else if (
           (name.includes("door") || name === "Get out") &&
           g.lastPosition !== g.value
@@ -2641,6 +2446,17 @@ function render() {
     target.setSize(width, height);
     finish.uniforms.px.value.set(1 / width, 1 / height);
   }
+  if (
+    (mode === "car" ||
+      (mode === "walk" && dist(x - home.a + 4.3, z - home.b - 5.05) < 9)) &&
+    (lastReflection < 0 ||
+      Math.abs(immersion.value - lastReflection) > 0.035 ||
+      (immersion.value === 1 && lastReflection < 1))
+  ) {
+    renderer.setRenderTarget(mirror);
+    renderer.render(world, rearView);
+    lastReflection = immersion.value;
+  }
   renderer.setRenderTarget(target);
   renderer.render(world, camera);
   renderer.setRenderTarget(null);
@@ -2668,6 +2484,7 @@ function frame(t) {
     transitions(dt);
     sounds(t);
   }
+  air.update(active ? dt : 0);
   const indoor =
     (room && mode === "room") ||
     mode === "bed" ||
@@ -2676,18 +2493,14 @@ function frame(t) {
   const amount = indoor ? clamp(-offset(houseId, x, z)[1] / 1.1) : 0;
   if (room) {
     outside.children[0].intensity = mix(
-      ceiling.visible ? 1.41 : 2.2,
+      air.ambient,
       room.userData.light,
       amount,
     );
-    outside.children[1].intensity = mix(
-      ceiling.visible ? 0.72 : 2.1,
-      room.userData.sun,
-      amount,
-    );
+    outside.children[1].intensity = mix(air.sun, room.userData.sun, amount);
     outside.fog.density = mix(0.017, room.userData.mist, amount);
   }
-  daylightThroughBlinds.value = ceiling.visible ? 0 : 1;
+  daylightThroughBlinds.value = 1 - immersion.value;
   bend.value = 3.45;
   neighborhood();
   const enclosed = indoor && !passable && grab?.target.o.label !== "Front door";
