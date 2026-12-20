@@ -1,13 +1,14 @@
+import { streetMemory, streetShader } from "./street-memory.js?v=21";
 import { visits, visitor } from "./visits.js?v=20";
 import { porches } from "./porches.js?v=19";
 import { crossing } from "./crossing.js?v=18";
 import { rearMirror, lamps } from "./mirror.js?v=18";
-import { court, ride } from "./court.js?v=20";
+import { court, ride } from "./court.js?v=21";
 import { tailor } from "./oxford.js?v=14";
 import { details, bedside } from "./keepsake.js?v=14";
 import { weather, mistShader } from "./weather.js?v=18";
 import { pressure, closing } from "./pressure.js?v=12";
-import { playback } from "./echoes.js?v=20";
+import { playback } from "./echoes.js?v=21";
 import { foley } from "./foley.js";
 import {
   afterDark,
@@ -1745,7 +1746,7 @@ const neighbors = visits({
 });
 const home = doors[0];
 const streetDoors = porches(outside, doors, unlocked, bend);
-const bicycle = ride({ part, prop, shadow, glow, tex, shapes, home });
+const bicycle = ride({ part, prop, shadow, glow, tex, shapes, home, pavement });
 let closer = 0,
   opened = 0,
   watched = 0,
@@ -1827,6 +1828,22 @@ const evening = afterDark({
     cell = "";
   },
   home,
+  noise,
+  tone,
+});
+const walkStory = streetMemory({
+  world: outside,
+  part,
+  prop,
+  bend,
+  lightMaterial,
+  mats,
+  doors,
+  tapes,
+  evening,
+  morning,
+  pavement,
+  pos,
   noise,
   tone,
 });
@@ -1967,6 +1984,7 @@ function wake(loop = false) {
   silence.value.set(0, 0, -1);
   evening.reset();
   streetDoors.reset();
+  walkStory.reset();
   neighbors.wake();
   bicycle.reset();
   tapes.reset();
@@ -3149,6 +3167,7 @@ const screen = new T.Scene(),
 const finish = new T.ShaderMaterial({
   uniforms: {
     ...airEffects.shared,
+    ...walkStory.uniforms,
     mood: { value: 0 },
     shock,
     lamps,
@@ -3171,6 +3190,7 @@ const finish = new T.ShaderMaterial({
  uniform mat4 rays;
  uniform vec3 eye;
  ${mistShader}
+ ${streetShader}
  float depth(vec2 u){return .045/(1.-texture2D(depthMap,u).r*.99970968);}
  void main(){
  vec2 q=v-.5,uv=.5+q*(.973+.05*dot(q,q));
@@ -3227,6 +3247,7 @@ const finish = new T.ShaderMaterial({
      float cutoff=1.-smoothstep(1.12,1.72,p.y+.018*along);
      c+=pursuit.w*pool*lobe*cutoff*vec3(1.,.728,.419)*(.149+2.14*c);
    }
+   if(roadCue.x+roadCue.z+roadCue.w+headlamps.w>0.)c=streetLight(c,p);
    if(closing.w>0.){
    // Switch each diffuser together while the shade on the surrounding
    // ceiling remains continuous across panel boundaries.
@@ -3367,15 +3388,28 @@ function frame(t) {
     }
     sounds(t);
     const free = failed && mode === "walk" && !motion && !grab;
-    bicycle.tick(dt, x, z, yaw, free, evening.bell, message);
+    bicycle.tick(dt, x, z, yaw, free, evening.bell, message, travelled);
     tapes.tick(dt, x, z, free);
+    walkStory.tick(
+      dt,
+      x,
+      z,
+      yaw,
+      travelled,
+      free && !air.arriving,
+      streetDoors.active ||
+        closing.value.w > 0.01 ||
+        uncanny.y > 0.03 ||
+        outage.value.w > 0.09,
+      shoes,
+    );
     dark.update(
       dt,
       x,
       z,
       yaw,
       travelled,
-      free && !air.arriving && !streetDoors.active,
+      free && !air.arriving && !streetDoors.active && !walkStory.active,
     );
     airEffects.tick(
       dt,
@@ -3392,7 +3426,7 @@ function frame(t) {
       yaw,
       travelled,
       failed,
-      free && !air.arriving,
+      free && !air.arriving && !walkStory.active,
       closing.value.w > 0.02,
       dusk.value,
       evening.latchAt,
@@ -3407,7 +3441,12 @@ function frame(t) {
       failed,
       travelled,
       shoes,
-      busy: !!motion || !!grab || air.arriving || streetDoors.active,
+      busy:
+        !!motion ||
+        !!grab ||
+        air.arriving ||
+        streetDoors.active ||
+        walkStory.active,
       blackoutActive: closing.value.w > 0,
       audio,
       master,

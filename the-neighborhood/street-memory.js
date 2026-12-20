@@ -1,0 +1,368 @@
+import * as T from "./three.js";
+import { lastBus } from "./last-bus.js?v=21";
+import { corners, projections, underpass } from "./street-views.js?v=21";
+import { longHall } from "./long-hall.js?v=21";
+const { sin, cos, abs, hypot, PI: pi } = Math,
+  S = T.MathUtils.smoothstep;
+
+// Light falling through the bedroom blinds, a passing bus with no source,
+// and one short power cut. All three are projected onto world surfaces.
+// The controller below supplies a *fixed* origin and axis for each cue.
+export const streetShader = `
+ uniform vec4 roadAxis,roadCue,headlamps;
+ vec3 streetLight(vec3 c,vec3 p){
+    vec2 r=p.xz-roadAxis.xy;
+    float along=dot(r,roadAxis.zw);
+    float across=dot(r,vec2(roadAxis.w,-roadAxis.z));
+    if(roadCue.x>.0){
+      float shade=cos(4.12*(along+.52*across+1.94*p.y));
+      float slats=smoothstep(-.64,.61,shade);
+      float edge=1.-smoothstep(9.,17.,abs(along-roadCue.y));
+      float sun=edge*roadCue.x*(1.-smoothstep(4.,7.,p.y))*(1.-smoothstep(4.,13.,abs(across+.29*along)));
+      float frame=smoothstep(.14,.43,abs(mod(across+along*.36,7.)-3.5));
+      c+=(.012+1.84*c)*sun*(.43+slats*frame)*vec3(2.17,1.09,.45);
+    }
+    if(roadCue.z>.0){
+      float u=along-roadCue.y+.38*p.y;
+      float glass=smoothstep(.06,.18,abs(fract(u/2.17)-.5));
+      float top=smoothstep(.0,.6,p.y+.35*abs(across));
+      float strip=(1.-smoothstep(5.,6.7,abs(u)))*(1.-smoothstep(2.,3.74,p.y));
+      c+=roadCue.z*strip*glass*top*vec3(.56,.84,.72)*(.15+1.67*c);
+    }
+    if(headlamps.w>.0){
+       vec2 q=p.xz-headlamps.xy;
+       vec2 axis=vec2(sin(headlamps.z),cos(headlamps.z));
+       float depth=dot(q,axis);
+       float lateral=abs(dot(q,vec2(axis.y,-axis.x)));
+       vec2 lobe=vec2((lateral-1.)/(.38+.13*max(0.,depth)),(p.y-.49)/.7);
+       float pool=smoothstep(.05,2.,depth)*(1.-smoothstep(3.,17.,depth));
+       c+=vec3(1.,.8,.48)*headlamps.w*exp(-dot(lobe,lobe))*pool*(.26+2.*c);
+    }
+    return c*(1.-roadCue.w*smoothstep(.65,3.7,length(p.xz-eye.xz)));
+ }`;
+
+// Distances are earliest starts. A busy street defers a scene; a time
+// budget never forces the player into a specific street or direction.
+const sequence = [
+  [21, "passing"],
+  [89, "waiting"],
+  [154, "morning"],
+  [228, "film"],
+  [314, "hall"],
+  [402, "backwards"],
+  [485, "passing"],
+  [557, "below"],
+  [646, "film"],
+  [727, "nearer"],
+  [831, "hall"],
+  [913, "morning"],
+];
+export function streetMemory(options) {
+  const { pavement, evening, noise, tone, morning, doors, tapes } = options;
+  const signs = corners(options),
+    project = projections(options),
+    well = underpass(options);
+  const coach = lastBus(options),
+    hall = longHall(options);
+  const axis = new T.Vector4(),
+    cue = new T.Vector4(),
+    lamps = new T.Vector4();
+  const uniforms = {
+    roadAxis: { value: axis },
+    roadCue: { value: cue },
+    headlamps: { value: lamps },
+  };
+  const streets = pavement.filter(([, , w, h]) => w === 31 || h === 31);
+  let meters, index, until, event, final, cycle, films, remembered;
+  function stop() {
+    event = null;
+    cue.set(0, 0, 0, 0);
+    lamps.set(0, 0, 0, 0);
+    coach.hide();
+    hall.hide();
+    project(0, 0);
+    well(null, 0, 0);
+  }
+  function reset() {
+    stop();
+    signs.reset();
+    meters = index = until = cycle = films = 0;
+    final = remembered = false;
+  }
+  // Select a real, paved straightaway and never drive through a fence.
+  function laneAt(x, z, yaw, kind) {
+    const fx = -sin(yaw),
+      fz = -cos(yaw);
+    for (const [a, b, w] of streets) {
+      const horiz = w === 31;
+      const side = horiz ? z - b : x - a;
+      const dot = horiz ? fx : fz;
+      const sign = Math.sign(dot);
+      const d = (horiz ? x - a : z - b) * sign;
+      if (abs(side) > 6.94 || abs(dot) < 0.71 || d < -39 || d > -5) continue;
+      if (kind === "hall" && abs(side) > 6.32) continue;
+      const dx = horiz ? sign : 0,
+        dz = horiz ? 0 : sign;
+      return { x: a, z: b, dx, dz, angle: Math.atan2(dx, dz), start: d };
+    }
+  }
+  function axisHere(x, z, yaw) {
+    const dx = -sin(yaw),
+      dz = -cos(yaw);
+    return { x, z, dx, dz, angle: Math.atan2(dx, dz), start: 0 };
+  }
+  function start(kind, lane) {
+    const { x, z, dx, dz, angle, start } = lane;
+    axis.set(x, z, dx, dz);
+    event = { kind, lane, t: 0, watched: 0, away: 0 };
+    if (kind === "film") event.replay = films++ % 2 === 1;
+    if (["waiting", "backwards", "nearer"].includes(kind)) {
+      const facing = kind !== "backwards";
+      const ahead = Math.min(29, start + (facing ? 33 : 28));
+      event.distance = ahead;
+      coach.park(
+        x + dx * ahead,
+        z + dz * ahead,
+        angle + (facing ? pi : 0),
+        kind === "waiting"
+          ? "315 MAIN RD"
+          : kind === "nearer"
+            ? "315 HOME"
+            : "315  3:15 PM",
+      );
+      coach.power(0.04);
+    }
+  }
+  function begin(x, z, yaw) {
+    const [at, kind] = sequence[index];
+    if (meters < Math.max(at + cycle, until)) return;
+    const required = !["passing", "morning", "film"].includes(kind);
+    const lane = required ? laneAt(x, z, yaw, kind) : axisHere(x, z, yaw);
+    if (!lane) {
+      // A player who sticks to yards should still get the later cues.
+      if (meters > Math.max(at + cycle, until) + 122) {
+        start("passing", axisHere(x, z, yaw));
+        if (++index === sequence.length) {
+          cycle += 963;
+          index = 1;
+        }
+      }
+      return;
+    }
+    if (
+      kind === "film" &&
+      meters < Math.max(at + cycle, until) + 62 &&
+      !doors.some((d) => {
+        const a = d.a - x,
+          b = d.b - z,
+          range = hypot(a, b);
+        return (
+          range < 37 &&
+          range > 8 &&
+          a * lane.dx + b * lane.dz > range * 0.38 &&
+          a * sin(d.angle) + b * cos(d.angle) < -6
+        );
+      })
+    )
+      return;
+    start(kind, lane);
+    if (++index === sequence.length) {
+      cycle += 963;
+      index = 1;
+    }
+  }
+  function tick(dt, x, z, yaw, step, free, busy, shoes) {
+    if (!free) {
+      if (event) {
+        stop();
+        until = meters + 16;
+      }
+      return;
+    }
+    meters += step;
+    signs.tick(x, z, yaw, meters);
+    const exit = x > 435 && z > 400;
+    if (exit && event && event.kind !== "departure") stop();
+    if (!event && exit) {
+      if (
+        !final &&
+        x >= 458 &&
+        x < 473 &&
+        abs(z - 432) < 9 &&
+        -sin(yaw) > 0.48
+      ) {
+        final = true;
+        start("departure", axisHere(486, 432, 0));
+        coach.park(484, 463, pi, "315 MAIN RD");
+      }
+    } else if (!event && !busy) begin(x, z, yaw);
+    if (!event) return;
+    const e = event,
+      { kind, lane } = e;
+    const t = (e.t += dt);
+    const cross = (v) => t >= v && t - dt < v;
+    const sound = (a, b, len = 2.7) => evening.source(a, b, len);
+    const relay = (a, b, rate = 0.76) =>
+      shoes.play(10, 0.41, rate, sound(a, b), 0, 1260);
+    const along = (x - lane.x) * lane.dx + (z - lane.z) * lane.dz;
+    const side = (x - lane.x) * lane.dz - (z - lane.z) * lane.dx;
+    const end = () => {
+      stop();
+      until = meters + 29;
+    };
+    if (kind === "passing") {
+      // Headlights go by first. A line of empty windows washes over
+      // houses on both sides, even when the player is standing still.
+      const u = 31 - 13 * t;
+      cue.z = S(t, 0, 0.57) * (1 - S(t, 3.54, 4.4));
+      cue.y = u;
+      if (cross(0.14) || cross(1.32) || cross(2.52)) {
+        const out = sound(lane.x + lane.dx * u, lane.z + lane.dz * u);
+        noise(1.69, 0.24, 423, 0, out);
+        tone(102 - t * 9, 1.56, 0.069, 0, out);
+      }
+      if (cross(2.86)) relay(lane.x, lane.z, 0.55);
+      if (t >= 4.45) end();
+    } else if (kind === "morning") {
+      // The same strip of sun as the bedroom sweeps back to the road.
+      cue.x = S(t, 0, 1.51) * (1 - S(t, 5.8, 6.21));
+      cue.y = 24 - 4 * t;
+      if (cross(1.11)) {
+        const out = sound(x + lane.dx * 7, z + lane.dz * 7);
+        const coffee = morning.has("Make coffee");
+        if (coffee) noise(1.68, 0.15, 1100, 0, out);
+        tone(coffee ? 835 : 950, 0.19, 0.045, 0, out);
+        tone(950, 0.214, 0.046, 0.19, out);
+      }
+      if (cross(5.83)) relay(x, z);
+      if (t >= 6.22) end();
+    } else if (kind === "film") {
+      const power = S(t, 0, 0.83) * (1 - S(t, 6.06, 6.44));
+      const cut = t > 3.45;
+      project(t, power, e.replay ? (cut && remembered ? 7 : 2) : cut ? 1 : 0);
+      if (cross(0.08) || cross(3.45) || cross(6.1))
+        relay(x + lane.dz * 7, z - lane.dx * 7, cut ? 0.68 : 1.16);
+      if (t >= 6.45) end();
+    } else if (kind === "below") {
+      well(lane, t, S(t, 0.1, 1.61) * (1 - S(t, 6.63, 7.91)));
+      for (let i = 0; i < 5; i++)
+        if (cross(4.54 + 0.29 * i)) relay(x, z, 0.86 - 0.104 * i);
+      if (t > 7.92 || abs(side) > 8) end();
+    } else if (kind === "hall") {
+      if (!e.release && (t > 6.95 || abs(side) > 6.37 || along > 20))
+        e.release = t;
+      // Stand still under the reproductions and the far end goes dark.
+      e.still = step < 0.001 ? (e.still || 0) + dt : 0;
+      if (!e.lost && e.still > 1.35 && t > 2.77 && !e.release) {
+        e.lost = t;
+        relay(x + lane.dx * 9, z + lane.dz * 9, 0.66);
+      }
+      if (e.lost)
+        cue.w = 0.92 * S(t - e.lost, 0, 1.54) * (1 - S(t - e.lost, 2.09, 2.86));
+      const lift = e.release ? t - e.release : 0;
+      hall.show(lane, t, lift);
+      for (let j = 0; j < 5; j++)
+        if (cross(0.37 + j * 0.473)) {
+          const d = 29 - j * 14;
+          const out = sound(lane.x + d * lane.dx, lane.z + d * lane.dz);
+          noise(0.39, 0.23, 468, 0, out);
+          tone(88 - j * 4, 0.57, 0.087, 0.071, out);
+        }
+      if (abs(side) > 6.75 || lift >= 2.2) end();
+    } else if (kind === "departure") {
+      // Main road only. It is already pulling away when the bench comes
+      // into view, well beyond the walking line to the real stop.
+      coach.bus.position.z = 463 - 9 * t;
+      if (cross(2.37)) {
+        const out = sound(484, 429, 3.3);
+        noise(2.91, 0.43, 624, 0, out);
+        tone(71, 2.48, 0.137, 0, out);
+      }
+      if (t >= 10 || x > 477 || z < 405) end();
+    } else {
+      const reverse = kind === "backwards";
+      if (reverse)
+        e.distance = Math.min(29, e.distance + dt * (t > 2.8 ? -2.35 : 0.48));
+      const d = e.distance;
+      const a = lane.x + d * lane.dx,
+        b = lane.z + d * lane.dz;
+      const gap = d - along - 5.35;
+      coach.bus.position.set(a, 0.077, b);
+      const sight =
+        -((a - x) * sin(yaw) + (b - z) * cos(yaw)) /
+        Math.max(1, hypot(a - x, b - z));
+      if (sight > 0.75) e.watched += dt;
+      if (sight < -0.24) e.away += dt;
+      else if (sight > 0.35) e.away = 0;
+      if (
+        !remembered &&
+        sight > 0.89 &&
+        gap < 15 &&
+        gap > 7 &&
+        t > 0.84 &&
+        !e.cut
+      ) {
+        tapes.remember(7);
+        remembered = true;
+      }
+      if (cross(0.69)) {
+        const out = sound(a - 5 * lane.dx, b - 5 * lane.dz);
+        noise(0.91, 0.38, 1830, 0, out);
+        tone(742, 0.68, 0.094, 0.24, out);
+        tone(586, 0.71, 0.085, 0.59, out);
+      }
+      if (kind === "nearer" && cross(1.68)) {
+        // A familiar bell on the opposite side invites a look back.
+        evening.bell(x - 6 * lane.dx, z - 6 * lane.dz);
+      }
+      if (
+        kind === "nearer" &&
+        !e.moved &&
+        e.away > 0.18 &&
+        gap > 11 &&
+        sight < -0.51
+      ) {
+        // The bus closes the gap only while entirely behind the camera.
+        e.distance -= Math.min(9, gap - 7.7);
+        e.moved = true;
+        relay(x, z);
+      }
+      if (
+        !e.cut &&
+        (gap < 6.1 ||
+          t > 9.6 ||
+          e.watched > (reverse ? 6.3 : 7.62) ||
+          e.away > (e.moved ? 4.25 : 2.24))
+      )
+        e.cut = t;
+      const age = e.cut ? t - e.cut : -1;
+      cue.w = 0.974 * S(age, 0, 0.21) * (1 - S(age, 0.45, 0.94));
+      const power = S(t, 0.09, 0.75) * (1 - S(age, 0, 0.19));
+      coach.power(power);
+      if (!reverse)
+        lamps.set(
+          a - lane.dx * 5.39,
+          b - lane.dz * 5.39,
+          lane.angle + pi,
+          power,
+        );
+      if (age >= 0.22 && coach.bus.visible) {
+        coach.hide();
+        relay(x, z, 0.53);
+      }
+      if (age > 0.96 || gap < 3.3) end();
+    }
+  }
+  reset();
+  return {
+    reset,
+    tick,
+    uniforms,
+    get active() {
+      return !!event;
+    },
+    get scene() {
+      return event?.kind;
+    },
+  };
+}

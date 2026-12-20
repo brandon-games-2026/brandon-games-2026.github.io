@@ -318,7 +318,16 @@ function chain() {
   return links;
 }
 
-export function ride({ part, prop, shadow, glow, tex, shapes, home }) {
+export function ride({
+  part,
+  prop,
+  shadow,
+  glow,
+  tex,
+  shapes,
+  home,
+  pavement,
+}) {
   shapes.links = chain();
   const belt = new T.BoxGeometry(0.655, 0.036, 0.268, 18, 1, 1);
   shapes.belt = belt;
@@ -569,7 +578,22 @@ export function ride({ part, prop, shadow, glow, tex, shapes, home }) {
   const pattern = [];
   let clock = 0;
   let reply, answered;
-  let time, phase, noticed, ring, atStop;
+  let time, phase, noticed, ring, atStop, distance, nextBike, searchAt;
+  // Places on the far edge of real sidewalks, beside the lamp posts.
+  // Reuse the actual bell, wheel and collision shape each time.
+  const curbs = [];
+  for (const [a, b, w, h] of pavement) {
+    if (w === 31 && h === 4.7)
+      curbs.push(
+        [a - 8, 0.143, b - 6.59, -0.28],
+        [a + 11, 0.143, b + 6.59, 0.25],
+      );
+    if (h === 31 && w === 4.7)
+      curbs.push(
+        [a + 6.59, 0.143, b - 8, 1.32],
+        [a - 6.59, 0.143, b + 11, 1.79],
+      );
+  }
   function park([x, y, z, a]) {
     bike.position.set(x, y, z);
     bike.rotation.set(0.067, a, 0, "YXZ");
@@ -577,7 +601,8 @@ export function ride({ part, prop, shadow, glow, tex, shapes, home }) {
   function reset() {
     park(porch);
     pattern.length = clock = 0;
-    time = phase = 0;
+    time = phase = distance = searchAt = 0;
+    nextBike = 176;
     reply = 0;
     answered = false;
     lever.rotation.z = 0;
@@ -614,10 +639,11 @@ export function ride({ part, prop, shadow, glow, tex, shapes, home }) {
       reply = 2.08;
     }
   }
-  function tick(dt, x, z, yaw, free, bell, thought) {
+  function tick(dt, x, z, yaw, free, bell, thought, step) {
     clock += dt;
     if (!free) return;
     time += dt;
+    distance += step;
     // The bike can only leave the porch when the player is facing away.
     const p = bike.position;
     const view = (a, b) => -(a - x) * Math.sin(yaw) - (b - z) * Math.cos(yaw);
@@ -650,10 +676,36 @@ export function ride({ part, prop, shadow, glow, tex, shapes, home }) {
         thought("Evie’s bike. I left it by the porch.", 3300);
         noticed = true;
       }
-      if (((ring || d > 49) && d > 8 && looking < 0) || x > 148) {
-        park([475, 0.131, 420.83, 1.21]);
-        phase = 2;
+      // Once left behind, the bicycle can reappear under a distant
+      // streetlight. Never move it while the rider is looking back.
+      if (
+        distance > nextBike &&
+        time > searchAt &&
+        d > 12 &&
+        (looking < 0 || d > 72)
+      ) {
+        searchAt = time + 0.48;
+        const curb = curbs.find(([a, , b]) => {
+          const far = range(a, b);
+          return far > 43 && far < 61 && view(a, b) > 0.984 * far;
+        });
+        if (curb) {
+          park(curb);
+          ring = false;
+          nextBike = distance + 212;
+        }
       }
+    }
+    if (
+      phase < 2 &&
+      x > 383 &&
+      z > 382 &&
+      range(p.x, p.z) > 11 &&
+      (view(p.x, p.z) < 0 || range(p.x, p.z) > 64) &&
+      range(475, 420.83) > 38
+    ) {
+      park([475, 0.131, 420.83, 1.21]);
+      phase = 2;
     }
     if (phase === 2 && !atStop && range(p.x, p.z) < 7) {
       bell(p.x, p.z);

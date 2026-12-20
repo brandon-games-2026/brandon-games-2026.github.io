@@ -35,6 +35,23 @@ The room in `crossing.js` uses the same 3D geometry for the driver's view and th
 
 After the car fails, the neighborhood reacts to pauses and changes in where you look. You can keep walking through every event. The visual effects work with sound muted. Some scenery reuses low-resolution views of your playthrough. They stay in local graphics memory for the session. The game does not use your device camera, store screenshots or upload images.
 
+### The walk to the main road
+
+You can experience the whole street sequence without going indoors. Watch the street signs and listen for the bike bell. If you hear it again, try looking back.
+
+<details>
+<summary>What happens on the walk (spoilers)</summary>
+
+![The road under a second ceiling, lined with pictures of the player's morning](hall.jpg)
+
+A bus passes as a row of moving lights before you see the vehicle itself. Watch its destination, where it stops, and what happens if you turn away. Street names change out of sight. The actual bicycle can move to new stretches of sidewalk and remembers how you rang the bell before the car failed.
+
+The street can take on the light from the bedroom blinds, the garages play back earlier views, and a second road appears under the asphalt. In the long hall, standing still makes the far end go dark. The pavement, collisions, fences and turns stay in the same places throughout. All these encounters are optional. The only place to wait for the bus is the bench on the main road.
+
+`street-memory.js` tracks outdoor distance after the failed start. It schedules events around the existing porch and blackout sequences. `street-views.js`, `long-hall.js` and `last-bus.js` draw the scenes. Nothing requires entering a house, looking in a particular direction or stopping to advance the story.
+
+</details>
+
 ### Exploring the houses
 
 Look for chalk hopscotch squares and a parcel by the front step. There are 23 unlocked houses. You can explore all of them or walk straight to the bus stop.
@@ -50,7 +67,7 @@ Two chairs scrape back from a table set for breakfast. A drawing you saw on the 
 
 ![Photographs hung in an empty living room](prints.jpg)
 
-The darkroom hangs images from this morning and the first four houses. Frames come from the game’s existing render pass. The game keeps up to seven stills and a short loop of 16 views of the walk in local graphics memory.
+The darkroom hangs images from this morning and the first four houses. Frames come from the game’s existing render pass. The game keeps up to eight stills and a short loop of 16 views of the walk in local graphics memory.
 
 The 23 scenes live in `encounters.js`. Only the current house is built. Its visit record tracks elapsed time, where you looked and which events have happened. Some rooms respond to whether you made coffee, packed lunch, showered or got dressed. The flooded floor, passing bus windows, light well and garage in `depth.js` share one view-dependent surface.
 
