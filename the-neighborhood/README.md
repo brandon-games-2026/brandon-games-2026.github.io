@@ -12,7 +12,7 @@ Only the keys are required to leave home. For the full routine, open the shower 
 
 Hold to apply toothpaste, scrub side to side and rinse. Place the mug under the machine, brew, then lift it to drink. Layer the sandwich, pack it, close the lunchbox and fasten the latch. You can step away between gestures.
 
-The street layout is fixed. The house interiors depend on the order of first visits and retain that order until the game ends. Progress lasts for the current page session.
+The walk after the failed start uses spatial audio. Headphones are optional. The street layout is fixed. The house interiors depend on the order of first visits and retain that order until the game ends. Progress lasts for the current page session.
 
 ## Credits
 

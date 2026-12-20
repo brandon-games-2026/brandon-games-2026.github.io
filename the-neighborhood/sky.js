@@ -2,7 +2,27 @@ import * as T from "./three.js";
 
 // The reflection and ceiling shaders share the same lamp spacing and exposure.
 export const immersion = { value: 1 };
-export const lights = `
+// A single circuit feeds the ceiling, the pool below it and the reflections.
+export const dusk = { value: 0 };
+export const outage = { value: new T.Vector4(0, 0, 0, 0) };
+export const circuit = `
+#ifndef STREET_CIRCUIT
+#define STREET_CIRCUIT
+uniform vec4 outage;
+uniform float dusk;
+float supply(vec2 pos){
+  vec2 delta=abs(pos-outage.xy);
+  return 1.-outage.w*(1.-smoothstep(outage.z-2.,outage.z+1.,max(delta.x,delta.y)));
+}
+float powerAt(vec2 cell){
+  float bad=step(.948,fract(sin(dot(cell,vec2(48.3,15.7)))*352.1));
+  return (1.-bad*.985*dusk)*supply(6.*cell+3.);
+}
+#endif
+`;
+export const lights =
+  circuit +
+  `
 uniform float immersion;
 float panel(vec2 p, float blur) {
   vec2 cell=floor(p/6.);
@@ -11,15 +31,19 @@ float panel(vec2 p, float blur) {
   float row=sin(cell.x*31.+cell.y*21.);
   float start=.315+.108*row+.109*cos(cell.y*1.7);
   return smoothstep(start,start+.34,immersion) *
-    (1.-smoothstep(-blur,blur,edge)) * (.95+.07*row);
+    (1.-smoothstep(-blur,blur,edge)) * (.95+.07*row)*powerAt(cell);
 }`;
 
 export function atmosphere(world, tile) {
   const mist = new T.Color(0xe0d7bc),
-    stale = new T.Color(0x706f60);
+    stale = new T.Color(0x706f60),
+    depths = new T.Color(0x343f3d);
   const overcast = { value: 0 };
   const common = {
     immersion,
+    dusk,
+    outage,
+    density: { value: 0.017 },
     overcast,
     haze: { value: world.fog.color },
     tiles: { value: tile },
@@ -83,6 +107,7 @@ export function atmosphere(world, tile) {
       varying vec3 location;
       uniform vec3 haze;
       uniform sampler2D tiles;
+      uniform float density;
       void main(){
         vec2 v=location.xz;
         vec2 q=abs(mod(v,6.)-3.)-vec2(.94,.47);
@@ -92,12 +117,22 @@ export function atmosphere(world, tile) {
         float rim=panel(v,width+.095);
         vec3 tile=texture2D(tiles,v/8.).rgb;
         float distanceToLamp=length(max(q,0.));
-        float bleed=exp(-1.22*distanceToLamp);
+        float power=powerAt(floor(v/6.));
+        float edgeFade=1.-smoothstep(1.25,2.,distanceToLamp);
+        float bleed=exp(-1.22*distanceToLamp)*power*edgeFade;
         vec3 c=tile*vec3(.214,.205,.15)*(.86+.27*bleed);
         c+=vec3(.18,.22,.127)*bleed*smoothstep(.38,.88,immersion);
+        c*=mix(vec3(1.),vec3(.255,.323,.298)*(.58+.42*supply(v)),dusk);
         c*=1.-.31*rim;
+        c+=dusk*bleed*vec3(.075,.13,.108);
+        c+=vec3(.035,.055,.05)*dusk*power*edgeFade*exp(-.45*dot(q,q));
+        // The diffuser remains visible behind the frame of an unlit panel.
+        float panelEdge=max(q.x,q.y);
+        float frame=1.-smoothstep(-width,width,panelEdge-.06);
+        c*=1.-frame*.68*dusk;
+        c+=vec3(.035)*dusk*(1.-smoothstep(-width,width,panelEdge));
         c+=vec3(1.38,1.52,1.22)*lit;
-        float fog=1.-exp(-.000289*d*d);
+        float fog=1.-exp(-density*density*d*d);
         float alpha=smoothstep(.085,.78,immersion+.08*smoothstep(8.,52.,d));
         gl_FragColor=vec4(mix(c,haze,fog),alpha);
         #include <colorspace_fragment>
@@ -111,6 +146,8 @@ export function atmosphere(world, tile) {
   const smooth = T.MathUtils.smoothstep;
   const air = { ceiling, ambient: 0, sun: 0, reset, update, start };
   function reset(day) {
+    dusk.value = 0;
+    outage.value.w = 0;
     immersion.value = day ? 0 : 1;
     ceiling.visible = !day;
     update(0);
@@ -128,7 +165,8 @@ export function atmosphere(world, tile) {
     air.ambient = world.children[0].intensity = 2.2 - 0.79 * dim;
     air.sun = world.children[1].intensity = 2.1 - 1.38 * smooth(t, 0, 0.67);
     world.fog.color.copy(mist).lerp(stale, dim);
-    world.fog.density = 0.017;
+    world.fog.color.lerp(depths, dusk.value);
+    common.density.value = world.fog.density = 0.017 + 0.0105 * dusk.value;
     world.background.copy(world.fog.color);
   }
   reset(false);

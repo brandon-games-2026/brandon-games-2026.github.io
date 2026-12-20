@@ -1,5 +1,6 @@
-import { vehicles, cockpit } from "./vehicles.js";
-import { atmosphere, immersion } from "./sky.js";
+import { afterDark, collectWindows } from "./after-dark.js";
+import { vehicles, cockpit } from "./vehicles.js?v=9";
+import { atmosphere, immersion, dusk, outage, circuit } from "./sky.js?v=9";
 import {
   furnish,
   houseTextures,
@@ -136,6 +137,8 @@ tex.lawn.repeat.set(175, 175);
 const bend = { value: 0 };
 function lightMaterial(shader) {
   shader.uniforms.bend = bend;
+  shader.uniforms.dusk = dusk;
+  shader.uniforms.outage = outage;
   shader.vertexShader =
     "uniform float bend; varying vec3 lot;\n" +
     shader.vertexShader.replace(
@@ -150,6 +153,7 @@ function lightMaterial(shader) {
  `,
     );
   shader.fragmentShader =
+    circuit +
     "varying vec3 lot; uniform float bend;\n" +
     shader.fragmentShader.replace(
       "#include <opaque_fragment>",
@@ -165,6 +169,20 @@ function lightMaterial(shader) {
  outgoingLight*=1.24-.62*gutter;
  outgoingLight+=vec3(.04,.034,.027)*pow(max(0.,pool),3.);
  }
+ #ifndef KEEP_LIGHT
+ if(dusk>0.){
+   // Pools stay in street coordinates as the player turns or doubles back.
+   vec2 local=mod(lot.xz,6.)-3.;
+   float falloff=exp(-.19*dot(local,local));
+   float feed=supply(lot.xz);
+   float islands=falloff*powerAt(floor(lot.xz/6.));
+   vec3 wash=vec3(.48,.62,.617)*(.52+.30*feed+.84*islands);
+   float wall=smoothstep(.25,1.,lot.y)*(1.-smoothstep(2.5,3.4,lot.y));
+   wash*=.82+.18*wall;
+   if(lot.y<.19) wash+=vec3(.10,.147,.118)*islands;
+   outgoingLight*=mix(vec3(1.),wash,dusk);
+ }
+ #endif
  }
  #include <opaque_fragment>
  `,
@@ -307,6 +325,7 @@ function part(
       });
     mats[material] = [
       "lit",
+      "paneLight",
       "glow",
       "shade",
       "leaves",
@@ -316,12 +335,26 @@ function part(
     ].includes(type)
       ? new T.MeshBasicMaterial(opts)
       : new T.MeshLambertMaterial(opts);
+    if (
+      [
+        "glow",
+        "lit",
+        "paneLight",
+        "mirror",
+        "stereo",
+        "dials",
+        "shade",
+      ].includes(type)
+    )
+      mats[material].defines = { ...mats[material].defines, KEEP_LIGHT: 1 };
     mats[material].onBeforeCompile = inside
       ? (shader) => {
           lightMaterial(shader);
           roomLight(shader);
         }
-      : lightMaterial;
+      : type === "paneLight"
+        ? blinds
+        : lightMaterial;
   }
   obj.position.set(x, y, z);
   obj.rotation.set(rx, ry, rz);
@@ -376,6 +409,19 @@ function shadow(x, z, w, d, y = 0.062) {
 function glow(x, y, z, size) {
   part(x, y, z, size, size, 1, 0xffbc5c, "glow", "plane");
 }
+function blinds(shader) {
+  lightMaterial(shader);
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <opaque_fragment>",
+    `
+    float slat = smoothstep(.38,.49,abs(fract(lot.y*10.)-.5));
+    float shade = .68+.32*smoothstep(1.08,2.31,lot.y);
+    float lamp = smoothstep(.12,.4,outgoingLight.r);
+    outgoingLight *= mix(1.,shade*(1.-.42*slat)*(.42+.58*lamp),dusk);
+    #include <opaque_fragment>
+  `,
+  );
+}
 function windowPane(x, z, y = 1.7, w = 1.9) {
   part(x, y, z, w + 0.22, 1.65, 0.15, 0xe4dfc9);
   part(
@@ -386,7 +432,7 @@ function windowPane(x, z, y = 1.7, w = 1.9) {
     1.46,
     0.04,
     rnd() < 0.27 ? 0xffd79e : 0x393b35,
-    "lit",
+    "paneLight",
   );
   for (let j of [-1, 1]) {
     part(x + j * w * 0.4, y, z + 0.12, w * 0.19, 1.43, 0.04, 0xb5a48a, "wood");
@@ -546,6 +592,9 @@ function house(id) {
   part(0, 0.1, 1, 3.4, 0.2, 2.2, 0xbcb49e);
   part(-1, 1.97, 0.23, 0.21, 0.36, 0.2, 0xffecac, "lit");
   glow(-1, 1.97, 0.37, 4.5);
+  // The light under the porch roof does not share the overhead circuit.
+  part(-0.51, 0.206, 1.06, 3.65, 2.09, 1, 0xb4763f, "glow", "plane", -pi / 2);
+  part(-0.22, 0.094, 2.39, 3.34, 4.27, 1, 0x704828, "glow", "plane", -pi / 2);
   if (!live) {
     for (let s of [-1, 1]) {
       part(-1, 1.97 + s * 0.21, 0.23, 0.3, 0.067, 0.31, 0x2d2418);
@@ -1292,10 +1341,10 @@ function envelope(source, length, volume, delay = 0, destination = master) {
   g.connect(destination);
   return t;
 }
-function tone(f, l, v, d = 0) {
+function tone(f, l, v, d = 0, destination = master) {
   const o = audio.createOscillator();
   o.frequency.value = f;
-  let t = envelope(o, l, v, d);
+  let t = envelope(o, l, v, d, destination);
   o.start(t);
   o.stop(t + l);
 }
@@ -1318,7 +1367,7 @@ function thump(d = 0) {
   noise(0.3, 0.42, 350, d);
   tone(84, 0.24, 0.12, d);
 }
-let distant = null;
+
 let nextWater = 0;
 function sounds(t) {
   if (mode === "room" && !houseId && props.spray.visible && t > nextWater) {
@@ -1327,13 +1376,6 @@ function sounds(t) {
       .distanceTo(camera.position);
     noise(0.74, 0.19 / (1 + 0.4 * d * d), 3000);
     nextWater = t + 206;
-  }
-  if (distant) {
-    distant.node.pan.value = Math.sin(distant.angle + yaw);
-    if (t > distant.until) {
-      distant.node.disconnect();
-      distant = null;
-    }
   }
   if ((mode === "bed" || mode === "wake") && t > nextAlarm) {
     nextAlarm = t + 1200;
@@ -1345,23 +1387,6 @@ function sounds(t) {
       tone(2310 - i * 130, 0.12, 0.011, 0.17 * i);
       tone(2570 - i * 120, 0.12, 0.009, 0.17 * i + 0.045);
     }
-  }
-  if (mode === "walk" && failed && t > nextSound) {
-    nextSound = t + 18000 + Math.random() * 29000;
-    const pan = audio.createStereoPanner();
-    pan.connect(master);
-    distant = {
-      angle: (Math.random() < 0.5 ? -2.26 : 2.26) - yaw,
-      node: pan,
-      until: t + 4800,
-    };
-    pan.pan.value = Math.sin(distant.angle + yaw);
-    if (Math.random() < 0.5) {
-      noise(0.75, 0.12, 1660, 0, pan);
-      noise(0.38, 0.34, 350, 0.64, pan);
-    } else
-      for (let i = 0; i < 4; i++)
-        noise(0.31, 0.17 - i * 0.018, 590, i * 0.54, pan);
   }
 }
 // Interior geometry and collision boxes share the street coordinate system.
@@ -1437,6 +1462,15 @@ function threshold() {
   }
 }
 const home = doors[0];
+const evening = afterDark({
+  windows: collectWindows(bins, mats.paneLight),
+  refresh: () => {
+    cell = "";
+  },
+  home,
+  noise,
+  tone,
+});
 let ignition, driverDoor, lamps;
 const mirror = new T.WebGLRenderTarget(384, 96);
 mirror.texture.wrapS = T.RepeatWrapping;
@@ -1444,7 +1478,8 @@ mirror.texture.repeat.x = -1;
 const rearView = new T.PerspectiveCamera(36, 4, 0.06, 145);
 rearView.position.set(home.a - 4.3, 1.41, home.b + 7.41);
 rearView.rotation.set(0.132, pi, 0, "YXZ");
-let lastReflection = -1;
+let lastReflection = -1,
+  mirrorDusk = -1;
 function buildCar() {
   // One panoramic capture supplies all three mirrors, each with its own crop.
   tex.mirror = mirror.texture;
@@ -1558,6 +1593,8 @@ function ending() {
 }
 function wake(loop = false) {
   keys = failed = false;
+  evening.reset();
+  nextSound = 0;
   visited = [];
   morning.clear();
   morningSteps.clear();
@@ -2418,6 +2455,11 @@ function walk(dt) {
     );
     noise(0.13, 0.068, grass ? 2400 : 580, 0.092);
     tone(97, 0.11, 0.033);
+    if (mode === "walk" && failed && !grass) {
+      noise(0.29, 0.067, 1200, 0.083);
+      noise(0.44, 0.053, 730, 0.178);
+      noise(0.54, 0.038, 580, 0.317);
+    }
   }
 }
 let prev = 0;
@@ -2429,6 +2471,7 @@ const screen = new T.Scene(),
   flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const finish = new T.ShaderMaterial({
   uniforms: {
+    mood: { value: 0 },
     colorMap: { value: target.texture },
     depthMap: { value: target.depthTexture },
     px: { value: new T.Vector2() },
@@ -2437,6 +2480,7 @@ const finish = new T.ShaderMaterial({
   fragmentShader: `varying vec2 v;
  uniform sampler2D colorMap,depthMap;
  uniform vec2 px;
+ uniform float mood;
  float depth(vec2 u){return .045/(1.-texture2D(depthMap,u).r*.99970968);}
  void main(){
  vec2 q=v-.5,uv=.5+q*(.973+.05*dot(q,q));
@@ -2460,6 +2504,10 @@ const finish = new T.ShaderMaterial({
  c=pow(c,vec3(.96,.962,.984));
  c=mix(c,vec3(dot(c,vec3(.25,.65,.1))),.11);
  c+=vec3(.004,.004,.003);
+ // Preserve the warmth of porch bulbs against cool shadows.
+ vec3 cold=max(vec3(.002),c-vec3(.005,.004,.003));
+ cold*=1.-.36*smoothstep(.07,.51,dot(q,q));
+ c=mix(c,cold,mood);
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  gl_FragColor.rgb+=(grain-.5)*.032;
@@ -2477,11 +2525,13 @@ function render() {
       (mode === "walk" && dist(x - home.a + 4.3, z - home.b - 5.05) < 9)) &&
     (lastReflection < 0 ||
       Math.abs(immersion.value - lastReflection) > 0.035 ||
+      Math.abs(dusk.value - mirrorDusk) > 0.075 ||
       (immersion.value === 1 && lastReflection < 1))
   ) {
     renderer.setRenderTarget(mirror);
     renderer.render(world, rearView);
     lastReflection = immersion.value;
+    mirrorDusk = dusk.value;
   }
   renderer.setRenderTarget(target);
   renderer.render(world, camera);
@@ -2506,9 +2556,24 @@ function frame(t) {
   }
   if (mode === "title") place(9, 4.35, -pi / 2 + 0.105, 0.1, 1.63);
   if (active) {
+    const startX = x,
+      startZ = z;
     walk(dt);
+    const travelled = dist(x - startX, z - startZ);
     transitions(dt);
     sounds(t);
+    evening.update({
+      dt,
+      x,
+      z,
+      yaw,
+      mode,
+      failed,
+      travelled,
+      busy: !!motion || !!grab,
+      audio,
+      master,
+    });
   }
   air.update(active ? dt : 0);
   const indoor =
@@ -2524,8 +2589,9 @@ function frame(t) {
       amount,
     );
     outside.children[1].intensity = mix(air.sun, room.userData.sun, amount);
-    outside.fog.density = mix(0.017, room.userData.mist, amount);
+    outside.fog.density = mix(outside.fog.density, room.userData.mist, amount);
   }
+  finish.uniforms.mood.value = dusk.value * (1 - amount);
   daylightThroughBlinds.value = 1 - immersion.value;
   bend.value = 3.45;
   neighborhood();
@@ -2534,9 +2600,7 @@ function frame(t) {
   if (room) doors[houseId].pivot.visible = true;
 
   const bob =
-    mode === "walk" || mode === "room"
-      ? Math.sin(stride * pi) * 0.018
-      : 0;
+    mode === "walk" || mode === "room" ? Math.sin(stride * pi) * 0.018 : 0;
   const idle = active && !motion && !grab ? 0.005 * Math.sin(t * 0.0017) : 0;
   camera.position.set(x, height + idle + bob + jitter, z);
   camera.rotation.set(pitch + jitter * 0.6, yaw, 0, "YXZ");
