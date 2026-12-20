@@ -1,3 +1,4 @@
+import { mount } from "./mirror.js?v=17";
 import * as T from "./three.js";
 import { RoundedBoxGeometry } from "./RoundedBoxGeometry.js";
 import { immersion, shock } from "./sky.js?v=16";
@@ -1054,17 +1055,6 @@ function upholstery(b) {
       shadow,
     );
   }
-  b.wire(
-    [
-      [0, 1.505, -0.419],
-      [0, 1.438, -0.396],
-      [0, 1.402, -0.377],
-    ],
-    0.015,
-    rubber,
-  );
-  b.block([0, 1.387, -0.381], [0.306, 0.093, 0.057], 0x18171a, 0.019);
-  b.block([0, 1.337, -0.363], [0.046, 0.012, 0.022], graphite, 0.004);
 }
 function lining(b, s) {
   b.block(
@@ -1272,8 +1262,10 @@ export function cockpit({
       parent,
     );
   }
+  let hanger;
   const cabin = make("cockpit", origin.toArray(), (b) => {
     upholstery(b);
+    hanger = mount(b);
     dashboard(b);
     controls(b);
     lining(b, -1);
@@ -1344,7 +1336,7 @@ export function cockpit({
   // A beaded keepsake hung by its cord, hinged at the rear-view mirror.
   const charm = make(
     "beads",
-    [0.077, 1.344, -0.361],
+    hanger,
     (b) => {
       for (const s of both)
         b.wire(
@@ -1407,6 +1399,7 @@ export function cockpit({
     key.position.z += 0.22 * (1 - amount);
     key.rotation.x = 0.38 * (1 - lift);
   }
+  charm.scale.setScalar(0.88);
   cache.clear();
   let sway = 0,
     velocity = 0,
@@ -1480,6 +1473,7 @@ export function cockpit({
       speed += 1.6;
     },
     insertKey,
+    cabin,
     barrel: socket.clone().add(origin),
   };
 }

@@ -1,3 +1,4 @@
+import { rearMirror, lamps } from "./mirror.js?v=17";
 import { court, ride } from "./court.js?v=16";
 import { tailor } from "./oxford.js?v=14";
 import { details, bedside } from "./keepsake.js?v=14";
@@ -12,7 +13,7 @@ import {
   watching,
 } from "./after-dark.js?v=16";
 import { vehicles } from "./vehicles.js?v=16";
-import { cockpit, starterMotor, starterBeat } from "./cabin.js?v=16";
+import { cockpit, starterMotor, starterBeat } from "./cabin.js?v=17";
 import {
   atmosphere,
   immersion,
@@ -31,7 +32,7 @@ import {
 } from "./interior.js?v=14";
 import * as T from "./three.js";
 import { morningRoutine } from "./morning.js?v=14";
-import { makeHands } from "./hands.js?v=15";
+import { makeHands } from "./hands.js?v=17";
 const $ = (id) => document.getElementById(id),
   pi = Math.PI,
   dist = Math.hypot;
@@ -179,20 +180,12 @@ function porchLight(shader) {
       "outgoingLight*=mix(.009,1.,litPorch);\n#include <opaque_fragment>",
     );
 }
-// The opaque mirror tags its pixels in the offscreen target. This keeps
-// the glow in the mirror through the cut, whatever direction we look.
-function mirrorSurface(shader) {
-  lightMaterial(shader);
-  shader.fragmentShader = shader.fragmentShader.replace(
-    "#include <opaque_fragment>",
-    "#include <opaque_fragment>\n gl_FragColor.a=0.;",
-  );
-}
 function lightMaterial(shader) {
   shader.uniforms.bend = bend;
   shader.uniforms.dusk = dusk;
   shader.uniforms.outage = outage;
   shader.uniforms.banks = banks;
+  shader.uniforms.behind = lamps;
   shader.uniforms.uncanny = uncanny;
   shader.vertexShader =
     "uniform float bend; varying vec3 lot;\n" +
@@ -209,7 +202,7 @@ function lightMaterial(shader) {
     );
   shader.fragmentShader =
     circuit +
-    "uniform vec4 uncanny; varying vec3 lot; uniform float bend;\n" +
+    "uniform vec3 behind; uniform vec4 uncanny; varying vec3 lot; uniform float bend;\n" +
     shader.fragmentShader.replace(
       "#include <opaque_fragment>",
       `
@@ -247,6 +240,12 @@ function lightMaterial(shader) {
      float lamp=exp(-.42*garage.x*garage.x-.27*garage.y*garage.y);
      float visor=1.-smoothstep(1.97,2.51,lot.y+.15*garage.x);
      outgoingLight*=1.+vec3(2.9,6.6,6.8)*lamp*banks.w*(.17+.83*visor);
+     if(behind.z>0.){
+       // Warm light skirts the parked car and catches the two garage jambs.
+       vec2 lobe=vec2(abs(garage.x)-1.83,lot.y-1.15);
+       float cone=exp(-dot(lobe,lobe)*1.86-.56*garage.y*garage.y);
+       outgoingLight+=vec3(1.,.71,.37)*cone*behind.z*(.14+outgoingLight*1.56);
+     }
    }
  }
  #endif
@@ -435,19 +434,16 @@ function part(
       ].includes(type)
     )
       mats[material].defines = { ...mats[material].defines, KEEP_LIGHT: 1 };
-    mats[material].onBeforeCompile =
-      type === "mirror"
-        ? mirrorSurface
-        : porch
-          ? porchLight
-          : inside
-            ? (shader) => {
-                lightMaterial(shader);
-                roomLight(shader);
-              }
-            : type === "paneLight"
-              ? blinds
-              : lightMaterial;
+    mats[material].onBeforeCompile = porch
+      ? porchLight
+      : inside
+        ? (shader) => {
+            lightMaterial(shader);
+            roomLight(shader);
+          }
+        : type === "paneLight"
+          ? blinds
+          : lightMaterial;
   }
   obj.position.set(x, y, z);
   obj.rotation.set(rx, ry, rz);
@@ -1830,21 +1826,23 @@ const evening = afterDark({
   noise,
   tone,
 });
-let ignition, driverDoor, dash;
-const mirror = new T.WebGLRenderTarget(640, 160);
+let ignition, driverDoor, dash, insideMirror, busThought;
+const mirror = new T.WebGLRenderTarget(384, 96);
 mirror.texture.wrapS = T.RepeatWrapping;
 mirror.texture.repeat.x = -1;
-const rearView = new T.PerspectiveCamera(36, 4, 0.06, 145);
-rearView.position.set(home.a - 4.3, 1.41, home.b + 7.41);
-rearView.rotation.set(0.215, pi, 0, "YXZ");
-let mirrorBank = -1,
+const sideView = new T.PerspectiveCamera(36, 4, 0.06, 145);
+sideView.position.set(home.a - 4.3, 1.41, home.b + 7.41);
+sideView.rotation.set(0.215, pi, 0, "YXZ");
+let sideLight = -1,
+  sideDusk = -1,
+  sideBank = -1,
+  mirrorBank = -1,
   lastReflection = -1,
   mirrorDusk = -1;
 function buildCar() {
-  // One panoramic capture supplies all three mirrors, each with its own crop.
+  // Each door mirror sees its own side of the street.
   tex.mirror = mirror.texture;
   for (const [name, left, width] of [
-    ["rearGlass", 0.19, 0.62],
     ["leftGlass", 0.005, 0.28],
     ["rightGlass", 0.715, 0.28],
   ]) {
@@ -1863,7 +1861,6 @@ function buildCar() {
   driverDoor.rotation.y = home.angle;
   chunk(...localPoint(0, -4.3, 5.05), home.angle);
   part(-1.039, 1.083, -0.661, 0.17, 0.073, 1, 0xb0b9b5, "mirror", "leftGlass");
-  part(0, 1.387, -0.351, 0.284, 0.074, 1, 0xcbd1cf, "mirror", "rearGlass");
   flush();
   dash = cockpit({
     part,
@@ -1873,6 +1870,13 @@ function buildCar() {
     lightMaterial,
     driverDoor,
     origin: new T.Vector3(home.a - 4.3, 0, home.b + 5.05),
+  });
+  insideMirror = rearMirror({
+    cabin: dash.cabin,
+    bend,
+    glazing: mats.glazing,
+    part,
+    prop,
   });
   ignition = dash.key;
 }
@@ -1972,6 +1976,8 @@ function wake(loop = false) {
   place(home.a - 3.604, home.b - 8.485, -0.888, -0.22, 1.28);
   driverDoor.rotation.y = home.angle;
   dash.reset();
+  insideMirror.reset();
+  busThought = false;
   message("");
 }
 buildCar();
@@ -2468,7 +2474,7 @@ function cancelAction(g) {
 // reflections belong to the relay banks, never to the player's pulse.
 function tripCue(event, level) {
   if (event === "thought") {
-    message("Guess I’ll catch the bus out on the main road.", 5400);
+    busThought = true;
     return;
   }
   function knock(hz, end, length, gain, delay = 0) {
@@ -2489,6 +2495,7 @@ function tripCue(event, level) {
     return;
   }
   if (event === "cut") {
+    insideMirror.start();
     knock(153, 35, 0.48, 0.21);
     knock(278, 75, 0.245, 0.072);
     noise(0.24, 0.46, 374);
@@ -2642,7 +2649,7 @@ function finishAction(g) {
       const start = pose();
       g.clearance = null;
       const end = enter
-        ? [...home.seat, home.angle - 0.075, -0.354, 1.328]
+        ? [...home.seat, home.angle - 0.075, -0.318, 1.328]
         : [home.a - 2.46, home.b + 5.95, home.angle + pi, 0.085, 1.64];
       noise(0.72, 0.12, 650);
       animate(
@@ -3098,6 +3105,7 @@ const finish = new T.ShaderMaterial({
     ...airEffects.shared,
     mood: { value: 0 },
     shock,
+    lamps,
     closing,
     eye: { value: camera.position },
     rays: { value: new T.Matrix4() },
@@ -3111,6 +3119,7 @@ const finish = new T.ShaderMaterial({
  uniform vec2 px;
  uniform float mood;
  uniform vec4 shock;
+ uniform vec3 lamps;
  uniform vec4 closing;
  uniform mat4 rays;
  uniform vec3 eye;
@@ -3184,6 +3193,11 @@ const finish = new T.ShaderMaterial({
  c*=1.-edge*(.39*shock.y+.51*shock.x);
  // Cool spill catches nearby surfaces when a breaker lands.
  c*=1.+shock.w*mix(vec3(.12),vec3(.15,.52,.59),1.-smoothstep(2.,14.,z));
+ if(lamps.z>0. && z<5.){
+    float rim=1.-smoothstep(.73,1.19,z);
+    float spill=.13+rim*.83;
+    c+=lamps.z*vec3(1.,.67,.37)*spill*c;
+ }
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  gl_FragColor.rgb+=(grain-.5)*.032;
@@ -3202,17 +3216,31 @@ function render() {
     (lastReflection < 0 ||
       mirrorBank !== air.revision ||
       (!air.foreseen &&
-        (Math.abs(immersion.value - lastReflection) > 0.035 ||
+        (Math.abs(immersion.value - lastReflection) > 0.11 ||
           Math.abs(dusk.value - mirrorDusk) > 0.075 ||
           (immersion.value === 1 && lastReflection < 1))))
   ) {
-    renderer.setRenderTarget(mirror);
-    rearView.rotation.x = air.foreseen ? 0.49 : 0.215;
-    air.reflect(() => renderer.render(world, rearView));
+    // The door glass sees the real driveway. Refresh this second view
+    // only when the illumination changes appreciably.
+    if (
+      lastReflection < 0 ||
+      Math.abs(immersion.value - sideLight) > 0.23 ||
+      Math.abs(dusk.value - sideDusk) > 0.17 ||
+      (banks.value.z < 0 && sideBank > 0)
+    ) {
+      renderer.setRenderTarget(mirror);
+      renderer.render(world, sideView);
+      sideLight = immersion.value;
+      sideDusk = dusk.value;
+      sideBank = banks.value.z;
+    }
+    air.reflect(() => insideMirror.capture(renderer, world, air.foreseen));
     mirrorBank = air.revision;
     lastReflection = immersion.value;
     mirrorDusk = dusk.value;
   }
+  if (mode === "car" && insideMirror.dirty)
+    air.reflect(() => insideMirror.capture(renderer, world, air.foreseen));
   renderer.setRenderTarget(target);
   renderer.render(world, camera);
   if (active) tapes.record(renderer, target, mode, failed);
@@ -3273,6 +3301,22 @@ function frame(t) {
     });
   }
   air.update(active ? dt : 0, failed, mode === "walk", tripCue);
+  insideMirror.tick(
+    active ? dt : 0,
+    mode === "car" && !motion?.exiting && Math.cos(yaw - home.angle) > -0.03,
+    () => {
+      for (const delay of [0, 0.166]) {
+        noise(0.16, 0.32, 910, delay);
+        tone(129, 0.27, 0.08, delay);
+        tone(272, 0.13, 0.04, delay + 0.009);
+      }
+      dash.tremor();
+    },
+  );
+  if (busThought && !insideMirror.active) {
+    message("Guess I’ll catch the bus out on the main road.", 5400);
+    busThought = false;
+  }
   const indoor =
     (room && mode === "room") ||
     mode === "bed" ||

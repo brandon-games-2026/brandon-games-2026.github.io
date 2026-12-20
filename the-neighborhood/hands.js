@@ -438,7 +438,7 @@ export async function makeHands(world) {
     // Follow the first part of a pull with the eyes; leave the player's aim intact.
     const normal = gazePoint.sub(camera.position).normalize();
     const gaze = V(0, 0, -1).applyQuaternion(camera.quaternion);
-    let follow = keys ? 0.32 : door ? 0.13 : 0.25;
+    let follow = keys ? 0.32 : door ? 0.13 : g.insertKey ? 0.15 : 0.25;
     if (g.step) follow = g.step.near ? 0.16 : 0.255;
     const focus =
       follow *
