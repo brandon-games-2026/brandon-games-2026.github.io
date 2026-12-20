@@ -4,6 +4,7 @@ import { immersion, dusk, outage } from "./sky.js?v=10";
 // Seconds at the first window, street-wide window light, bedside lamp,
 // and shadow depth during a pursuit. Shared with exterior materials only.
 export const uncanny = { value: new T.Vector4() };
+export const watching = { value: new T.Vector4(0, 0, 0, 0) };
 const smooth = T.MathUtils.smoothstep;
 const between = (a, b) => a + Math.random() * (b - a);
 
@@ -65,6 +66,7 @@ export function afterDark({ misplaced, windows, refresh, home, noise, tone }) {
     nextRing,
     rings,
     firstPane;
+  let watcher, nextCurtain;
   const light = uncanny.value;
   function reset() {
     for (const win of windows) {
@@ -88,6 +90,9 @@ export function afterDark({ misplaced, windows, refresh, home, noise, tone }) {
     lampSeen = gone = false;
     nextRing = rings = 0;
     nextFlash = 64;
+    nextCurtain = 125;
+    watcher = null;
+    watching.value.set(0, 0, 0, 0);
     nextBank = 10;
     nextStop = 15;
     nextWindow = 5;
@@ -258,6 +263,67 @@ export function afterDark({ misplaced, windows, refresh, home, noise, tone }) {
       );
     }
   }
+  // Pick a lit house in peripheral vision. Let the curtain follow along
+  // the glass until the player turns to get a good look. No figure behind it.
+  function curtains(dt, x, z, yaw, pitch, free, blackoutActive) {
+    const v = watching.value;
+    if (!free || blackoutActive || flash !== null) {
+      v.z = Math.max(0, v.z - dt * 4);
+      if (watcher) nextCurtain = meters + between(18, 35);
+      watcher = null;
+      return;
+    }
+    const sx = Math.sin(yaw),
+      cz = Math.cos(yaw);
+    if (!watcher && meters > nextCurtain && !chase && time > quietUntil) {
+      nextCurtain = meters + 3;
+      for (const w of windows) {
+        const dx = x - w.x,
+          dz = z - w.z;
+        if (w.dark || Math.abs(dx) > 32 || Math.abs(dz) > 32) continue;
+        const d = Math.hypot(dx, dz);
+        const glance = (dx * sx + dz * cz) / d;
+        if (
+          d < 13 ||
+          d > 32 ||
+          dx * w.nx + dz * w.nz < 6 ||
+          glance < 0.49 ||
+          glance > 0.88
+        )
+          continue;
+        watcher = { w, age: 0, shut: false };
+        v.set(w.x, w.z, 0, 0);
+        break;
+      }
+    }
+    if (!watcher) return;
+    const { w } = watcher;
+    watcher.age += dt;
+    const dx = x - w.x,
+      dz = z - w.z,
+      d = Math.hypot(dx, dz);
+    const glance = ((dx * sx + dz * cz) * Math.cos(pitch)) / Math.max(0.1, d);
+    v.w +=
+      (Math.tanh((dx * w.nz - dz * w.nx) * 0.12) - v.w) *
+      (1 - Math.exp(-dt * 5));
+    quietUntil = time + 0.7;
+    if (
+      watcher.age > 0.8 &&
+      (glance > 0.966 || glance < -0.3 || d > 36 || d < 3 || watcher.age > 7.5)
+    )
+      watcher.shut = true;
+    if (!watcher.shut) v.z = smooth(watcher.age, 0.02, 0.72);
+    else {
+      v.z = Math.max(0, v.z - dt * 5.4);
+      if (v.z === 0) {
+        for (const win of windows)
+          if (!win.dark && Math.hypot(win.x - w.x, win.z - w.z) < 3.1)
+            blackout(win);
+        nextCurtain = meters + between(53, 118);
+        watcher = null;
+      }
+    }
+  }
   function distant(out) {
     // Separate incidents punctuated by long stretches of silence.
     let event = Math.floor(Math.random() * 3);
@@ -294,11 +360,13 @@ export function afterDark({ misplaced, windows, refresh, home, noise, tone }) {
     x,
     z,
     yaw,
+    pitch = 0,
     mode,
     failed,
     travelled,
     shoes,
     busy,
+    blackoutActive,
     audio,
     master,
   }) {
@@ -320,6 +388,11 @@ export function afterDark({ misplaced, windows, refresh, home, noise, tone }) {
     if (free) {
       meters += travelled;
       stopped = travelled > 0.001 ? 0 : stopped + dt;
+      // Hold the window and ceiling sequences until they can be seen.
+      if (blackoutActive) {
+        quietUntil = Math.max(quietUntil, time + 2.1);
+        nextStop = Math.max(nextStop, meters + 16);
+      }
       streetEvents(dt, x, z, yaw, travelled, shoes);
     } else {
       stopped = 0;
@@ -403,6 +476,7 @@ export function afterDark({ misplaced, windows, refresh, home, noise, tone }) {
         }
       }
     }
+    curtains(dt, x, z, yaw, pitch, free, blackoutActive);
     orient(x, z, yaw, walking);
   }
   reset();

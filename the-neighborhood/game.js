@@ -1,5 +1,12 @@
+import { pressure, closing } from "./pressure.js?v=11";
+import { playback } from "./echoes.js?v=11";
 import { foley } from "./foley.js";
-import { afterDark, collectWindows, uncanny } from "./after-dark.js?v=10";
+import {
+  afterDark,
+  collectWindows,
+  uncanny,
+  watching,
+} from "./after-dark.js?v=11";
 import { vehicles, cockpit } from "./vehicles.js?v=10";
 import { atmosphere, immersion, dusk, outage, circuit } from "./sky.js?v=10";
 import {
@@ -9,7 +16,7 @@ import {
   intoRoom,
   roomLight,
   daylightThroughBlinds,
-} from "./interior.js?v=10";
+} from "./interior.js?v=11";
 import * as T from "./three.js";
 import { morningRoutine } from "./morning.js?v=5";
 import { makeHands } from "./hands.js?v=5";
@@ -418,6 +425,18 @@ function glow(x, y, z, size) {
 }
 function blinds(shader) {
   lightMaterial(shader);
+  shader.uniforms.watching = watching;
+  shader.vertexShader =
+    "varying vec3 pane;\n" +
+    shader.vertexShader.replace(
+      "lot=p.xyz;",
+      `
+    lot=p.xyz;
+    pane=vec3(instanceMatrix[3].xz,position.x);
+  `,
+    );
+  shader.fragmentShader =
+    "uniform vec4 watching; varying vec3 pane;\n" + shader.fragmentShader;
   shader.fragmentShader = shader.fragmentShader.replace(
     "#include <opaque_fragment>",
     `
@@ -429,6 +448,12 @@ function blinds(shader) {
     float occluder=1.-smoothstep(.12,.31,abs(stripe-mix(-1.,1.,smoothstep(.61,1.51,phase))));
     outgoingLight=mix(outgoingLight,vec3(1.64,1.33,.72)*(1.-.99*occluder),beam);
     outgoingLight=mix(outgoingLight,vec3(1.32,1.20,.84),uncanny.y);
+    float lift=watching.z*(1.-smoothstep(2.8,3.1,length(pane.xy-watching.xy)));
+    float fold=abs(pane.z-watching.w*.235);
+    float gap=1.-smoothstep(.085,.12,fold);
+    float fabric=.021+.012*sin(125.*pane.z);
+    vec3 drape=mix(vec3(fabric),vec3(1.78,1.26,.55),gap);
+    outgoingLight=mix(outgoingLight,drape,smoothstep(2.44-1.67*lift,2.56-1.67*lift,lot.y)*lift);
     float slat = smoothstep(.38,.49,abs(fract(lot.y*10.)-.5));
     float shade = .68+.32*smoothstep(1.08,2.31,lot.y);
     float lamp = smoothstep(.12,.4,outgoingLight.r);
@@ -495,6 +520,7 @@ function car(x, z, c, player = false) {
     );
   }
 }
+const tapes = playback({ tex, mats, part, prop, lightMaterial });
 function house(id) {
   const home = id === 0,
     wall = pick([0xd6cdb5, 0xb7b5a4, 0xdccfb6, 0xc3c3b4, 0xc6b19c]),
@@ -523,7 +549,10 @@ function house(id) {
   for (let side of [-1, 1])
     part(side * 6.94, 1.56, 0.04, 0.16, 3.12, 0.14, 0xe7dfcc);
   // Projecting garage with a cross gable and inset panels
-  part(-4.28, 1.53, 0.59, 5.38, 3.06, 1.2, wall, "siding");
+  if (id === 1) {
+    for (const side of [-1, 1])
+      part(-4.28 + side * 2.55, 1.53, 0.59, 0.28, 3.06, 1.2, wall, "siding");
+  } else part(-4.28, 1.53, 0.59, 5.38, 3.06, 1.2, wall, "siding");
   block(-4.28, 0.6, 5.38, 1.2);
   part(-4.28, 3, 1.22, 5.64, 1.48, 1, wall, "siding", "tri");
   part(-4.28, 3.52, 1.24, 0.72, 0.37, 0.09, 0x594e42, "siding");
@@ -559,29 +588,33 @@ function house(id) {
     part(-4.28 + s * 2.54, 1.48, 1.23, 0.16, 2.96, 0.16, 0xeae0ce);
   }
   part(-4.28, 2.9, 1.27, 5.15, 0.18, 0.14, 0xd9d1be);
-  for (let j = 0; j < 4; j++)
-    for (let k = 0; k < 4; k++) {
-      let a = -6.02 + j * 1.15,
-        h = 0.45 + k * 0.63;
-      part(a, h, 1.245, 1.03, 0.48, 0.05, 0x9f998c);
-      part(
-        a,
-        h,
-        1.277,
-        0.94,
-        0.38,
-        0.04,
-        k === 3 && id % 3 ? 0x393834 : 0xd6cfbe,
-      );
-    }
   for (let s of [-1, 1]) {
     part(0, 4.26, -5 + s * 2.7, 15, 0.27, 5.95, roof, "roof", "box", s * 0.38);
     part(s * 7, 3.3, -5, 10.4, 2.05, 1, wall, "siding", "tri", 0, (s * pi) / 2);
   }
   part(2.9, 3.16, 0.45, 9.2, 0.23, 0.17, 0xe5dcc6);
-  part(-4.3, 1.43, 1.14, 4.72, 2.86, 0.17, 0xe9e3d4, "siding");
-  for (let i = 1; i < 5; i++)
-    part(-4.3, i * 0.56, 1.24, 4.7, 0.024, 0.02, 0x8c8578);
+  function garageDoor() {
+    for (let j = 0; j < 4; j++)
+      for (let k = 0; k < 4; k++) {
+        let a = -6.02 + j * 1.15,
+          h = 0.45 + k * 0.63;
+        part(a, h, 1.245, 1.03, 0.48, 0.05, 0x9f998c);
+        part(
+          a,
+          h,
+          1.277,
+          0.94,
+          0.38,
+          0.04,
+          k === 3 && id % 3 ? 0x393834 : 0xd6cfbe,
+        );
+      }
+    part(-4.3, 1.43, 1.14, 4.72, 2.86, 0.17, 0xe9e3d4, "siding");
+    for (let i = 1; i < 5; i++)
+      part(-4.3, i * 0.56, 1.24, 4.7, 0.024, 0.02, 0x8c8578);
+  }
+  if (id === 1) tapes.build(door, garageDoor);
+  else garageDoor();
   const paint = home ? 0x813222 : pick([0x544638, 0x46504b, 0x695543]);
   if (live) {
     const [hx, hz] = point(-0.7, 0.05);
@@ -785,15 +818,19 @@ function fence(x, z, w, vertical) {
   block(x, z, a, b);
   for (let y of [0.6, 2.86]) part(x, y, z, a + 0.09, 0.16, b + 0.09, 0x675c4b);
 }
+const pavement = [];
 function street() {
   scene();
   outside = world;
-  part(216, 0, 216, 1200, 0.09, 1200, 0xd4ecb1, "lawn");
+  // Small faces keep lawn depth stable under shallow road decals.
+  shapes.ground = new T.PlaneGeometry(1, 1, 56, 56);
+  part(216, 0.045, 216, 1200, 1200, 1, 0xd4ecb1, "lawn", "ground", -pi / 2);
 
   flush();
   for (let i = 0; i <= end; i++) {
     const [x, z] = pos(i);
     chunk(x, z);
+    pavement.push([x, z, 5, 5, 0.074]);
     part(0, 0.058, 0, 10, 0.02, 10, 0xfdf8f6, "asphalt");
     for (let a of [-1, 1])
       for (let b of [-1, 1])
@@ -819,6 +856,19 @@ function street() {
         }
       }
       chunk(x, z, horizontal ? pi / 2 : 0);
+      pavement.push([
+        ...point(0, 36),
+        horizontal ? 31 : 4.7,
+        horizontal ? 4.7 : 31,
+        0.074,
+      ]);
+      for (const side of [-1, 1])
+        pavement.push([
+          ...point(side * 6, 36),
+          horizontal ? 31 : 0.87,
+          horizontal ? 0.87 : 31,
+          0.14,
+        ]);
       if (i % 4 === 0) car(3.55, 44, 0x792f25);
       if (i % 3 === 1) car(-3.55, 22, 0xaba89c);
       for (let s of [-1, 1]) {
@@ -1499,6 +1549,7 @@ const misplaced = prop(48, 0.069, 2.1, () => {
   part(1.6, 0.006, -0.53, 6, 6, 1, 0xaf6b35, "glow", "plane", -pi / 2);
 });
 misplaced.rotation.y = -pi / 2;
+const dark = pressure({ outside, lightMaterial, clear, pavement });
 const evening = afterDark({
   misplaced,
   windows: collectWindows(bins, mats.paneLight),
@@ -1632,6 +1683,8 @@ function ending() {
 function wake(loop = false) {
   keys = failed = false;
   evening.reset();
+  tapes.reset();
+  dark.reset();
   nextSound = 0;
   visited = [];
   morning.clear();
@@ -2529,6 +2582,9 @@ const screen = new T.Scene(),
 const finish = new T.ShaderMaterial({
   uniforms: {
     mood: { value: 0 },
+    closing,
+    eye: { value: camera.position },
+    rays: { value: new T.Matrix4() },
     colorMap: { value: target.texture },
     depthMap: { value: target.depthTexture },
     px: { value: new T.Vector2() },
@@ -2538,6 +2594,9 @@ const finish = new T.ShaderMaterial({
  uniform sampler2D colorMap,depthMap;
  uniform vec2 px;
  uniform float mood;
+ uniform vec4 closing;
+ uniform mat4 rays;
+ uniform vec3 eye;
  float depth(vec2 u){return .045/(1.-texture2D(depthMap,u).r*.99970968);}
  void main(){
  vec2 q=v-.5,uv=.5+q*(.973+.05*dot(q,q));
@@ -2565,6 +2624,23 @@ const finish = new T.ShaderMaterial({
  vec3 cold=max(vec3(.002),c-vec3(.005,.004,.003));
  cold*=1.-.36*smoothstep(.07,.51,dot(q,q));
  c=mix(c,cold,mood);
+ if(closing.w>0.){
+   // Reconstruct positions in the street. The transparent ceiling does
+   // not write depth, so intersect sky rays with its plane separately.
+   vec3 ray=(rays*vec4(uv*2.-1.,1.,1.)).xyz;
+   float t=min(z,(10.2-eye.y)/max(.001,ray.y));
+   vec3 p=eye+t*ray;
+   float canopy=step(10.17,p.y);
+   vec2 pos=mix(p.xz,6.*floor(p.xz/6.)+3.,canopy);
+   float d=length(pos-closing.xy);
+   float fade=mix(2.9,.34,canopy);
+   float dark=closing.w*smoothstep(closing.z-fade,closing.z+fade,d);
+   // Leave near surfaces and a faint edge on the street readable.
+   float safe=1.-smoothstep(1.2,3.85,length(eye-p));
+   float grey=dot(c,vec3(.28,.58,.14));
+   vec3 remnant=vec3(.46,.69,.72)*min(.011,.047*grey);
+   c=mix(c,remnant,dark*(1.-safe));
+ }
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  gl_FragColor.rgb+=(grain-.5)*.032;
@@ -2592,6 +2668,7 @@ function render() {
   }
   renderer.setRenderTarget(target);
   renderer.render(world, camera);
+  if (active) tapes.record(renderer, target, mode, failed);
   renderer.setRenderTarget(null);
   renderer.render(screen, flat);
 }
@@ -2619,16 +2696,21 @@ function frame(t) {
     const travelled = dist(x - startX, z - startZ);
     transitions(dt);
     sounds(t);
+    const free = failed && mode === "walk" && !motion && !grab;
+    tapes.tick(dt, x, z, free);
+    dark.update(dt, x, z, yaw, travelled, free);
     evening.update({
       dt,
       x,
       z,
       yaw,
+      pitch,
       mode,
       failed,
       travelled,
       shoes,
       busy: !!motion || !!grab,
+      blackoutActive: closing.value.w > 0,
       audio,
       master,
     });
@@ -2666,6 +2748,11 @@ function frame(t) {
     mode === "car" && !motion?.exiting && grab?.target.o.label !== "Get out";
   hands.update(camera, active ? dt : 0, steering, wheelPoint, home.angle);
   camera.updateMatrixWorld();
+  if (closing.value.w > 0)
+    finish.uniforms.rays.value
+      .copy(camera.matrixWorld)
+      .setPosition(0, 0, 0)
+      .multiply(camera.projectionMatrixInverse);
   if (active) ui();
   render();
   requestAnimationFrame(frame);

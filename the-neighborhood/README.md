@@ -14,6 +14,12 @@ Hold to apply toothpaste, scrub side to side and rinse. Place the mug under the 
 
 The walk after the failed start uses spatial audio. Headphones are optional. The street layout is fixed. The house interiors depend on the order of first visits and retain that order until the game ends. Progress lasts for the current page session.
 
+### Visual horror
+
+After the car fails, the neighborhood reacts to pauses and changes in where you look. You can keep walking through every event. The visual effects work with sound muted. Some scenery reuses low-resolution views of your playthrough. They stay in local graphics memory for the session. The game does not use your device camera, store screenshots or upload images.
+
+Design references include [ANATOMY](https://kittyhorrorshow.itch.io/anatomy) for the unease of familiar domestic spaces, [The Exit 8](https://store.steampowered.com/app/2653790/) for the importance of small changes on a familiar route, [I’m on Observation Duty](https://store.steampowered.com/app/1046820/) for surveillance and visual memory, and [Visage](https://store.steampowered.com/app/594330/) for pacing environmental scares.
+
 ## Credits
 
 - The [WebXR Input Profiles generic right hand](https://github.com/immersive-web/webxr-input-profiles/tree/main/packages/assets/profiles/generic-hand) is bundled as `right.glb` under the [MIT license](HAND-LICENSE.md). The game poses the fingers, extends the wrist into the sleeve, and mirrors the model for the steering hand.

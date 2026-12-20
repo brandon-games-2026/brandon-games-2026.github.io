@@ -214,7 +214,7 @@ export function furnish({ part: b, block, shadow, level }) {
       );
     }
   }
-  function art(x, y, z, w, h, angle, id) {
+  function art(x, y, z, w, h, angle, id, memory = null) {
     const facing = Math.sin(angle),
       along = Math.cos(angle);
     b(x, y, z, w, h, 0.057, walnut, "veneer", "box", 0, angle);
@@ -239,7 +239,7 @@ export function furnish({ part: b, block, shadow, level }) {
       h - 0.168,
       0.017,
       0xffffff,
-      "print" + (level > 1 ? 1 : id),
+      memory === null ? "print" + (level > 1 ? 1 : id) : "still" + memory,
       "box",
       0,
       angle,
@@ -266,7 +266,7 @@ export function furnish({ part: b, block, shadow, level }) {
     b(x, 1.213, 0.121, 0.037, 0.062, 0.028, 0xb1a58d);
   }
   bedding(b);
-  art(-4.637, 2.208, -4.865, 1.447, 0.836, 0, 0);
+  art(-4.637, 2.208, -4.865, 1.447, 0.836, 0, 0, level >= 2 ? 0 : null);
   art(-0.122, 1.912, -3.57, 1.04, 1.03, -Math.PI / 2, 2);
   wood(-2.176, 0.943, -4.713, 2.012, 0.07, 0.315, ivory);
   b(
@@ -454,7 +454,16 @@ export function furnish({ part: b, block, shadow, level }) {
       0.286,
     );
   }
-  art(-5.865, 1.991, 2.48, 2.17, 1.231, Math.PI / 2, level % 3);
+  art(
+    -5.865,
+    1.991,
+    2.48,
+    2.17,
+    1.231,
+    Math.PI / 2,
+    level % 3,
+    level ? Math.min(level - 1, 2) : null,
+  );
   block(-4.937, 4.409, 0.39, 0.39);
   block(-3.637, 4.402, 0.323, 0.323);
   cylinder(-4.937, 0.075, 4.409, 0.426, 0.102, dark);
@@ -494,6 +503,12 @@ export function furnish({ part: b, block, shadow, level }) {
     const z = 0.66 + i * 0.18;
     wood(-0.106, 1.742, -z, 0.079, 0.164, 0.103, walnut);
     b(-0.18, 1.746, -z, 0.078, 0.04, 0.046, brass);
+  }
+  // Even from the front door you can recognize the sequence on this wall.
+  if (level) {
+    for (let j = 0; j < Math.min(level, 3); j++) {
+      art(-4.42, 1.99 + (j - 1) * 0.873, 0.137, 1.465, 0.817, 0, j, j);
+    }
   }
   // The same view returns, even when it shouldn't.
   if (level >= 2)
