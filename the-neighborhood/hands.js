@@ -1,4 +1,4 @@
-import { bringClose } from "./morning.js";
+import { bringClose } from "./morning.js?v=5";
 import * as T from "./three.js";
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const smooth = (t) => T.MathUtils.smoothstep(t, 0, 1);
@@ -105,11 +105,19 @@ async function loadRig() {
     band(0.054, 0.055, 0.072, 0.081, 0x192b36);
     band(0.055, 0.064, 0.08, 0.105, 0x344551);
     band(0.064, 0.061, 0.105, 0.128, 0x2e404c);
-    band(0.061, 0.087, 0.128, 0.61, 0x374955);
+    band(0.061, 0.073, 0.128, 0.274, 0x374955);
     band(0.062, 0.063, 0.13, 0.137, 0x41535e);
-    band(0.087, 0.102, 0.603, 2, 0x374955);
+    band(0.073, 0.074, 0.273, 0.293, 0x374955);
     const group = new T.Group();
-    group.add(wrist, arm);
+    const upper = new T.Mesh(
+      new T.CylinderGeometry(0.092, 0.071, 1, 16),
+      arm.children[5].material,
+    );
+    const joint = new T.Mesh(
+      new T.SphereGeometry(0.073, 16, 12),
+      upper.material,
+    );
+    group.add(wrist, arm, joint, upper);
     group.visible = false;
     // Curl incrementally from the base knuckle to the fingertip.
     function pose(kind, close) {
@@ -164,23 +172,51 @@ async function loadRig() {
       const axis = elbow.clone().sub(wrist.position);
       arm.scale.set(0.89 * scale, scale, 0.89 * scale);
       arm.quaternion.setFromUnitVectors(up, axis.normalize());
+      // Bend at the elbow instead of extending the cuff into a long tube.
+      const radius = (bare[0].visible ? 0.76 : 1) * scale;
+      joint.scale.setScalar(0.9 * radius);
+      joint.position.copy(wrist.position).addScaledVector(axis, 0.315 * scale);
+      const shoulder = elbow.clone().sub(joint.position);
+      shoulder.y -= 0.075;
+      shoulder.x *= 0.63;
+      shoulder.z *= 0.63;
+      const length = Math.max(0.37, shoulder.length() + 0.14);
+      shoulder.normalize();
+      upper.position
+        .copy(joint.position)
+        .addScaledVector(shoulder, length * 0.5);
+      upper.scale.set(0.9 * radius, length, 0.9 * radius);
+      upper.quaternion.setFromUnitVectors(up, shoulder);
       const local = axis.applyQuaternion(q.clone().invert());
       if (left) local.x *= -1;
       forearm.position.copy(local).multiplyScalar(0.045);
       forearm.quaternion.setFromUnitVectors(V(0, 0, 1), local);
       forearm.scale.set(1.26, 1.48, 1);
     }
-    const base = arm.children.map((m) => m.material.color.clone());
+    // A short bare forearm is visible while washing.
+    const sleeve = arm.children.slice();
+    band(0.033, 0.055, 0.005, 0.22, 0xbc8464);
+    band(0.055, 0.05, 0.22, 0.29, 0xba805e);
+    const bare = arm.children.slice(sleeve.length);
+    function wash(on) {
+      upper.material = joint.material = on
+        ? bare[1].material
+        : sleeve[5].material;
+      for (const m of sleeve) m.visible = !on;
+      for (const m of bare) m.visible = on;
+    }
+    wash(false);
+    const base = sleeve.map((m) => m.material.color.clone());
     function dress(on) {
       const colors = [
         0x769bb3, 0xb1c6ce, 0x364f68, 0x6d90ab, 0x577c97, 0x7192aa, 0x98b4c2,
         0x6085a0,
       ];
-      arm.children.forEach((m, i) =>
+      sleeve.forEach((m, i) =>
         on ? m.material.color.set(colors[i]) : m.material.color.copy(base[i]),
       );
     }
-    return { group, show, dress };
+    return { group, show, dress, wash };
   };
 }
 
@@ -191,23 +227,108 @@ export async function makeHands(world) {
   world.add(right.group, left.group);
   let active = null,
     wheel = 0;
-  const reachTime = 0.26;
+  let reachTime = 0.26;
+  let heldBrush = null;
+  const posture = V(),
+    rest = V();
+  let standingAt = null,
+    linger = 0;
+  function positionForTask(camera, dt) {
+    const a = active;
+    if (a?.g.step && !a.release) {
+      if (!a.offset) {
+        const goal = a.p.clone();
+        if (a.g.step.second) goal.lerp(a.g.step.second(), 0.35);
+        const delta = goal.sub(camera.position);
+        const limit = 0.717;
+        const advance = T.MathUtils.clamp(delta.length() - limit, 0, 0.932);
+        a.offset = delta.normalize().multiplyScalar(advance);
+        if (a.g.target.o.label === "Get dressed") {
+          // Bend down at the chest, keeping room for the extended drawer.
+          a.offset.x = Math.min(
+            a.offset.x,
+            Math.max(0, a.p.x - camera.position.x - 0.97),
+          );
+          a.offset.y = -0.24;
+        }
+        if (
+          standingAt &&
+          standingAt.distanceTo(camera.position) < 0.16 &&
+          posture.distanceTo(a.offset) < 0.37
+        )
+          a.offset.lerp(posture, 0.74);
+        standingAt = camera.position.clone();
+        a.from = posture.clone();
+      }
+      posture.lerpVectors(a.from, a.offset, smooth((a.age + dt) / 0.34));
+      linger = 2.5;
+    } else if (standingAt) {
+      if (a?.release && a.g.releasing && a.from) {
+        // An interrupted gesture returns the target to its previous screen position.
+        posture.lerp(a.from, smooth((a.out + dt) / 0.28));
+      }
+      linger -= dt;
+      if (
+        standingAt.distanceTo(camera.position) > 0.04 ||
+        (a && !a.g.step) ||
+        V(0, 0, -1).applyQuaternion(camera.quaternion).dot(posture) < 0
+      )
+        linger = 0;
+      if (linger <= 0) {
+        posture.lerp(rest, 1 - Math.exp(-dt * 8));
+        if (posture.lengthSq() < 0.000001) {
+          standingAt = null;
+          posture.set(0, 0, 0);
+        }
+      }
+    }
+    camera.position.add(posture);
+  }
+  function parkBrush() {
+    if (heldBrush) heldBrush(0);
+    heldBrush = null;
+  }
   function start(g, anchor, kind) {
+    const continuing = g.step?.pickup && heldBrush === g.step.pickup;
+    if (!continuing) parkBrush();
+    heldBrush = null;
+    reachTime = g.step ? 0.19 : 0.26;
     const p = anchor();
+    const bare = g.target.o.label === "Shower" && kind !== "fabric";
+    right.wash(bare);
+    left.wash(bare);
     active = { g, anchor, kind, p, age: 0, out: 0, release: false, hold: 0 };
-    g.reach = reachTime;
+    if (continuing) {
+      active.resumed = true;
+      active.age = reachTime;
+      g.reach = 0.035;
+    } else g.reach = reachTime;
   }
   function release(g, hold = 0) {
     if (active?.g !== g) return;
+    if (g.releasing && active.resumed) {
+      heldBrush = g.step.pickup;
+      active.holding = heldBrush;
+      return;
+    }
     active.hold = hold;
     active.release = true;
   }
+  function carry(g) {
+    if (active?.g !== g) return;
+    heldBrush = g.step.carry;
+    active.holding = heldBrush;
+  }
   function reset() {
+    parkBrush();
+    standingAt = null;
+    posture.set(0, 0, 0);
     active = null;
     wheel = 0;
     left.group.visible = right.group.visible = false;
   }
   function update(camera, dt, onWheel, steering, homeYaw) {
+    positionForTask(camera, dt);
     // Apply the same street curvature as the static scenery.
     const bend = (p) => {
       const { x, z } = p;
@@ -241,12 +362,26 @@ export async function makeHands(world) {
     const a = active,
       { g, kind } = a,
       name = g.target.o.label;
+    if (a.holding && heldBrush) {
+      const toBrush = a.anchor().sub(camera.position);
+      if (
+        toBrush.length() > 2.1 ||
+        toBrush
+          .normalize()
+          .dot(V(0, 0, -1).applyQuaternion(camera.quaternion)) < 0.48
+      ) {
+        a.release = true;
+        heldBrush = null;
+      }
+    }
     if (a.release && a.hold <= 0) a.out += dt;
     else {
       a.age += dt;
       a.hold -= dt;
     }
     if (a.out >= 0.3) {
+      if (a.holding) a.holding(0);
+      if (g.value === 0) g.step?.pickup?.(0);
       active = null;
       return;
     }
@@ -263,6 +398,8 @@ export async function makeHands(world) {
         -clearance * amount * smooth((g.value - 0.12) / 0.45),
       );
     }
+    if (g.step?.pickup && g.value === 0) g.step.pickup(amount);
+    if (a.holding) a.holding(amount);
     const initial = a.p.clone().sub(camera.position);
     const distance = initial.length();
     // Lean forward for distant props without changing the player's walking position.
@@ -283,8 +420,8 @@ export async function makeHands(world) {
       amount *
       (1 - (push ? 0.25 : 1) * swing);
 
-    camera.position.addScaledVector(initial.normalize(), lean);
-    if (g.step) camera.position.y += 0.068 * amount;
+    // Let the hand travel. Keep the view steady through linked steps.
+    if (!g.step) camera.position.addScaledVector(initial.normalize(), lean);
     const target = bend(a.anchor());
     const gazePoint = g.step?.near ? bend(a.p.clone()) : target.clone();
     if (g.step?.second && !g.step.near)
@@ -293,7 +430,7 @@ export async function makeHands(world) {
     const normal = gazePoint.sub(camera.position).normalize();
     const gaze = V(0, 0, -1).applyQuaternion(camera.quaternion);
     let follow = keys ? 0.78 : door ? 0.68 : 0.25;
-    if (g.step) follow = g.step.near ? 0.65 : g.step.second ? 0.91 : 0.84;
+    if (g.step) follow = g.step.near ? 0.16 : 0.255;
     const focus =
       follow *
       smooth((gaze.dot(normal) - 0.2) / 0.46) *
@@ -325,7 +462,7 @@ export async function makeHands(world) {
         let tilt = pitch * 0.58,
           roll = -0.36,
           angle = 0.81,
-          scale = 1.42,
+          scale = 1.06,
           shape = "handle";
         switch (grip) {
           case "tube":
@@ -334,9 +471,9 @@ export async function makeHands(world) {
             roll = -1.28;
             angle = 0.72;
             tilt = pitch * 0.26;
-            scale = 1.34;
+            scale = 1.02;
             if (grip === "brush") {
-              scale = 1.12;
+              scale = 0.98;
               roll = -1.1;
               angle = 0.8;
               tilt = -0.06;
@@ -346,13 +483,13 @@ export async function makeHands(world) {
             shape = "pinch";
             angle = 0.96;
             tilt = pitch * 0.57 - 0.12;
-            scale = 1.39;
+            scale = 1.045;
             break;
           case "food":
             shape = "pinch";
             tilt = pitch * 0.5 - 0.33;
             angle = 0.87;
-            scale = 1.53;
+            scale = 1.033;
             break;
           case "bar":
             roll = -0.21;
@@ -384,7 +521,7 @@ export async function makeHands(world) {
         point.y += 0.073 * Math.sin(Math.PI * reach);
         hand.show(
           point,
-          rel(side * 0.44, -0.46, -0.06),
+          rel(side * 0.374, -0.445, -0.046),
           q,
           shape,
           smooth((reach - 0.46) / 0.54),
@@ -396,7 +533,7 @@ export async function makeHands(world) {
         (g.step.near === "shirt" ? 1 - smooth((g.value - 0.84) / 0.16) : 1);
       if (reach < 0.001) return;
       use(right, target, 1, kind, reach);
-      if (g.step.second) {
+      if (g.step.second && !a.holding) {
         const other = bend(g.step.second());
         if (wash)
           other.add(
@@ -404,7 +541,11 @@ export async function makeHands(world) {
               camera.quaternion,
             ),
           );
-        use(left, other, -1, g.step.otherGrip || kind, reach);
+        const leftReach =
+          reach *
+          (g.step.sound === "paste" ? 1 - smooth((g.value - 0.82) / 0.18) : 1);
+        if (leftReach > 0.001)
+          use(left, other, -1, g.step.otherGrip || kind, leftReach);
       }
       return;
     }
@@ -420,13 +561,13 @@ export async function makeHands(world) {
       tilt = -0.36;
       roll = -0.56;
       angle = 0.89;
-      scale = 1.58;
+      scale = 1.11;
     }
     if (name === "Take keys") {
       tilt = pitch * 0.52 - 0.18;
       roll = -0.29 - 0.41 * g.value;
       angle = 1.03;
-      scale = 1.55;
+      scale = 1.12;
     }
     if (name === "Ignition") {
       tilt = 0.12;
@@ -464,6 +605,7 @@ export async function makeHands(world) {
   }
   return {
     start,
+    carry,
     release,
     update,
     reset,

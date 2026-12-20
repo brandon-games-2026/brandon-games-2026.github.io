@@ -8,7 +8,9 @@ Turn your phone sideways to begin. Turning it upright pauses the game. Turn it s
 
 Drag with your left thumb to walk and your right to look around. Follow the arrows on objects. Slide the alarm switch down, lift the keys and pull doors open. Hold the ignition to crank the engine, then look right to find the door handle. On desktop use WASD to walk, drag to look, and either drag the indicated controls or hold E. Escape pauses the game.
 
-All five morning activities are optional. Pull the drawer open, lift out the shirt, and close the drawer. Add toothpaste, brush with side-to-side strokes, and rinse. Pull back the shower curtain, start the water, wash, and turn the tap off. Place a mug under the machine, brew, pull it out, and take a sip. Add the fillings and top slice, pack the sandwich, close the lid, and snap the latch. You can leave between steps and come back. Only the keys are required to leave home.
+Only the keys are required to leave home. For the full routine, open the shower curtain, turn on the water, wash, and turn it off before dressing. Pull the top drawer toward you, lift out the folded shirt and push the drawer shut. Putting the shirt on first skips the shower for this morning.
+
+Hold to apply toothpaste, scrub side to side and rinse. Place the mug under the machine, brew, then lift it to drink. Layer the sandwich, pack it, close the lunchbox and fasten the latch. You can step away between gestures.
 
 The street layout is fixed. The house interiors depend on the order of first visits and retain that order until the game ends. Progress lasts for the current page session.
 

@@ -1,6 +1,13 @@
+import {
+  furnish,
+  houseTextures,
+  intoRoom,
+  roomLight,
+  daylightThroughBlinds,
+} from "./interior.js";
 import * as T from "./three.js";
-import { morningRoutine } from "./morning.js";
-import { makeHands } from "./hands.js?v=4";
+import { morningRoutine } from "./morning.js?v=5";
+import { makeHands } from "./hands.js?v=5";
 const $ = (id) => document.getElementById(id),
   pi = Math.PI,
   dist = Math.hypot;
@@ -120,6 +127,8 @@ await Promise.all(
     }
   }),
 );
+houseTextures(tex);
+let buildingRoom = false;
 tex.floor.repeat.set(3, 3);
 tex.lawn.repeat.set(175, 175);
 const bend = { value: 0 };
@@ -279,8 +288,10 @@ function part(
   ry = 0,
   rz = 0,
 ) {
-  const key = shape + type;
-  if (!mats[type]) {
+  const inside = buildingRoom && !["lit", "glow", "shade"].includes(type);
+  const material = inside ? "house-" + type : type;
+  const key = shape + material;
+  if (!mats[material]) {
     let opts = { map: tex[type] || null };
     if (type === "cup") opts.side = T.DoubleSide;
     if (type === "leaves")
@@ -292,16 +303,21 @@ function part(
         opacity: type === "shade" ? 0.94 : 0.84,
         blending: type === "glow" ? T.AdditiveBlending : T.NormalBlending,
       });
-    mats[type] = ["lit", "glow", "shade", "leaves"].includes(type)
+    mats[material] = ["lit", "glow", "shade", "leaves"].includes(type)
       ? new T.MeshBasicMaterial(opts)
       : new T.MeshLambertMaterial(opts);
-    mats[type].onBeforeCompile = lightMaterial;
+    mats[material].onBeforeCompile = inside
+      ? (shader) => {
+          lightMaterial(shader);
+          roomLight(shader);
+        }
+      : lightMaterial;
   }
   obj.position.set(x, y, z);
   obj.rotation.set(rx, ry, rz);
   obj.scale.set(w, h, d);
   obj.updateMatrix();
-  (batches[key] ??= { shape, type, list: [] }).list.push([
+  (batches[key] ??= { shape, type: material, list: [] }).list.push([
     obj.matrix.clone().premultiply(origin),
     color,
   ]);
@@ -1033,6 +1049,7 @@ let routine = {},
   room = null,
   passable = false;
 function interior(id) {
+  buildingRoom = true;
   scene();
   houseId = id;
   props = {};
@@ -1041,15 +1058,24 @@ function interior(id) {
   world.children[0].intensity = 1.08;
   world.children[1].intensity = 0.5;
   function wall(a, b, w, d, c = 0xd5c6ab) {
-    part(a, 1.53, b, w, 3.06, d, c, "road");
+    part(
+      a,
+      1.53,
+      b,
+      w,
+      3.06,
+      d,
+      level ? [0x969986, 0xc19c7f, 0xaaa78b][level % 3] : c,
+      "concrete",
+    );
     part(a, 0.1, b, w + 0.06, 0.2, d + 0.06, 0xf6ecd9);
     block(a, b, w, d);
   }
   part(0, -0.01, 0, 12, 0.06, 10, 0xf4e5d6, "floor");
   part(0, 3.1, 0, 12, 0.1, 10, 0xe2d9cc);
   for (let s of [-1, 1]) {
-    wall(s * 6, 0, 0.16, 10);
-    if (s < 0) wall(0, -5, 12, 0.16);
+    wall(s * 6, 0, 0.16, 10, s < 0 ? 0x7b9187 : 0x9ca798);
+    if (s < 0) wall(0, -5, 12, 0.16, 0x82958d);
     wall(3.41 * s, 4.87, 5.26, 0.16);
   }
   wall(0, -2.3, 0.15, 5.4);
@@ -1058,44 +1084,48 @@ function interior(id) {
   wall(4.15, 0, 3.7, 0.15);
   for (let a of [-3, 3])
     for (let b of [-2.5, 2.5]) {
-      part(a, 3, b, 1.1, 0.08, 1.1, 0xffefcb, "lit", "pole");
+      part(a, 3, b, 0.58, 0.08, 0.58, 0xffefcb, "lit", "pole");
     }
   let lamp = new T.PointLight(0xffcc82, 2.2, 7);
   lamp.position.set(-3.25, 1.41, -4);
   world.add(lamp);
-  for (let j = 0; j < 3; j++) {
-    part(-3.2 + j * 0.78, 1.84, 4.74, 0.65, 0.87, 0.06, 0x513c2b);
-    part(-3.2 + j * 0.78, 1.84, 4.69, 0.54, 0.76, 0.04, 0xebe2cd);
-    part(
-      -3.2 + j * 0.78,
-      1.84,
-      4.66,
-      0.43,
-      0.61,
-      0.02,
-      [0x716e5c, 0xa6815a, 0x686652][j],
-      "road",
-    );
-  }
-  part(-1.64, 0.044, 2.1, 4, 0.02, 2.26, 0x843f2e, "siding");
-  part(-1.64, 0.06, 2.1, 3.8, 0.02, 2.06, 0xb29169, "road");
-  part(-1.64, 0.078, 2.1, 3.6, 0.02, 1.86, 0x83422c, "siding");
+  furnish({ part, block, shadow, level });
+  part(-1.733, 0.039, 2.23, 4.33, 0.021, 2.791, 0xffffff, "rug");
   part(-2.89, 1.14, -4.58, 0.065, 0.86, 0.065, 0x674a28);
-  part(-2.89, 1.59, -4.58, 0.61, 0.52, 0.61, 0xffdf9f, "lit", "pole");
-  part(-2.89, 1.01, -4.13, 0.61, 0.025, 0.23, 0x282320);
-  for (let j = 0; j < 4; j++) {
-    const drawer = prop(-1.17, 0.48 + j * 0.56, -3.57, () => {
-      part(0, 0, 0, 0.12, 0.54, 1.97, 0x925f38, "wood");
-      part(-0.09, 0, 0, 0.12, 0.055, 0.32, 0xc99e5d);
-      part(0.36, -0.21, 0, 0.65, 0.05, 1.83, 0x59351f);
-      for (let s of [-1, 1])
-        part(0.36, 0, s * 0.88, 0.65, 0.44, 0.06, 0x694125);
-      part(0.34, -0.11, 0, 0.53, 0.15, 1.13, 0x7793ae);
-      if (j !== 1) part(0.34, 0.015, 0, 0.46, 0.1, 0.99, 0xe1ddcb);
+  part(-2.89, 1.401, -4.58, 0.405, 0.326, 0.405, 0xffdf9f, "lit", "pole");
+
+  // Three drawers in a 96 cm chest. The top drawer slides toward the bed.
+  for (let j = 0; j < 3; j++) {
+    const drawer = prop(-1.108, 0.241 + j * 0.274, -3.57, () => {
+      part(0, 0, 0, 0.052, 0.251, 1.172, 0x91583a, "veneer");
+      part(-0.035, 0, 0, 0.021, 0.193, 1.094, 0x78462e, "veneer");
+      part(-0.092, 0, 0, 0.021, 0.023, 0.167, 0xc7a266);
+      for (let s of [-1, 1]) {
+        part(-0.062, 0, s * 0.074, 0.067, 0.023, 0.021, 0xbb904d);
+        part(0.274, 0, s * 0.563, 0.517, 0.188, 0.027, 0x915e3c, "veneer");
+      }
+      part(0.266, -0.105, 0, 0.496, 0.021, 1.127, 0x5d3927, "veneer");
+      part(0.246, -0.052, -0.293, 0.327, 0.079, 0.365, 0xe0cfa7, "linen");
+      part(0.246, 0.003, -0.293, 0.327, 0.037, 0.365, 0x56655f, "linen");
     });
-    if (j === 1) props.drawer = drawer;
+    if (j === 2) props.drawer = drawer;
   }
-  props.alarm = prop(-2.89, 1.06, -4.11, () =>
+  block(-0.818, -3.57, 0.646, 1.304);
+  for (let s of [-1, 1])
+    part(
+      -0.815,
+      0.491,
+      -3.57 + s * 0.62,
+      0.622,
+      0.907,
+      0.06,
+      0x67402c,
+      "veneer",
+    );
+  part(-0.815, 0.959, -3.57, 0.72, 0.081, 1.34, 0x976344, "veneer");
+  part(-0.567, 0.492, -3.57, 0.116, 0.921, 1.198, 0x503529, "veneer");
+  part(-0.815, 0.054, -3.57, 0.636, 0.108, 1.282, 0x563725, "veneer");
+  props.alarm = prop(-2.89, 0.938, -4.11, () =>
     part(0, 0, 0, 0.32, 0.059, 0.11, 0x883a2a),
   );
 
@@ -1104,14 +1134,13 @@ function interior(id) {
     part(0.737 * side, 1.17, 4.89, 0.11, 2.34, 0.36, 0xeee6d3);
   part(0, 0.021, 4.96, 1.55, 0.064, 0.48, 0x7d5f4e);
   part(0, 2.25, 4.89, 1.61, 0.135, 0.36, 0xeee6d3);
-  windowPane(-2.15, -4.86);
-  furniture(-4.63, -3.14, 2.22, 0.55, 3.3, 0x664c3d);
-  part(-4.63, 0.69, -3.14, 2.23, 0.36, 3.29, 0xf1e4d1);
-  part(-4.63, 0.91, -2.64, 2.29, 0.25, 2.32, 0x797f75, "road");
-  part(-4.63, 0.91, -4.27, 1.57, 0.27, 0.75, 0xffefdc, "", "round");
-  furniture(-2.89, -4.25, 1, 0.75, 0.93, 0x855838);
-  clock(-2.89, -4.13, 0.9);
-  furniture(-0.63, -3.57, 1, 2.64, 2.3, 0x88694e);
+  furniture(-4.59, -3.65, 1.926, 0.405, 2.142, 0x623827, "veneer");
+  part(-4.59, 0.51, -3.65, 1.93, 0.226, 2.142, 0xe2dacd, "linen");
+  part(-4.59, 0.641, -3.34, 1.973, 0.162, 1.542, 0x6e857e, "linen");
+  furniture(-2.89, -4.25, 1, 0.72, 0.93, 0x724528, "veneer");
+  const alarmBody = prop(-2.89, 0.847, -4.13, () => clock(0, 0, 0));
+  alarmBody.scale.setScalar(0.613);
+  props.alarm.scale.setScalar(0.613);
   // A recessed shower with a low tray, tiled side wall and a sliding curtain.
   furniture(5.25, -3.9, 1.28, 0.14, 1.93, 0xc3d6d0, "tile");
   part(4.56, 1.14, -4, 0.08, 2.28, 1.89, 0xc3d6d0, "tile");
@@ -1119,34 +1148,36 @@ function interior(id) {
   part(5.25, 0.165, -3.03, 1.28, 0.14, 0.087, 0xebe4dc);
   for (let j = 0; j < 5; j++)
     part(5.25, 0.47 + j * 0.4, -4.86, 1.38, 0.012, 0.015, 0x88847a);
-  furniture(2, -4.39, 2.12, 0.96, 1, 0xd5ceb8);
-  part(2, 1, -4.3, 1.37, 0.18, 0.83, 0xffffff, "", "round");
-  part(2, 1.81, -4.83, 1.45, 1.4, 0.08, 0x889797);
-  furniture(4.1, 4.26, 3.43, 1, 1.12, 0x8d694d);
-  part(4.1, 1.04, 4.26, 3.5, 0.09, 1.2, 0xe2ddd2);
+  furniture(2, -4.39, 2.12, 0.851, 1, 0x3f5850, "veneer");
+  part(2, 0.918, -4.298, 0.715, 0.068, 0.418, 0xf6f6ef, "", "round");
+  part(2, 0.95, -4.298, 0.622, 0.015, 0.342, 0xc2ccc3, "", "round");
+  part(2, 0.96, -4.298, 0.058, 0.009, 0.058, 0x544c40, "", "pole");
+  furniture(4.1, 4.26, 3.43, 0.876, 1.12, 0x405750, "veneer");
+  part(4.1, 0.902, 4.26, 3.5, 0.066, 1.2, 0xe2ddd2);
   for (let j = 0; j < 4; j++) {
     const a = 2.86 + j * 0.82;
-    part(a, 0.56, 3.69, 0.77, 0.83, 0.05, 0x8a6341, "wood");
-    part(a + 0.24, 0.79, 3.635, 0.06, 0.17, 0.05, 0xd3bb95);
-    part(a, 2.48, 4.53, 0.81, 0.88, 0.71, 0x876240, "wood");
-    part(a, 2.48, 4.15, 0.75, 0.78, 0.06, 0xa07b56, "wood");
-    part(a + 0.23, 2.21, 4.08, 0.04, 0.19, 0.07, 0x332a1d);
+    part(a, 0.45, 3.69, 0.77, 0.768, 0.05, 0x41544e, "veneer");
+    part(a + 0.24, 0.638, 3.615, 0.03, 0.152, 0.041, 0xd3bb95);
+    part(a, 2.356, 4.53, 0.81, 0.88, 0.71, 0x876240, "wood");
+    part(a, 2.356, 4.15, 0.75, 0.78, 0.06, 0xa07b56, "wood");
+    part(a + 0.23, 2.125, 4.08, 0.04, 0.19, 0.07, 0x332a1d);
   }
-  for (let j = 0; j < 3; j++)
-    part(3.1, 1.1 + j * 0.037, 4.16, 0.64, 0.048, 0.64, 0xede9d5, "", "pole");
+  part(3.332, 0.955, 4.1, 1.426, 0.04, 0.65, 0xad7e4e, "veneer");
   for (let j of [-1, 1]) {
-    part(3.7 + j * 0.224, 1.26, 4.35, 0.02, 0.36, 0.36, 0xb28555);
-    part(3.7, 1.26, 4.35 + j * 0.18, 0.47, 0.36, 0.02, 0xc79662);
+    part(3.736 + j * 0.133, 1.051, 4.145, 0.011, 0.152, 0.22, 0x627b76);
+    part(3.736, 1.051, 4.145 + j * 0.11, 0.277, 0.152, 0.011, 0x6c8880);
   }
-  props.lid = prop(3.7, 1.44, 4.53, () =>
-    part(0, 0, -0.18, 0.49, 0.04, 0.38, 0x74372c),
-  );
+  props.lid = prop(3.736, 1.127, 4.255, () => {
+    part(0, 0, -0.11, 0.286, 0.016, 0.231, 0x5f3930);
+    part(0, 0.01, -0.11, 0.253, 0.006, 0.192, 0x914f37);
+  });
   props.lid.rotation.x = 1.68;
-  part(3.7, 1.093, 4.35, 0.46, 0.022, 0.37, 0x99653e);
-  part(2, 1.24, -4.61, 0.066, 0.4, 0.066, 0x989894);
-  part(2, 1.43, -4.47, 0.066, 0.066, 0.32, 0xa5a39d);
-  part(1.35, 1.14, -4.44, 0.15, 0.26, 0.15, 0x757868, "", "pole");
-  props.brush = prop(1.35, 1.36, -4.44, () => {
+  part(3.736, 0.982, 4.145, 0.271, 0.015, 0.217, 0x374b41);
+  part(2, 1.039, -4.579, 0.041, 0.248, 0.041, 0xbbbcb2, "", "pole");
+  part(2, 1.162, -4.489, 0.044, 0.043, 0.217, 0xc3c0b8);
+  part(2, 1.144, -4.39, 0.038, 0.04, 0.036, 0x9b988f);
+  part(2.492, 0.973, -4.391, 0.087, 0.115, 0.087, 0x4a7068, "", "pole");
+  props.brush = prop(2.492, 1.061, -4.391, () => {
     part(0, 0, 0, 0.027, 0.33, 0.027, 0x448d89);
     for (let i = 0; i < 7; i++)
       part(
@@ -1162,8 +1193,8 @@ function interior(id) {
     for (let i = 0; i < 5; i++)
       part(0, -0.108 + i * 0.018, 0.021, 0.035, 0.006, 0.004, 0x266667);
   });
-  props.water = prop(2, 1.24, -4.33, () =>
-    part(0, 0, 0, 0.025, 0.37, 0.025, 0x9dcdd8),
+  props.water = prop(2, 1.044, -4.39, () =>
+    part(0, 0, 0, 0.013, 0.179, 0.013, 0x9dcdd8),
   );
   props.water.visible = false;
 
@@ -1194,27 +1225,40 @@ function interior(id) {
   });
   props.spray.visible = false;
   for (let i = 0; i < 3; i++) {
-    part(-4.56, 0.78, 1.42 + i * 1.09, 0.94, 0.26, 1.05, 0x989679, "road");
     part(
-      -5.18,
-      1.23,
-      1.42 + i * 1.09,
-      0.4,
-      0.85,
-      1.05,
-      0x909074,
-      "road",
+      -4.838,
+      0.461,
+      1.69 + i * 0.81,
+      0.806,
+      0.194,
+      0.796,
+      0x8a9b83,
+      "linen",
+    );
+    part(
+      -5.31,
+      0.767,
+      1.69 + i * 0.81,
+      0.324,
+      0.74,
+      0.798,
+      0x7e9183,
+      "linen",
       "box",
       0,
       0,
       0.13,
     );
   }
-  part(4.8, 1.39, 4.35, 0.46, 0.68, 0.54, 0x262221);
-  part(4.8, 1.6, 4.05, 0.23, 0.14, 0.22, 0x151516);
+  part(4.8, 1.134, 4.264, 0.282, 0.397, 0.21, 0x282926);
+  part(4.8, 1.295, 4.09, 0.28, 0.101, 0.216, 0x333332);
+  part(4.8, 1.241, 4.076, 0.069, 0.043, 0.071, 0x87795f, "", "pole");
+  part(4.8, 0.955, 4.11, 0.278, 0.036, 0.304, 0x3a3834);
+  for (let i = 0; i < 6; i++)
+    part(4.714 + 0.034 * i, 0.975, 4.058, 0.016, 0.005, 0.143, 0x93928a);
   if (!id) routine = morningRoutine(props, part, prop);
-  furniture(-4.88, 2.5, 1.53, 0.72, 3.44, 0x736e59, "road");
-  part(-5.44, 1, 2.5, 0.42, 0.71, 3.44, 0x736e59, "road");
+  furniture(-5.013, 2.5, 1.16, 0.382, 2.67, 0x485951, "linen");
+  part(-5.459, 0.67, 2.5, 0.282, 0.718, 2.67, 0x4e6059, "linen");
   furniture(-1.47, 4.45, 1.24, 0.88, 0.74, 0x996851);
   if (!id) {
     if (!keys) {
@@ -1226,6 +1270,7 @@ function interior(id) {
           part(0.12 + k * 0.023, 0, 0.021, 0.012, 0.017, 0.027, 0xf7cb83);
         part(-0.084, 0, 0.115, 0.059, 0.018, 0.16, 0xa03024);
       });
+      props.keys.scale.setScalar(0.65);
       item(
         -1.45,
         4.36,
@@ -1274,6 +1319,7 @@ function interior(id) {
     if (level >= 13) world.fog = new T.FogExp2(0x261e19, level * 0.011);
   }
   flush();
+  buildingRoom = false;
 }
 let audio,
   master,
@@ -1386,6 +1432,7 @@ function offset(id, a, b) {
 }
 function releaseRoom() {
   if (!room) return;
+  if (!houseId) hands.reset();
   room.removeFromParent();
   room.traverse((m) => {
     if (m.isInstancedMesh) m.dispose();
@@ -1409,6 +1456,8 @@ function mountRoom(id) {
   const [u, v] = localPoint(id, 0, -4.98);
   room.position.set(u, 0.18, v);
   room.rotation.y = door.angle;
+  room.updateMatrix();
+  intoRoom.value.copy(room.matrix).invert();
   for (const node of [...world.children].slice(2)) room.add(node);
   const localBlocks = blocks.map(([a, b, w, d]) => [
     ...localPoint(id, a, b - 4.98),
@@ -1426,6 +1475,7 @@ function mountRoom(id) {
   if (!id) {
     for (const [label, count] of morningSteps) {
       for (const step of routine[label].slice(0, count)) step.pose(1);
+      routine[label][count - 1].carry?.(0);
     }
   }
 }
@@ -1707,7 +1757,7 @@ function wake(loop = false) {
   mountRoom(0);
   mode = loop ? "wake" : "bed";
   stride = elapsed = nextAlarm = 0;
-  place(home.a - 3.69, home.b - 8.18, -0.68, -0.19, 1.36);
+  place(home.a - 3.57, home.b - 8.417, -0.68, -0.17, 1.306);
   driverDoor.rotation.y = home.angle;
   ignition.rotation.z = 0;
   lamps.visible = false;
@@ -1717,7 +1767,16 @@ buildCar();
 // A failed model request should still leave all controls playable.
 const hands = await makeHands(outside).catch((error) => {
   console.warn("Unable to load the hand model", error);
-  return { start() {}, release() {}, update() {}, reset() {}, dress() {} };
+  return {
+    start() {},
+    carry(g) {
+      g.step.carry(0);
+    },
+    release() {},
+    update() {},
+    reset() {},
+    dress() {},
+  };
 });
 const wheelPoint = new T.Vector3(home.a - 4.084, 1.13, home.b + 4.795);
 function reach(g) {
@@ -1775,7 +1834,7 @@ function contacts() {
       {
         a: home.a - 2.89,
         b: home.b - 9.09,
-        y: 1.24,
+        y: 1.132,
         label: mode === "bed" ? "Alarm" : "Return",
       },
     ];
@@ -1792,9 +1851,27 @@ function contacts() {
       // Avoid reaching through the bedroom partition.
       const [u, v] = offset(0, x, z);
       if (v < -4.98 && (o.label === "Get dressed") !== u < 0) continue;
-      const step = routine[o.label][morningSteps.get(o.label) || 0];
+      const showering = morningSteps.has("Shower") && !morning.has("Shower");
+      if (o.label === "Get dressed" && showering) continue;
+      if (o.label === "Shower" && morningSteps.get("Get dressed") >= 2)
+        continue;
+      const count = morningSteps.get(o.label) || 0;
+      let step = routine[o.label][count];
+      if (!step) continue;
+      if (o.label === "Get dressed" && !morning.has("Shower") && count === 1)
+        step = {
+          ...step,
+          control: ["up", "Dress without shower", step.control[2]],
+        };
       const p = step.point();
-      o = { ...o, step, a: p.x, b: p.z, y: p.y, r: 2.42 };
+      o = {
+        ...o,
+        step,
+        a: p.x,
+        b: p.z,
+        y: p.y,
+        r: o.label === "Shower" ? 2.06 : 1.89,
+      };
     }
     if (Math.abs(o.a - x) > o.r || dist(o.a - x, o.b - z) > o.r) continue;
     if (o.label === "Front door") {
@@ -1810,8 +1887,10 @@ function contacts() {
 }
 function project(o) {
   // Mirror the curved street projection used by the vertex shader.
-  const a = o.a + 3.45 * (Math.sin(o.b * 0.045) - Math.sin(z * 0.045));
-  const b = o.b + 3.45 * (Math.sin(o.a * 0.045) - Math.sin(x * 0.045));
+  const a =
+    o.a + 3.45 * (Math.sin(o.b * 0.045) - Math.sin(camera.position.z * 0.045));
+  const b =
+    o.b + 3.45 * (Math.sin(o.a * 0.045) - Math.sin(camera.position.x * 0.045));
   const p = new T.Vector3(a, o.y, b).project(camera);
   if (p.z > 1 || p.z < 0 || Math.abs(p.x) > 1.12 || Math.abs(p.y) > 1.14)
     return null;
@@ -1996,7 +2075,7 @@ function contactSound(o) {
 function drag(g, dx, dy) {
   const base = Math.min(102, Math.min(innerWidth, innerHeight) * 0.2);
   const length = Math.min(
-    base,
+    g.step ? base * 0.84 : base,
     Math.max(
       27,
       {
@@ -2031,7 +2110,7 @@ function displayAction(g, t) {
   switch (name) {
     case "Alarm":
     case "Return":
-      props.alarm.position.y = 1.06 - 0.045 * t;
+      props.alarm.position.y = 0.938 - 0.022 * t;
       break;
     case "Take keys": {
       const k = props.keys;
@@ -2092,10 +2171,14 @@ function finishStep(g, o) {
   if (stage.sound === "click" || stage.sound === "lid") thump();
   if (stage.sound === "ceramic" || stage.sound === "sip") tone(835, 0.1, 0.033);
   if (stage.sound === "wood") noise(0.14, 0.28, 450);
+  if (stage.carry) {
+    hands.carry(g);
+    return;
+  }
   hands.release(g);
   // Leave enough time to retract before making the next handle interactive.
   animate(
-    0.31,
+    0.244,
     () => {},
     () => {
       if (stage.near === "shirt") hands.dress(true);
@@ -2244,15 +2327,23 @@ function transitions(dt) {
       if (g.age < (g.reach || 0)) return;
       if (g.reach && g.age - dt < g.reach) contactSound(g.target.o);
       if (g.id === "keyboard" || g.kind === "hold") g.want = 1;
+      const direct =
+        g.step &&
+        !g.step.near &&
+        g.kind !== "hold" &&
+        g.kind !== "scrub" &&
+        g.id !== "keyboard";
       const pace =
         dt /
-        (g.step || g.id === "keyboard" || g.kind === "hold"
-          ? g.duration
-          : g.reach
-            ? name === "Front door"
-              ? 0.64
-              : 0.36
-            : 0.19);
+        (direct
+          ? Math.min(0.33, g.duration)
+          : g.step || g.id === "keyboard" || g.kind === "hold"
+            ? g.duration
+            : g.reach
+              ? name === "Front door"
+                ? 0.64
+                : 0.36
+              : 0.19);
       if (g.kind === "scrub" && g.rubTarget !== undefined) {
         // Finish buffered strokes if the player has already let go.
         const wave =
@@ -2305,6 +2396,7 @@ function reset() {
   if (!motion) hands.reset();
   if (grab) {
     cancelAction(grab);
+    grab.step?.pickup?.(0);
     grab = null;
     jitter = 0;
   }
@@ -2373,7 +2465,18 @@ pad.onpointerdown = (e) => {
   if (e.target.closest("#pause") || motion) return;
   pad.setPointerCapture(e.pointerId);
   const p = { id: e.pointerId, x: e.clientX, y: e.clientY };
-  const index = marks.indexOf(e.target.closest(".handle"));
+  let index = marks.indexOf(e.target.closest(".handle"));
+  // Let the player start a gesture on the object just beyond its marker.
+  if (index < 0 && e.pointerType === "touch") {
+    let best = 46;
+    targets.forEach((t, i) => {
+      const d = dist(t.u - p.x, t.v - p.y);
+      if (t.o.step && d < best) {
+        index = i;
+        best = d;
+      }
+    });
+  }
   if (index >= 0) {
     begin(targets[index], p.id);
     if (grab?.id === p.id) grab.start = p;
@@ -2584,6 +2687,7 @@ function frame(t) {
     );
     outside.fog.density = mix(0.017, room.userData.mist, amount);
   }
+  daylightThroughBlinds.value = ceiling.visible ? 0 : 1;
   bend.value = 3.45;
   neighborhood();
   const enclosed = indoor && !passable && grab?.target.o.label !== "Front door";

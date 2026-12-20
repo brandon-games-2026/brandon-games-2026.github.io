@@ -19,7 +19,7 @@ const step = (kind, label, duration, point, grip, pose, opts = {}) => ({
 // restores the countertop or dresser when the player comes home again.
 export function morningRoutine(p, part, prop) {
   const { drawer, brush, curtain, water, spray, lid } = p;
-  const shirt = prop(-0.86, 1.063, -3.57, () => {
+  const shirt = prop(-0.851, 0.755, -3.366, () => {
     part(0, 0, 0, 0.435, 0.11, 0.63, 0x7297af);
     part(0, 0.06, 0, 0.39, 0.022, 0.038, 0x597b91);
     for (let i = 0; i < 3; i++)
@@ -52,58 +52,57 @@ export function morningRoutine(p, part, prop) {
     }
     part(0.173, 0.075, 0, 0.06, 0.015, 0.11, 0x334452);
   });
+  shirt.scale.set(0.75, 0.68, 0.55);
   function open(t) {
-    drawer.position.x = -1.17 - 0.57 * t;
-    if (shirt.visible) shirt.position.x = -0.86 - 0.57 * t;
+    drawer.position.x = -1.108 - 0.443 * t;
+    if (shirt.visible) shirt.position.x = -0.851 - 0.443 * t;
   }
-  const pull = anchor(drawer, -0.135, 0, 0);
+  const pull = anchor(drawer, -0.09, 0, 0);
   const dress = [
-    step("left", "Pull drawer", 0.63, pull, "bar", (t) => open(smooth(t)), {
+    step("down", "Pull drawer open", 0.44, pull, "bar", (t) => open(t), {
       sound: "wood",
-      distance: 1.23,
     }),
     step(
       "up",
-      "Put on shirt",
-      1.16,
-      anchor(shirt, -0.073, 0.05, 0.239),
+      "Put on work shirt",
+      1.08,
+      anchor(shirt, -0.043, 0.048, 0.26),
       "fabric",
       (t) => {
-        shirt.visible = t < 0.999;
+        shirt.visible = t < 0.997;
         shirt.position.set(
-          -1.43 - 0.12 * smooth(t * 4),
-          1.063 + 0.39 * interval(t, 0, 0.42),
-          -3.57,
+          -1.294 - 0.117 * interval(t, 0, 0.28),
+          0.755 + 0.434 * interval(t, 0.05, 0.44),
+          -3.366,
         );
-        shirt.rotation.z = 0.95 * interval(t, 0.21, 0.54);
+        shirt.rotation.set(0, 0, 1.02 * interval(t, 0.28, 0.6));
+        shirt.scale.set(
+          0.75 + 0.51 * interval(t, 0.35, 0.72),
+          0.68 - 0.28 * interval(t, 0.28, 0.62),
+          0.55 + 0.21 * interval(t, 0.36, 0.7),
+        );
       },
       {
-        second: anchor(shirt, -0.073, 0.05, -0.239),
+        second: anchor(shirt, -0.043, 0.048, -0.26),
         near: "shirt",
         node: shirt,
-        distance: 1.11,
         sound: "cloth",
       },
     ),
-    step(
-      "right",
-      "Shut drawer",
-      0.55,
-      pull,
-      "bar",
-      (t) => open(1 - smooth(t)),
-      { sound: "wood", distance: 0.99 },
-    ),
+    step("up", "Push drawer shut", 0.39, pull, "bar", (t) => open(1 - t), {
+      sound: "wood",
+    }),
   ];
-
   // Bristles, toothpaste and basin.
-  const tube = prop(1.65, 1.244, -4.38, () => {
+  const tube = prop(1.564, 1.007, -4.392, () => {
     part(0, 0, 0, 0.097, 0.235, 0.069, 0xf2ebdc);
     part(0, -0.021, 0, 0.1, 0.09, 0.071, 0x337e83);
     part(0, 0.121, 0, 0.11, 0.018, 0.027, 0xbbc8c2);
     part(0, -0.132, 0, 0.056, 0.042, 0.056, 0xb3c5c2, "", "pole");
     part(0, -0.163, 0, 0.032, 0.028, 0.032, 0xfdf9ef, "", "pole");
   });
+  tube.scale.set(0.49, 0.53, 0.53);
+  brush.scale.setScalar(0.57);
   const paste = prop(
     0.037,
     0.129,
@@ -115,88 +114,95 @@ export function morningRoutine(p, part, prop) {
     brush,
   );
   paste.visible = false;
-  const faucet = prop(1.823, 1.21, -4.565, () => {
+  const faucet = prop(1.825, 0.992, -4.554, () => {
     part(0, 0, 0, 0.109, 0.135, 0.109, 0x989d9f, "", "pole");
     part(0, 0.062, 0.056, 0.045, 0.033, 0.158, 0xbdbfbc);
   });
-  function restBrush() {
-    brush.position.set(1.35, 1.36, -4.44);
-    brush.rotation.set(0, 0, 0);
+  faucet.scale.setScalar(0.75);
+  // A single grip carries from the tube to the mouth to the running tap.
+  const grip = anchor(brush, 0, -0.068, 0);
+  function liftBrush(t) {
+    brush.position.set(
+      2.492 - 0.388 * interval(t, 0.33, 1),
+      1.061 + 0.176 * t + 0.064 * lift(t),
+      -4.391 + 0.37 * t,
+    );
+    brush.rotation.set(0, 0, 1.53 * interval(t, 0.38, 1));
   }
   const teeth = [
     step(
       "hold",
-      "add toothpaste",
-      1.36,
-      anchor(tube, 0, 0, 0.01),
-      "tube",
+      "squeeze toothpaste",
+      1.32,
+      grip,
+      "brush",
       (t) => {
-        const travel = interval(t, 0, 0.38) - interval(t, 0.72, 1);
+        liftBrush(interval(t, 0, 0.46));
+        const m = interval(t, 0, 0.49) - interval(t, 0.74, 1);
         tube.position.set(
-          1.65 - 0.29 * travel,
-          1.244 + 0.452 * travel,
-          -4.38 - 0.06 * travel,
+          1.564 + 0.463 * m,
+          1.007 + 0.36 * m + 0.057 * lift(m),
+          -4.392 + 0.371 * m,
         );
-        tube.rotation.z = -0.19 * travel;
         tube.scale.z =
-          1 - 0.44 * (interval(t, 0.37, 0.68) - interval(t, 0.71, 1));
-        paste.visible = t > 0.4;
-        paste.scale.setScalar(interval(t, 0.4, 0.7));
+          0.53 - 0.14 * (interval(t, 0.48, 0.68) - interval(t, 0.73, 1));
+        paste.visible = t > 0.48;
+        paste.scale.setScalar(interval(t, 0.48, 0.72));
       },
       {
-        second: anchor(brush, 0, -0.023, 0),
-        otherGrip: "brush",
+        second: anchor(tube, 0, 0, 0.025),
+        otherGrip: "tube",
         sound: "paste",
-        distance: 0.9,
+        carry: liftBrush,
       },
     ),
     step(
       "scrub",
       "Brush teeth",
-      2.75,
-      anchor(brush, 0, -0.062, 0),
+      1.94,
+      grip,
       "brush",
       (t) => {
-        restBrush();
-        brush.position.y +=
-          0.21 * (interval(t, 0, 0.12) - interval(t, 0.88, 1));
-        paste.scale.setScalar(1 - 0.58 * interval(t, 0.2, 0.8));
+        liftBrush(1);
+        paste.scale.setScalar(1 - 0.62 * interval(t, 0.16, 0.86));
       },
-      { near: "brush", node: brush, sound: "brush", distance: 1 },
+      {
+        near: "brush",
+        node: brush,
+        sound: "brush",
+        carry: liftBrush,
+        pickup: liftBrush,
+      },
     ),
     step(
       "hold",
-      "rinse brush",
-      1.65,
-      anchor(brush, 0, -0.05, 0),
+      "rinse and put away",
+      1.45,
+      grip,
       "brush",
       (t) => {
-        const move = interval(t, 0.14, 0.43) - interval(t, 0.69, 0.91);
-        const raised = interval(t, 0, 0.15) - interval(t, 0.9, 1);
-        const tap = interval(t, 0, 0.24) - interval(t, 0.73, 0.98);
-        faucet.rotation.y = -tap * 1.35;
-        water.visible = tap > 0.4;
-        water.scale.y = 0.3 + 0.7 * tap;
-        brush.position.set(
-          1.35 + 0.784 * move,
-          1.36 + 0.224 * raised - 0.368 * move,
-          -4.44 + 0.093 * move,
-        );
-        brush.rotation.z = 1.19 * move;
-        paste.visible = t < 0.6;
-        paste.scale.setScalar(0.42 * (1 - interval(t, 0.41, 0.6)));
+        const tap = interval(t, 0, 0.2) - interval(t, 0.67, 0.87);
+        const m = interval(t, 0.13, 0.4) - interval(t, 0.65, 0.81);
+        liftBrush(1 - interval(t, 0.81, 1));
+        brush.position.x -= 0.028 * m;
+        brush.position.y -= 0.196 * m;
+        brush.position.z -= 0.369 * m;
+        faucet.rotation.y = -1.28 * tap;
+        water.visible = tap > 0.32;
+        water.scale.y = tap;
+        paste.visible = t < 0.63;
+        paste.scale.setScalar(0.38 * (1 - interval(t, 0.41, 0.63)));
       },
       {
-        second: anchor(faucet, 0, 0.065, 0.108),
+        second: anchor(faucet, 0, 0.065, 0.105),
         otherGrip: "valve",
         sound: "water",
-        distance: 1.12,
+        pickup: liftBrush,
       },
     ),
   ];
-
   // Ceramic mug with an open top and an independent liquid level.
-  const mug = prop(4.245, 1.225, 3.94, () => {
+  const mug = prop(4.47, 0.995, 4.006, () => {
     part(0, 0, 0, 0.219, 0.267, 0.219, 0xe4d9bd, "cup", "ceramic");
     part(0, -0.127, 0, 0.219, 0.015, 0.219, 0xd9ccaf, "", "pole");
     part(0, 0.133, 0, 0.228, 0.228, 0.216, 0xf3ecdc, "", "ring", Math.PI / 2);
@@ -204,6 +210,7 @@ export function morningRoutine(p, part, prop) {
     for (const y of [-0.079, -0.059])
       part(0, y, 0, 0.222, 0.009, 0.222, 0x6b8c86, "", "pole");
   });
+  mug.scale.setScalar(0.449);
   const liquid = prop(
     0,
     -0.12,
@@ -212,12 +219,13 @@ export function morningRoutine(p, part, prop) {
     mug,
   );
   liquid.visible = false;
-  const brew = prop(4.8, 1.6, 3.926, () => {
+  const brew = prop(4.8, 1.298, 3.972, () => {
     part(0, 0, 0, 0.115, 0.063, 0.037, 0x984330);
     part(0.03, 0, -0.023, 0.02, 0.02, 0.01, 0xefd9a2, "lit");
   });
-  const pour = prop(4.8, 1.36, 4.01, () =>
-    part(0, 0, 0, 0.022, 1, 0.022, 0xab6c3d, "", "pole"),
+  brew.scale.setScalar(0.62);
+  const pour = prop(4.8, 1.165, 4.076, () =>
+    part(0, 0, 0, 0.011, 1, 0.011, 0xab6c3d, "", "pole"),
   );
   pour.visible = false;
   const handle = anchor(mug, -0.21, 0.006, 0);
@@ -231,9 +239,9 @@ export function morningRoutine(p, part, prop) {
       (t) => {
         const m = smooth(t);
         mug.position.set(
-          4.245 + 0.555 * m,
-          1.225 + 0.018 * lift(m),
-          3.94 + 0.07 * m,
+          4.47 + 0.33 * m,
+          0.995 + 0.042 * m + 0.042 * lift(m),
+          4.006 + 0.07 * m,
         );
       },
       { sound: "ceramic" },
@@ -241,50 +249,44 @@ export function morningRoutine(p, part, prop) {
     step(
       "hold",
       "brew coffee",
-      2.38,
+      1.84,
       anchor(brew, 0, 0, -0.02),
       "press",
       (t) => {
         brew.position.z =
-          3.926 + 0.026 * (interval(t, 0, 0.1) - interval(t, 0.89, 1));
+          3.972 + 0.011 * (interval(t, 0, 0.1) - interval(t, 0.89, 1));
         liquid.visible = t > 0.1;
         liquid.position.y = -0.12 + 0.211 * interval(t, 0.1, 0.91);
-        const h = 1.535 - (1.225 + liquid.position.y);
+        const h = 1.22 - (1.037 + 0.449 * liquid.position.y);
         pour.visible = t > 0.08 && t < 0.92;
         pour.scale.set(1 + 0.14 * Math.sin(t * 115), h, 1);
-        pour.position.y = 1.535 - 0.5 * h;
+        pour.position.y = 1.22 - 0.5 * h;
       },
-      { sound: "brew", second: handle, otherGrip: "mug", distance: 0.91 },
-    ),
-    step(
-      "down",
-      "Pull mug out",
-      0.56,
-      handle,
-      "mug",
-      (t) => {
-        mug.position.z = 4.01 - 0.32 * smooth(t);
-      },
-      { sound: "ceramic" },
+      { sound: "brew", distance: 0.91 },
     ),
     step(
       "up",
-      "Take a sip",
+      "Lift and sip",
       1.52,
       handle,
       "mug",
       (t) => {
-        mug.position.set(4.8, 1.225 + 0.19 * lift(t), 3.69);
+        mug.position.set(
+          4.8 - 0.16 * interval(t, 0.68, 0.99),
+          1.037 + 0.112 * interval(t, 0.12, 0.38) - 0.154 * interval(t, 0.7, 1),
+          4.076 -
+            0.281 * interval(t, 0, 0.18) +
+            0.066 * interval(t, 0.74, 0.95),
+        );
         mug.quaternion.identity();
-        liquid.position.y = 0.091 - 0.063 * interval(t, 0.42, 0.68);
+        liquid.position.y = 0.091 - 0.076 * interval(t, 0.43, 0.68);
         liquid.rotation.x =
           -0.22 * (interval(t, 0.3, 0.52) - interval(t, 0.63, 0.83));
       },
-      { near: "sip", node: mug, sound: "sip", distance: 0.87 },
+      { near: "sip", node: mug, sound: "sip" },
     ),
   ];
-
-  const sandwich = prop(3.09, 1.236, 4.16, () => {
+  const sandwich = prop(3.24, 0.99, 4.185, () => {
     part(0, 0, 0, 0.329, 0.064, 0.284, 0xb7783e);
     part(0, 0.032, 0, 0.31, 0.009, 0.267, 0xf3d596);
     for (const s of [-1, 1])
@@ -302,10 +304,11 @@ export function morningRoutine(p, part, prop) {
         0.13 * s,
       );
   });
+  sandwich.scale.setScalar(0.44);
   const cheese = prop(
     0.019,
-    0.031,
-    -0.386,
+    -0.02,
+    -0.413,
     () => {
       part(0, 0, 0, 0.29, 0.023, 0.256, 0xf3b446, "", "box", 0, -0.17);
       for (const s of [-1, 1]) {
@@ -315,10 +318,10 @@ export function morningRoutine(p, part, prop) {
     },
     sandwich,
   );
-  part(3.109, 1.166, 3.774, 0.37, 0.18, 0.347, 0x94613a, "wood");
+
   const bread = prop(
-    -0.414,
-    -0.042,
+    -0.524,
+    0,
     0,
     () => {
       part(0, 0, 0, 0.329, 0.063, 0.284, 0xbf8248);
@@ -338,27 +341,28 @@ export function morningRoutine(p, part, prop) {
     },
     sandwich,
   );
-  part(2.675, 1.12, 4.16, 0.355, 0.078, 0.32, 0x94613a, "wood");
-  const clip = prop(3.7, 1.43, 4.142, () => {
+
+  const clip = prop(3.736, 1.126, 4.028, () => {
     part(0, -0.045, 0, 0.101, 0.11, 0.021, 0xd8c69c);
     part(0, -0.086, -0.012, 0.068, 0.027, 0.02, 0x6e492c);
   });
+  clip.scale.setScalar(0.661);
   clip.rotation.x = 1.43;
   clip.visible = false;
-  const lidEdge = anchor(lid, 0, 0.02, -0.294);
+  const lidEdge = anchor(lid, 0, 0.011, -0.21);
   const lunch = [
     step(
       "up",
       "Add cheese & tomato",
-      0.81,
+      0.56,
       anchor(cheese, -0.113, 0, -0.044),
       "fabric",
       (t) => {
         const m = smooth(t);
         cheese.position.set(
           0.019 * (1 - m),
-          0.031 + 0.19 * lift(m) + 0.044 * m,
-          -0.386 * (1 - m),
+          -0.02 + 0.206 * lift(m) + 0.095 * m,
+          -0.413 * (1 - m),
         );
       },
       { sound: "cloth" },
@@ -366,16 +370,12 @@ export function morningRoutine(p, part, prop) {
     step(
       "left",
       "Top sandwich",
-      0.7,
+      0.5,
       anchor(bread, -0.112, 0.015, 0),
       "food",
       (t) => {
         const m = smooth(t);
-        bread.position.set(
-          -0.414 * (1 - m),
-          -0.042 + 0.19 * lift(m) + 0.186 * m,
-          0,
-        );
+        bread.position.set(-0.524 * (1 - m), 0.23 * lift(m) + 0.144 * m, 0);
         bread.rotation.y = 0.12 * lift(t);
       },
       { sound: "cloth" },
@@ -383,15 +383,15 @@ export function morningRoutine(p, part, prop) {
     step(
       "left",
       "Pack sandwich",
-      1.05,
+      0.78,
       anchor(sandwich, -0.128, 0.093, -0.055),
       "food",
       (t) => {
         const m = interval(t, 0.25, 0.74);
         sandwich.position.set(
-          3.09 + 0.61 * m,
-          1.236 + 0.326 * interval(t, 0, 0.28) - 0.424 * interval(t, 0.73, 1),
-          4.16 + 0.19 * m,
+          3.24 + 0.496 * m,
+          0.99 + 0.218 * interval(t, 0, 0.28) - 0.204 * interval(t, 0.73, 1),
+          4.185 - 0.04 * m,
         );
       },
       { second: lidEdge, otherGrip: "bar", sound: "cloth", distance: 1.16 },
@@ -399,7 +399,7 @@ export function morningRoutine(p, part, prop) {
     step(
       "down",
       "Close lid",
-      0.73,
+      0.48,
       lidEdge,
       "bar",
       (t) => {
@@ -422,13 +422,14 @@ export function morningRoutine(p, part, prop) {
   ];
 
   part(5.2, 2.06, -4.25, 0.068, 0.067, 1.24, 0x92928a);
-  part(5.2, 1.995, -3.62, 0.405, 0.09, 0.405, 0xafada8, "", "pole");
+  part(5.2, 1.995, -3.62, 0.255, 0.047, 0.255, 0xafada8, "", "pole");
   const valve = prop(5.48, 1.34, -3.57, () => {
     part(0, 0, 0, 0.163, 0.163, 0.096, 0xb9baba, "", "round");
     part(0, 0.058, 0.058, 0.046, 0.166, 0.045, 0x7f8486);
     part(0, 0.12, 0.084, 0.025, 0.025, 0.01, 0xa53c24);
   });
   part(5.48, 1.34, -4.2, 0.05, 0.05, 1.26, 0x777b7d);
+  valve.scale.setScalar(0.71);
   const tap = anchor(valve, 0, 0.084, 0.067);
   const turn = (t) => {
     valve.rotation.z = -1.73 * smooth(t);
@@ -490,22 +491,22 @@ export function bringClose(g, camera, relative, bend) {
   pose(t);
   let target, rotation;
   if (near === "brush") {
-    const stroke = 0.044 * (g.rub ?? Math.sin(12 * Math.PI * t));
+    const stroke = 0.024 * (g.rub ?? Math.sin(12 * Math.PI * t));
     target = relative(
-      0.024 + stroke,
-      -0.125 + 0.009 * Math.cos(12 * Math.PI * t),
-      -0.332,
+      0.005 + stroke,
+      -0.08 + 0.007 * Math.cos(12 * Math.PI * t),
+      -0.217,
     );
     rotation = new T.Euler(0.63, 0, 1.39 + stroke * 2.4, "ZXY");
   } else if (near === "sip") {
     const tip = interval(t, 0.32, 0.56) - interval(t, 0.61, 0.79);
-    target = relative(-0.052, -0.204 + 0.06 * tip, -0.365 + 0.077 * tip);
+    target = relative(-0.021, -0.115 + 0.038 * tip, -0.219 + 0.051 * tip);
     rotation = new T.Euler(0.43 * tip, Math.PI, 0, "XYZ");
   } else {
     target = relative(
       0,
       -0.173 - 0.44 * interval(t, 0.78, 1),
-      -0.678 + 0.21 * interval(t, 0.77, 1),
+      -0.485 + 0.174 * interval(t, 0.77, 1),
     );
     rotation = new T.Euler(0, Math.PI / 2, Math.PI / 2, "YXZ");
   }
