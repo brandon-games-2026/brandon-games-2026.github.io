@@ -1,5 +1,6 @@
 import * as T from "./three.js";
-import { makeHands } from "./hands.js";
+import { morningRoutine } from "./morning.js";
+import { makeHands } from "./hands.js?v=4";
 const $ = (id) => document.getElementById(id),
   pi = Math.PI,
   dist = Math.hypot;
@@ -159,6 +160,7 @@ function lightMaterial(shader) {
     );
 }
 const shapes = {
+  ceramic: new T.CylinderGeometry(0.5, 0.5, 1, 32, 1, true),
   box: new T.BoxGeometry(),
   round: new T.SphereGeometry(0.5, 10, 7),
   pole: new T.CylinderGeometry(0.5, 0.5, 1, 12),
@@ -280,6 +282,7 @@ function part(
   const key = shape + type;
   if (!mats[type]) {
     let opts = { map: tex[type] || null };
+    if (type === "cup") opts.side = T.DoubleSide;
     if (type === "leaves")
       Object.assign(opts, { side: T.DoubleSide, alphaTest: 0.36 });
     if (type === "glow" || type === "shade")
@@ -1024,13 +1027,16 @@ function task(a, b, label, result, y) {
     y,
   );
 }
-let props = {},
+const morningSteps = new Map();
+let routine = {},
+  props = {},
   room = null,
   passable = false;
 function interior(id) {
   scene();
   houseId = id;
   props = {};
+  routine = {};
   let level = id ? visited.indexOf(id) + 1 : 0;
   world.children[0].intensity = 1.08;
   world.children[1].intensity = 0.5;
@@ -1085,7 +1091,7 @@ function interior(id) {
       for (let s of [-1, 1])
         part(0.36, 0, s * 0.88, 0.65, 0.44, 0.06, 0x694125);
       part(0.34, -0.11, 0, 0.53, 0.15, 1.13, 0x7793ae);
-      part(0.34, 0.015, 0, 0.46, 0.1, 0.99, 0xe1ddcb);
+      if (j !== 1) part(0.34, 0.015, 0, 0.46, 0.1, 0.99, 0xe1ddcb);
     });
     if (j === 1) props.drawer = drawer;
   }
@@ -1106,7 +1112,13 @@ function interior(id) {
   furniture(-2.89, -4.25, 1, 0.75, 0.93, 0x855838);
   clock(-2.89, -4.13, 0.9);
   furniture(-0.63, -3.57, 1, 2.64, 2.3, 0x88694e);
-  furniture(5.25, -3.9, 1.28, 2.2, 1.93, 0xc3d6d0, "tile");
+  // A recessed shower with a low tray, tiled side wall and a sliding curtain.
+  furniture(5.25, -3.9, 1.28, 0.14, 1.93, 0xc3d6d0, "tile");
+  part(4.56, 1.14, -4, 0.08, 2.28, 1.89, 0xc3d6d0, "tile");
+  part(5.25, 1.14, -4.89, 1.38, 2.28, 0.04, 0xd1dcd9, "tile");
+  part(5.25, 0.165, -3.03, 1.28, 0.14, 0.087, 0xebe4dc);
+  for (let j = 0; j < 5; j++)
+    part(5.25, 0.47 + j * 0.4, -4.86, 1.38, 0.012, 0.015, 0x88847a);
   furniture(2, -4.39, 2.12, 0.96, 1, 0xd5ceb8);
   part(2, 1, -4.3, 1.37, 0.18, 0.83, 0xffffff, "", "round");
   part(2, 1.81, -4.83, 1.45, 1.4, 0.08, 0x889797);
@@ -1116,16 +1128,12 @@ function interior(id) {
     const a = 2.86 + j * 0.82;
     part(a, 0.56, 3.69, 0.77, 0.83, 0.05, 0x8a6341, "wood");
     part(a + 0.24, 0.79, 3.635, 0.06, 0.17, 0.05, 0xd3bb95);
-    part(a, 2.31, 4.53, 0.81, 1.09, 0.71, 0x876240, "wood");
-    part(a, 2.31, 4.15, 0.75, 0.97, 0.06, 0xa07b56, "wood");
-    part(a + 0.23, 2.04, 4.08, 0.04, 0.19, 0.07, 0x332a1d);
+    part(a, 2.48, 4.53, 0.81, 0.88, 0.71, 0x876240, "wood");
+    part(a, 2.48, 4.15, 0.75, 0.78, 0.06, 0xa07b56, "wood");
+    part(a + 0.23, 2.21, 4.08, 0.04, 0.19, 0.07, 0x332a1d);
   }
   for (let j = 0; j < 3; j++)
     part(3.1, 1.1 + j * 0.037, 4.16, 0.64, 0.048, 0.64, 0xede9d5, "", "pole");
-  props.lunch = prop(3.09, 1.24, 4.16, () => {
-    for (let k = -1; k <= 1; k++)
-      part(0, k * 0.05, 0, 0.34, 0.05, 0.28, k === 0 ? 0x6b803a : 0xddac6d);
-  });
   for (let j of [-1, 1]) {
     part(3.7 + j * 0.224, 1.26, 4.35, 0.02, 0.36, 0.36, 0xb28555);
     part(3.7, 1.26, 4.35 + j * 0.18, 0.47, 0.36, 0.02, 0xc79662);
@@ -1134,14 +1142,27 @@ function interior(id) {
     part(0, 0, -0.18, 0.49, 0.04, 0.38, 0x74372c),
   );
   props.lid.rotation.x = 1.68;
+  part(3.7, 1.093, 4.35, 0.46, 0.022, 0.37, 0x99653e);
   part(2, 1.24, -4.61, 0.066, 0.4, 0.066, 0x989894);
   part(2, 1.43, -4.47, 0.066, 0.066, 0.32, 0xa5a39d);
   part(1.35, 1.14, -4.44, 0.15, 0.26, 0.15, 0x757868, "", "pole");
   props.brush = prop(1.35, 1.36, -4.44, () => {
-    part(0, 0, 0, 0.036, 0.33, 0.036, 0x448d89);
-    part(0.02, 0.13, 0, 0.04, 0.084, 0.039, 0xfff9ee);
+    part(0, 0, 0, 0.027, 0.33, 0.027, 0x448d89);
+    for (let i = 0; i < 7; i++)
+      part(
+        0.024,
+        0.094 + i * 0.012,
+        0,
+        0.039,
+        0.009,
+        0.035,
+        i % 3 ? 0xfff9ee : 0x9cc5c0,
+      );
+    part(0, -0.056, 0, 0.041, 0.122, 0.041, 0xe3f2eb);
+    for (let i = 0; i < 5; i++)
+      part(0, -0.108 + i * 0.018, 0.021, 0.035, 0.006, 0.004, 0x266667);
   });
-  props.water = prop(2, 1.24, -4.45, () =>
+  props.water = prop(2, 1.24, -4.33, () =>
     part(0, 0, 0, 0.025, 0.37, 0.025, 0x9dcdd8),
   );
   props.water.visible = false;
@@ -1159,7 +1180,7 @@ function interior(id) {
         i % 2 ? 0xa4aeaa : 0xe6e9db,
       );
   });
-  props.spray = prop(5.1, 1.28, -3.51, () => {
+  props.spray = prop(5.2, 1.18, -3.62, () => {
     for (let j = 0; j < 17; j++)
       part(
         Math.sin(j) * 0.18,
@@ -1191,16 +1212,7 @@ function interior(id) {
   }
   part(4.8, 1.39, 4.35, 0.46, 0.68, 0.54, 0x262221);
   part(4.8, 1.6, 4.05, 0.23, 0.14, 0.22, 0x151516);
-  props.cup = prop(4.8, 1.23, 4.01, () => {
-    part(0, 0, 0, 0.22, 0.28, 0.22, 0xe9dbc5, "", "pole");
-    part(0.126, 0, 0, 0.139, 0.15, 0.15, 0xd6d0bf, "", "ring");
-    part(0, 0.14, 0, 0.19, 0.008, 0.19, 0x553323, "", "pole");
-  });
-  props.pour = prop(4.8, 1.45, 4.01, () =>
-    part(0, 0, 0, 0.015, 0.19, 0.015, 0x49281b),
-  );
-  props.pour.visible = false;
-
+  if (!id) routine = morningRoutine(props, part, prop);
   furniture(-4.88, 2.5, 1.53, 0.72, 3.44, 0x736e59, "road");
   part(-5.44, 1, 2.5, 0.42, 0.71, 3.44, 0x736e59, "road");
   furniture(-1.47, 4.45, 1.24, 0.88, 0.74, 0x996851);
@@ -1229,7 +1241,7 @@ function interior(id) {
     task(-1.27, -3.57, "Get dressed", "Ready for work.", 1.04);
     task(1.35, -4.39, "Brush teeth", "Minty.", 1.41);
     task(5.04, -3.13, "Shower", "That woke me up.", 1.53);
-    task(4.8, 4.01, "Make coffee", "Still too hot to drink.", 1.31);
+    task(4.8, 4.01, "Make coffee", "Just how I like it.", 1.31);
     task(3.11, 4.15, "Pack lunch", "Lunch packed.", 1.29);
   } else {
     const count = Math.min(level * 3, 18);
@@ -1314,7 +1326,15 @@ function thump(d = 0) {
   tone(84, 0.24, 0.12, d);
 }
 let distant = null;
+let nextWater = 0;
 function sounds(t) {
+  if (mode === "room" && !houseId && props.spray.visible && t > nextWater) {
+    const d = props.spray
+      .getWorldPosition(new T.Vector3())
+      .distanceTo(camera.position);
+    noise(0.74, 0.19 / (1 + 0.4 * d * d), 3000);
+    nextWater = t + 206;
+  }
   if (distant) {
     distant.node.pan.value = Math.sin(distant.angle + yaw);
     if (t > distant.until) {
@@ -1404,11 +1424,9 @@ function mountRoom(id) {
   world = outside;
   world.add(room);
   if (!id) {
-    if (morning.has("Pack lunch")) {
-      props.lunch.visible = false;
-      props.lid.rotation.x = 0;
+    for (const [label, count] of morningSteps) {
+      for (const step of routine[label].slice(0, count)) step.pose(1);
     }
-    if (morning.has("Shower")) props.curtain.scale.x = 0.18;
   }
 }
 function threshold() {
@@ -1682,6 +1700,8 @@ function wake(loop = false) {
   keys = failed = false;
   visited = [];
   morning.clear();
+  morningSteps.clear();
+  hands.dress(false);
   daylight(true);
   releaseRoom();
   mountRoom(0);
@@ -1697,11 +1717,15 @@ buildCar();
 // A failed model request should still leave all controls playable.
 const hands = await makeHands(outside).catch((error) => {
   console.warn("Unable to load the hand model", error);
-  return { start() {}, release() {}, update() {}, reset() {} };
+  return { start() {}, release() {}, update() {}, reset() {}, dress() {} };
 });
 const wheelPoint = new T.Vector3(home.a - 4.084, 1.13, home.b + 4.795);
 function reach(g) {
   const o = g.target.o;
+  if (g.step) {
+    hands.start(g, g.step.point, g.step.grip);
+    return;
+  }
   const follow = (node, x, y, z, pose) => {
     hands.start(g, () => node.localToWorld(new T.Vector3(x, y, z)), pose);
   };
@@ -1742,11 +1766,6 @@ const actions = {
   "Driver door": ["right", "Pull open", 0.52],
   "Get out": ["right", "Get out", 0.45],
   Ignition: ["hold", "Turn & hold", 1.82],
-  "Get dressed": ["left", "Pull drawer", 0.57],
-  "Brush teeth": ["scrub", "Brush", 1.65],
-  Shower: ["left", "Slide curtain", 0.55],
-  "Make coffee": ["hold", "Pour coffee", 1.86],
-  "Pack lunch": ["right", "Pack lunch", 0.57],
   "Sit and wait": ["down", "Sit", 0.56],
   Return: ["down", "End", 0.34],
 };
@@ -1767,8 +1786,16 @@ function contacts() {
     ];
   if (mode !== "walk" && mode !== "room") return [];
   const list = [];
-  for (const o of items) {
+  for (let o of items) {
     if (morning.has(o.label) || (keys && o.label === "Take keys")) continue;
+    if (mode === "room" && routine[o.label]) {
+      // Avoid reaching through the bedroom partition.
+      const [u, v] = offset(0, x, z);
+      if (v < -4.98 && (o.label === "Get dressed") !== u < 0) continue;
+      const step = routine[o.label][morningSteps.get(o.label) || 0];
+      const p = step.point();
+      o = { ...o, step, a: p.x, b: p.z, y: p.y, r: 2.42 };
+    }
     if (Math.abs(o.a - x) > o.r || dist(o.a - x, o.b - z) > o.r) continue;
     if (o.label === "Front door") {
       if (passable && houseId === o.id) continue;
@@ -1844,7 +1871,7 @@ function ui() {
     el.hidden = !target;
     if (!target) continue;
     const { o, u, v } = target,
-      [kind, label] = actions[o.label];
+      [kind, label] = o.step?.control || actions[o.label];
     el.style.opacity = grab?.reach ? "0" : "1";
     el.firstChild.style.opacity = grab ? ".09" : "1";
     el.style.left = u + "px";
@@ -1852,7 +1879,7 @@ function ui() {
     el.style.setProperty("--p", (grab ? grab.value : 0) * 360 + "deg");
     const text =
       kind === "hold"
-        ? "Hold to " + (o.label === "Ignition" ? "start" : "pour")
+        ? "Hold to " + (o.label === "Ignition" ? "start" : label)
         : verbs[kind] + " · " + label;
     const title = coarse ? text : label + " · Hold E";
     if (el.title !== title) {
@@ -1870,7 +1897,27 @@ function ui() {
       30 + T.MathUtils.clamp(0, 102 - u, innerWidth - u - 102) + "px";
   }
   const hint = $("hint");
+  const working =
+    grab?.step &&
+    !grab.releasing &&
+    (grab.kind === "scrub" || grab.kind === "hold");
+  hint.classList.toggle("working", !!working);
+  if (working) hint.style.setProperty("--done", 100 * grab.value + "%");
   let line = "";
+  if (
+    coarse &&
+    grab?.step &&
+    !grab.releasing &&
+    (grab.want < 1 || grab.kind === "hold")
+  ) {
+    const [kind, label] = grab.step.control;
+    line =
+      kind === "scrub"
+        ? "Keep rubbing side to side"
+        : kind === "hold"
+          ? label[0].toUpperCase() + label.slice(1) + "…"
+          : verbs[kind] + " · " + label;
+  }
   if (!grab && !motion) {
     if (mode === "up")
       line = coarse
@@ -1914,9 +1961,10 @@ function begin(target, id) {
   if (o.label === "Front door") {
     if (keys && doors[o.id].pivot && (!o.id || failed)) mountRoom(o.id);
   }
-  const [kind, , duration] = actions[o.label];
+  const [kind, , duration] = o.step?.control || actions[o.label];
   grab = {
     target,
+    step: o.step,
     id,
     kind,
     duration,
@@ -1961,6 +2009,8 @@ function drag(g, dx, dy) {
   );
   if (g.kind === "scrub") {
     g.want = clamp(g.want + Math.abs(dx - g.stroke) / (length * 5));
+    // Follow the finger across the screen even if the player reverses mid-stroke.
+    g.rubTarget = T.MathUtils.clamp(dx / (length * 0.66), -1, 1);
     g.stroke = dx;
   } else if (g.kind !== "hold") {
     g.want = clamp(
@@ -1970,18 +2020,11 @@ function drag(g, dx, dy) {
 }
 function displayAction(g, t) {
   const name = g.target.o.label;
-  if (
-    [
-      "Get dressed",
-      "Take keys",
-      "Make coffee",
-      "Brush teeth",
-      "Pack lunch",
-      "Shower",
-      "Alarm",
-      "Return",
-    ].includes(name)
-  ) {
+  if (g.step) {
+    g.step.pose(t);
+    return;
+  }
+  if (["Take keys", "Alarm", "Return"].includes(name)) {
     const reach = name === "Alarm" || name === "Return" ? 0.055 : 0.14;
     height = g.from[4] - reach * t;
   }
@@ -2015,38 +2058,6 @@ function displayAction(g, t) {
       jitter = t > 0.03 ? 0.006 * Math.sin(92 * t) : 0;
       lamps.visible = t > 0.01 && Math.sin(49 * t) > -0.42;
       break;
-    case "Get dressed":
-      props.drawer.position.x = -1.17 - 0.63 * t;
-      break;
-    case "Brush teeth": {
-      const k = props.brush,
-        amount = Math.min(1, 6 * t);
-      k.position.set(
-        1.35 + (0.23 + 0.1 * Math.sin(36 * t)) * amount,
-        1.36 + 0.31 * amount,
-        -4.44 + 0.65 * amount,
-      );
-      k.rotation.z = -1.37 * amount;
-      props.water.visible = t > 0;
-      break;
-    }
-    case "Shower":
-      props.curtain.scale.x = 1 - 0.82 * t;
-      props.spray.visible = t > 0.45;
-      break;
-    case "Make coffee":
-      props.pour.visible = t > 0.01 && t < 0.83;
-      props.cup.position.y = 1.23 + 0.29 * smooth((t - 0.78) / 0.22);
-      props.cup.position.z = 4.01 - 0.43 * smooth((t - 0.78) / 0.22);
-      break;
-    case "Pack lunch":
-      props.lunch.position.set(
-        3.09 + 0.61 * clamp(t * 1.4),
-        1.24 + 0.42 * Math.sin(pi * clamp(t * 1.4)),
-        4.16 + 0.19 * clamp(t * 1.4),
-      );
-      props.lid.rotation.x = 1.68 * (1 - smooth((t - 0.68) / 0.32));
-      break;
     case "Sit and wait":
       height = g.from[4] - 0.15 * t;
       break;
@@ -2073,8 +2084,45 @@ function settle(g) {
   g.releasing = true;
   if (g.target.o.label === "Ignition") noise(0.19, 0.24, 380);
 }
+function finishStep(g, o) {
+  const stage = g.step;
+  grab = null;
+  const count = (morningSteps.get(o.label) || 0) + 1;
+  morningSteps.set(o.label, count);
+  if (stage.sound === "click" || stage.sound === "lid") thump();
+  if (stage.sound === "ceramic" || stage.sound === "sip") tone(835, 0.1, 0.033);
+  if (stage.sound === "wood") noise(0.14, 0.28, 450);
+  hands.release(g);
+  // Leave enough time to retract before making the next handle interactive.
+  animate(
+    0.31,
+    () => {},
+    () => {
+      if (stage.near === "shirt") hands.dress(true);
+      if (count === routine[o.label].length) o.fn();
+    },
+  );
+}
+function stepSound(g) {
+  const sound = g.step.sound;
+  if (g.lastPosition === g.value) return;
+  const t = g.value;
+  if (sound === "brew") {
+    if (t < 0.1) noise(0.08, 0.22, 560);
+    else if (t < 0.93) {
+      noise(0.24, 0.12, 1120);
+      tone(310 + 165 * t, 0.089, 0.024);
+    }
+  } else if (sound === "brush") noise(0.14, 0.18, 3300);
+  else if (sound === "water") noise(0.27, 0.17, 3700);
+  else if (sound === "paste") noise(0.17, 0.051, 1210);
+  else if (sound === "wood") noise(0.25, 0.16, 460);
+  else if (sound === "cloth") noise(0.25, 0.13, 1480);
+  else if (sound === "sip" && t > 0.4 && t < 0.68) noise(0.2, 0.105, 860);
+}
 function finishAction(g) {
   const o = g.target.o;
+  if (g.step) return finishStep(g, o);
   hands.release(
     g,
     o.label === "Take keys"
@@ -2168,38 +2216,6 @@ function finishAction(g) {
       noise(0.38, 0.4, 420);
       failToStart();
       return;
-    case "Get dressed":
-      noise(0.83, 0.23, 1170);
-      restore(0.74);
-      break;
-    case "Brush teeth":
-      displayAction(g, 0);
-      break;
-    case "Shower":
-      noise(2.5, 0.24, 3600);
-      animate(
-        1.6,
-        (t) => {
-          height = g.from[4] - 0.14 * (1 - t);
-          props.spray.scale.y = 0.8 + 0.17 * Math.sin(61 * t);
-        },
-        () => (props.spray.visible = false),
-      );
-      break;
-    case "Make coffee":
-      animate(
-        0.55,
-        (t) => {
-          props.cup.position.y = 1.52 - 0.29 * smooth(t);
-          props.cup.position.z = 3.58 + 0.43 * smooth(t);
-          height = g.from[4] - 0.14 * (1 - t);
-        },
-        () => tone(880, 0.07, 0.024),
-      );
-      break;
-    case "Pack lunch":
-      noise(0.4, 0.21, 1260);
-      break;
   }
   o.fn?.();
 }
@@ -2218,7 +2234,7 @@ function transitions(dt) {
       name = g.target.o.label;
     g.age += dt;
     if (g.releasing) {
-      g.value = Math.max(0, g.value - dt * 4.5);
+      g.value = Math.max(0, g.value - dt * (g.step ? 2.15 : 4.5));
       displayAction(g, g.value);
       if (g.value === 0) {
         cancelAction(g);
@@ -2230,31 +2246,30 @@ function transitions(dt) {
       if (g.id === "keyboard" || g.kind === "hold") g.want = 1;
       const pace =
         dt /
-        (g.id === "keyboard" || g.kind === "hold"
+        (g.step || g.id === "keyboard" || g.kind === "hold"
           ? g.duration
           : g.reach
             ? name === "Front door"
               ? 0.64
               : 0.36
             : 0.19);
+      if (g.kind === "scrub" && g.rubTarget !== undefined) {
+        // Finish buffered strokes if the player has already let go.
+        const wave =
+          g.id === "finishing" ? Math.sin(12 * pi * g.value) : g.rubTarget;
+        g.rub = mix(g.rub || 0, wave, clamp(dt * 17));
+      }
       g.value += T.MathUtils.clamp(g.want - g.value, -pace, pace);
       displayAction(g, g.value);
       if (g.value > 0.02 && g.age >= g.next) {
         g.next = g.age + 0.16;
-        if (name === "Ignition") {
+        if (g.step) stepSound(g);
+        else if (name === "Ignition") {
           noise(0.26, 0.67, 570);
           tone(69 - 10 * g.value, 0.23, 0.21);
           if (g.value > 0.47 && !ceiling.visible) daylight(false);
         } else if (
-          name === "Brush teeth" ||
-          name === "Make coffee" ||
-          name === "Shower"
-        )
-          noise(0.25, 0.125, name === "Make coffee" ? 780 : 2600);
-        else if (
-          (name.includes("door") ||
-            name === "Get out" ||
-            name === "Get dressed") &&
+          (name.includes("door") || name === "Get out") &&
           g.lastPosition !== g.value
         )
           noise(0.28, 0.091, 450);
@@ -2287,7 +2302,7 @@ function transitions(dt) {
   }
 }
 function reset() {
-  hands.reset();
+  if (!motion) hands.reset();
   if (grab) {
     cancelAction(grab);
     grab = null;
@@ -2308,12 +2323,24 @@ function pause() {
   audio?.suspend();
 }
 $("pause").onclick = pause;
-$("begin").onclick = () => {
+const portraitPhone = matchMedia(
+  "(orientation: portrait) and (any-pointer: coarse)",
+);
+portraitPhone.addEventListener("change", () => {
+  if (portraitPhone.matches && active) pause();
+});
+// Some mobile browsers suppress the click immediately after a rotation.
+function beginPlay() {
+  if (active || portraitPhone.matches || $("begin").disabled) return;
   sound();
   active = true;
   $("menu").hidden = true;
   $("play").hidden = false;
   if (mode === "title") wake();
+}
+$("begin").onclick = beginPlay;
+$("begin").onpointerup = (e) => {
+  if (e.pointerType === "touch") beginPlay();
 };
 $("sound").onclick = () => {
   muted = !muted;

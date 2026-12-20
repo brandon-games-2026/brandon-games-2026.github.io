@@ -1,3 +1,4 @@
+import { bringClose } from "./morning.js";
 import * as T from "./three.js";
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const smooth = (t) => T.MathUtils.smoothstep(t, 0, 1);
@@ -169,7 +170,17 @@ async function loadRig() {
       forearm.quaternion.setFromUnitVectors(V(0, 0, 1), local);
       forearm.scale.set(1.26, 1.48, 1);
     }
-    return { group, show };
+    const base = arm.children.map((m) => m.material.color.clone());
+    function dress(on) {
+      const colors = [
+        0x769bb3, 0xb1c6ce, 0x364f68, 0x6d90ab, 0x577c97, 0x7192aa, 0x98b4c2,
+        0x6085a0,
+      ];
+      arm.children.forEach((m, i) =>
+        on ? m.material.color.set(colors[i]) : m.material.color.copy(base[i]),
+      );
+    }
+    return { group, show, dress };
   };
 }
 
@@ -259,7 +270,13 @@ export async function makeHands(world) {
       door = kind === "knob" || kind === "handle";
     const progress = g.value;
     const swing = door ? smooth((progress - 0.17) / 0.61) : 0;
-    const aimDist = keys ? 1.04 : door ? 0.98 : 0.8;
+    const aimDist = g.step
+      ? g.step.distance || 1.01
+      : keys
+        ? 1.04
+        : door
+          ? 0.98
+          : 0.8;
     const push = name === "Get out" || g.push;
     const lean =
       Math.min(1.1, Math.max(0, distance - aimDist)) *
@@ -267,12 +284,18 @@ export async function makeHands(world) {
       (1 - (push ? 0.25 : 1) * swing);
 
     camera.position.addScaledVector(initial.normalize(), lean);
+    if (g.step) camera.position.y += 0.068 * amount;
     const target = bend(a.anchor());
+    const gazePoint = g.step?.near ? bend(a.p.clone()) : target.clone();
+    if (g.step?.second && !g.step.near)
+      gazePoint.lerp(bend(g.step.second()), 0.32);
     // Follow the first part of a pull with the eyes; leave the player's aim intact.
-    const normal = target.clone().sub(camera.position).normalize();
+    const normal = gazePoint.sub(camera.position).normalize();
     const gaze = V(0, 0, -1).applyQuaternion(camera.quaternion);
+    let follow = keys ? 0.78 : door ? 0.68 : 0.25;
+    if (g.step) follow = g.step.near ? 0.65 : g.step.second ? 0.91 : 0.84;
     const focus =
-      (keys ? 0.78 : door ? 0.68 : 0.25) *
+      follow *
       smooth((gaze.dot(normal) - 0.2) / 0.46) *
       (door ? 1 - smooth((progress - 0.6) / 0.4) : 1);
     if (gaze.dot(normal) > 0.2) {
@@ -280,6 +303,110 @@ export async function makeHands(world) {
       camera.quaternion.premultiply(
         new T.Quaternion().slerp(swivel, focus * amount),
       );
+    }
+    if (g.step) {
+      if (g.step.near) {
+        bringClose(g, camera, rel, bend);
+        target.copy(bend(a.anchor()));
+      }
+      const wash = kind === "wash";
+      const wave = g.rub ?? Math.sin(12 * Math.PI * g.value);
+      if (wash)
+        target.add(
+          V(0.017 + 0.062 * wave, 0.036 * wave, 0.059).applyQuaternion(
+            camera.quaternion,
+          ),
+        );
+      // Both hands use the same grip points as the moving props.
+      const use = (hand, point, side, grip, reach) => {
+        const dir = point.clone().sub(camera.position).normalize();
+        const turn = Math.atan2(-dir.x, -dir.z);
+        const pitch = Math.asin(T.MathUtils.clamp(dir.y, -1, 1));
+        let tilt = pitch * 0.58,
+          roll = -0.36,
+          angle = 0.81,
+          scale = 1.42,
+          shape = "handle";
+        switch (grip) {
+          case "tube":
+          case "mug":
+          case "brush":
+            roll = -1.28;
+            angle = 0.72;
+            tilt = pitch * 0.26;
+            scale = 1.34;
+            if (grip === "brush") {
+              scale = 1.12;
+              roll = -1.1;
+              angle = 0.8;
+              tilt = -0.06;
+            }
+            break;
+          case "fabric":
+            shape = "pinch";
+            angle = 0.96;
+            tilt = pitch * 0.57 - 0.12;
+            scale = 1.39;
+            break;
+          case "food":
+            shape = "pinch";
+            tilt = pitch * 0.5 - 0.33;
+            angle = 0.87;
+            scale = 1.53;
+            break;
+          case "bar":
+            roll = -0.21;
+            angle = 0.65;
+            tilt = pitch * 0.4;
+            break;
+          case "press":
+            shape = "point";
+            tilt = pitch * 0.61;
+            angle = 0.64;
+            roll = -0.55;
+            break;
+          case "valve":
+            roll =
+              -0.17 -
+              1.22 * (g.step.control[0] === "right" ? g.value : 1 - g.value);
+            break;
+          case "wash":
+            roll = -1.2 + 0.22 * wave;
+            tilt = 0.05 + 0.19 * wave;
+            angle = 0.6;
+            shape = "pinch";
+            break;
+        }
+        const q = new T.Quaternion().setFromEuler(
+          new T.Euler(tilt, turn + side * angle, side * roll, "YXZ"),
+        );
+        point.lerp(rel(side * 0.28, -0.68, -0.28), 1 - reach);
+        point.y += 0.073 * Math.sin(Math.PI * reach);
+        hand.show(
+          point,
+          rel(side * 0.44, -0.46, -0.06),
+          q,
+          shape,
+          smooth((reach - 0.46) / 0.54),
+          scale,
+        );
+      };
+      const reach =
+        amount *
+        (g.step.near === "shirt" ? 1 - smooth((g.value - 0.84) / 0.16) : 1);
+      if (reach < 0.001) return;
+      use(right, target, 1, kind, reach);
+      if (g.step.second) {
+        const other = bend(g.step.second());
+        if (wash)
+          other.add(
+            V(-0.023 + 0.015 * wave, -0.031 * wave, 0.023).applyQuaternion(
+              camera.quaternion,
+            ),
+          );
+        use(left, other, -1, g.step.otherGrip || kind, reach);
+      }
+      return;
     }
     const direction = target.clone().sub(camera.position);
     const dist = direction.length();
@@ -335,5 +462,14 @@ export async function makeHands(world) {
       scale,
     );
   }
-  return { start, release, update, reset };
+  return {
+    start,
+    release,
+    update,
+    reset,
+    dress(on) {
+      left.dress(on);
+      right.dress(on);
+    },
+  };
 }

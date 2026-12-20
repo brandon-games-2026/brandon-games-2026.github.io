@@ -224,7 +224,81 @@
     [hidden] {
       display: none !important;
     }
-    @media (max-width: 600px) and (orientation: portrait) {
+    #turn {
+      display: none;
+    }
+    #hint.working::after {
+      content: "";
+      display: block;
+      width: 112px;
+      height: 2px;
+      margin: 7px auto 0;
+      background: linear-gradient(
+        90deg,
+        #ffe8af var(--done),
+        #ffffff4d var(--done)
+      );
+      box-shadow: 0 1px 5px #150f0b;
+    }
+    #hint {
+      bottom: max(3%, env(safe-area-inset-bottom));
+    }
+    @media (orientation: portrait) and (any-pointer: coarse) {
+      #begin,
+      #menu footer,
+      #sound {
+        display: none;
+      }
+      #menu {
+        z-index: 5;
+        background: linear-gradient(#0b0b07aa, #10100659 42%, #0b0b07d9 78%);
+      }
+      #turn {
+        position: absolute;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 13px;
+        width: 100%;
+        top: 64%;
+        transform: translateY(-50%);
+        font:
+          23px Georgia,
+          serif;
+      }
+      #turn svg {
+        width: 63px;
+        height: 63px;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #turn small {
+        max-width: 245px;
+        color: #efe6d1;
+        font: 13px/1.55 system-ui;
+      }
+      #turn .phone {
+        transform-origin: 32px 32px;
+        animation: tilt 3.3s ease-in-out infinite;
+      }
+      @keyframes tilt {
+        0%,
+        14%,
+        100% {
+          transform: rotate(0);
+        }
+        45%,
+        73% {
+          transform: rotate(90deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #turn .phone {
+          animation: none;
+          transform: rotate(90deg);
+        }
+      }
       h1 {
         top: 25%;
       }
@@ -238,6 +312,22 @@
     <div id="film"></div>
     <div id="menu">
       <h1><small>THE</small>Neighborhood</h1>
+      <div id="turn" role="status">
+        <svg aria-hidden="true" viewBox="0 0 64 64">
+          <g class="phone">
+            <rect x="21" y="11" width="22" height="42" rx="4" />
+            <path d="M29 49h6" />
+          </g>
+          <path
+            d="M40 4a29 29 0 0 1 20 20l-7-4m7 4 1-8M24 60A29 29 0 0 1 4 40l7 4m-7-4-1 8"
+          />
+        </svg>
+        Turn your phone sideways
+        <small
+          >Play in landscape. If the screen stays upright, turn off rotation
+          lock.</small
+        >
+      </div>
       <button id="begin" disabled>LOADING</button>
       <footer>
         <svg viewBox="0 0 24 24">
@@ -267,6 +357,6 @@
       </svg>
     </button>
     <div id="veil"></div>
-    <script type="module" src="game.js?v=3"></script>
+    <script type="module" src="game.js?v=4"></script>
   </body>
 </html>
