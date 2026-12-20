@@ -1,5 +1,6 @@
+import { encounters } from "./encounters.js?v=20";
 import * as T from "./three.js";
-import { passage } from "./threshold.js";
+import { passage } from "./threshold.js?v=20";
 
 const smooth = T.MathUtils.smoothstep;
 const pi = Math.PI;
@@ -180,6 +181,8 @@ export function visits({
   bend,
   lightMaterial,
   tapes,
+  getBike,
+  tone,
 }) {
   const passageway = passage(tex, bend);
   tex.savedSeat = paper(false);
@@ -215,7 +218,25 @@ export function visits({
     waterAt,
     showerTime;
   const paint = visitor.value;
+  const scenes = encounters({
+    b,
+    block,
+    shadow,
+    prop,
+    bend,
+    mats,
+    tex,
+    lightMaterial,
+    tapes,
+    getBike,
+    television,
+    paint,
+    tone,
+  });
+  let scene;
   function reset() {
+    scenes.clear();
+    scene = null;
     paint.set(0, 0, 0, 0);
     passageway.pane.removeFromParent();
     passageway.pane.visible = false;
@@ -227,14 +248,13 @@ export function visits({
     reset();
     seen.clear();
   }
-  function dining(level, morning) {
+  function dining(morning) {
     const wood = 0x804632,
       cream = 0xfff1da;
     const top = 0.815;
-    const full = level >= 3;
     const x = -2.35,
       z = 2.13;
-    const height = full ? 2.02 : 1.59;
+    const height = 1.59;
     b(x, 0.779, z, 1.19, 0.084, height, wood, "veneer", "soft");
     b(x, 0.713, z, 1.074, 0.08, height - 0.126, 0x582c19, "veneer");
     block(x, z, 1.15, height);
@@ -254,10 +274,10 @@ export function visits({
       }
     shadow(x, z, 2.86, 3.6, 0.061);
     b(x, 0.824, z, 0.4, 0.008, height, 0xbdb49d, "linen");
-    const chairs = full ? 4 : 2;
+    const chairs = 2;
     for (let j = 0; j < chairs; j++) {
       const side = j % 2 === 0 ? 1 : -1;
-      const dz = full ? (j < 2 ? 0.478 : -0.478) : 0.11;
+      const dz = 0.11;
       const cx = x + side * 0.813,
         cz = z + dz;
       const chair = prop(cx, 0, cz, () => {
@@ -367,7 +387,7 @@ export function visits({
       0.249,
       1,
       0xffffff,
-      level > 2 ? "missed" : "savedSeat",
+      "savedSeat",
       "plane",
       -pi / 2,
       0,
@@ -403,60 +423,67 @@ export function visits({
       b(0, -0.966, 0, 0.616, 0.011, 0.616, 0xffd28a, "wick", "pole");
     });
   }
-  function television(x, z, y, channel, scale) {
-    const tv = prop(x, y, z, () => {
-      b(0, 0, 0, 1.32, 0.94, 0.594, 0x683720, "walnut", "soft");
-      b(0, 0, 0.283, 1.276, 0.885, 0.055, 0x27241c, "", "soft");
-      b(-0.116, 0.021, 0.317, 0.978, 0.787, 0.08, 0x16171a, "", "soft");
-      b(-0.116, 0.021, 0.36, 0.929, 0.716, 1, 0xffffff, channel, "plane");
-      for (let k = 0; k < 2; k++) {
-        b(
-          0.483,
-          0.289 - k * 0.176,
-          0.332,
-          0.137,
-          0.137,
-          0.052,
-          0xbb9463,
-          "",
-          "pole",
-          pi / 2,
-        );
-        b(
-          0.483,
-          0.289 - k * 0.176,
-          0.367,
-          0.112,
-          0.112,
-          0.033,
-          0x302821,
-          "",
-          "pole",
-          pi / 2,
-        );
-        b(
-          0.483,
-          0.289 - k * 0.176,
-          0.388,
-          0.012,
-          0.072,
-          0.01,
-          0xf1ba71,
-          "",
-          "box",
-          0,
-          0,
-          k - 0.42,
-        );
-      }
-      for (let k = 0; k < 13; k++)
-        b(0.475, -0.071 - k * 0.022, 0.32, 0.191, 0.01, 0.032, 0x0e1111);
-      b(0.541, -0.393, 0.326, 0.019, 0.019, 0.01, 0xff2911, "lit");
-    });
+  function television(x, z, y, channel, scale, parent) {
+    const tv = prop(
+      x,
+      y,
+      z,
+      () => {
+        b(0, 0, 0, 1.32, 0.94, 0.594, 0x683720, "walnut", "soft");
+        b(0, 0, 0.283, 1.276, 0.885, 0.055, 0x27241c, "", "soft");
+        b(-0.116, 0.021, 0.317, 0.978, 0.787, 0.08, 0x16171a, "", "soft");
+        b(-0.116, 0.021, 0.36, 0.929, 0.716, 1, 0xffffff, channel, "plane");
+        for (let k = 0; k < 2; k++) {
+          b(
+            0.483,
+            0.289 - k * 0.176,
+            0.332,
+            0.137,
+            0.137,
+            0.052,
+            0xbb9463,
+            "",
+            "pole",
+            pi / 2,
+          );
+          b(
+            0.483,
+            0.289 - k * 0.176,
+            0.367,
+            0.112,
+            0.112,
+            0.033,
+            0x302821,
+            "",
+            "pole",
+            pi / 2,
+          );
+          b(
+            0.483,
+            0.289 - k * 0.176,
+            0.388,
+            0.012,
+            0.072,
+            0.01,
+            0xf1ba71,
+            "",
+            "box",
+            0,
+            0,
+            k - 0.42,
+          );
+        }
+        for (let k = 0; k < 13; k++)
+          b(0.475, -0.071 - k * 0.022, 0.32, 0.191, 0.01, 0.032, 0x0e1111);
+        b(0.541, -0.393, 0.326, 0.019, 0.019, 0.01, 0xff2911, "lit");
+      },
+      parent,
+    );
     tv.scale.setScalar(scale);
     tv.rotation.y = -0.496;
+    return tv;
   }
-  function den(level) {
+  function den() {
     const x = 2.57,
       z = 0.985;
     b(x, 0.677, z, 1.856, 0.072, 0.891, 0x623820, "veneer", "soft");
@@ -486,11 +513,6 @@ export function visits({
     b(x - 0.18, 0.375, z + 0.279, 0.45, 0.062, 0.015, 0x111117);
     b(x + 0.146, 0.389, z + 0.282, 0.01, 0.017, 0.016, 0xff381b, "lit");
     television(x, z, 1.223, "rewind", 1.084);
-    if (level >= 4) television(x, z, 2.096, "feed0", 0.771);
-    if (level >= 6) {
-      television(x + 1.506, z, 0.451, "feed1", 0.87);
-      block(x + 1.506, z, 1.17, 0.738);
-    }
   }
   function build(id, level, morning, props) {
     reset();
@@ -502,22 +524,39 @@ export function visits({
     story = seen.get(id) || { id, played: false, door: false };
     inside = false;
     watching = false;
-    clock = story.played ? 9 : 0;
-    slide = story.played ? 4 : 0;
+    clock = story.elapsed || 0;
+    slide = story.slide || 0;
     nearDoor = -1;
-    if (level % 2 || level > 4) dining(level, morning);
-    if (!(level % 2) || level > 4) den(level);
+    if (level === 1) dining(morning);
+    if (level === 2) den();
     paint.set(level, story.played ? 0.375 : 1, 0, 0);
-    if (story.played)
-      for (const { cx, chair, side } of seats) {
-        chair.position.x = cx + side * 0.381;
-        chair.rotation.y = side * (-pi / 2 + 0.246);
-      }
-    if (story.shower) fixtures.curtain.scale.x = 0.18;
-    tapes.play(-1);
+    scene = scenes.build(level, story, morning, fixtures);
+    if (story.played && stage <= 2) restoreMeal();
+    showerTime = story.showerTime || 0;
+    if (showerTime)
+      fixtures.curtain.scale.x = 1 - 0.82 * smooth(showerTime, 0.07, 0.51);
+    if (stage === 2) tapes.play(story.played ? clock : -1);
+  }
+  function restoreMeal() {
+    for (const [index, s] of seats.entries()) {
+      const t = clock - 0.69 * index;
+      const reach = smooth(t, 0.73, 1.37) - 0.12 * smooth(t, 1.34, 1.51);
+      s.chair.position.x = s.cx + s.side * 0.433 * reach;
+      s.chair.rotation.y = s.side * (-pi / 2 + 0.28 * reach);
+    }
+    if (lamp) {
+      const t = Math.max(0, clock - 1.01);
+      lamp.rotation.z = 0.356 * Math.sin(t * 3.28) * Math.exp(-0.29 * t);
+      paint.z = Math.sin(lamp.rotation.z) * 1.69;
+    }
+    paint.y =
+      1 - 0.945 * smooth(clock, 2.54, 2.76) + 0.32 * smooth(clock, 4.81, 6.7);
   }
   function mount(room) {
-    if (story) room.add(passageway.pane);
+    if (story) {
+      room.add(passageway.pane);
+      scenes.mount(room);
+    }
   }
   function tick(dt, entered, u, v, angle, pitch, shoes, source, noise) {
     if (!story) return;
@@ -540,25 +579,27 @@ export function visits({
     }
     clock += dt;
     const at = (x, z) => source(x, z);
-    const tv = stage % 2 === 0 || stage > 4;
-    const dining = seats.length > 0;
+    const tv = stage === 2;
+    scene.secondary?.(dt, u, 4.98 + v, angle, (index, x, z, rate) =>
+      shoes.play(index, 0.45, rate, at(x, z), 0, 1530),
+    );
     // Leave the place setting still until it is in peripheral vision.
-    const aimX = (dining ? -2.35 : 2.57) - u,
-      aimZ = (dining ? 2.13 : 0.985) - (4.98 + v);
+    const aimX = scene.x - u,
+      aimZ = scene.z - (4.98 + v);
     const looking =
       -(aimX * Math.sin(angle) + aimZ * Math.cos(angle)) >
-      0.43 * Math.hypot(aimX, aimZ);
+        0.48 * Math.hypot(aimX, aimZ) && Math.abs(pitch) < 1.14;
     if (
       !story.played &&
       clock > 0.39 &&
       depth > 0.51 &&
-      (looking || clock > 3.2 || depth > 3.53)
+      (looking || Math.hypot(aimX, aimZ) < 1.35 || (stage <= 2 && clock > 3.2))
     ) {
       story.played = true;
       clock = 0;
-      shoes.play(10, 0.56, 0.66, at(1.14, -0.1), 0, 870);
+      if (stage <= 2) shoes.play(10, 0.56, 0.66, at(1.14, -0.1), 0, 870);
     }
-    if (story.played) {
+    if (story.played && stage <= 2) {
       if (tv) tapes.play(clock);
       // The small sound is made by the first chair, then the others pull
       // away from the table in order. A return visit keeps them pulled out.
@@ -570,23 +611,34 @@ export function visits({
           shoes.play(12, 0.36, 0.68, side, 0.43, 710);
           slide = index + 1;
         }
-        const reach = smooth(t, 0.73, 1.37) - 0.12 * smooth(t, 1.34, 1.51);
-        s.chair.position.x = s.cx + s.side * 0.433 * reach;
-        s.chair.rotation.y = s.side * (-pi / 2 + 0.28 * reach);
       }
-      if (dining) {
-        const t = Math.max(0, clock - 1.01);
-        lamp.rotation.z = 0.356 * Math.sin(t * 3.28) * Math.exp(-0.29 * t);
-        paint.z = Math.sin(lamp.rotation.z) * 1.69;
-      }
+      restoreMeal();
       if (was < 2.54 && clock >= 2.54)
         shoes.play(10, 0.51, 0.81, at(-2, -3.1), 0, 1500);
-      paint.y =
-        1 - 0.945 * smooth(clock, 2.54, 2.76) + 0.32 * smooth(clock, 4.81, 6.7);
+    }
+    if (story.played) {
+      story.elapsed = clock;
+      story.slide = slide;
+      if (stage <= 4 && !story.recorded && clock > 0.98 && looking) {
+        tapes.remember(stage + 2);
+        story.recorded = true;
+      }
+      scenes.advance(
+        scene,
+        story,
+        clock,
+        dt,
+        looking,
+        u,
+        4.98 + v,
+        shoes,
+        source,
+        noise,
+      );
     }
     // Water runs where the player cannot quite see it. When they
     // step into the bathroom it stops, and the rings catch on the rail.
-    if (story.played && !story.shower && (stage % 3 !== 1 || waterAt < 1)) {
+    if (story.played && !story.shower && [2, 10].includes(stage)) {
       const inBath = depth > 5.08 && u > 0;
       if (clock > waterAt && showerTime === 0) {
         fixtures.spray.visible = true;
@@ -610,6 +662,7 @@ export function visits({
             shoes.play(10, 0.4, 1.18 - delay, rail, delay, 2640);
         }
         fixtures.curtain.scale.x = 1 - 0.82 * smooth(showerTime, 0.07, 0.51);
+        story.showerTime = showerTime;
         if (showerTime > 0.51) story.shower = true;
       }
     }
@@ -617,11 +670,7 @@ export function visits({
     // returning darkness. Keep the walking surface and the exit unchanged.
     // The second house leaves the view outside intact, letting the
     // impossible exit come back later with the approaching headlights.
-    if (
-      depth > 1.39 &&
-      !story.door &&
-      (stage === 1 || stage % 3 === 0 || stage % 5 === 0)
-    )
+    if (depth > 1.39 && !story.door && [1, 3, 8, 16, 21].includes(stage))
       watching = true;
     const d = Math.hypot(u, depth);
     const glance =
@@ -655,5 +704,5 @@ export function visits({
     p.phase.set(27 * (1 - shut), shut - 0.95, 1 - smooth(shut, 0.85, 1));
     paint.w = watching ? p.phase.z * (1 - shut) : 0;
   }
-  return { reset, wake, build, mount, tick };
+  return { reset, wake, build, mount, tick, blocked: scenes.blocked };
 }

@@ -671,5 +671,5 @@ export function ride({ part, prop, shadow, glow, tex, shapes, home }) {
     seats[0].rotation.x = away * 0.57 * Math.sin(2.04 * time);
   }
   reset();
-  return { reset, tick, beside, contact, lever, ringBell };
+  return { bike, wheels, reset, tick, beside, contact, lever, ringBell };
 }

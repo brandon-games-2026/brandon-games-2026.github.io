@@ -4,8 +4,9 @@ import * as T from "./three.js";
 // rendering of the neighborhood, screen readbacks, storage or device camera.
 export function playback({ tex, mats, part, prop, lightMaterial }) {
   const still = () => new T.WebGLRenderTarget(448, 252, { depthBuffer: false });
-  const frames = [still(), still(), still()];
-  for (let i = 0; i < 3; i++) tex["still" + i] = frames[i].texture;
+  const frames = Array.from({ length: 7 }, still);
+  let pending = -1;
+  for (let i = 0; i < frames.length; i++) tex["still" + i] = frames[i].texture;
   const copy = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const material = new T.ShaderMaterial({
@@ -164,7 +165,8 @@ export function playback({ tex, mats, part, prop, lightMaterial }) {
   }
   function reset() {
     headOfWalk = savedViews = deadline = 0;
-    saved = [false, false, false];
+    pending = -1;
+    saved = [];
     age = tape = head = until = clock.value = 0;
     live = approached = false;
     shutter.position.y = 0;
@@ -189,13 +191,16 @@ export function playback({ tex, mats, part, prop, lightMaterial }) {
   }
   function record(renderer, target, mode, failed, atDoor) {
     const slot =
-      mode === "bed" || mode === "wake"
-        ? 0
-        : mode === "car" && failed
-          ? 1
-          : mode === "walk" && failed
-            ? 2
-            : -1;
+      mode === "room"
+        ? pending
+        : mode === "bed" || mode === "wake"
+          ? 0
+          : mode === "car" && failed
+            ? 1
+            : mode === "walk" && failed
+              ? 2
+              : -1;
+    pending = -1;
     if (slot < 0) return;
     let out;
     if (!saved[slot]) {
@@ -222,5 +227,15 @@ export function playback({ tex, mats, part, prop, lightMaterial }) {
     renderer.setRenderTarget(out);
     renderer.render(copy, camera);
   }
-  return { build, tick, record, reset, play };
+  return {
+    build,
+    tick,
+    record,
+    reset,
+    play,
+    remember: (slot) => {
+      pending = slot;
+    },
+    photo: (slot) => frames[saved[slot] ? slot : 0].texture,
+  };
 }

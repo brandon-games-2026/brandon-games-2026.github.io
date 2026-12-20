@@ -37,14 +37,22 @@ After the car fails, the neighborhood reacts to pauses and changes in where you 
 
 ### Exploring the houses
 
-Look for chalk hopscotch squares and a parcel by the front step. The scenes follow the order you step inside. You can open a door, change your mind and keep walking. After entering, look around and check the way out.
+Look for chalk hopscotch squares and a parcel by the front step. There are 23 unlocked houses. You can explore all of them or walk straight to the bus stop.
+
+The order you cross the thresholds determines what you find. Opening a door for a peek leaves your place in the sequence unchanged. Look around, check the back rooms, then look again on your way out. A house remembers the state you left it in until you wake up.
 
 <details>
 <summary>House scenes and design references (spoilers)</summary>
 
 ![A table set for two under a pendant light](breakfast.jpg)
 
-The first table echoes the player's morning. Later sets change the number of chairs, the picture on the wall and what is playing on the television. A short loop of up to 16 in-game views leading up to the door stays in GPU memory. It uses the existing game render and is never saved to disk or sent anywhere.
+Two chairs scrape back from a table set for breakfast. A drawing you saw on the table changes when you look away. The next house plays back the last few seconds of your approach. Later on, Evie’s pickup time starts appearing in places it doesn’t belong.
+
+![Photographs hung in an empty living room](prints.jpg)
+
+The darkroom hangs images from this morning and the first four houses. Frames come from the game’s existing render pass. The game keeps up to seven stills and a short loop of 16 views of the walk in local graphics memory.
+
+The 23 scenes live in `encounters.js`. Only the current house is built. Its visit record tracks elapsed time, where you looked and which events have happened. Some rooms respond to whether you made coffee, packed lunch, showered or got dressed. The flooded floor, passing bus windows, light well and garage in `depth.js` share one view-dependent surface.
 
 ![The open front door seen from the living room](passage.jpg)
 

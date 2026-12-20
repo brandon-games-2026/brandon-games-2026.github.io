@@ -1,13 +1,13 @@
-import { visits, visitor } from "./visits.js?v=19";
+import { visits, visitor } from "./visits.js?v=20";
 import { porches } from "./porches.js?v=19";
 import { crossing } from "./crossing.js?v=18";
 import { rearMirror, lamps } from "./mirror.js?v=18";
-import { court, ride } from "./court.js?v=16";
+import { court, ride } from "./court.js?v=20";
 import { tailor } from "./oxford.js?v=14";
 import { details, bedside } from "./keepsake.js?v=14";
 import { weather, mistShader } from "./weather.js?v=18";
 import { pressure, closing } from "./pressure.js?v=12";
-import { playback } from "./echoes.js?v=19";
+import { playback } from "./echoes.js?v=20";
 import { foley } from "./foley.js";
 import {
   afterDark,
@@ -29,11 +29,12 @@ import {
 } from "./sky.js?v=18";
 import {
   furnish,
+  hasSofa,
   houseTextures,
   intoRoom,
   roomLight,
   daylightThroughBlinds,
-} from "./interior.js?v=19";
+} from "./interior.js?v=20";
 import * as T from "./three.js";
 import { morningRoutine } from "./morning.js?v=14";
 import { makeHands } from "./hands.js?v=17";
@@ -1330,7 +1331,7 @@ function interior(id) {
       w,
       3.06,
       d,
-      level ? [0x969986, 0xc19c7f, 0xaaa78b][level % 3] : c,
+      level && level !== 23 ? [0x969986, 0xc19c7f, 0xaaa78b][level % 3] : c,
       "concrete",
     );
     part(a, 0.1, b, w + 0.06, 0.2, d + 0.06, 0xf6ecd9);
@@ -1354,7 +1355,7 @@ function interior(id) {
   let lamp = new T.PointLight(0xffcb8a, 0.66, 4);
   lamp.position.set(-3.114, 1.213, -4.474);
   world.add(lamp);
-  furnish({ part, block, shadow, level });
+  furnish({ part, block, shadow, level: level === 23 ? 0 : level });
   part(-1.733, 0.039, 2.23, 4.33, 0.021, 2.791, 0xffffff, "rug");
   // Three drawers in a 96 cm chest. The top drawer slides toward the bed.
   for (let j = 0; j < 3; j++) {
@@ -1480,32 +1481,33 @@ function interior(id) {
       );
   });
   props.spray.visible = false;
-  for (let i = 0; i < 3; i++) {
-    part(
-      -4.838,
-      0.461,
-      1.69 + i * 0.81,
-      0.806,
-      0.194,
-      0.796,
-      0x8a9b83,
-      "linen",
-    );
-    part(
-      -5.31,
-      0.767,
-      1.69 + i * 0.81,
-      0.324,
-      0.74,
-      0.798,
-      0x7e9183,
-      "linen",
-      "box",
-      0,
-      0,
-      0.13,
-    );
-  }
+  if (hasSofa(level))
+    for (let i = 0; i < 3; i++) {
+      part(
+        -4.838,
+        0.461,
+        1.69 + i * 0.81,
+        0.806,
+        0.194,
+        0.796,
+        0x8a9b83,
+        "linen",
+      );
+      part(
+        -5.31,
+        0.767,
+        1.69 + i * 0.81,
+        0.324,
+        0.74,
+        0.798,
+        0x7e9183,
+        "linen",
+        "box",
+        0,
+        0,
+        0.13,
+      );
+    }
   part(4.8, 1.134, 4.264, 0.282, 0.397, 0.21, 0x282926);
   part(4.8, 1.295, 4.09, 0.28, 0.101, 0.216, 0x333332);
   part(4.8, 1.241, 4.076, 0.069, 0.043, 0.071, 0x87795f, "", "pole");
@@ -1513,8 +1515,10 @@ function interior(id) {
   for (let i = 0; i < 6; i++)
     part(4.714 + 0.034 * i, 0.975, 4.058, 0.016, 0.005, 0.143, 0x93928a);
   if (!id) routine = morningRoutine(props, part, prop, garment);
-  furniture(-5.013, 2.5, 1.16, 0.382, 2.67, 0x485951, "linen");
-  part(-5.459, 0.67, 2.5, 0.282, 0.718, 2.67, 0x4e6059, "linen");
+  if (hasSofa(level)) {
+    furniture(-5.013, 2.5, 1.16, 0.382, 2.67, 0x485951, "linen");
+    part(-5.459, 0.67, 2.5, 0.282, 0.718, 2.67, 0x4e6059, "linen");
+  }
   furniture(-1.47, 4.45, 1.24, 0.88, 0.74, 0x996851);
   if (!id) {
     if (!keys) {
@@ -1736,6 +1740,8 @@ const neighbors = visits({
   bend,
   lightMaterial,
   tapes,
+  tone,
+  getBike: () => bicycle,
 });
 const home = doors[0];
 const streetDoors = porches(outside, doors, unlocked, bend);
@@ -3017,6 +3023,7 @@ function clear(a, b) {
     return false;
   if (room) {
     const [u, v] = offset(houseId, a, b);
+    if (houseId && neighbors.blocked(u, v + 4.98)) return false;
     if (!passable && Math.abs(u) < 1 && Math.abs(v) < 0.36) return false;
     if (passable && Math.abs(u + 0.7) < 0.28 && v < 0 && v > -1.59)
       return false;

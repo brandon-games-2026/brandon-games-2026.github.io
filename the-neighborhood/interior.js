@@ -3,7 +3,13 @@ import * as T from "./three.js";
 // Keep the light pools fixed in the floor plan, including when a house faces west.
 export const intoRoom = { value: new T.Matrix4() };
 export const daylightThroughBlinds = { value: 1 };
+export const spot = { value: new T.Vector4() },
+  bulb = { value: new T.Color() };
+export const hasSofa = (level) =>
+  [0, 1, 2, 3, 4, 7, 10, 11, 12, 14, 18, 19, 22, 23].includes(level);
 export function roomLight(shader, visitor) {
+  shader.uniforms.visitLamp = spot;
+  shader.uniforms.visitColor = bulb;
   shader.uniforms.visitor = visitor;
   shader.uniforms.intoRoom = intoRoom;
   shader.uniforms.morningLight = daylightThroughBlinds;
@@ -11,7 +17,7 @@ export function roomLight(shader, visitor) {
     "uniform mat4 intoRoom;\n" +
     shader.vertexShader.replace("lot=p.xyz;", "lot=(intoRoom*p).xyz;");
   shader.fragmentShader =
-    "uniform vec4 visitor;uniform float morningLight;\n" +
+    "uniform vec4 visitLamp; uniform vec3 visitColor; uniform vec4 visitor;uniform float morningLight;\n" +
     shader.fragmentShader.replace(
       /if\(bend>0\.\)\{[\s\S]*?#include <opaque_fragment>/,
       `
@@ -57,11 +63,10 @@ export function roomLight(shader, visitor) {
      }
    }
    if(visitor.x>0.){
-     // Only the lamp on the table, the cold face of the television
-     // and the opening to the street cast light into these rooms.
      float stage=visitor.x;
-     float meal=max(mod(stage,2.),step(4.5,stage));
-     float tv=max(1.-mod(stage,2.),step(4.5,stage));
+     float meal=stage==1.?1.:0.;
+     float tv=stage==2.?1.:0.;
+     vec3 normalDay=light;
      vec3 pool=q-vec3(-2.35+visitor.z,1.86,2.13);
      float cone=1.-smoothstep(.4,1.24+.58*max(0.,-pool.y),length(pool.xz));
      float shade=1.-smoothstep(.15,.57,pool.y);
@@ -79,6 +84,18 @@ export function roomLight(shader, visitor) {
      light+=vec3(.36,.56,.54)*(.39+.61*lit)/(1.+1.28*dot(shower,shower));
      vec3 alarm=q-vec3(-3.,1.1,-4.18);
      light+=vec3(2.48,.71,.18)/(1.+2.2*dot(alarm,alarm));
+     if(stage>=6. && stage!=23.) {
+       // Cold spill disappears beyond the pool of light. The far end
+       // of the house falls into shadow before the foreground does.
+       light*=mix(vec3(.28,.43,.47),vec3(.95,.98,1.),lit);
+     }
+     vec3 delta=q-visitLamp.xyz;
+     light+=visitColor*visitLamp.w/(1.+dot(delta,delta));
+     if(stage==5.){
+       float stripe=smoothstep(-.4,.3,cos((q.y+.31*q.x)*38.));
+       light+=vec3(1.,.65,.31)*stripe*visitLamp.w*.37*(1.-smoothstep(1.1,1.6,abs(q.z-.12*q.x-2.81)));
+     }
+     if(stage==23.) light=mix(light,normalDay,lit);
      vec3 leak=q-vec3(0.,1.12,4.84);
      light+=mix(vec3(.21,.32,.39),vec3(1.78,.81,.27),visitor.w)*
        (1.-smoothstep(.58,1.32+.17*abs(leak.z),abs(leak.x)))/(1.+.21*dot(leak,leak));
@@ -479,33 +496,35 @@ export function furnish({ part: b, block, shadow, level }) {
   b(-1.47, 0.557, 4.012, 0.22, 0.026, 0.071, brass);
   plant(-1.923, 0.874, 4.552, 0.791);
   book(-1.063, 0.898, 4.425, 0.252, 0x7e3323);
-  for (const s of [-1, 1]) {
-    b(-5.007, 0.555, 2.5 + s * 1.274, 1.145, 0.445, 0.183, 0x5c746d, "linen");
-    b(
-      -4.995,
-      0.779,
-      2.5 + s * 0.867,
-      0.332,
-      0.508,
-      0.547,
-      s === 1 ? 0xc69352 : 0xa9523e,
-      "linen",
-      "round",
-      s * 0.27,
-      0,
-      0.286,
+  if (hasSofa(level)) {
+    for (const s of [-1, 1]) {
+      b(-5.007, 0.555, 2.5 + s * 1.274, 1.145, 0.445, 0.183, 0x5c746d, "linen");
+      b(
+        -4.995,
+        0.779,
+        2.5 + s * 0.867,
+        0.332,
+        0.508,
+        0.547,
+        s === 1 ? 0xc69352 : 0xa9523e,
+        "linen",
+        "round",
+        s * 0.27,
+        0,
+        0.286,
+      );
+    }
+    art(
+      -5.865,
+      1.991,
+      2.48,
+      2.17,
+      1.231,
+      Math.PI / 2,
+      level % 3,
+      level ? Math.min(level - 1, 2) : null,
     );
   }
-  art(
-    -5.865,
-    1.991,
-    2.48,
-    2.17,
-    1.231,
-    Math.PI / 2,
-    level % 3,
-    level ? Math.min(level - 1, 2) : null,
-  );
   block(-4.937, 4.409, 0.39, 0.39);
   block(-3.637, 4.402, 0.323, 0.323);
   cylinder(-4.937, 0.075, 4.409, 0.426, 0.102, dark);
@@ -546,7 +565,7 @@ export function furnish({ part: b, block, shadow, level }) {
     wood(-0.106, 1.742, -z, 0.079, 0.164, 0.103, walnut);
     b(-0.18, 1.746, -z, 0.078, 0.04, 0.046, brass);
   }
-  if (level) {
+  if ([1, 2, 3, 9, 10, 15, 19].includes(level)) {
     // A copy of the paper from the breakfast table, framed on the wall.
     wood(-4.37, 1.763, 0.105, 1.86, 1.34, 0.06);
     b(-4.37, 1.763, 0.146, 1.747, 1.24, 0.023, ivory);
