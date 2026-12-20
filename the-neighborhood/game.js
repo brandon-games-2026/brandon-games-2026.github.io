@@ -1,7 +1,7 @@
-import { court, ride } from "./court.js?v=14";
+import { court, ride } from "./court.js?v=16";
 import { tailor } from "./oxford.js?v=14";
 import { details, bedside } from "./keepsake.js?v=14";
-import { weather, mistShader } from "./weather.js?v=12";
+import { weather, mistShader } from "./weather.js?v=16";
 import { pressure, closing } from "./pressure.js?v=12";
 import { playback } from "./echoes.js?v=11";
 import { foley } from "./foley.js";
@@ -10,10 +10,18 @@ import {
   collectWindows,
   uncanny,
   watching,
-} from "./after-dark.js?v=14";
-import { vehicles } from "./vehicles.js?v=15";
-import { cockpit, starterMotor, starterBeat } from "./cabin.js?v=15";
-import { atmosphere, immersion, dusk, outage, circuit } from "./sky.js?v=10";
+} from "./after-dark.js?v=16";
+import { vehicles } from "./vehicles.js?v=16";
+import { cockpit, starterMotor, starterBeat } from "./cabin.js?v=16";
+import {
+  atmosphere,
+  immersion,
+  dusk,
+  outage,
+  banks,
+  shock,
+  circuit,
+} from "./sky.js?v=16";
 import {
   furnish,
   houseTextures,
@@ -171,10 +179,20 @@ function porchLight(shader) {
       "outgoingLight*=mix(.009,1.,litPorch);\n#include <opaque_fragment>",
     );
 }
+// The opaque mirror tags its pixels in the offscreen target. This keeps
+// the glow in the mirror through the cut, whatever direction we look.
+function mirrorSurface(shader) {
+  lightMaterial(shader);
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <opaque_fragment>",
+    "#include <opaque_fragment>\n gl_FragColor.a=0.;",
+  );
+}
 function lightMaterial(shader) {
   shader.uniforms.bend = bend;
   shader.uniforms.dusk = dusk;
   shader.uniforms.outage = outage;
+  shader.uniforms.banks = banks;
   shader.uniforms.uncanny = uncanny;
   shader.vertexShader =
     "uniform float bend; varying vec3 lot;\n" +
@@ -219,6 +237,17 @@ function lightMaterial(shader) {
    if(lot.y<.19) wash+=vec3(.10,.147,.118)*islands;
    wash*=1.-.35*uncanny.w*(1.-islands*.6);
    outgoingLight*=mix(vec3(1.),wash,dusk);
+   if(banks.z>0.){
+     vec2 delta=lot.xz-banks.xy;
+     float range=max(abs(delta.x),abs(delta.y));
+     // Soft footprints extend beyond a row of discrete fixtures.
+     float penumbra=smoothstep(banks.z-5.5,banks.z+3.,range);
+     outgoingLight*=.135+.865*penumbra;
+     vec2 garage=delta+vec2(.87,5.4);
+     float lamp=exp(-.42*garage.x*garage.x-.27*garage.y*garage.y);
+     float visor=1.-smoothstep(1.97,2.51,lot.y+.15*garage.x);
+     outgoingLight*=1.+vec3(2.9,6.6,6.8)*lamp*banks.w*(.17+.83*visor);
+   }
  }
  #endif
  }
@@ -406,16 +435,19 @@ function part(
       ].includes(type)
     )
       mats[material].defines = { ...mats[material].defines, KEEP_LIGHT: 1 };
-    mats[material].onBeforeCompile = porch
-      ? porchLight
-      : inside
-        ? (shader) => {
-            lightMaterial(shader);
-            roomLight(shader);
-          }
-        : type === "paneLight"
-          ? blinds
-          : lightMaterial;
+    mats[material].onBeforeCompile =
+      type === "mirror"
+        ? mirrorSurface
+        : porch
+          ? porchLight
+          : inside
+            ? (shader) => {
+                lightMaterial(shader);
+                roomLight(shader);
+              }
+            : type === "paneLight"
+              ? blinds
+              : lightMaterial;
   }
   obj.position.set(x, y, z);
   obj.rotation.set(rx, ry, rz);
@@ -1103,6 +1135,7 @@ function street() {
     house,
     doors,
     shapes,
+    tex,
     pavement,
     airEffects,
   });
@@ -1803,8 +1836,9 @@ mirror.texture.wrapS = T.RepeatWrapping;
 mirror.texture.repeat.x = -1;
 const rearView = new T.PerspectiveCamera(36, 4, 0.06, 145);
 rearView.position.set(home.a - 4.3, 1.41, home.b + 7.41);
-rearView.rotation.set(0.132, pi, 0, "YXZ");
-let lastReflection = -1,
+rearView.rotation.set(0.215, pi, 0, "YXZ");
+let mirrorBank = -1,
+  lastReflection = -1,
   mirrorDusk = -1;
 function buildCar() {
   // One panoramic capture supplies all three mirrors, each with its own crop.
@@ -2133,6 +2167,12 @@ function ui() {
   const pressed = sprinting() ? "true" : "false";
   if (sprintButton.getAttribute("aria-pressed") !== pressed)
     sprintButton.setAttribute("aria-pressed", pressed);
+  const visibility = String(1 - smooth((shock.value.x - 0.18) / 0.44));
+  if ($("actions").style.opacity !== visibility) {
+    $("actions").style.opacity = visibility;
+    $("dot").style.opacity =
+      visibility === "1" ? "" : String(0.56 * Number(visibility));
+  }
   const list = grab
     ? [grab.target]
     : motion
@@ -2215,6 +2255,7 @@ function ui() {
     else if (
       mode === "car" &&
       failed &&
+      !air.arriving &&
       !$("note").textContent &&
       !targets.some((t) => t.o.label === "Get out")
     )
@@ -2423,11 +2464,59 @@ function cancelAction(g) {
     failToStart();
   }
 }
+// Short, pitched impacts carry on small phone speakers. The quieter delayed
+// reflections belong to the relay banks, never to the player's pulse.
+function tripCue(event, level) {
+  if (event === "thought") {
+    message("Guess I’ll catch the bus out on the main road.", 5400);
+    return;
+  }
+  function knock(hz, end, length, gain, delay = 0) {
+    const source = audio.createOscillator();
+    const t = envelope(source, length, level * gain, delay);
+    source.frequency.setValueAtTime(hz, t);
+    source.frequency.exponentialRampToValueAtTime(end, t + length * 0.58);
+    source.start(t);
+    source.stop(t + length);
+  }
+  if (event === "heart") {
+    for (const offset of [0, 0.153]) {
+      const k = offset ? 0.61 : 1;
+      knock(offset ? 116 : 96, 47, 0.29, 0.137 * k, offset);
+      knock(offset ? 218 : 174, 84, 0.197, 0.052 * k, offset + 0.008);
+      noise(0.168, 0.205 * k * level, 287, offset);
+    }
+    return;
+  }
+  if (event === "cut") {
+    knock(153, 35, 0.48, 0.21);
+    knock(278, 75, 0.245, 0.072);
+    noise(0.24, 0.46, 374);
+    return;
+  }
+  const close = level >= 0.8;
+  noise(0.097, 0.31 * level, close ? 2060 : 1190);
+  noise(0.3, 0.39 * level, 588, 0.036);
+  knock(167, 68, 0.36, 0.135, 0.032);
+  knock(327, 239, 0.29, 0.04, 0.043);
+  if (close) {
+    knock(93, 39, 0.82, 0.14, 0.054);
+    noise(0.56, 0.19 * level, 3000, 0.068);
+    dash.tremor();
+  }
+  for (const [delay, volume] of [
+    [0.164, 0.14],
+    [0.303, 0.076],
+    [0.488, 0.04],
+  ]) {
+    noise(0.42, level * volume, 836, delay);
+    knock(205, 126, 0.48, volume * 0.18, delay);
+  }
+}
 function failToStart() {
-  if (!failed) message("Guess I’ll catch the bus out on the main road.", 5400);
   if (!failed) silence.value.set(x, z, -1);
   failed = true;
-  air.start();
+  air.start(x, z);
 }
 function settle(g) {
   g.releasing = true;
@@ -2554,7 +2643,7 @@ function finishAction(g) {
       g.clearance = null;
       const end = enter
         ? [...home.seat, home.angle - 0.075, -0.354, 1.328]
-        : [home.a - 2.46, home.b + 5.95, home.angle + pi, -0.05, 1.64];
+        : [home.a - 2.46, home.b + 5.95, home.angle + pi, 0.085, 1.64];
       noise(0.72, 0.12, 650);
       animate(
         1.19,
@@ -2679,7 +2768,7 @@ function transitions(dt) {
           if (beat === 0) noise(0.115, 0.43, 1280);
           starter.play(g.value);
         }
-        if (g.value > 0.47 && !ceiling.visible) air.start();
+        if (g.value > 0.47 && !ceiling.visible) air.start(x, z);
       }
       if (g.value > 0.02 && g.age >= g.next) {
         g.next = g.age + 0.16;
@@ -3008,6 +3097,7 @@ const finish = new T.ShaderMaterial({
   uniforms: {
     ...airEffects.shared,
     mood: { value: 0 },
+    shock,
     closing,
     eye: { value: camera.position },
     rays: { value: new T.Matrix4() },
@@ -3020,6 +3110,7 @@ const finish = new T.ShaderMaterial({
  uniform sampler2D colorMap,depthMap;
  uniform vec2 px;
  uniform float mood;
+ uniform vec4 shock;
  uniform vec4 closing;
  uniform mat4 rays;
  uniform vec3 eye;
@@ -3027,7 +3118,8 @@ const finish = new T.ShaderMaterial({
  float depth(vec2 u){return .045/(1.-texture2D(depthMap,u).r*.99970968);}
  void main(){
  vec2 q=v-.5,uv=.5+q*(.973+.05*dot(q,q));
- vec3 c=texture2D(colorMap,uv).rgb;
+ vec4 sampleColor=texture2D(colorMap,uv);
+ vec3 c=sampleColor.rgb;
  float z=depth(uv);
  float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
  float ao=0.;
@@ -3080,6 +3172,18 @@ const finish = new T.ShaderMaterial({
    c=mix(c,remnant,dark*(1.-safe));
    }
  }
+ // Keep only the amber instruments readable at the instant daylight fails.
+ if(shock.x>0.){
+   float dash=(1.-smoothstep(.85,1.27,z))*smoothstep(.36,.72,c.r)*smoothstep(.11,.54,c.r-c.b);
+   float reflection=1.-smoothstep(.05,.55,sampleColor.a);
+   vec3 drained=mix(c,vec3(.56,.79,.93)*dot(c,vec3(.23,.68,.09)),shock.x*.82);
+   float loss=1.-.923*shock.x;
+   c=mix(drained*loss*loss,c,max(.76*dash,.89*reflection)*shock.x);
+ }
+ float edge=smoothstep(.02,.46,dot(q,q));
+ c*=1.-edge*(.39*shock.y+.51*shock.x);
+ // Cool spill catches nearby surfaces when a breaker lands.
+ c*=1.+shock.w*mix(vec3(.12),vec3(.15,.52,.59),1.-smoothstep(2.,14.,z));
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  gl_FragColor.rgb+=(grain-.5)*.032;
@@ -3096,12 +3200,16 @@ function render() {
     (mode === "car" ||
       (mode === "walk" && dist(x - home.a + 4.3, z - home.b - 5.05) < 9)) &&
     (lastReflection < 0 ||
-      Math.abs(immersion.value - lastReflection) > 0.035 ||
-      Math.abs(dusk.value - mirrorDusk) > 0.075 ||
-      (immersion.value === 1 && lastReflection < 1))
+      mirrorBank !== air.revision ||
+      (!air.foreseen &&
+        (Math.abs(immersion.value - lastReflection) > 0.035 ||
+          Math.abs(dusk.value - mirrorDusk) > 0.075 ||
+          (immersion.value === 1 && lastReflection < 1))))
   ) {
     renderer.setRenderTarget(mirror);
-    renderer.render(world, rearView);
+    rearView.rotation.x = air.foreseen ? 0.49 : 0.215;
+    air.reflect(() => renderer.render(world, rearView));
+    mirrorBank = air.revision;
     lastReflection = immersion.value;
     mirrorDusk = dusk.value;
   }
@@ -3158,13 +3266,13 @@ function frame(t) {
       failed,
       travelled,
       shoes,
-      busy: !!motion || !!grab,
+      busy: !!motion || !!grab || air.arriving,
       blackoutActive: closing.value.w > 0,
       audio,
       master,
     });
   }
-  air.update(active ? dt : 0);
+  air.update(active ? dt : 0, failed, mode === "walk", tripCue);
   const indoor =
     (room && mode === "room") ||
     mode === "bed" ||

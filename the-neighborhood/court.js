@@ -13,6 +13,7 @@ export function court({
   house,
   doors,
   shapes,
+  tex,
   pavement,
   airEffects,
 }) {
@@ -105,7 +106,7 @@ export function court({
     block(x, z, 0.15, 0.15);
   }
   for (let i = 0; i < 3; i++)
-    part(0, 0.066, 7.589 + i * 1.177, 1.84, 0.057, 1.16, 0xd6cdba, "concrete");
+    part(0, 0.066, 7.51 + i * 1.025, 1.84, 0.057, 1.012, 0xd6cdba, "concrete");
   // A small fenced green across from the drive.
   for (const [x, z] of [
     [-5, 17],
@@ -152,41 +153,207 @@ export function court({
       block(0, z, 2.5, 0.1);
     }
   }
-  // A weathered two-seat swing. The second seat hangs still for comparison.
-  part(0, 0.063, 12.36, 5.69, 0.046, 3.76, 0xb69a7b, "concrete");
-  shadow(0, 12.36, 8, 4, 0.091);
+  // Build each end from a single apex and the two actual ground anchors.
+  const { z, top, span, axle, foot } = frame;
+  const paint = 0xb24b36,
+    steel = 0x847e72,
+    gold = 0xd1a24e;
+  const tilt = Math.atan2(foot, top - ground);
+  const length = Math.hypot(foot, top - ground);
+  tex.mulch = mulch();
+  part(0, ground - 0.023, z, 5.91, 0.046, 4.57, 0xffffff, "mulch");
   for (const s of [-1, 1]) {
+    part(2.95 * s, ground, z, 0.067, 0.078, 4.61, 0x72513a, "wood");
+    part(0, ground, z + s * 2.27, 5.85, 0.078, 0.065, 0x72513a, "wood");
+  }
+  part(0, top, z, 0.14, 2 * span + 0.33, 0.14, paint, "", "pole", 0, 0, pi / 2);
+  for (const s of [-1, 1]) {
+    const x = s * span;
+    const braceHeight = 1.38;
+    part(x, top, z, 0.19, 0.254, 0.19, gold, "", "pole", 0, 0, pi / 2);
+    part(
+      x + s * 0.168,
+      top,
+      z,
+      0.143,
+      0.027,
+      0.143,
+      0x3a3833,
+      "",
+      "pole",
+      0,
+      0,
+      pi / 2,
+    );
+    // Crossbar, collars, and bolts sit exactly on the inclined uprights.
+    part(
+      x,
+      braceHeight,
+      z,
+      0.077,
+      2 * (top - braceHeight) * Math.tan(tilt),
+      0.077,
+      gold,
+      "",
+      "pole",
+      pi / 2,
+    );
+    block(x, z, 0.13, 2 * foot);
     for (const k of [-1, 1]) {
+      function leg(y, h, d, col) {
+        part(
+          x,
+          y,
+          z + k * (top - y) * Math.tan(tilt),
+          d,
+          h,
+          d,
+          col,
+          "",
+          "pole",
+          -k * tilt,
+        );
+      }
+      leg((top + ground) * 0.5, length, 0.102, paint);
+      leg(top - 0.151, 0.31, 0.128, gold);
+      leg(braceHeight, 0.11, 0.123, gold);
+      leg(ground + 0.087, 0.167, 0.132, steel);
+      for (const y of [top - 0.21, braceHeight]) {
+        part(
+          x,
+          y,
+          z + k * (top - y) * Math.tan(tilt),
+          0.04,
+          0.151,
+          0.04,
+          steel,
+          "",
+          "pole",
+          0,
+          0,
+          pi / 2,
+        );
+      }
       part(
-        s * 2.38,
-        1.545,
-        12.36 + k * 0.64,
-        0.091,
-        3.22,
-        0.091,
-        0x8c402f,
+        x,
+        ground + 0.016,
+        z + k * foot,
+        0.269,
+        0.044,
+        0.269,
+        0x666259,
         "",
         "pole",
-        k * 0.41,
       );
-      block(s * 2.38, 12.36 + k * 1.26, 0.15, 0.15);
+      shadow(x, z + k * foot, 0.76, 0.67, ground + 0.005);
     }
-    part(s * 2.38, 1.46, 12.36, 0.094, 0.087, 1.47, 0xb58c50);
-    block(s * 1.13, 12.36, 0.66, 0.29);
+    block(s * axle, z, 0.66, 0.29);
   }
-  part(0, 3.01, 12.36, 0.129, 5.03, 0.129, 0xb04e34, "", "pole", 0, 0, pi / 2);
   flush();
 }
 
+const ground = 0.086;
+const frame = { z: 12.36, top: 3.01, span: 2.38, axle: 1.13, foot: 1.26 };
+
+// Wear is baked into a single patch, with a pair of drag marks under
+// each seat. Keep its noise independent from the neighborhood seed.
+function mulch() {
+  const pad = document.createElement("canvas");
+  pad.width = pad.height = 512;
+  const ctx = pad.getContext("2d");
+  let seed = 131;
+  const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  ctx.fillStyle = "#8f7054";
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 27000; i++) {
+    const u = rng() * 512,
+      v = rng() * 512;
+    ctx.setTransform(1, rng() * 1.7 - 0.85, 0, 1, u, v);
+    ctx.fillStyle = i % 2 ? "#42251966" : "#e2bc8355";
+    ctx.fillRect(0, 0, 1 + rng() * 6, 1 + rng() * 2.5);
+  }
+  for (const s of [-1, 1])
+    for (const t of [-1, 1]) {
+      ctx.setTransform(
+        1,
+        0,
+        0.05 * s,
+        2.55,
+        256 + (512 * (s * frame.axle + t * 0.154)) / 5.91,
+        250 + 18 * rng(),
+      );
+      const worn = ctx.createRadialGradient(0, 0, 0, 0, 0, 31);
+      worn.addColorStop(0, "#352012ac");
+      worn.addColorStop(0.56, "#51321e68");
+      worn.addColorStop(1, "#51321e00");
+      ctx.fillStyle = worn;
+      ctx.fillRect(-32, -32, 64, 64);
+    }
+  const map = new T.CanvasTexture(pad);
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
+
+// A single mesh per strand with alternating oval links.
+function chain() {
+  const link = new T.TorusGeometry(0.014, 0.0045, 4, 8);
+  const positions = [],
+    indices = [],
+    v = new T.Vector3();
+  for (let j = 0; j < 46; j++) {
+    const a = link.attributes.position,
+      base = positions.length / 3;
+    for (let i = 0; i < a.count; i++) {
+      v.fromBufferAttribute(a, i);
+      if (j % 2) [v.x, v.z] = [v.z, -v.x];
+      positions.push(v.x, -j * 0.049 + v.y * 1.62, v.z);
+    }
+    for (const i of link.index.array) indices.push(base + i);
+  }
+  const links = new T.BufferGeometry();
+  links.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  links.setIndex(indices);
+  links.computeVertexNormals();
+  return links;
+}
+
 export function ride({ part, prop, shadow, glow, tex, shapes, home }) {
+  shapes.links = chain();
+  const belt = new T.BoxGeometry(0.655, 0.036, 0.268, 18, 1, 1);
+  shapes.belt = belt;
+  const p = belt.attributes.position;
+  for (let i = 0; i < p.count; i++)
+    p.setY(i, p.getY(i) + 0.104 * (p.getX(i) / 0.3275) ** 4);
+  belt.computeVertexNormals();
   const seats = [-1, 1].map((s) =>
-    prop(1.13 * s, 3.005, 12.36, () => {
+    prop(frame.axle * s, frame.top, frame.z, () => {
       for (const t of [-1, 1]) {
-        part(0.317 * t, -1.226, 0, 0.023, 2.434, 0.024, 0x928570, "", "pole");
-        part(0.317 * t, -1.79, 0, 0.039, 0.68, 0.039, 0xbab057, "", "pole");
+        const x = 0.317 * t;
+        part(x, 0, 0, 0.179, 0.079, 0.179, 0x817e73, "", "pole", 0, 0, pi / 2);
+        part(x, -0.098, 0, 0.05, 0.111, 0.049, 0x76756e);
+        part(x, -0.146, 0, 0.066, 0.073, 0.066, 0xc4bca6, "", "pole", pi / 2);
+        part(x, -0.166, 0, 1, 1, 1, 0xb1ad9e, "", "links");
+        part(x, -1.73, 0, 0.042, 0.73, 0.042, 0xceab50, "", "pole");
+        for (const y of [-1.375, -2.087])
+          part(x, y, 0, 0.049, 0.036, 0.049, 0x9a7136, "", "pole");
+        part(x, -2.359, 0, 0.044, 0.111, 0.196, 0x6c6962, "", "soft");
+        part(
+          x + t * 0.024,
+          -2.363,
+          0,
+          0.034,
+          0.022,
+          0.034,
+          0xb7ae93,
+          "",
+          "pole",
+          0,
+          0,
+          pi / 2,
+        );
       }
-      part(0, -2.451, 0, 0.738, 0.073, 0.313, 0x202325, "", "soft");
-      part(0, -2.49, 0, 0.688, 0.029, 0.246, 0x161617);
+      part(0, -2.49, 0, 1, 1, 1, 0x272728, "", "belt");
     }),
   );
   const c = document.createElement("canvas");
@@ -500,7 +667,7 @@ export function ride({ part, prop, shadow, glow, tex, shapes, home }) {
       for (const [j, r] of ribbons.entries())
         r.rotation.z = 0.16 + 0.09 * Math.sin(time * 4 + j) + spin * 0.12;
     }
-    const away = smooth(range(-1.13, 12.36), 2.6, 7);
+    const away = smooth(range(-frame.axle, frame.z), 2.6, 7);
     seats[0].rotation.x = away * 0.57 * Math.sin(2.04 * time);
   }
   reset();

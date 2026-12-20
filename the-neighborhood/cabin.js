@@ -1,6 +1,6 @@
 import * as T from "./three.js";
 import { RoundedBoxGeometry } from "./RoundedBoxGeometry.js";
-import { immersion } from "./sky.js?v=10";
+import { immersion, shock } from "./sky.js?v=16";
 const pi = Math.PI,
   tau = 2 * pi,
   sin = Math.sin,
@@ -349,6 +349,7 @@ function material(lightMaterial, power, origin) {
       details: { value: atlas() },
       origin: { value: origin },
       immersion,
+      shock,
     });
     const vars = "varying vec4 surface;varying vec3 N;varying vec2 ink;\n";
     shader.vertexShader =
@@ -368,6 +369,7 @@ function material(lightMaterial, power, origin) {
      uniform vec3 origin;
      uniform vec4 power;
      uniform float immersion;
+     uniform vec4 shock;
      uniform sampler2D details;
      float grain(vec2 p){
        vec3 h=fract(vec3(p.xyx)*.1031);
@@ -442,6 +444,12 @@ function material(lightMaterial, power, origin) {
      }
      vec3 dash=P-vec3(.41,1.023,-.318);
      lit+=vec3(.017,.004,.001)*power.x/(1.+110.*dot(dash,dash));
+     if(shock.z>0. && kind<4.5){
+       // A shaft of light reaches across the dash below the roof and visors.
+       float beam=1.-smoothstep(1.267,1.339,P.y+.52*P.z-.21*P.x);
+       float angle=max(0.,dot(n,normalize(vec3(-.31,.86,-.58))));
+       lit+=shock.z*vec3(.51,.85,.89)*beam*depth*(.09+angle)*(c+.045+.24*fres);
+     }
      outgoingLight=lit;
      #include <opaque_fragment>
    `,
@@ -1467,6 +1475,10 @@ export function cockpit({
     tick,
     reset,
     doorShut,
+    tremor() {
+      velocity += 0.79;
+      speed += 1.6;
+    },
     insertKey,
     barrel: socket.clone().add(origin),
   };

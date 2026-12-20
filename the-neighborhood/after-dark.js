@@ -1,5 +1,5 @@
 import * as T from "./three.js";
-import { immersion, dusk, outage } from "./sky.js?v=10";
+import { immersion, dusk, outage } from "./sky.js?v=16";
 
 // Seconds at the first window, street-wide window light, reserved channel,
 // and shadow depth during a pursuit. Shared with exterior materials only.

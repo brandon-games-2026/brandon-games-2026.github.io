@@ -20,6 +20,10 @@ The walk after the failed start uses spatial audio. Headphones are optional. The
 
 ### Visual horror
 
+The failed start includes a brief blackout, a heartbeat and banks of fluorescent lights switching on. You can look around freely. The closest rows wait until you step out of the car.
+
+![The swings across the street under fluorescent lights](swings.jpg)
+
 After the car fails, the neighborhood reacts to pauses and changes in where you look. You can keep walking through every event. The visual effects work with sound muted. Some scenery reuses low-resolution views of your playthrough. They stay in local graphics memory for the session. The game does not use your device camera, store screenshots or upload images.
 
 Design references include [ANATOMY](https://kittyhorrorshow.itch.io/anatomy) for the unease of familiar domestic spaces, [The Exit 8](https://store.steampowered.com/app/2653790/) for the importance of small changes on a familiar route, [I’m on Observation Duty](https://store.steampowered.com/app/1046820/) for surveillance and visual memory, and [Visage](https://store.steampowered.com/app/594330/) for pacing environmental scares.
