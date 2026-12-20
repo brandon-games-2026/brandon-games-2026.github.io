@@ -383,8 +383,8 @@ export function afterDark({ misplaced, windows, refresh, home, noise, tone }) {
     // The car's headlights never come on. Let the daylight die back as
     // the starter struggles, then deepen the shade after stepping out.
     dusk.value =
-      smooth(immersion.value, 0.05, 0.87) *
-      (0.56 + 0.27 * smooth(time, 0, 2.7) + 0.17 * smooth(meters, 0, 22));
+      smooth(immersion.value, 0.05, 0.81) *
+      (0.73 + 0.16 * smooth(time, 0, 2.4) + 0.11 * smooth(meters, 0, 22));
     if (free) {
       meters += travelled;
       stopped = travelled > 0.001 ? 0 : stopped + dt;

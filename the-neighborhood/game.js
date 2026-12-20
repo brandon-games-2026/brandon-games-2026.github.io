@@ -7,7 +7,7 @@ import {
   collectWindows,
   uncanny,
   watching,
-} from "./after-dark.js?v=11";
+} from "./after-dark.js?v=13";
 import { vehicles, cockpit } from "./vehicles.js?v=10";
 import { atmosphere, immersion, dusk, outage, circuit } from "./sky.js?v=10";
 import {
@@ -20,7 +20,7 @@ import {
 } from "./interior.js?v=11";
 import * as T from "./three.js";
 import { morningRoutine } from "./morning.js?v=5";
-import { makeHands } from "./hands.js?v=5";
+import { makeHands } from "./hands.js?v=13";
 const $ = (id) => document.getElementById(id),
   pi = Math.PI,
   dist = Math.hypot;
@@ -145,6 +145,29 @@ let buildingRoom = false;
 tex.floor.repeat.set(3, 3);
 tex.lawn.repeat.set(175, 175);
 const bend = { value: 0 };
+const silence = { value: new T.Vector3(0, 0, -1) };
+function porchLight(shader) {
+  lightMaterial(shader);
+  shader.uniforms.silence = silence;
+  shader.vertexShader =
+    "uniform vec3 silence; varying float litPorch;\n" +
+    shader.vertexShader.replace(
+      "lot=p.xyz;",
+      `
+    lot=p.xyz;
+    vec2 address=18.*floor((modelMatrix*instanceMatrix[3]).xz/18.+.5);
+    float delay=fract(dot(address,vec2(.0183,.0121)));
+    float range=distance(address,silence.xy)+delay*5.;
+    litPorch=smoothstep(silence.z-.55,silence.z+.55,range);
+  `,
+    );
+  shader.fragmentShader =
+    "varying float litPorch;\n" +
+    shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      "outgoingLight*=mix(.009,1.,litPorch);\n#include <opaque_fragment>",
+    );
+}
 function lightMaterial(shader) {
   shader.uniforms.bend = bend;
   shader.uniforms.dusk = dusk;
@@ -187,7 +210,7 @@ function lightMaterial(shader) {
    float falloff=exp(-.19*dot(local,local));
    float feed=supply(lot.xz);
    float islands=falloff*powerAt(floor(lot.xz/6.));
-   vec3 wash=vec3(.48,.62,.617)*(.52+.30*feed+.84*islands);
+   vec3 wash=vec3(.42,.575,.545)*(.26+.22*feed+1.33*islands);
    float wall=smoothstep(.25,1.,lot.y)*(1.-smoothstep(2.5,3.4,lot.y));
    wash*=.82+.18*wall;
    if(lot.y<.19) wash+=vec3(.10,.147,.118)*islands;
@@ -323,8 +346,11 @@ function part(
   ry = 0,
   rz = 0,
 ) {
+  const porch = type === "porchGlow" || type === "porchGlass";
+  const fixture = type;
+  if (porch) type = type === "porchGlow" ? "glow" : "lit";
   const inside = buildingRoom && !["lit", "glow", "shade"].includes(type);
-  const material = inside ? "house-" + type : type;
+  const material = inside ? "house-" + type : fixture;
   const key = shape + material;
   if (!mats[material]) {
     let opts = { map: tex[type] || null };
@@ -362,14 +388,16 @@ function part(
       ].includes(type)
     )
       mats[material].defines = { ...mats[material].defines, KEEP_LIGHT: 1 };
-    mats[material].onBeforeCompile = inside
-      ? (shader) => {
-          lightMaterial(shader);
-          roomLight(shader);
-        }
-      : type === "paneLight"
-        ? blinds
-        : lightMaterial;
+    mats[material].onBeforeCompile = porch
+      ? porchLight
+      : inside
+        ? (shader) => {
+            lightMaterial(shader);
+            roomLight(shader);
+          }
+        : type === "paneLight"
+          ? blinds
+          : lightMaterial;
   }
   obj.position.set(x, y, z);
   obj.rotation.set(rx, ry, rz);
@@ -620,15 +648,84 @@ function house(id) {
   if (live) {
     const [hx, hz] = point(-0.7, 0.05);
     door.pivot = prop(hx, 0.16, hz, () => {
-      part(0.7, 1.12, 0, 1.41, 2.26, 0.105, paint);
-      for (let t of [-1, 1]) {
-        for (let u of [0.52, 1.58])
-          part(0.7, u, 0.064 * t, 1.09, 0.77, 0.034, 0x60402d, "wood");
-        part(1.22, 1, 0.118 * t, 0.125, 0.125, 0.125, 0xd1a05b, "", "round");
+      part(0.7, 1.12, 0, 1.397, 2.25, 0.093, paint);
+      for (const side of [-1, 1]) {
+        // Recessed panels, stepped moulding and a divided transom.
+        for (const u of [0.423, 0.977]) {
+          for (const [y, h] of [
+            [0.37, 0.46],
+            [1.105, 0.76],
+          ]) {
+            part(u, y, 0.05 * side, 0.483, h, 0.014, 0x361d17);
+            part(u, y, 0.058 * side, 0.464, h - 0.019, 0.014, 0x975346);
+            part(u, y, 0.067 * side, 0.418, h - 0.064, 0.009, 0x53291c);
+            part(u, y, 0.073 * side, 0.375, h - 0.11, 0.008, paint);
+          }
+        }
+        part(0.7, 1.837, 0.052 * side, 1.06, 0.505, 0.016, 0x47211b);
+        for (let j = 0; j < 4; j++)
+          part(
+            0.331 + j * 0.246,
+            1.837,
+            0.063 * side,
+            0.219,
+            0.42,
+            0.012,
+            0xe8cba1,
+            "porchGlass",
+          );
+        const brass = (y, z, w, d, c, shape = "pole") =>
+          part(1.262, y, z * side, w, d, w, c, "", shape, pi / 2);
+        for (const y of [1, 1.184]) {
+          brass(y, 0.056, 0.107, 0.02, 0x492b17);
+          brass(y, 0.07, 0.097, 0.013, 0xb08a51);
+          brass(y, 0.078, 0.082, 0.009, 0x765032);
+        }
+        brass(1.184, 0.092, 0.061, 0.028, 0xcaa269);
+        part(1.262, 1.184, 0.109 * side, 0.009, 0.026, 0.007, 0x281d13);
+        brass(1, 0.103, 0.033, 0.05, 0x967449);
+        brass(1, 0.139, 0.084, 0.071, 0xd6a562, "round");
+        brass(1, 0.174, 0.035, 0.004, 0x9a7044);
+        for (const y of [0.31, 1.11, 1.97])
+          part(
+            0.013,
+            y,
+            0.053 * side,
+            0.028,
+            0.14,
+            0.028,
+            0xa27e4a,
+            "",
+            "pole",
+          );
       }
-      for (let j = 0; j < 5; j++)
-        part(0.3 + j * 0.2, 1.63, 0, 0.16, 0.49, 0.19, 0xd8b388, "lit");
+      part(1.399, 1, 0, 0.008, 0.137, 0.06, 0xb09059);
+      part(1.41, 1, 0, 0.023, 0.031, 0.031, 0x735638);
     });
+    if (home) {
+      door.spindle = prop(
+        1.262,
+        1,
+        0,
+        () => {
+          for (const side of [-1, 1]) {
+            part(0, 0, 0.177 * side, 0.008, 0.025, 0.003, 0x312116);
+            part(
+              0,
+              0.015,
+              0.178 * side,
+              0.013,
+              0.012,
+              0.004,
+              0xe6c587,
+              "",
+              "round",
+            );
+          }
+        },
+        door.pivot,
+      );
+    }
     door.pivot.rotation.y = door.angle;
     door.pivot.userData.dynamic = true;
   } else {
@@ -639,18 +736,49 @@ function house(id) {
   for (let s of [-1, 1]) part(1.4 * s, 1.5, 1.68, 0.15, 3, 0.15, 0xede6cf);
   part(0, 2.98, 1, 3.4, 0.22, 2.25, roof, "roof", "box", 0.15);
   part(0, 0.1, 1, 3.4, 0.2, 2.2, 0xbcb49e);
-  part(-1, 1.97, 0.23, 0.21, 0.36, 0.2, 0xffecac, "lit");
-  glow(-1, 1.97, 0.37, 4.5);
+  part(-1, 1.97, 0.23, 0.21, 0.36, 0.2, 0xffecac, "porchGlass");
+  part(-1, 1.97, 0.37, 4.5, 4.5, 1, 0xffbc5c, "porchGlow", "plane");
   // The light under the porch roof does not share the overhead circuit.
-  part(-0.51, 0.206, 1.06, 3.65, 2.09, 1, 0xb4763f, "glow", "plane", -pi / 2);
-  part(-0.22, 0.094, 2.39, 3.34, 4.27, 1, 0x704828, "glow", "plane", -pi / 2);
+  part(
+    -0.51,
+    0.206,
+    1.06,
+    3.65,
+    2.09,
+    1,
+    0xb4763f,
+    "porchGlow",
+    "plane",
+    -pi / 2,
+  );
+  part(
+    -0.22,
+    0.094,
+    2.39,
+    3.34,
+    4.27,
+    1,
+    0x704828,
+    "porchGlow",
+    "plane",
+    -pi / 2,
+  );
   if (!live) {
     for (let s of [-1, 1]) {
       part(-1, 1.97 + s * 0.21, 0.23, 0.3, 0.067, 0.31, 0x2d2418);
       part(0, 1.24 + s * 0.49, 0.23, 0.85, 0.7, 0.05, 0x503d2d);
     }
     for (let j = 0; j < 5; j++)
-      part(-0.32 + j * 0.16, 1.74, 0.263, 0.135, 0.51, 0.02, 0xd8b388, "lit");
+      part(
+        -0.32 + j * 0.16,
+        1.74,
+        0.263,
+        0.135,
+        0.51,
+        0.02,
+        0xd8b388,
+        "porchGlass",
+      );
   }
   part(0, 0.18, 2.23, 1.58, 0.09, 0.5, 0x877868);
   part(0, 0.12, 2.55, 1.63, 0.09, 0.37, 0x968979);
@@ -1332,15 +1460,37 @@ function interior(id) {
   furniture(-1.47, 4.45, 1.24, 0.88, 0.74, 0x996851);
   if (!id) {
     if (!keys) {
-      props.keys = prop(-1.45, 0.91, 4.36, () => {
-        part(-0.085, 0, 0, 0.13, 0.12, 0.13, 0xd9ab63, "", "ring", pi / 2);
-        part(-0.012, 0, 0, 0.111, 0.043, 0.093, 0x232327);
-        part(0.11, 0, 0, 0.145, 0.016, 0.035, 0xe8c57d);
-        for (let k = 0; k < 3; k++)
-          part(0.12 + k * 0.023, 0, 0.021, 0.012, 0.017, 0.027, 0xf7cb83);
-        part(-0.084, 0, 0.115, 0.059, 0.018, 0.16, 0xa03024);
+      props.keys = prop(-1.45, 0.903, 4.36, () => {
+        part(0, 0, 0, 0.069, 0.069, 0.064, 0xf1c987, "", "ring", pi / 2);
+        part(0.002, 0.003, 0, 0.067, 0.067, 0.06, 0xb18852, "", "ring", pi / 2);
+        part(0.049, 0, 0, 0.08, 0.031, 0.056, 0x1b1918, "", "round");
+        part(0.056, 0.011, 0, 0.054, 0.008, 0.038, 0x393636, "", "round");
+        for (const x of [0.046, 0.064])
+          part(x, 0.015, 0, 0.013, 0.004, 0.019, 0x11100f);
+        part(0.115, 0, 0, 0.088, 0.008, 0.017, 0xd9be8c);
+        part(0.114, 0.004, -0.003, 0.085, 0.002, 0.004, 0xf9e6b8);
+        for (let j = 0; j < 4; j++)
+          part(
+            0.104 + j * 0.014,
+            0,
+            0.009,
+            0.006,
+            0.007,
+            0.012 - (j % 2) * 0.006,
+            0xd8b26b,
+          );
       });
-      props.keys.scale.setScalar(0.65);
+      props.tag = prop(
+        0.009,
+        0,
+        0.024,
+        () => {
+          part(0, 0, 0.009, 0.021, 0.024, 0.02, 0xc39f68, "", "ring", pi / 2);
+          part(0, 0, 0.05, 0.035, 0.015, 0.067, 0x932019, "", "round");
+          part(0, 0.007, 0.051, 0.018, 0.002, 0.034, 0xd0b98d);
+        },
+        props.keys,
+      );
       item(
         -1.45,
         4.36,
@@ -1480,12 +1630,14 @@ function offset(id, a, b) {
 }
 function releaseRoom() {
   if (!room) return;
-  if (!houseId) hands.reset();
+  if (!houseId && !grab && !motion) hands.reset();
   room.removeFromParent();
   room.traverse((m) => {
     if (m.isInstancedMesh) m.dispose();
   });
-  doors[houseId].pivot.rotation.y = doors[houseId].angle;
+  if (houseId || !gap.visible)
+    doors[houseId].pivot.rotation.y = doors[houseId].angle;
+  closer = 0;
   passable = false;
   room = null;
   blocks = streetBlocks;
@@ -1529,15 +1681,79 @@ function mountRoom(id) {
 }
 function threshold() {
   if (!room) return;
-  const [a, b] = offset(houseId, x, z);
+  const [, b] = offset(houseId, x, z);
   if (b < 0 && mode === "walk") mode = "room";
   else if (b >= 0 && mode === "room") mode = "walk";
-  if (mode === "walk" && dist(a, b) > 8) {
-    if (passable) thump();
-    releaseRoom();
-  }
 }
 const home = doors[0];
+let closer = 0,
+  opened = 0,
+  watched = 0,
+  latched = false,
+  elapsedOutside = 0;
+// A second glimpse of this morning's alarm, down an otherwise unlit hall.
+const gap = prop(home.a, 0, home.b, () => {
+  part(0, 1.37, -1.66, 3.4, 2.8, 0.07, 0x030405, "lit");
+  for (const s of [-1, 1])
+    part(0.735 * s, 1.35, -0.8, 0.06, 2.58, 1.69, 0x080909, "lit");
+  part(0, 0.188, -0.8, 1.46, 0.035, 1.68, 0x11100f, "lit");
+  clock(0.09, -1.42, 1.1);
+});
+gap.visible = false;
+function doorsAndLights(dt) {
+  if (room && passable) {
+    const [a, b] = offset(houseId, x, z);
+    const clearOfPorch = mode !== "room" && b > 1.55 && dist(a, b) > 2.84;
+    // Reverse immediately if the player doubles back before the latch catches.
+    closer = clamp(closer + dt * (clearOfPorch ? 1.19 : -4.6));
+    const door = doors[houseId];
+    door.pivot.rotation.y = door.angle + 1.54 * (1 - smooth(closer));
+    if (closer >= 1) {
+      passable = false;
+      closer = 0;
+      shoes.play(10, 0.32, 0.96, master, 0, 1800);
+    }
+  }
+  if (
+    room &&
+    !passable &&
+    mode === "walk" &&
+    !motion &&
+    !grab &&
+    dist(x - doors[houseId].a, z - doors[houseId].b) > 8
+  )
+    releaseRoom();
+  if (!failed || mode !== "walk" || motion || grab) return;
+  elapsedOutside += dt;
+  const t = silence.value;
+  const follow = 1 - Math.exp(-dt * 1.28);
+  t.x = mix(t.x, x, follow);
+  t.y = mix(t.y, z, follow);
+  t.z = 26 * smooth((elapsedOutside - 1.1) / 4.8);
+  // The door can only open out of view. Watching it or returning to the
+  // porch makes it fall shut. Leave the normal door interaction available.
+  if (latched || (room && !houseId && passable) || elapsedOutside < 0.46)
+    return;
+  const dx = home.a - x,
+    dz = home.b - z,
+    d = dist(dx, dz);
+  const facing = -(dx * Math.sin(yaw) + dz * Math.cos(yaw)) / Math.max(0.1, d);
+  if (!gap.visible) {
+    if (facing > 0.02 || d < 5.4 || d > 28 || dz > 0) return;
+    gap.visible = true;
+  }
+  if (facing > 0.9 && Math.abs(pitch) < 0.62) watched += dt;
+  if (watched > 0.89 || d < 5.3 || d > 31 || dz > 0) {
+    watched = 1;
+    opened = Math.max(0, opened - dt * 2.65);
+    if (!opened) {
+      if (d < 22) shoes.play(10, 0.31, 0.73, master, 0, 1300);
+      gap.visible = false;
+      latched = true;
+    }
+  } else if (facing < 0.22 || opened < 0.32) opened = clamp(opened + dt * 0.84);
+  home.pivot.rotation.y = home.angle + 1.46 * smooth(opened);
+}
 // The only road out of the starting junction runs east. Leave the center
 // and both sidewalks clear. These props never move with the camera.
 const misplaced = prop(48, 0.069, 2.1, () => {
@@ -1697,6 +1913,10 @@ function ending() {
 }
 function wake(loop = false) {
   keys = failed = false;
+  closer = opened = watched = elapsedOutside = 0;
+  latched = gap.visible = false;
+  home.pivot.rotation.y = home.angle;
+  silence.value.set(0, 0, -1);
   evening.reset();
   tapes.reset();
   dark.reset();
@@ -1749,13 +1969,13 @@ function reach(g) {
       follow(props.alarm, -0.016, 0.03, 0.041, "point");
       break;
     case "Take keys":
-      follow(props.keys, -0.08, 0.012, 0.045, "pinch");
+      follow(props.keys, -0.021, 0.004, 0.021, "pinch");
       break;
     case "Front door": {
       const d = doors[o.id];
       g.push = mode === "walk";
       if (d.pivot)
-        follow(d.pivot, 1.22, 1, mode === "room" ? -0.118 : 0.118, "knob");
+        follow(d.pivot, 1.262, 1, mode === "room" ? -0.139 : 0.139, "knob");
       else {
         const [u, v] = localPoint(o.id, 0.45, 0.26);
         hands.start(g, () => new T.Vector3(u, 1.03, v), "knob");
@@ -1951,19 +2171,17 @@ function ui() {
   }
   const hint = $("hint");
   const working =
-    grab?.step &&
-    !grab.releasing &&
-    (grab.kind === "scrub" || grab.kind === "hold");
+    grab && !grab.releasing && (grab.kind === "scrub" || grab.kind === "hold");
   hint.classList.toggle("working", !!working);
   if (working) hint.style.setProperty("--done", 100 * grab.value + "%");
   let line = "";
   if (
     coarse &&
-    grab?.step &&
+    (grab?.step || grab?.kind === "hold") &&
     !grab.releasing &&
     (grab.want < 1 || grab.kind === "hold")
   ) {
-    const [kind, label] = grab.step.control;
+    const [kind, label] = grab.step?.control || ["hold", "Starting"];
     line =
       kind === "scrub"
         ? "Keep rubbing side to side"
@@ -2012,7 +2230,14 @@ function begin(target, id) {
   const firstVisit =
     o.id && doors[o.id]?.pivot && failed && !visited.includes(o.id);
   if (o.label === "Front door") {
-    if (keys && doors[o.id].pivot && (!o.id || failed)) mountRoom(o.id);
+    if (keys && doors[o.id].pivot && (!o.id || failed)) {
+      if (!o.id && failed) {
+        latched = true;
+        gap.visible = false;
+        home.pivot.rotation.y = home.angle;
+      }
+      mountRoom(o.id);
+    }
   }
   const [kind, , duration] = o.step?.control || actions[o.label];
   grab = {
@@ -2022,6 +2247,9 @@ function begin(target, id) {
     kind,
     duration,
     firstVisit,
+    pull: ["Front door", "Driver door", "Get out", "Take keys"].includes(
+      o.label,
+    ),
     want: 0,
     value: 0,
     age: 0,
@@ -2031,6 +2259,28 @@ function begin(target, id) {
   };
   if (o.label === "Front door")
     grab.locked = !keys || !doors[o.id].pivot || !!(o.id && !failed);
+  // Only step out of the swing if the handle would pass through the
+  // player's body. Reversing the gesture retraces that same step.
+  const roomPull = o.label === "Front door" && !grab.locked && mode === "room";
+  if (roomPull || o.label === "Driver door") {
+    let tx = x,
+      tz = z;
+    if (roomPull) {
+      const [side, depth] = offset(o.id, x, z);
+      const edge = Math.max(-0.32, side);
+      const safe = Math.sqrt(Math.max(0, 1.66 ** 2 - (edge + 0.7) ** 2));
+      [tx, tz] = localPoint(o.id, edge, Math.min(depth, -safe));
+    } else {
+      const side = x - driverDoor.position.x;
+      const safe = Math.sqrt(Math.max(0, 1.48 ** 2 - side ** 2));
+      tz = Math.max(tz, driverDoor.position.z + safe);
+    }
+    const step = dist(tx - x, tz - z);
+    if (step > 0.015 && clear(tx, tz)) {
+      grab.clearance = [tx, tz];
+      grab.duration += 0.365 * step;
+    }
+  }
   reach(grab);
   if (!grab.reach) contactSound(o);
 }
@@ -2044,12 +2294,12 @@ function contactSound(o) {
     o.label === "Driver door" ||
     o.label === "Get out"
   )
-    noise(0.15, 0.19, 870);
+    shoes.play(10, 0.18, 1.38, master, 0, 2450);
 }
 function drag(g, dx, dy) {
   const base = Math.min(102, Math.min(innerWidth, innerHeight) * 0.2);
   const length = Math.min(
-    g.step ? base * 0.84 : base,
+    g.step ? base * 0.84 : g.pull ? Math.min(76, base * 0.88) : base,
     Math.max(
       27,
       {
@@ -2077,9 +2327,14 @@ function displayAction(g, t) {
     g.step.pose(t);
     return;
   }
-  if (["Take keys", "Alarm", "Return"].includes(name)) {
-    const reach = name === "Alarm" || name === "Return" ? 0.055 : 0.14;
+  if (["Alarm", "Return"].includes(name)) {
+    const reach = 0.055;
     height = g.from[4] - reach * t;
+  }
+  if (g.clearance) {
+    const step = smooth(t / 0.64);
+    x = mix(g.from[0], g.clearance[0], step);
+    z = mix(g.from[1], g.clearance[1], step);
   }
   switch (name) {
     case "Alarm":
@@ -2088,23 +2343,34 @@ function displayAction(g, t) {
       break;
     case "Take keys": {
       const k = props.keys;
-      const hang = smooth(t);
-      k.rotation.set(-0.52 * hang, 0, -1.16 * hang);
-      k.position.set(-1.45 - 0.07 * hang, 0.91 + 0.37 * t, 4.36 - 0.22 * t);
+      const lift = smooth(t);
+      k.position.set(
+        -1.45 - 0.04 * lift,
+        0.903 + 0.395 * lift,
+        4.36 - 0.24 * lift,
+      );
+      k.rotation.z = -1.47 * smooth((t - 0.08) / 0.92);
+      props.tag.rotation.x = 1.38 * smooth((t - 0.21) / 0.79);
       break;
     }
     case "Front door": {
+      const d = doors[g.target.o.id];
+      if (d.spindle)
+        d.spindle.rotation.z =
+          (g.push ? -1 : 1) *
+          (g.locked ? 0.18 : 0.8) *
+          smooth(t / 0.23) *
+          (1 - smooth((t - 0.4) / 0.25));
       if (g.locked) {
         pitch = g.from[3] - 0.046 * t;
         break;
       }
-      const d = doors[g.target.o.id];
-      d.pivot.rotation.y = d.angle + 1.54 * smooth((t - 0.18) / 0.82);
+      d.pivot.rotation.y = d.angle + 1.54 * smooth((t - 0.22) / 0.78);
       break;
     }
     case "Driver door":
     case "Get out":
-      driverDoor.rotation.y = home.angle + 1.18 * smooth((t - 0.15) / 0.85);
+      driverDoor.rotation.y = home.angle + 1.18 * smooth((t - 0.21) / 0.79);
       break;
     case "Ignition":
       ignition.rotation.z = -1.25 * clamp(t * 5);
@@ -2130,6 +2396,7 @@ function cancelAction(g) {
 }
 function failToStart() {
   if (!failed) message("Guess I’ll catch the bus out on the main road.", 5400);
+  if (!failed) silence.value.set(x, z, -1);
   failed = true;
   air.start();
 }
@@ -2183,7 +2450,7 @@ function finishAction(g) {
   hands.release(
     g,
     o.label === "Take keys"
-      ? 0.49
+      ? 0.4
       : o.label === "Alarm"
         ? 0.07
         : o.label === "Ignition"
@@ -2208,49 +2475,70 @@ function finishAction(g) {
       pause();
       return;
     case "Take keys": {
-      for (let i = 0; i < 4; i++)
-        tone(1310 + 470 * (i % 3), 0.16, 0.044, 0.071 * i);
-      const k = props.keys;
+      for (const [freq, delay] of [
+        [1890, 0],
+        [2530, 0.033],
+        [1650, 0.135],
+      ])
+        tone(freq, 0.085, 0.024, delay);
+      const k = props.keys,
+        start = k.position.clone();
       animate(
-        0.62,
+        0.44,
         (t) => {
-          height = g.from[4] - 0.14 * (1 - t);
-          k.position.y = 1.28 - 0.73 * t * t;
-          k.position.z = 4.14 - 0.36 * t;
-          k.rotation.z = -1.16 - 0.36 * t;
+          const pocket = room.worldToLocal(
+            new T.Vector3(
+              x + 0.24 * Math.cos(yaw) - 0.12 * Math.sin(yaw),
+              0.94,
+              z - 0.24 * Math.sin(yaw) - 0.12 * Math.cos(yaw),
+            ),
+          );
+          // Lift the hanging blade clear of the edge before lowering it.
+          k.position.lerpVectors(start, pocket, smooth(t));
+          k.position.y =
+            start.y +
+            0.052 * Math.sin(t * pi) -
+            (start.y - pocket.y) * smooth((t - 0.48) / 0.52);
+          k.rotation.z = -1.47 - 0.32 * Math.sin(t * pi * 1.66);
+          props.tag.rotation.x = 1.38 + 0.44 * Math.sin(t * pi * 2.24);
         },
         o.fn,
       );
+      motion.pocketing = true;
       return;
     }
     case "Front door":
       passable = true;
-      noise(0.19, 0.2, 720);
 
       return;
     case "Driver door":
     case "Get out": {
       const enter = o.label === "Driver door";
+      const start = pose();
+      g.clearance = null;
       const end = enter
         ? [...home.seat, home.angle - 0.167, -0.29, 1.33]
         : [home.a - 2.46, home.b + 5.95, home.angle + pi, -0.05, 1.64];
       noise(0.72, 0.12, 650);
       animate(
-        1.28,
+        1.19,
         (t) => {
-          const p = between(g.from, end, smooth(t / 0.81));
-          // Duck through the gap in front of the B pillar on both paths.
-          const reach = p[0] - (home.a - 4.3);
-          const through =
-            smooth((reach - 0.42) / 0.31) * (1 - smooth((reach - 1.04) / 0.41));
-          p[1] = mix(p[1], home.b + 5.21, through);
-          p[4] = mix(p[4], 1.208, through);
-          p[3] -= 0.17 * Math.sin(pi * smooth(t / 0.81));
+          const u = smooth(t / 0.84);
+          const p = between(start, end, u);
+          const outer = enter ? start : end;
+          const seat = enter ? end : start;
+          const s = enter ? u : 1 - u;
+          const arc = (a, b, c) =>
+            a * (1 - s) * (1 - s) + 2 * s * (1 - s) * b + c * s * s;
+          p[0] = arc(outer[0], home.a - 3.14, seat[0]);
+          p[1] = arc(outer[1], home.b + 4.98, seat[1]);
+          p[4] = arc(outer[4], 1.044, seat[4]);
+          p[3] -= 0.075 * Math.sin(pi * u);
           place(...p);
           displayAction(g, 1 - smooth((t - 0.66) / 0.34));
         },
         () => {
-          thump();
+          shoes.play(10, 0.47, 0.81, master, 0, 1900);
           mode = enter ? "car" : "walk";
           nextSound = performance.now() + 12000;
         },
@@ -2285,7 +2573,18 @@ function transitions(dt) {
       name = g.target.o.label;
     g.age += dt;
     if (g.releasing) {
-      g.value = Math.max(0, g.value - dt * (g.step ? 2.15 : 4.5));
+      g.value = Math.max(
+        0,
+        g.value -
+          dt *
+            (g.step
+              ? 2.15
+              : g.clearance
+                ? 1.18 / g.duration
+                : g.pull
+                  ? 2.9
+                  : 4.5),
+      );
       displayAction(g, g.value);
       if (g.value === 0) {
         cancelAction(g);
@@ -2305,12 +2604,14 @@ function transitions(dt) {
         dt /
         (direct
           ? Math.min(0.33, g.duration)
-          : g.step || g.id === "keyboard" || g.kind === "hold"
+          : g.step || g.clearance || g.id === "keyboard" || g.kind === "hold"
             ? g.duration
             : g.reach
               ? name === "Front door"
-                ? 0.64
-                : 0.36
+                ? 0.52
+                : name === "Take keys"
+                  ? 0.31
+                  : 0.47
               : 0.19);
       if (g.kind === "scrub" && g.rubTarget !== undefined) {
         // Finish buffered strokes if the player has already let go.
@@ -2318,7 +2619,17 @@ function transitions(dt) {
           g.id === "finishing" ? Math.sin(12 * pi * g.value) : g.rubTarget;
         g.rub = mix(g.rub || 0, wave, clamp(dt * 17));
       }
-      g.value += T.MathUtils.clamp(g.want - g.value, -pace, pace);
+      // Filter small changes of finger position, but retain a deliberate reversal.
+      const delta = g.want - g.value;
+      const increment =
+        g.pull && g.id !== "keyboard" && g.id !== "finishing"
+          ? delta * (1 - Math.exp(-dt * 22))
+          : delta;
+      g.value += T.MathUtils.clamp(
+        Math.abs(delta) < 0.009 ? delta : increment,
+        -pace,
+        pace,
+      );
       displayAction(g, g.value);
       if (g.value > 0.02 && g.age >= g.next) {
         g.next = g.age + 0.16;
@@ -2327,11 +2638,7 @@ function transitions(dt) {
           noise(0.26, 0.67, 570);
           tone(69 - 10 * g.value, 0.23, 0.21);
           if (g.value > 0.47 && !ceiling.visible) air.start();
-        } else if (
-          (name.includes("door") || name === "Get out") &&
-          g.lastPosition !== g.value
-        )
-          noise(0.28, 0.091, 450);
+        }
         g.lastPosition = g.value;
       }
       if (g.locked && g.value > 0.29) {
@@ -2355,7 +2662,12 @@ function transitions(dt) {
     const porch = room && offset(houseId, x, z);
     height = mix(
       height,
-      porch && Math.abs(porch[0]) < 1.7 && porch[1] < 2.4 ? 1.82 : 1.64,
+      porch
+        ? 1.64 +
+            0.18 *
+              (1 - smooth((Math.abs(porch[0]) - 1.39) / 0.52)) *
+              (1 - smooth((porch[1] - 1.83) / 0.97))
+        : 1.64,
       clamp(dt * 7),
     );
   }
@@ -2431,16 +2743,30 @@ addEventListener("keyup", (e) => {
 });
 const pad = $("play");
 pad.onpointerdown = (e) => {
-  if (e.target.closest("#pause, #sprint") || motion) return;
+  // Keep the joystick responsive through the end of a gesture.
+  if (e.target.closest("#pause, #sprint")) return;
   pad.setPointerCapture(e.pointerId);
   const p = { id: e.pointerId, x: e.clientX, y: e.clientY };
   let index = marks.indexOf(e.target.closest(".handle"));
   // Let the player start a gesture on the object just beyond its marker.
-  if (index < 0 && e.pointerType === "touch") {
+  const onStick =
+    !$("stick").hidden &&
+    dist(p.x - innerWidth * 0.08 - 54, p.y - innerHeight * 0.9 + 54) < 60;
+  if (index < 0 && !onStick && e.pointerType === "touch") {
     let best = 46;
     targets.forEach((t, i) => {
       const d = dist(t.u - p.x, t.v - p.y);
-      if (t.o.step && d < best) {
+      if (
+        (t.o.step ||
+          [
+            "Front door",
+            "Driver door",
+            "Get out",
+            "Take keys",
+            "Ignition",
+          ].includes(t.o.label)) &&
+        d < best
+      ) {
         index = i;
         best = d;
       }
@@ -2450,9 +2776,8 @@ pad.onpointerdown = (e) => {
     begin(targets[index], p.id);
     if (grab?.id === p.id) grab.start = p;
   } else if (
-    (mode === "up" || mode === "walk" || mode === "room") &&
-    ((e.pointerType !== "mouse" && p.x < innerWidth * 0.43) ||
-      dist(p.x - innerWidth * 0.08 - 54, p.y - innerHeight * 0.9 + 54) < 60)
+    (mode === "up" || mode === "walk" || mode === "room" || motion?.exiting) &&
+    ((e.pointerType !== "mouse" && p.x < innerWidth * 0.43) || onStick)
   )
     move = p;
   else look = p;
@@ -2468,13 +2793,15 @@ pad.onpointermove = (e) => {
     mz = b / s;
     $("stick").firstChild.style.transform =
       "translate(" + mx * 35 + "px," + mz * 35 + "px)";
-  } else if (look?.id === e.pointerId && !motion && !grab) {
-    yaw -= (e.clientX - look.x) * 0.005;
-    pitch = T.MathUtils.clamp(
-      pitch - (e.clientY - look.y) * 0.005,
-      -1.56,
-      1.56,
-    );
+  } else if (look?.id === e.pointerId) {
+    if ((!motion || motion.pocketing) && !grab) {
+      yaw -= (e.clientX - look.x) * 0.005;
+      pitch = T.MathUtils.clamp(
+        pitch - (e.clientY - look.y) * 0.005,
+        -1.56,
+        1.56,
+      );
+    }
     look.x = e.clientX;
     look.y = e.clientY;
   }
@@ -2484,7 +2811,15 @@ pad.onpointerup =
   pad.onlostpointercapture =
     (e) => {
       if (grab?.id === e.pointerId) {
-        if (e.type === "pointerup" && grab.want >= 1 && grab.kind !== "hold") {
+        if (e.type === "pointerup" && grab.pull && grab.start)
+          drag(grab, e.clientX - grab.start.x, e.clientY - grab.start.y);
+        if (
+          e.type === "pointerup" &&
+          grab.want >= (grab.pull ? 0.64 : 1) &&
+          grab.kind !== "hold" &&
+          !grab.releasing
+        ) {
+          grab.want = 1;
           grab.id = "finishing";
         } else settle(grab);
       }
@@ -2517,7 +2852,7 @@ function clear(a, b) {
 }
 let travel = 0;
 function walk(dt) {
-  if (grab || motion || mode === "sit") return;
+  if (grab || (motion && !motion.pocketing) || mode === "sit") return;
   yaw += dt * 1.9 * ((held.ArrowLeft || 0) - (held.ArrowRight || 0));
   let mobile = mode === "walk" || mode === "room";
   $("stick").hidden = !mobile && mode !== "up";
@@ -2550,6 +2885,32 @@ function walk(dt) {
     dz = (b * Math.cos(yaw) - a * Math.sin(yaw)) * s;
   if (clear(x + dx, z)) x += dx;
   if (clear(x, z + dz)) z += dz;
+  // Slide past a jamb when walking into the open doorway at a slight angle.
+  if (
+    passable &&
+    room &&
+    ((x === u && Math.abs(dx) > 0.00001) || (z === v && Math.abs(dz) > 0.00001))
+  ) {
+    const [side, depth] = offset(houseId, x, z);
+    const [px, pz] = offset(houseId, u + dx, v + dz);
+    if (
+      Math.abs(depth) < 1.7 &&
+      Math.abs(side) < 0.78 &&
+      Math.abs(side) > 0.31 &&
+      depth * (pz - depth) < 0 &&
+      Math.abs(pz - depth) > Math.abs(px - side)
+    ) {
+      const [cx, cz] = localPoint(
+        houseId,
+        side - Math.sign(side) * Math.min(0.065, Math.abs(pz - depth) * 0.8),
+        depth,
+      );
+      if (clear(cx, cz)) {
+        x = cx;
+        z = cz;
+      }
+    }
+  }
   // Count planted feet by actual travel. Keep walking and running at
   // different cadences, with the same movement speed as before.
   const speedNow = pace * Math.min(input, 1);
@@ -2656,7 +3017,14 @@ const finish = new T.ShaderMaterial({
    vec3 ray=(rays*vec4(uv*2.-1.,1.,1.)).xyz;
    float t=min(z,(10.2-eye.y)/max(.001,ray.y));
    vec3 p=eye+t*ray;
-   c=veil(c,p,length(p-eye));
+   float range=length(p-eye);
+   c=veil(c,p,range);
+   // Keep the nearest pools of light sharp. Beyond them the street falls
+   // away into low blue-green mist, leaving just the brighter fixtures.
+   float bright=smoothstep(.105,.75,max(c.r,c.g));
+   float distant=smoothstep(8.,37.,range);
+   float falloff=mood*climate.z*(1.-.83*bright);
+   c*=mix(vec3(1.),vec3(.72,.825,.815)*(1.-.72*distant),falloff);
    if(closing.w>0.){
    // Switch each diffuser together while the shade on the surrounding
    // ceiling remains continuous across panel boundaries.
@@ -2726,6 +3094,7 @@ function frame(t) {
     walk(dt);
     const travelled = dist(x - startX, z - startZ);
     transitions(dt);
+    doorsAndLights(dt);
     sounds(t);
     const free = failed && mode === "walk" && !motion && !grab;
     tapes.tick(dt, x, z, free);
@@ -2760,7 +3129,7 @@ function frame(t) {
     mode === "bed" ||
     mode === "up" ||
     mode === "wake";
-  const amount = indoor ? clamp(-offset(houseId, x, z)[1] / 1.1) : 0;
+  const amount = indoor ? smooth(-offset(houseId, x, z)[1] / 1.52) : 0;
   if (room) {
     outside.children[0].intensity = mix(
       air.ambient,

@@ -292,8 +292,14 @@ export async function makeHands(world) {
     const continuing = g.step?.pickup && heldBrush === g.step.pickup;
     if (!continuing) parkBrush();
     heldBrush = null;
-    reachTime = g.step ? 0.19 : 0.26;
+    reachTime = g.step ? 0.19 : g.pull ? 0.215 : 0.26;
     const p = anchor();
+    if (g.pull && kind !== "pinch") {
+      const distance = Math.hypot(g.from[0] - p.x, g.from[1] - p.z);
+      reachTime += 0.135 * smooth((distance - 1.1) / 0.94);
+    } else if (g.pull) {
+      reachTime = 0.28;
+    }
     const bare = g.target.o.label === "Shower" && kind !== "fabric";
     right.wash(bare);
     left.wash(bare);
@@ -388,16 +394,6 @@ export async function makeHands(world) {
     const enter = smooth(a.age / reachTime),
       leave = smooth(a.out / 0.3);
     const amount = enter * (1 - leave);
-    if ((kind === "knob" && !g.locked && !g.push) || name === "Driver door") {
-      // Leave space for the leading edge of a door swinging toward us.
-      const axis = a.p.clone().sub(camera.position);
-      axis.y = 0;
-      const clearance = Math.max(0, 1.46 - axis.length());
-      camera.position.addScaledVector(
-        axis.normalize(),
-        -clearance * amount * smooth((g.value - 0.12) / 0.45),
-      );
-    }
     if (g.step?.pickup && g.value === 0) g.step.pickup(amount);
     if (a.holding) a.holding(amount);
     const initial = a.p.clone().sub(camera.position);
@@ -407,29 +403,34 @@ export async function makeHands(world) {
       door = kind === "knob" || kind === "handle";
     const progress = g.value;
     const swing = door ? smooth((progress - 0.17) / 0.61) : 0;
-    const aimDist = g.step
-      ? g.step.distance || 1.01
-      : keys
-        ? 1.04
-        : door
-          ? 0.98
-          : 0.8;
-    const push = name === "Get out" || g.push;
-    const lean =
-      Math.min(1.1, Math.max(0, distance - aimDist)) *
-      amount *
-      (1 - (push ? 0.25 : 1) * swing);
-
-    // Let the hand travel. Keep the view steady through linked steps.
-    if (!g.step) camera.position.addScaledVector(initial.normalize(), lean);
+    // Let the wrist follow the handle. Keep the head near its starting
+    // line of sight, with just enough space for the door to swing past.
+    if (keys || door) {
+      const axis = initial.clone();
+      const horizontal = Math.hypot(axis.x, axis.z);
+      axis.y = 0;
+      const lean = g.clearance
+        ? 0
+        : Math.min(keys ? 0.32 : 0.4, Math.max(0, horizontal - 1.01));
+      const settle = keys
+        ? 1 - smooth(a.release ? 1 - a.hold / 0.4 : 0)
+        : 1 - swing;
+      camera.position.addScaledVector(axis.normalize(), amount * lean * settle);
+      camera.position.y -= amount * (keys ? 0.205 : 0.041) * settle;
+    } else if (!g.step)
+      camera.position.addScaledVector(
+        initial.normalize(),
+        Math.min(0.4, Math.max(0, distance - 0.8)) * amount,
+      );
     const target = bend(a.anchor());
-    const gazePoint = g.step?.near ? bend(a.p.clone()) : target.clone();
+    const gazePoint =
+      g.step?.near || keys || door ? bend(a.p.clone()) : target.clone();
     if (g.step?.second && !g.step.near)
       gazePoint.lerp(bend(g.step.second()), 0.32);
     // Follow the first part of a pull with the eyes; leave the player's aim intact.
     const normal = gazePoint.sub(camera.position).normalize();
     const gaze = V(0, 0, -1).applyQuaternion(camera.quaternion);
-    let follow = keys ? 0.78 : door ? 0.68 : 0.25;
+    let follow = keys ? 0.32 : door ? 0.13 : 0.25;
     if (g.step) follow = g.step.near ? 0.16 : 0.255;
     const focus =
       follow *
@@ -573,33 +574,42 @@ export async function makeHands(world) {
       tilt = 0.12;
       roll = -0.2 - 1.05 * Math.min(1, g.value * 5);
       angle = 0.57;
-      scale = 1.34;
+      scale = 1.09;
     }
     if (kind === "knob") {
-      roll = -0.1 - 0.69 * Math.min(1, g.value * 4);
+      roll =
+        -0.1 -
+        0.79 * smooth(g.value / 0.26) +
+        0.31 * smooth((g.value - 0.3) / 0.32);
       tilt = -0.05;
-      angle = 0.78;
-      scale = 1.57;
+      angle = 1.06;
+      target.addScaledVector(direction.clone().normalize(), -0.03);
+      scale = 1.18;
     }
     if (kind === "handle") {
       tilt = pitch * 0.31;
-      roll = -0.32;
+      roll = -0.21 - 0.22 * smooth(g.value / 0.22);
       angle = 0.74;
-      scale = 1.44;
+      scale = 1.1;
     }
     const q = new T.Quaternion().setFromEuler(
       new T.Euler(tilt, turn + angle, roll, "YXZ"),
     );
-    const reach = amount * (door ? 1 - smooth((g.value - 0.49) / 0.39) : 1);
+    const reach = amount * (door ? 1 - smooth((g.value - 0.43) / 0.34) : 1);
     if (reach <= 0.001) return;
-    target.lerp(rel(0.27, -0.57, -0.34), 1 - reach);
-    target.y += 0.11 * Math.sin(reach * Math.PI);
+    target.lerp(rel(0.23, -0.62, -0.28), 1 - reach);
+    const arc = Math.sin(reach * Math.PI);
+    target.addScaledVector(
+      V(1, 0, 0).applyQuaternion(camera.quaternion),
+      0.075 * arc,
+    );
+    target.y += 0.082 * arc;
     right.show(
       target,
-      rel(0.48, -0.44, -0.07),
+      rel(0.375 + 0.052 * arc, -0.47, -0.08),
       q,
       kind,
-      smooth((reach - 0.54) / 0.46),
+      smooth((reach - 0.67) / 0.33),
       scale,
     );
   }
