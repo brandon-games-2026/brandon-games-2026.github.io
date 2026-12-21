@@ -40,7 +40,7 @@ const project = `
  }`;
 function plates(world, bend, doors, ids) {
   const [atlas, g] = paper(1024, 672);
-  const geo = new T.PlaneGeometry(0.668, 0.293);
+  const geo = new T.PlaneGeometry(0.447, 0.196);
   const mesh = new T.InstancedMesh(
     geo,
     new T.ShaderMaterial({
@@ -60,7 +60,8 @@ function plates(world, bend, doors, ids) {
     }),
     ids.length * 2,
   );
-  const m = new T.Matrix4();
+  const m = new T.Matrix4(),
+    mailScale = new T.Vector3(0.73, 0.73, 1);
   ids.forEach((id, i) => {
     plate(g, id, (i % 4) * 256, Math.floor(i / 4) * 112);
     const { a, b, angle } = doors[id],
@@ -73,15 +74,16 @@ function plates(world, bend, doors, ids) {
       m
         .makeRotationY(angle)
         .setPosition(
-          a + 1.219 * dz + 0.16 * dx,
+          a + 1.015 * dz + 0.039 * dx,
           1.64,
-          b - 1.219 * dx + 0.16 * dz,
+          b - 1.015 * dx + 0.039 * dz,
         ),
     );
     mesh.setMatrixAt(
       i * 2 + 1,
       m
         .makeRotationY(angle + PI)
+        .scale(mailScale)
         .setPosition(
           a + 1.9 * dz + 7.713 * dx,
           1.16,
@@ -91,7 +93,7 @@ function plates(world, bend, doors, ids) {
   });
   world.add(mesh);
   const copy = new T.InstancedMesh(geo, mesh.material, 1);
-  copy.setMatrixAt(0, m.identity().setPosition(1.219, 1.64, 0.16));
+  copy.setMatrixAt(0, m.identity().setPosition(1.015, 1.64, 0.039));
   return copy;
 }
 
@@ -240,7 +242,7 @@ function posters({ world, doors, unlocked, bend, tapes, pos, pavement, tex }) {
   for (const [i, [x, z, a, y]] of poles.entries()) {
     stamp.rotation.set(0, a, 0.037 * sin(i * 31), "YXZ");
     stamp.position.set(x + 0.113 * sin(a), y, z + 0.113 * cos(a));
-    stamp.scale.set(0.589, 0.81, 1);
+    stamp.scale.set(0.369, 0.507, 1);
     stamp.updateMatrix();
     stamps.push(stamp.matrix.clone());
   }

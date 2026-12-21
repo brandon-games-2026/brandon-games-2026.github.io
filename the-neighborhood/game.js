@@ -1,12 +1,12 @@
-import { lost } from "./lost.js?v=27";
+import { lost } from "./lost.js?v=28";
 import { curbside } from "./curbside.js?v=26";
 import { pursuer, shadeShader, lookBackShader } from "./pursuer.js?v=26";
 import { familyAssets, livedIn } from "./home.js?v=25";
 import { morningLight } from "./morning-light.js?v=24";
 import { traces } from "./traces.js?v=27";
-import { streetMemory, streetShader } from "./street-memory.js?v=27";
+import { streetMemory, streetShader } from "./street-memory.js?v=28";
 import { visits, visitor } from "./visits.js?v=24";
-import { porches } from "./porches.js?v=19";
+import { porches, entry, panelRows } from "./porches.js?v=28";
 import { crossing } from "./crossing.js?v=18";
 import { rearMirror, lamps } from "./mirror.js?v=18";
 import { court, ride } from "./court.js?v=21";
@@ -271,6 +271,10 @@ function lightMaterial(shader) {
 const shapes = {
   ceramic: new T.CylinderGeometry(0.5, 0.5, 1, 32, 1, true),
   box: new T.BoxGeometry(),
+  // The street bends in the vertex shader. Keep the wall and its siding
+  // on the same curve as the door, including midway along a 14 m face.
+  shell: new T.BoxGeometry(1, 1, 1, 10, 1, 1),
+  cladding: new T.PlaneGeometry(1, 1, 10, 1),
   round: new T.SphereGeometry(0.5, 10, 7),
   pole: new T.CylinderGeometry(0.5, 0.5, 1, 12),
   plane: new T.PlaneGeometry(),
@@ -712,16 +716,15 @@ function house(id) {
   if (live) {
     for (let s of [-1, 1]) {
       part(6.5 * s, 1.67, -5, 1, 3.34, 10, wall, "siding");
-      part(3.89 * s, 1.67, -0.05, 6.24, 3.34, 0.11, wall, "siding");
-      part(0.75 * s, 1.22, 0.07, 0.14, 2.44, 0.21, 0xeee5d4);
+      part(3.78 * s, 1.67, -0.05, 6.44, 3.34, 0.11, wall, "siding");
     }
-    part(0, 2.89, 0, 1.6, 0.92, 0.13, wall, "siding");
-    part(0, 2.43, 0.07, 1.66, 0.13, 0.21, 0xeee5d4);
+    part(0, 2.841, -0.05, 1.12, 0.998, 0.11, wall, "siding");
+
     part(0, 1.67, -10, 14, 3.34, 0.24, wall, "siding");
     part(0, 3.29, -5, 13, 0.1, 10, wall);
   } else {
-    part(0, 1.67, -5, 14, 3.34, 10, wall, "siding");
-    part(0, 1.67, 0.009, 14, 3.34, 1, wall, "facade", "plane");
+    part(0, 1.67, -5, 14, 3.34, 10, wall, "siding", "shell");
+    part(0, 1.67, 0.009, 14, 3.34, 1, wall, "facade", "cladding");
   }
   for (let side of [-1, 1])
     part(side * 6.94, 1.56, 0.04, 0.16, 3.12, 0.14, 0xe7dfcc);
@@ -793,75 +796,84 @@ function house(id) {
   if (id === 1) tapes.build(door, garageDoor);
   else garageDoor();
   const paint = home ? 0x813222 : pick([0x544638, 0x46504b, 0x695543]);
+  const {
+    half,
+    bottom,
+    height: leafHeight,
+    hingeZ,
+    knobX,
+    knobY,
+    knobZ,
+  } = entry;
+  const latch = half + knobX;
   if (live) {
-    const [hx, hz] = point(-0.7, 0.05);
-    door.pivot = prop(hx, 0.16, hz, () => {
-      part(0.7, 1.12, 0, 1.397, 2.25, 0.093, paint);
+    const [hx, hz] = point(-half, hingeZ);
+    door.pivot = prop(hx, bottom, hz, () => {
+      part(half, leafHeight / 2, 0, 2 * half, leafHeight, 0.056, paint);
       for (const side of [-1, 1]) {
-        // Recessed panels, stepped moulding and a divided transom.
-        for (const u of [0.423, 0.977]) {
-          for (const [y, h] of [
-            [0.37, 0.46],
-            [1.105, 0.76],
-          ]) {
-            part(u, y, 0.05 * side, 0.483, h, 0.014, 0x361d17);
-            part(u, y, 0.058 * side, 0.464, h - 0.019, 0.014, 0x975346);
-            part(u, y, 0.067 * side, 0.418, h - 0.064, 0.009, 0x53291c);
-            part(u, y, 0.073 * side, 0.375, h - 0.11, 0.008, paint);
+        // Shadow lines around the raised panels. The narrower rails
+        // leave space for the lock and a three-light window.
+        for (const u of [half - 0.203, half + 0.203]) {
+          for (const [y, h] of panelRows) {
+            part(u, y, 0.031 * side, 0.345, h, 0.012, 0x271c19);
+            part(u, y, 0.039 * side, 0.327, h - 0.018, 0.011, 0x886b54);
+            part(u, y, 0.046 * side, 0.301, h - 0.048, 0.009, 0x382721);
+            part(u, y, 0.052 * side, 0.277, h - 0.072, 0.008, paint);
           }
         }
-        part(0.7, 1.837, 0.052 * side, 1.06, 0.505, 0.016, 0x47211b);
-        for (let j = 0; j < 4; j++)
+        part(half, 1.77, 0.032 * side, 0.84, 0.473, 0.014, 0x36231d);
+        part(half, 1.77, 0.041 * side, 0.815, 0.445, 0.01, paint);
+        for (const x of [-0.273, 0, 0.273])
           part(
-            0.331 + j * 0.246,
-            1.837,
-            0.063 * side,
-            0.219,
-            0.42,
-            0.012,
-            0xe8cba1,
+            half + x,
+            1.77,
+            0.049 * side,
+            0.245,
+            0.396,
+            0.009,
+            0xdab990,
             "porchGlass",
           );
         const brass = (y, z, w, d, c, shape = "pole") =>
-          part(1.262, y, z * side, w, d, w, c, "", shape, pi / 2);
-        for (const y of [1, 1.184]) {
-          brass(y, 0.056, 0.107, 0.02, 0x492b17);
-          brass(y, 0.07, 0.097, 0.013, 0xb08a51);
-          brass(y, 0.078, 0.082, 0.009, 0x765032);
+          part(latch, y, z * side, w, d, w, c, "", shape, pi / 2);
+        for (const y of [knobY, knobY + 0.173]) {
+          brass(y, 0.034, 0.092, 0.014, 0x44291b);
+          brass(y, 0.046, 0.081, 0.013, 0xc09758);
+          brass(y, 0.055, 0.067, 0.007, 0x775234);
         }
-        brass(1.184, 0.092, 0.061, 0.028, 0xcaa269);
-        part(1.262, 1.184, 0.109 * side, 0.009, 0.026, 0.007, 0x281d13);
-        brass(1, 0.103, 0.033, 0.05, 0x967449);
-        brass(1, 0.139, 0.084, 0.071, 0xd6a562, "round");
-        brass(1, 0.174, 0.035, 0.004, 0x9a7044);
-        for (const y of [0.31, 1.11, 1.97])
+        brass(knobY + 0.173, 0.069, 0.052, 0.027, 0xcaa269);
+        part(latch, knobY + 0.173, 0.084 * side, 0.008, 0.023, 0.005, 0x211b16);
+        brass(knobY, 0.079, 0.031, 0.044, 0x967449);
+        brass(knobY, knobZ, 0.071, 0.061, 0xd6a562, "round");
+        brass(knobY, 0.145, 0.032, 0.004, 0x9a7044);
+        for (const y of [0.256, 1.055, 1.88])
           part(
-            0.013,
+            0.006,
             y,
-            0.053 * side,
-            0.028,
-            0.14,
-            0.028,
+            0.032 * side,
+            0.022,
+            0.113,
+            0.022,
             0xa27e4a,
             "",
             "pole",
           );
       }
-      part(1.399, 1, 0, 0.008, 0.137, 0.06, 0xb09059);
-      part(1.41, 1, 0, 0.023, 0.031, 0.031, 0x735638);
+      part(2 * half, knobY, 0, 0.005, 0.122, 0.038, 0xb09059);
+      part(2 * half + 0.006, knobY, 0, 0.01, 0.024, 0.023, 0x735638);
     });
     if (home) {
       door.spindle = prop(
-        1.262,
-        1,
+        latch,
+        knobY,
         0,
         () => {
           for (const side of [-1, 1]) {
-            part(0, 0, 0.177 * side, 0.008, 0.025, 0.003, 0x312116);
+            part(0, 0, 0.148 * side, 0.008, 0.025, 0.003, 0x312116);
             part(
               0,
               0.015,
-              0.178 * side,
+              0.149 * side,
               0.013,
               0.012,
               0.004,
@@ -878,13 +890,28 @@ function house(id) {
     door.pivot.userData.dynamic = true;
   } else {
     door.paint = paint;
-    part(0, 1.2, 0.055, 1.44, 2.4, 0.11, 0xeee5d4);
   }
-  for (let s of [-1, 1]) part(1.4 * s, 1.5, 1.68, 0.15, 3, 0.15, 0xede6cf);
+  // Fixed exterior stops and casing are independent of the swing.
+  for (const s of [-1, 1]) {
+    part(s * 0.583, 1.282, 0.056, 0.125, 2.166, 0.171, 0xe2daca);
+    part(s * 0.637, 1.282, 0.13, 0.031, 2.166, 0.049, 0xf5edda);
+    part(s * 0.526, 1.28, 0.087, 0.025, 2.144, 0.023, 0xb1a38f);
+    part(1.4 * s, 1.5, 1.68, 0.15, 3, 0.15, 0xede6cf);
+  }
+  part(0, 2.401, 0.06, 1.31, 0.13, 0.166, 0xeee8d8);
+  part(0, 2.47, 0.087, 1.394, 0.043, 0.179, 0xf5eddc);
+  part(0, 0.21, 0.132, 1.156, 0.021, 0.199, 0x948273);
+  part(0, 0.211, 0.721, 0.91, 0.018, 0.551, 0x332b20);
+  part(0, 0.222, 0.721, 0.863, 0.007, 0.508, 0x986f46, "rug");
   part(0, 2.98, 1, 3.4, 0.22, 2.25, roof, "roof", "box", 0.15);
   part(0, 0.1, 1, 3.4, 0.2, 2.2, 0xbcb49e);
-  part(-1, 1.97, 0.23, 0.21, 0.36, 0.2, 0xffecac, "porchGlass");
-  part(-1, 1.97, 0.37, 4.5, 4.5, 1, 0xffbc5c, "porchGlow", "plane");
+  part(-0.938, 1.948, 0.058, 0.145, 0.274, 0.099, 0x382d22);
+  part(-0.938, 1.95, 0.164, 0.158, 0.259, 0.132, 0xffe3a2, "porchGlass");
+  for (const side of [-1, 1]) {
+    part(-0.938, 1.95 + 0.15 * side, 0.166, 0.211, 0.05, 0.192, 0x392e25);
+    part(-0.938 + 0.082 * side, 1.95, 0.235, 0.013, 0.261, 0.015, 0x392e25);
+  }
+  part(-0.938, 1.95, 0.296, 2.68, 2.68, 1, 0xffbc5c, "porchGlow", "plane");
   // The light under the porch roof does not share the overhead circuit.
   part(
     -0.51,
@@ -910,23 +937,6 @@ function house(id) {
     "plane",
     -pi / 2,
   );
-  if (!live) {
-    for (let s of [-1, 1]) {
-      part(-1, 1.97 + s * 0.21, 0.23, 0.3, 0.067, 0.31, 0x2d2418);
-      part(0, 1.24 + s * 0.49, 0.23, 0.85, 0.7, 0.05, 0x503d2d);
-    }
-    for (let j = 0; j < 5; j++)
-      part(
-        -0.32 + j * 0.16,
-        1.74,
-        0.263,
-        0.135,
-        0.51,
-        0.02,
-        0xd8b388,
-        "porchGlass",
-      );
-  }
   part(0, 0.18, 2.23, 1.58, 0.09, 0.5, 0x877868);
   part(0, 0.12, 2.55, 1.63, 0.09, 0.37, 0x968979);
   shadow(0, 2, 5, 4, 0.116);
@@ -966,7 +976,15 @@ function house(id) {
       home,
     );
   if (home) item(-3.331, 5.344, "Driver door", null, 2.55, 0.91);
-  item(0.5, 0.08, "Front door", null, 2.65, 1.15, id);
+  item(
+    knobX,
+    live ? hingeZ : entry.lockedZ,
+    "Front door",
+    null,
+    2.65,
+    bottom + knobY,
+    id,
+  );
   if (home) {
     flush();
     chunk(ox, oz, Math.atan2(sin, cos));
@@ -1492,17 +1510,10 @@ function interior(id) {
   const level = id ? visited.indexOf(id) + 1 || visited.length + 1 : 0;
   world.children[0].intensity = 1.08;
   world.children[1].intensity = 0.5;
+  const paintWall = (c) =>
+    level && level !== 23 ? [0x969986, 0xc19c7f, 0xaaa78b][level % 3] : c;
   function wall(a, b, w, d, c = 0xd5c6ab) {
-    part(
-      a,
-      1.53,
-      b,
-      w,
-      3.06,
-      d,
-      level && level !== 23 ? [0x969986, 0xc19c7f, 0xaaa78b][level % 3] : c,
-      "concrete",
-    );
+    part(a, 1.53, b, w, 3.06, d, paintWall(c), "concrete");
     part(a, 0.1, b, w + 0.06, 0.2, d + 0.06, 0xf6ecd9);
     block(a, b, w, d);
   }
@@ -1511,7 +1522,7 @@ function interior(id) {
   for (let s of [-1, 1]) {
     wall(s * 6, 0, 0.16, 10, s < 0 ? 0x7b9187 : 0x9ca798);
     if (s < 0) wall(0, -5, 12, 0.16, 0x82958d);
-    wall(3.41 * s, 4.87, 5.26, 0.16);
+    wall(3.32 * s, 4.87, 5.36, 0.16);
   }
   wall(0, -2.3, 0.15, 5.4);
   wall(-4.45, 0, 3.1, 0.15);
@@ -1564,11 +1575,17 @@ function interior(id) {
   part(-0.815, 0.959, -3.57, 0.72, 0.081, 1.34, 0x976344, "veneer");
   part(-0.567, 0.492, -3.57, 0.116, 0.921, 1.198, 0x503529, "veneer");
   part(-0.815, 0.054, -3.57, 0.636, 0.108, 1.282, 0x563725, "veneer");
-  part(0, 2.65, 4.86, 1.65, 0.8, 0.13, 0xd5c6ab);
-  for (const side of [-1, 1])
-    part(0.737 * side, 1.17, 4.89, 0.11, 2.34, 0.36, 0xeee6d3);
-  part(0, 0.021, 4.96, 1.55, 0.064, 0.48, 0x7d5f4e);
-  part(0, 2.25, 4.89, 1.61, 0.135, 0.36, 0xeee6d3);
+  part(0, 2.598, 4.87, 1.28, 0.904, 0.16, paintWall(0xd5c6ab), "concrete");
+  for (const side of [-1, 1]) {
+    // The jamb stays in the room even when exterior batches are culled.
+    part(0.59 * side, 1.11, 4.89, 0.121, 2.22, 0.239, 0xeee6d3);
+    part(0.524 * side, 1.104, 4.991, 0.035, 2.129, 0.018, 0x4b3423);
+    part(0.599 * side, 1.11, 4.763, 0.14, 2.22, 0.067, 0xf5edda);
+    part(0.649 * side, 1.11, 4.731, 0.026, 2.22, 0.022, 0xe4d7bb);
+  }
+  part(0, 0.025, 4.956, 1.1, 0.035, 0.279, 0x84684a);
+  part(0, 2.226, 4.87, 1.352, 0.13, 0.275, 0xeee6d3);
+  part(0, 2.29, 4.83, 1.402, 0.036, 0.216, 0xf4ecda);
   furniture(-4.59, -3.65, 1.926, 0.405, 2.142, 0x623827, "veneer");
   part(-4.59, 0.51, -3.65, 1.93, 0.226, 2.142, 0xe2dacd, "linen");
   if (id) part(-4.59, 0.641, -3.34, 1.973, 0.162, 1.542, 0x6e857e, "linen");
@@ -2338,10 +2355,24 @@ function reach(g) {
       const d = doors[o.id];
       g.push = mode === "walk";
       if (d.pivot)
-        follow(d.pivot, 1.262, 1, mode === "room" ? -0.139 : 0.139, "knob");
+        follow(
+          d.pivot,
+          entry.half + entry.knobX,
+          entry.knobY,
+          mode === "room" ? -entry.knobZ : entry.knobZ,
+          "knob",
+        );
       else {
-        const [u, v] = localPoint(o.id, 0.45, 0.26);
-        hands.start(g, () => new T.Vector3(u, 1.03, v), "knob");
+        const [u, v] = localPoint(
+          o.id,
+          entry.knobX,
+          entry.lockedZ + entry.knobZ,
+        );
+        hands.start(
+          g,
+          () => new T.Vector3(u, entry.bottom + entry.knobY, v),
+          "knob",
+        );
       }
       break;
     }
@@ -2667,7 +2698,9 @@ function begin(target, id) {
     if (roomPull) {
       const [side, depth] = offset(o.id, x, z);
       const edge = Math.max(-0.32, side);
-      const safe = Math.sqrt(Math.max(0, 1.66 ** 2 - (edge + 0.7) ** 2));
+      const safe = Math.sqrt(
+        Math.max(0, (2 * entry.half + 0.26) ** 2 - (edge + entry.half) ** 2),
+      );
       [tx, tz] = localPoint(o.id, edge, Math.min(depth, -safe));
     } else {
       const side = x - driverDoor.position.x;
@@ -3350,7 +3383,12 @@ function clear(a, b) {
     const [u, v] = offset(houseId, a, b);
     if (houseId && neighbors.blocked(u, v + 4.98)) return false;
     if (!passable && Math.abs(u) < 1 && Math.abs(v) < 0.36) return false;
-    if (passable && Math.abs(u + 0.7) < 0.28 && v < 0 && v > -1.59)
+    if (
+      passable &&
+      Math.abs(u + entry.half) < 0.28 &&
+      v < 0 &&
+      v > -2 * entry.half - 0.19
+    )
       return false;
   }
   return !blocks.some(
@@ -3428,7 +3466,7 @@ function walk(dt) {
     if (
       Math.abs(depth) < 1.7 &&
       Math.abs(side) < 0.78 &&
-      Math.abs(side) > 0.31 &&
+      Math.abs(side) > 0.19 &&
       depth * (pz - depth) < 0 &&
       Math.abs(pz - depth) > Math.abs(px - side)
     ) {

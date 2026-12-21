@@ -39,7 +39,7 @@ export function corners({ world, bend, pos }) {
     g.lineWidth = 3;
     g.strokeRect(9, y + 9, 494, 78);
     g.fillStyle = "#fcfae6";
-    g.font = "bold 59px sans-serif";
+    g.font = "bold 62px sans-serif";
     g.fillText(name, 26, y + 68, 365);
     g.font = "bold 32px sans-serif";
     g.fillText(i === 0 || i >= 14 ? "315" : String(201 + i * 37), 412, y + 54);
@@ -67,7 +67,7 @@ export function corners({ world, bend, pos }) {
     fragmentShader: `varying vec2 st;varying float fade;uniform sampler2D map;
  void main(){vec3 c=texture2D(map,st).rgb;gl_FragColor=vec4(mix(vec3(.012,.021,.02),c*vec3(.66,.62,.49),fade),1.);}`,
   });
-  const geometry = new T.PlaneGeometry(2.64, 0.495),
+  const geometry = new T.PlaneGeometry(1.32, 0.248),
     rows = new T.InstancedBufferAttribute(new Float32Array(49 * 4), 1);
   geometry.setAttribute("row", rows);
   const signs = new T.InstancedMesh(geometry, material, 49 * 4);
@@ -82,9 +82,9 @@ export function corners({ world, bend, pos }) {
       const a = (j * pi) / 2;
       stamp.rotation.y = a;
       stamp.position.set(
-        x + 0.093 * sin(a),
-        2.89 + 0.51 * (j % 2),
-        z + 0.093 * cos(a),
+        x + 0.057 * sin(a),
+        2.62 + 0.294 * (j % 2),
+        z + 0.057 * cos(a),
       );
       stamp.updateMatrix();
       signs.setMatrixAt(i * 4 + j, stamp.matrix);

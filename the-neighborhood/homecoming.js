@@ -21,7 +21,11 @@ export function homecoming({
     door = home.pivot.clone(),
     bike = bicycle.bike.clone();
   facade.position.set(-home.a, 0, -home.b);
-  door.position.set(-0.7, 0.16, 0.05);
+  door.position.set(
+    home.pivot.position.x - home.a,
+    home.pivot.position.y,
+    home.pivot.position.z - home.b,
+  );
   bike.position.set(-1.56, 0.096, 3.1);
   bike.rotation.set(0.067, -0.18, 0, "YXZ");
   root.add(facade, door, bike, addresses.homePlate);
