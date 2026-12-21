@@ -1,7 +1,7 @@
 import { schoolBag } from "./home.js?v=25";
 import * as T from "./three.js";
 import { playBall, condensation } from "./keepsakes.js?v=22";
-import { nightWindow } from "./night-window.js?v=24";
+import { nightWindow } from "./night-window.js?v=32";
 
 const S = T.MathUtils.smoothstep;
 const { hypot, sin, cos, PI: pi } = Math;
@@ -401,6 +401,7 @@ export function traces(options) {
     inside,
     leave,
     outside,
+    windowView: window,
     draw: window.draw,
   };
 }

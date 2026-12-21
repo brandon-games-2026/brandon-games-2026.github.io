@@ -97,7 +97,7 @@ Two chairs scrape back from a table set for breakfast. A drawing you saw on the 
 
 ![Photographs hung in an empty living room](prints.jpg)
 
-The darkroom hangs images from this morning and the first four houses. Photos come from the game’s existing render pass and stay in local graphics memory. The game keeps up to fifteen stills and a short loop of sixteen views of the walk. The darkroom and security monitors each keep their own exposure so a later visit can’t overwrite it.
+The darkroom hangs images from this morning and the first four houses. Photos come from the game’s existing render pass and stay in local graphics memory. The game keeps up to seventeen stills and a short loop of sixteen views of the walk. The darkroom and security monitors each keep their own exposure so a later visit can’t overwrite it.
 
 ![An empty bus outside the bedroom window](last-window.jpg)
 
@@ -142,6 +142,23 @@ Each house has its own second act. The list follows the order of first entry. A 
 The hallway is drawn through the opening in the door using the player's position in the house. It clears as you approach, including if you hurry out. None of the events change street connections or require you to complete a puzzle.
 
 [ANATOMY](https://kittyhorrorshow.itch.io/anatomy) suggested treating the house itself as a source of unease. [Anemoiapolis](https://store.steampowered.com/app/1522960/) informed the repeated hallway and its ordinary fixtures. [From the Darkness](https://store.steampowered.com/app/1517340/) inspired the use of personal belongings to make an unfamiliar home feel intimate.
+
+</details>
+
+### The bus stop
+
+Slide down on the bench to sit. You can look around while you wait. When the alarm rings again, silence it and take a moment to look around the room. Hold the photograph to lift it and let go to put it back. Slide down on the clock again to close your eyes and finish.
+
+<details>
+<summary>The last service (spoilers)</summary>
+
+The ticket carries the number of the last new house you entered, or 315 if you went straight to the stop. Its punches record which morning tasks you finished. Watch the space beside Evie’s bag as you approach the bench.
+
+The bus windows show memories from the walk in reverse order. The last image spans several windows. The same alarm continues across the cut to the bed. Listen for the rhythm of the knocks, then check the clock, the note, the blinds and the other side of the bed.
+
+The photograph starts with your own view from the bench. Hold it until the shutter clicks. The next exposure includes the hand holding that very photograph.
+
+`terminus.js` controls the encounter. `echoes.js` takes two extra in-game stills. `night-window.js` reuses the existing bus and caches the empty street once the bus leaves.
 
 </details>
 

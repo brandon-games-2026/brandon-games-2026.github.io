@@ -193,7 +193,7 @@ export function dismissal(options) {
   );
   const blink = { value: 0 },
     day = { value: 0 };
-  const waiting = [[472.05, 0.654, 422.92, 0.27, 1.13]];
+  let waiting = [[472.05, 0.654, 422.92, 0.27, 1.13]];
   const source = (x, z) => evening.source(x, z, 2.6);
 
   function stop() {
@@ -318,24 +318,31 @@ export function dismissal(options) {
       );
     return cut > 0.9;
   }
-  // Seen from the bench. The same red sedan is already idling on the
-  // verge. Its starter dies again just before the alarm rings.
-  function bench(x, z, mode, t, dt) {
-    const seated = mode === "sit";
-    place((mode === "walk" || seated) && x > 440 && z > 395 ? waiting : null);
-    if (!seated) {
-      if (car.visible) car.visible = false;
-      return;
+  // The approaching sedan dies across the road. The returning bus
+  // passes between it and the bench before the car can disappear.
+  function bench(x, z, mode, t, dt, slide) {
+    // The bag clears exactly one seat while you approach. Update
+    // its contact shadow in the same instance pass.
+    const stop = 422.03 + 0.89 * slide;
+    if (waiting[0][2] !== stop) {
+      waiting[0][2] = stop;
+      waiting[0][3] = 0.27 + 0.18 * Math.sin(slide * pi);
+      waiting = [waiting[0]];
     }
+    const seated = mode === "sit";
+    place(
+      (mode === "walk" && x > 440 && z > 395) || (seated && t < 3.49)
+        ? waiting
+        : null,
+    );
+    car.visible = seated && t < 3.49;
+    if (!car.visible) return;
     const a = S(t, 0.08, 1.72);
-    car.position.set(487 - 8.62 * a, -0.015, 422);
+    car.position.set(493 - 9.63 * a, -0.015, 422.79);
     car.rotation.y = pi / 2;
-    car.visible = t > 0;
-    light.visible = t < 1.74 || t > 2.07;
-    if (t >= 0.11 && t - dt < 0.11) engine(479, 422);
+    light.visible = t < 1.74;
+    if (t >= 0.11 && t - dt < 0.11) engine(483, 422);
     if (t >= 1.74 && t - dt < 1.74) pulse();
-    if (t >= 2.07 && t - dt < 2.07)
-      for (let i = 0; i < 3; i++) tone(950, 0.19, 0.066, 0.19 * i);
   }
   stop();
   return { stop, day, blink, rollcall, drive, bench };

@@ -37,7 +37,10 @@ export function nightWindow({ bend, part: b, prop }) {
   const sun = new T.DirectionalLight(0xffd995, 1.23);
   sun.position.set(2, 3, 1);
   view.add(sun);
+  let parkedView = false,
+    frozen = false;
   let replica,
+    road,
     power,
     enabled = false;
   function build(coach) {
@@ -49,7 +52,7 @@ export function nightWindow({ bend, part: b, prop }) {
     power = coach.power;
     replica.rotation.y = Math.PI / 2;
     view.add(replica);
-    prop(
+    road = prop(
       0,
       0,
       0,
@@ -110,6 +113,8 @@ export function nightWindow({ bend, part: b, prop }) {
     if (!replica) build(coach);
     enabled = true;
     glass.visible = true;
+    parkedView = frozen = false;
+    road.position.x = 0;
     replica.visible = !empty;
     const ease = T.MathUtils.smoothstep;
     lift.value = 0.92 * ease(t, 0, 1.29) * (1 - ease(t, 8.91, 9.37));
@@ -123,12 +128,29 @@ export function nightWindow({ bend, part: b, prop }) {
     replica.rotation.y = variant ? -Math.PI / 2 : Math.PI / 2;
     power(1 - 0.985 * ease(t, 4.74, 4.92) + 0.985 * ease(t, 6.31, 6.48));
   }
+  // The bed is much closer to the glass than a standing visitor.
+  // Offset the road to keep the bench on the sightline from the pillow.
+  function terminus(t, coach) {
+    if (!replica) build(coach);
+    glass.visible = enabled = true;
+    road.position.x = 6.32;
+    lift.value = 0.956 * T.MathUtils.smoothstep(t, 0, 1.04);
+    replica.rotation.y = Math.PI / 2;
+    const roll = Math.max(0, t - 1.14);
+    replica.position.set(2.21 + roll * roll * 1.34, 0.039, -3.04);
+    replica.visible = roll < 3.75;
+    // From the pillow only the angle can change. Once the bus leaves,
+    // reuse the last empty-stop render regardless of where we look.
+    parkedView = !replica.visible;
+    power(1);
+  }
   function hide() {
+    parkedView = frozen = false;
     enabled = false;
     glass.visible = false;
   }
   function draw(renderer, camera) {
-    if (!enabled || !glass.parent) return;
+    if (frozen || !enabled || !glass.parent) return;
     location
       .copy(camera.position)
       .applyMatrix4(intoRoom.value)
@@ -164,7 +186,8 @@ export function nightWindow({ bend, part: b, prop }) {
     bend.value = 0;
     renderer.setRenderTarget(target);
     renderer.render(view, eye);
+    frozen = parkedView;
     bend.value = old;
   }
-  return { glass, show, draw, hide };
+  return { glass, show, draw, hide, terminus };
 }

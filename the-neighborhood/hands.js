@@ -423,7 +423,7 @@ export async function makeHands(world) {
         : 1 - swing;
       camera.position.addScaledVector(axis.normalize(), amount * lean * settle);
       camera.position.y -= amount * (keys ? 0.205 : 0.041) * settle;
-    } else if (!g.step)
+    } else if (!g.step && name !== "Photo")
       camera.position.addScaledVector(
         initial.normalize(),
         Math.min(0.4, Math.max(0, distance - 0.8)) * amount,
@@ -439,6 +439,7 @@ export async function makeHands(world) {
     const normal = gazePoint.sub(camera.position).normalize();
     const gaze = V(0, 0, -1).applyQuaternion(camera.quaternion);
     let follow = keys ? 0.32 : door ? 0.13 : g.insertKey ? 0.15 : 0.25;
+    if (name === "Photo") follow = 0;
     if (g.step) follow = g.step.near ? 0.16 : 0.255;
     const focus =
       follow *
@@ -571,6 +572,12 @@ export async function makeHands(world) {
       roll = -0.56;
       angle = 0.89;
       scale = 1.11;
+    }
+    if (name === "Photo") {
+      scale = 1.035;
+      angle = 0.86;
+      roll = -0.66;
+      tilt = -0.19;
     }
     if (name === "Take keys") {
       tilt = pitch * 0.52 - 0.18;

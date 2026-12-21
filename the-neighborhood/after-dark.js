@@ -448,7 +448,12 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
       }
     }
     curtains(dt, x, z, yaw, pitch, free, blackoutActive);
-    orient(x, z, yaw, mode === "walk" || mode === "room");
+    orient(
+      x,
+      z,
+      yaw,
+      mode === "walk" || mode === "room" || mode === "sit" || mode === "wake",
+    );
   }
   reset();
   function bell(x, z, delay = 0) {

@@ -1,10 +1,11 @@
+import { terminus, busStop, stopSign } from "./terminus.js?v=32";
 import { lost } from "./lost.js?v=31";
 import { curbside } from "./curbside.js?v=30";
 import { pursuer, shadeShader, lookBackShader } from "./pursuer.js?v=30";
 import { familyAssets, livedIn } from "./home.js?v=25";
 import { morningLight } from "./morning-light.js?v=24";
-import { traces } from "./traces.js?v=31";
-import { streetMemory, streetShader } from "./street-memory.js?v=30";
+import { traces } from "./traces.js?v=32";
+import { streetMemory, streetShader } from "./street-memory.js?v=32";
 import { visits, visitor } from "./visits.js?v=31";
 import { porches, entry, panelRows } from "./porches.js?v=30";
 import { crossing } from "./crossing.js?v=18";
@@ -14,14 +15,14 @@ import { tailor } from "./oxford.js?v=14";
 import { details, bedside } from "./keepsake.js?v=25";
 import { weather, mistShader } from "./weather.js?v=18";
 import { pressure, closing } from "./pressure.js?v=30";
-import { playback } from "./echoes.js?v=31";
+import { playback } from "./echoes.js?v=32";
 import { foley } from "./foley.js";
 import {
   afterDark,
   collectWindows,
   uncanny,
   watching,
-} from "./after-dark.js?v=30";
+} from "./after-dark.js?v=32";
 import { vehicles } from "./vehicles.js?v=18";
 import { cockpit, starterMotor, starterBeat } from "./cabin.js?v=18";
 import {
@@ -44,7 +45,7 @@ import {
 } from "./interior.js?v=24";
 import * as T from "./three.js";
 import { morningRoutine } from "./morning.js?v=24";
-import { makeHands } from "./hands.js?v=24";
+import { makeHands } from "./hands.js?v=32";
 const $ = (id) => document.getElementById(id),
   pi = Math.PI,
   dist = Math.hypot;
@@ -1265,35 +1266,22 @@ function street() {
   for (let i = -40; i < 40; i++)
     part(54, 0.074, i * 9, 0.19, 0.01, 4, 0xd2bc86);
   part(41, 0.088, 0, 8, 0.08, 64, 0xffffff, "concrete");
-  part(40, 0.57, -10, 1, 0.15, 3, 0x715138, "wood");
-  part(39.55, 1, -10, 0.11, 0.87, 3, 0x755339, "wood");
-  for (let s of [-1, 1]) part(40, 0.33, -10 + s, 0.6, 0.5, 0.15, 0x373832);
-  for (let j = 0; j < 4; j++)
-    part(39.49, 0.74 + j * 0.2, -10, 0.04, 0.16, 3.04, 0x966644, "wood");
-  for (let side of [-1, 1])
-    part(40, 0.83, -10 + side * 1.46, 1.08, 0.08, 0.077, 0x292725);
+  busStop(part, shadow);
   part(38, 2.56, -12, 0.129, 5.1, 0.129, 0x262321, "", "pole");
   airEffects.addLamp(point(38, -12), 5.19);
   part(38, 5.19, -12, 0.44, 0.56, 0.44, 0xffeab4, "lit", "pole");
   part(38, 5.52, -12, 0.58, 0.12, 0.58, 0x211e19, "", "pole");
   part(39, 0.147, -11, 11, 11, 1, 0xffc079, "glow", "plane", -pi / 2);
-  shadow(40, -10, 4, 6, 0.155);
+
   block(40, -10, 1, 3);
   item(40, -10, "Sit and wait", ending, 2.9, 0.72);
-  part(43, 1.66, -8, 0.11, 3.3, 0.11, 0x454541);
-  part(43, 3, -8, 0.16, 1.22, 1.2, 0x194784);
-  for (let s of [-1, 1]) {
-    part(43 + s * 0.1, 3, -8, 0.04, 0.74, 0.77, 0xffffff);
-    part(43 + s * 0.14, 3.1, -8, 0.04, 0.31, 0.64, 0x194784);
-    for (let t of [-1, 1])
-      part(43 + s * 0.11, 2.61, -8 + t * 0.25, 0.06, 0.2, 0.14, 0xffffff);
-  }
   flush();
   air = atmosphere(world, tex.tile);
   ceiling = air.ceiling;
   streetBlocks = blocks;
   streetItems = items;
 }
+stopSign(mats, lightMaterial);
 street();
 mats.asphalt.onBeforeCompile = (shader) => {
   lightMaterial(shader);
@@ -1857,7 +1845,11 @@ function alarmPattern() {
   const rate = audio.sampleRate;
   const buffer = audio.createBuffer(1, Math.round(rate * 1.5), rate);
   const samples = buffer.getChannelData(0);
-  for (const [delay, gain] of [[0, 1], [0.375, 0.7], [1.125, 0.17]]) {
+  for (const [delay, gain] of [
+    [0, 1],
+    [0.375, 0.7],
+    [1.125, 0.17],
+  ]) {
     for (let pulse = 0; pulse < 4; pulse++) {
       const start = Math.round((delay + pulse / 12) * rate);
       for (let i = 0; i < 0.073 * rate; i++) {
@@ -1865,7 +1857,11 @@ function alarmPattern() {
         const attack = Math.min(1, t / 0.002) * (0.82 + 4 * t);
         const decay = Math.exp(-Math.max(0, t - 0.045) / 0.005);
         const phase = 2 * pi * t;
-        samples[start + i] = 0.095 * gain * attack * decay *
+        samples[start + i] =
+          0.095 *
+          gain *
+          attack *
+          decay *
           (Math.sin(1469 * phase) + Math.sin(2693 * phase));
       }
     }
@@ -1890,7 +1886,12 @@ function sounds(t) {
     noise(0.74, 0.19 / (1 + 0.4 * d * d), 3000);
     nextWater = t + 206;
   }
-  if ((mode === "bed" || mode === "wake") && !alarmSource) {
+  if (
+    (mode === "bed" ||
+      (mode === "wake" && !lastStop.stopped) ||
+      (mode === "sit" && lastStop.ringing)) &&
+    !alarmSource
+  ) {
     const source = audio.createBufferSource();
     const gain = audio.createGain();
     alarmBuffer ??= alarmPattern();
@@ -2192,6 +2193,22 @@ const walkStory = streetMemory({
   noise,
   tone,
 });
+const lastStop = terminus({
+  world: outside,
+  bend,
+  part,
+  prop,
+  mats,
+  tex,
+  coach: walkStory.coach,
+  tapes,
+  school: walkStory.school,
+  lightMaterial,
+  evening,
+  tone,
+  noise,
+  windowView: tracesOfHome.windowView,
+});
 let ignition, driverDoor, dash, insideMirror, busThought, hall;
 const mirror = new T.WebGLRenderTarget(384, 96);
 mirror.texture.wrapS = T.RepeatWrapping;
@@ -2326,6 +2343,7 @@ function ending() {
 }
 function wake(loop = false) {
   late = loop;
+  if (!loop) lastStop.reset();
   keys = failed = false;
   closer = opened = watched = elapsedOutside = 0;
   latched = gap.visible = false;
@@ -2339,7 +2357,7 @@ function wake(loop = false) {
   walkStory.reset();
   neighbors.wake();
   bicycle.reset();
-  tapes.reset();
+
   dark.reset();
   airEffects.reset();
   nextSound = 0;
@@ -2351,10 +2369,13 @@ function wake(loop = false) {
   daylight(true);
   releaseRoom();
   mountRoom(0);
-  if (loop) dawn.open.value = 1;
-  if (mats.homeNote) mats.homeNote.map = tex.homeNote;
+  if (loop) {
+    dawn.open.value = 1;
+    lastStop.bedroom(room);
+  }
+  tapes.reset();
   mode = loop ? "wake" : "bed";
-  silenceAlarm();
+  if (!loop) silenceAlarm();
   stride = travel = elapsed = 0;
   place(home.a - 3.604, home.b - 8.485, -0.888, -0.22, 1.28);
   driverDoor.rotation.y = home.angle;
@@ -2391,6 +2412,9 @@ function reach(g) {
   switch (o.label) {
     case "Bell":
       follow(bicycle.lever, -0.043, 0.012, 0.011, "point");
+      break;
+    case "Photo":
+      follow(lastStop.photo, 0.139, -0.052, 0.006, "pinch");
       break;
     case "Alarm":
     case "Return":
@@ -2445,18 +2469,29 @@ const actions = {
   "Get out": ["right", "Get out", 0.45],
   Ignition: ["hold", "Turn & hold", 1.82],
   "Sit and wait": ["down", "Sit", 0.56],
-  Return: ["down", "End", 0.34],
+  Photo: ["hold", "inspect", 0.53],
+  Return: ["down", "Close eyes", 0.34],
 };
 function contacts() {
-  if (mode === "bed" || mode === "wake")
-    return [
+  if (mode === "wake" && lastStop.stopped && !lastStop.canClose) return [];
+  if (mode === "bed" || mode === "wake") {
+    const byBed = [
       {
         a: home.a - 3.101,
         b: home.b - 9.001,
         y: 1.132,
-        label: mode === "bed" ? "Alarm" : "Return",
+        label: mode === "bed" || !lastStop.stopped ? "Alarm" : "Return",
       },
     ];
+    if (mode === "wake" && lastStop.photo)
+      byBed.push({
+        a: home.a - 2.48,
+        b: home.b - 8.87,
+        y: 1.16,
+        label: "Photo",
+      });
+    return byBed;
+  }
   if (mode === "car")
     return [
       {
@@ -2610,7 +2645,7 @@ function ui() {
     // Keep the touch target centered on the item. Lift the visible cue
     // just enough that it no longer covers the key fob or the alarm.
     const bedside = o.label === "Alarm" || o.label === "Return";
-    const lifted = bedside || o.label === "Take keys";
+    const lifted = bedside || o.label === "Take keys" || o.label === "Photo";
     el.classList.toggle("lifted", lifted);
     el.style.left = u + "px";
     el.style.top = v + "px";
@@ -2621,7 +2656,9 @@ function ui() {
         : verbs[kind] + " · " + label;
     const title = coarse
       ? bedside
-        ? "Slide down"
+        ? o.label === "Return"
+          ? "Slide down · Close eyes"
+          : "Slide down"
         : o.label === "Take keys"
           ? "Slide up for keys"
           : text
@@ -2633,25 +2670,37 @@ function ui() {
       el.lastChild.textContent = title;
     }
     el.lastChild.hidden =
-      i > 0 || !!grab || (failed && air.foreseen && o.label === "Ignition");
+      (i > 0 && o.label !== "Photo") ||
+      !!grab ||
+      (failed && air.foreseen && o.label === "Ignition");
     el.lastChild.style.top =
-      v > innerHeight - 78 || o.label === "Alarm" || o.label === "Return"
+      v > innerHeight - 78 || bedside || o.label === "Photo"
         ? lifted
           ? "-20px"
           : "-16px"
         : "69px";
     el.lastChild.style.left =
-      30 + T.MathUtils.clamp(0, 102 - u, innerWidth - u - 102) + "px";
+      30 +
+      T.MathUtils.clamp(
+        bedside && lastStop.photo ? -19 : 0,
+        102 - u,
+        innerWidth - u - 102,
+      ) +
+      "px";
   }
   const hint = $("hint");
   const working =
-    grab && !grab.releasing && (grab.kind === "scrub" || grab.kind === "hold");
+    grab &&
+    grab.target.o.label !== "Photo" &&
+    !grab.releasing &&
+    (grab.kind === "scrub" || grab.kind === "hold");
   hint.classList.toggle("working", !!working);
   if (working) hint.style.setProperty("--done", 100 * grab.value + "%");
   let line = "";
   if (
     coarse &&
-    (grab?.step || grab?.kind === "hold") &&
+    (grab?.step ||
+      (grab?.kind === "hold" && grab.target.o.label !== "Photo")) &&
     !grab.releasing &&
     (grab.want < 1 || grab.kind === "hold")
   ) {
@@ -2666,7 +2715,11 @@ function ui() {
   if (!grab && !motion) {
     if (mode === "up")
       line = coarse ? "Push up to get out of bed" : "Move to get out of bed";
-    else if (!targets.length && (mode === "wake" || mode === "bed"))
+    else if (
+      !targets.length &&
+      (mode === "bed" ||
+        (mode === "wake" && (!lastStop.stopped || lastStop.canClose)))
+    )
       line = "Look back at the alarm";
     else if (
       mode === "car" &&
@@ -2825,6 +2878,9 @@ function displayAction(g, t) {
   switch (name) {
     case "Bell":
       bicycle.lever.rotation.z = 0.57 * smooth(t);
+      break;
+    case "Photo":
+      lastStop.inspect(t, g.from);
       break;
     case "Alarm":
     case "Return":
@@ -3044,6 +3100,11 @@ function finishAction(g) {
       return;
     case "Alarm":
       silenceAlarm();
+      if (mode === "wake") {
+        lastStop.silence();
+        restore(0.18);
+        return;
+      }
       mode = "up";
       noise(0.1, 0.17, 1630);
       message("I promised Evie I’d be there at 3:15.", 3100);
@@ -3052,6 +3113,7 @@ function finishAction(g) {
     case "Return":
       silenceAlarm();
       walkStory.school.blink.value = 0;
+      lastStop.reset();
       releaseRoom();
       daylight(false);
       mode = "title";
@@ -3238,15 +3300,11 @@ function transitions(dt) {
         noise(0.22, 0.23, 720, 0.12);
         message(keys ? "Locked." : "My keys…", 1500);
         settle(g);
-      } else if (g.value >= 0.9999) finishAction(g);
+      } else if (g.value >= 0.9999 && name !== "Photo") finishAction(g);
     }
   } else if (mode === "sit") {
     elapsed += dt;
-    if (elapsed > 2.3) $("veil").style.opacity = 1;
-    if (elapsed > 3) {
-      wake(true);
-      $("veil").style.opacity = 0;
-    }
+    if (lastStop.sit(dt, elapsed, yaw, pitch, shoes) > 7.72) wake(true);
   }
   if (room && mode === "room" && !motion && !grab) {
     height = mix(height, 1.82, clamp(dt * 7));
@@ -3351,6 +3409,7 @@ pad.onpointerdown = (e) => {
       if (
         (t.o.step ||
           [
+            "Photo",
             "Alarm",
             "Return",
             "Front door",
@@ -3472,7 +3531,7 @@ function outdoorSurface(x, z) {
   return surface;
 }
 function walk(dt) {
-  if (grab || (motion && !motion.pocketing) || mode === "sit") return;
+  if (grab || (motion && !motion.pocketing)) return;
   yaw += dt * 1.9 * ((held.ArrowLeft || 0) - (held.ArrowRight || 0));
   let mobile = mode === "walk" || mode === "room";
   $("stick").hidden = !mobile && mode !== "up";
@@ -3763,7 +3822,8 @@ function render() {
     hall.glass.visible = true;
     hall.prepare(renderer, camera, target);
   }
-  if (mode === "room" && houseId) tracesOfHome.draw(renderer, camera);
+  if ((mode === "room" && houseId) || mode === "wake")
+    tracesOfHome.draw(renderer, camera);
   if (mode === "room" && !houseId && room)
     dawn.draw(renderer, world, camera, room);
   renderer.setRenderTarget(target);
@@ -3857,41 +3917,21 @@ function frame(t) {
     if (room && !houseId)
       dawn.tick(dt, props.spray.visible, mode === "bed" && !grab, failed);
     if (mode === "wake") {
-      // Nothing holds the player here. Wait through the next alarm or
-      // turn away from the nightstand and the handwriting contradicts itself.
+      if (grab?.target.o.label === "Return")
+        dawn.open.value = 1 - smooth(grab.value);
       elapsed += dt;
-      const away = Math.cos(yaw + 0.888) < 0.14;
-      if (mats.homeNote.map === tex.homeNote) {
-        if (elapsed > 2.34 && elapsed - dt <= 2.34) {
-          for (const delay of [0, 0.27, 0.48])
-            shoes.play(
-              12,
-              0.34,
-              0.77,
-              evening.source(home.a - 1.67, home.b - 9.43, 2),
-              delay,
-              1160,
-            );
-        }
-        if ((elapsed > 0.7 && away) || elapsed > 3.15) {
-          mats.homeNote.map = tex.driveNote;
-          tone(57, 0.49, 0.065);
-          tone(60, 0.42, 0.049, 0.163);
-        }
-      }
-      if (
-        !grab &&
-        elapsed > 2.88 &&
-        elapsed < 3.15 &&
-        mats.homeNote.map === tex.homeNote
-      )
-        walkStory.school.blink.value = smooth((elapsed - 2.88) / 0.23);
-      else if (walkStory.school.blink.value > 0)
-        walkStory.school.blink.value = Math.max(
-          0,
-          walkStory.school.blink.value - dt * 3.4,
-        );
+      lastStop.wake(dt, elapsed, yaw, pitch, shoes);
     }
+    if (mode === "walk")
+      lastStop.approach(
+        dt,
+        x,
+        z,
+        yaw,
+        failed && !motion && !grab,
+        morning,
+        visited,
+      );
     sounds(t);
     const free = failed && mode === "walk" && !motion && !grab;
     bicycle.tick(dt, x, z, yaw, free, evening.bell, message, travelled);
@@ -3911,7 +3951,7 @@ function frame(t) {
       shoes,
     );
     if (!walkStory.active || walkStory.scene === "departure")
-      walkStory.school.bench(x, z, mode, elapsed, dt);
+      walkStory.school.bench(x, z, mode, elapsed, dt, lastStop.slide);
     dark.update(
       dt,
       x,
@@ -3953,6 +3993,7 @@ function frame(t) {
       busy:
         !!motion ||
         !!grab ||
+        lastStop.near ||
         air.arriving ||
         streetDoors.active ||
         walkStory.active,
@@ -4039,7 +4080,8 @@ function frame(t) {
     outside.fog.density = mix(outside.fog.density, room.userData.mist, amount);
   }
   finish.uniforms.mood.value = dusk.value * (1 - amount);
-  daylightThroughBlinds.value = 1 - immersion.value;
+  daylightThroughBlinds.value =
+    mode === "wake" ? 1 - lastStop.dim : 1 - immersion.value;
   bend.value = 3.45;
   const enclosed = indoor && !passable && grab?.target.o.label !== "Front door";
   // When all windows look into the hall the street batches cannot
