@@ -1,3 +1,4 @@
+import { gardens } from "./yards.js?v=33";
 import { terminus, busStop, stopSign } from "./terminus.js?v=32";
 import { lost } from "./lost.js?v=31";
 import { curbside } from "./curbside.js?v=30";
@@ -703,6 +704,7 @@ const curbs = curbside({
   mats,
   shapes,
 });
+let yards;
 function house(id) {
   const home = id === 0,
     wall = pick([0xd6cdb5, 0xb7b5a4, 0xdccfb6, 0xc3c3b4, 0xc6b19c]),
@@ -1074,8 +1076,7 @@ function house(id) {
     shadow(5, 5.4, 2, 2);
     block(5, 5.4, 0.4, 0.4);
   }
-  part(1.9, 0.6, 8, 0.1, 1.12, 0.1, 0x544c42);
-  part(1.9, 1.16, 8, 0.36, 0.29, 0.55, 0x343332);
+  yards.add(id, door.angle);
 }
 // A fixed spanning tree with a handful of cross streets.
 const N = 7,
@@ -1119,6 +1120,16 @@ const pavement = [];
 function street() {
   scene();
   outside = world;
+  yards = gardens({
+    part,
+    point,
+    shadow,
+    block,
+    shapes,
+    mats,
+    lightMaterial,
+    world,
+  });
   // Small faces keep lawn depth stable under shallow road decals.
   shapes.ground = new T.PlaneGeometry(1, 1, 56, 56);
   part(216, 0.045, 216, 1200, 1200, 1, 0xd4ecb1, "lawn", "ground", -pi / 2);
@@ -1350,9 +1361,11 @@ function neighborhood(enclosed, surrounded) {
     );
   for (const bin of bins.values()) {
     if (moved) {
+      const rangeLimit = bin.all[0].geometry.userData.range;
       bin.local = bin.all.filter((m) => {
         const b = m.boundingSphere;
         const range = dist(x - b.center.x, z - b.center.z) - b.radius;
+        if (rangeLimit) return range < rangeLimit + 10;
         if (bin.detail) return range < 43;
         return range < 113 && (!bin.far || range >= 43);
       });
@@ -2353,6 +2366,7 @@ function wake(loop = false) {
   tail.reset();
   addresses.reset();
   curbs.reset();
+  yards.reset();
   streetDoors.reset();
   walkStory.reset();
   neighbors.wake();
@@ -4155,6 +4169,13 @@ function frame(t) {
       .intersectsSphere(doorway);
   }
   neighborhood(enclosed || behindWall, surrounded);
+  yards.update(
+    enclosed || behindWall || surrounded,
+    x,
+    z,
+    yaw,
+    active && failed && mode === "walk" && !air.arriving,
+  );
   if (finish.uniforms.mood.value > 0)
     finish.uniforms.rays.value
       .copy(camera.matrixWorld)

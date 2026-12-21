@@ -41,6 +41,10 @@ The room in `crossing.js` uses the same 3D geometry for the driver's view and th
 
 ![The swings across the street under fluorescent lights](swings.jpg)
 
+![Two empty chairs in the front yard beneath the fluorescent ceiling](garden.jpg)
+
+The front yards in `yards.js` have ten small scenes, from a half-mowed lawn to a tea party for two. Look around the garden at home before you get into the car. Check the chairs again on the way out.
+
 After the car fails, the neighborhood reacts to pauses and changes in where you look. You can keep walking through every event. The visual effects work with sound muted. Some scenery reuses low-resolution views of your playthrough. They stay in local graphics memory for the session. The game does not use your device camera, store screenshots or upload images.
 
 ### The walk to the main road
