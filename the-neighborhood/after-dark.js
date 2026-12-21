@@ -135,7 +135,7 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
     noise(0.58, 0.088, 1050, 0.215, out);
   }
   // Keep a short history of the actual walk, including turns at intersections.
-  // Nothing is spawned behind the player. Only sound follows the path.
+  // Headlight passes are brief. The second set of footsteps has its own continuous path.
   function follow(dt, x, z, yaw, moved, shoes) {
     const last = trail.at(-1);
     if (!last || meters - last.at > 0.32) {
@@ -149,12 +149,12 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
       trail.length >= 12 &&
       flash === null
     ) {
-      chase = { age: 0, beat: 0, count: 0, side: Math.random() < 0.5 ? -1 : 1 };
+      chase = { age: 0 };
     }
     if (!chase) return;
     const c = chase;
     c.age += dt;
-    c.beat -= dt;
+
     const close = smooth(c.age, 0, 4.15);
     light.w = smooth(c.age, 0, 1.7);
     const gap = 10 - 7.8 * close;
@@ -193,18 +193,6 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
       r.z += Math.atan2(Math.sin(angle - r.z), Math.cos(angle - r.z)) * lag;
       r.w = smooth(c.age, 0.31, 2.99) * (1 - smooth(c.age, 4.45, 4.8));
     }
-    if (c.beat > 0) return;
-    // Slightly off the player's cadence. Two more strides can land in
-    // the silence when they stop, unless they turn towards the sound.
-    const len = Math.max(0.1, Math.hypot(dx, dz));
-    const offset = c.side * (1.25 + close);
-    const out = source(
-      point.x + (offset * dz) / len,
-      point.z - (offset * dx) / len,
-      1,
-    );
-    shoes.step(0, 0, ++c.count % 2 ? 1 : -1, out, 0.13 + 0.29 * close);
-    c.beat = between(0.34, 0.41) - 0.124 * close;
   }
 
   function blackout(win) {

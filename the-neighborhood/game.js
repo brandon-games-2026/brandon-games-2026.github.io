@@ -1,3 +1,5 @@
+import { curbside } from "./curbside.js?v=26";
+import { pursuer, shadeShader, lookBackShader } from "./pursuer.js?v=26";
 import { familyAssets, livedIn } from "./home.js?v=25";
 import { morningLight } from "./morning-light.js?v=24";
 import { traces } from "./traces.js?v=25";
@@ -10,7 +12,7 @@ import { court, ride } from "./court.js?v=21";
 import { tailor } from "./oxford.js?v=14";
 import { details, bedside } from "./keepsake.js?v=25";
 import { weather, mistShader } from "./weather.js?v=18";
-import { pressure, closing } from "./pressure.js?v=12";
+import { pressure, closing } from "./pressure.js?v=26";
 import { playback } from "./echoes.js?v=25";
 import { foley } from "./foley.js";
 import {
@@ -18,7 +20,7 @@ import {
   collectWindows,
   uncanny,
   watching,
-} from "./after-dark.js?v=19";
+} from "./after-dark.js?v=26";
 import { vehicles } from "./vehicles.js?v=18";
 import { cockpit, starterMotor, starterBeat } from "./cabin.js?v=18";
 import {
@@ -525,6 +527,8 @@ function glow(x, y, z, size) {
 function blinds(shader) {
   lightMaterial(shader);
   shader.uniforms.watching = watching;
+  shader.uniforms.seams = tail.seams;
+  shader.uniforms.recoil = tail.recoil;
   shader.uniforms.vigil = walkStory.windows;
   shader.uniforms.lastPane = walkStory.lastPane;
   shader.uniforms.waking = { value: tex.still0 };
@@ -538,7 +542,7 @@ function blinds(shader) {
   `,
     );
   shader.fragmentShader =
-    "uniform vec4 watching,vigil; uniform vec3 lastPane; uniform sampler2D waking; varying vec3 pane;\n" +
+    "uniform vec4 watching,vigil,seams[4],recoil; uniform vec3 lastPane; uniform sampler2D waking; varying vec3 pane;\n" +
     shader.fragmentShader;
   shader.fragmentShader = shader.fragmentShader.replace(
     "#include <opaque_fragment>",
@@ -557,6 +561,7 @@ function blinds(shader) {
     float fabric=.021+.012*sin(125.*pane.z);
     vec3 drape=mix(vec3(fabric),vec3(1.78,1.26,.55),gap);
     outgoingLight=mix(outgoingLight,drape,smoothstep(2.44-1.67*lift,2.56-1.67*lift,lot.y)*lift);
+    ${shadeShader}
     if(vigil.w>0. || lastPane.z>0.){
        float radius=length(pane.xy-vigil.xy);
        float block=1.-smoothstep(39.,54.,radius);
@@ -642,6 +647,56 @@ function car(x, z, c, player = false) {
   }
 }
 const tapes = playback({ tex, mats, part, prop, lightMaterial });
+// End lots present a second face to a crossing street. Do not draw
+// from the seeded house generator here: that would change the maze.
+const endPanes = [];
+function endWindows(side, id) {
+  const angle = (side * pi) / 2;
+  for (const z of [-2.76, -6.91]) {
+    const pane = (u, y, v, w, h, d, c, type = "") =>
+      part(side * (7 + v), y, z - u * side, w, h, d, c, type, "box", 0, angle);
+    const [x, b] = point(side * 7.12, z);
+    endPanes.push({ x, z: b, nx: side * cos, nz: -side * sin });
+    pane(0, 1.81, 0.058, 1.72, 1.64, 0.098, 0xd4c9b9);
+    pane(
+      0,
+      1.81,
+      0.12,
+      1.52,
+      1.46,
+      0.037,
+      id % 4 === 3 && z < -5 ? 0xe0af72 : 0x272d2b,
+      "paneLight",
+    );
+    pane(0, 1.78, 0.153, 1.549, 0.048, 0.034, 0xe3dccb);
+    pane(0, 1.81, 0.153, 0.052, 1.464, 0.035, 0xdbd4c2);
+    pane(0, 0.979, 0.146, 1.82, 0.071, 0.208, 0xe4d9c5);
+    for (const k of [-1, 1])
+      pane(
+        k * 1.071,
+        1.81,
+        0.054,
+        0.36,
+        1.599,
+        0.084,
+        id % 2 ? 0x4b5152 : 0x59483b,
+        "siding",
+      );
+  }
+  for (const y of [3.29, 3.44, 3.59, 3.74])
+    part(side * 7.034, y, -5, 0.125, 0.098, 1.34 - (y - 3.29) * 1.3, 0x575449);
+}
+const curbs = curbside({
+  tex,
+  part,
+  shadow,
+  block,
+  point,
+  lightMaterial,
+  tapes,
+  mats,
+  shapes,
+});
 function house(id) {
   const home = id === 0,
     wall = pick([0xd6cdb5, 0xb7b5a4, 0xdccfb6, 0xc3c3b4, 0xc6b19c]),
@@ -1161,6 +1216,9 @@ function street() {
             part(0.92, 0.45, 0.77, 0.07, 0.02, 0.38, 0xd9c197);
           }
           house(id);
+          if (k !== 36)
+            endWindows(Math.sign((k - 36) * (horizontal ? cos : -sin)), id);
+          curbs.set(id);
           flush();
         }
     }
@@ -1984,6 +2042,17 @@ const evening = afterDark({
   noise,
   tone,
 });
+const tail = pursuer({
+  endPanes,
+  surface: outdoorSurface,
+  outside,
+  doors,
+  evening,
+  bend,
+  clear,
+  pavement,
+  ripple: airEffects.ripple,
+});
 const walkStory = streetMemory({
   tex,
   shapes,
@@ -2146,6 +2215,8 @@ function wake(loop = false) {
   home.pivot.rotation.y = home.angle;
   silence.value.set(0, 0, -1);
   evening.reset();
+  tail.reset();
+  curbs.reset();
   streetDoors.reset();
   walkStory.reset();
   neighbors.wake();
@@ -3233,6 +3304,31 @@ function clear(a, b) {
   );
 }
 let travel = 0;
+function outdoorSurface(x, z) {
+  let surface = 0;
+
+  const grass =
+    Math.abs(x - Math.round(x / 72) * 72) > 7 &&
+    Math.abs(z - Math.round(z / 72) * 72) > 7 &&
+    x < 468;
+  if (grass) {
+    surface = 4;
+    for (let id = 0; id < doors.length; id++) {
+      const d = doors[id];
+      if (dist(x - d.a, z - d.b) > 12) continue;
+      const [a, b] = offset(id, x, z);
+      if (
+        b >= 0 &&
+        b <= 10 &&
+        (Math.abs(a + 4.3) < 2.45 || Math.abs(a) < 0.75)
+      ) {
+        surface = 0;
+        break;
+      }
+    }
+  }
+  return surface;
+}
 function walk(dt) {
   if (grab || (motion && !motion.pocketing) || mode === "sit") return;
   yaw += dt * 1.9 * ((held.ArrowLeft || 0) - (held.ArrowRight || 0));
@@ -3304,30 +3400,7 @@ function walk(dt) {
   threshold();
   if (travel >= 1) {
     travel -= 1;
-    let surface = 0;
-    if (mode === "room") surface = 8;
-    else {
-      const grass =
-        Math.abs(x - Math.round(x / 72) * 72) > 7 &&
-        Math.abs(z - Math.round(z / 72) * 72) > 7 &&
-        x < 468;
-      if (grass) {
-        surface = 4;
-        for (let id = 0; id < doors.length; id++) {
-          const d = doors[id];
-          if (dist(x - d.a, z - d.b) > 12) continue;
-          const [a, b] = offset(id, x, z);
-          if (
-            b >= 0 &&
-            b <= 10 &&
-            (Math.abs(a + 4.3) < 2.45 || Math.abs(a) < 0.75)
-          ) {
-            surface = 0;
-            break;
-          }
-        }
-      }
-    }
+    const surface = mode === "room" ? 8 : outdoorSurface(x, z);
     const side = Math.floor(stride) % 2 ? 1 : -1;
     if (surface === 0 && failed) {
       airEffects.ripple(
@@ -3358,6 +3431,8 @@ const finish = new T.ShaderMaterial({
     lamps,
     closing,
     pursuit: evening.pursuit,
+    recoil: tail.recoil,
+    rush: tail.rush,
     eye: { value: camera.position },
     rays: { value: new T.Matrix4() },
     colorMap: { value: target.texture },
@@ -3372,7 +3447,7 @@ const finish = new T.ShaderMaterial({
  uniform vec4 dread;
  uniform vec4 shock;
  uniform vec3 lamps;
- uniform vec4 closing,pursuit;
+ uniform vec4 closing,pursuit,recoil,rush;
  uniform mat4 rays;
  uniform vec3 eye;
  ${mistShader}
@@ -3434,6 +3509,7 @@ const finish = new T.ShaderMaterial({
      c+=pursuit.w*pool*lobe*cutoff*vec3(1.,.728,.419)*(.149+2.14*c);
    }
    if(roadCue.x+roadCue.z+roadCue.w+headlamps.w>0.)c=streetLight(c,p);
+   ${lookBackShader}
    if(closing.w>0.){
    // Switch each diffuser together while the shade on the surrounding
    // ceiling remains continuous across panel boundaries.
@@ -3722,6 +3798,34 @@ function frame(t) {
       audio,
       master,
     });
+    tail.tick(
+      dt,
+      x,
+      z,
+      yaw,
+      pitch,
+      travelled,
+      failed && mode === "walk" && !air.arriving,
+      !!motion ||
+        !!grab ||
+        closing.value.w > 0.08 ||
+        walkStory.school.day.value > 0 ||
+        walkStory.scene === "vigil" ||
+        uncanny.y > 0.06,
+      walkStory.active || streetDoors.active,
+      shoes,
+    );
+    curbs.tick(
+      dt,
+      x,
+      z,
+      yaw,
+      pitch,
+      travelled,
+      mode === "walk" && failed && !air.arriving && !walkStory.school.day.value,
+      shoes,
+      evening.source,
+    );
   }
   // Temporarily relight the real street, without rerunning or resetting
   // the ignition, audio, controls, or the player's route.

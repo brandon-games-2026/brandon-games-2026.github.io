@@ -45,12 +45,18 @@ After the car fails, the neighborhood reacts to pauses and changes in where you 
 
 ### The walk to the main road
 
-You can experience the whole street sequence without going indoors. Watch the street signs and listen for the bike bell. If you hear it again, try looking back.
+You can experience the whole street sequence without going indoors. Watch the street signs and listen for the bike bell. If you hear it again, try looking back. Stop walking for a few seconds and listen for the last step.
 
 <details>
 <summary>What happens on the walk (spoilers)</summary>
 
 ![The road under a second ceiling, lined with pictures of the player's morning](hall.jpg)
+
+A second set of footfalls follows your path around corners, changes pace and sometimes keeps going when you stop. Look back at the wet pavement. On an uninterrupted stretch the steps can pass you, taking the light with them.
+
+Watch how a gap in the curtains moves as you pass a house. Look directly at it, then turn away. Some old TVs left at the curb replay your walk with a delay. The screens use the same short in-game recording as the houses.
+
+`pursuer.js` tracks the last 96 samples of the path and draws up to 32 fading prints and four strips of light. `curbside.js` adds furniture, boxes, bins and TVs to the existing street batches. Neither system needs another camera or a second render of the street.
 
 A bus passes as a row of moving lights before you see the vehicle itself. Watch its destination, where it stops, and what happens if you turn away. Street names change out of sight. The actual bicycle can move to new stretches of sidewalk and remembers how you rang the bell before the car failed.
 

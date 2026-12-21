@@ -2,7 +2,7 @@ import * as T from "./three.js";
 
 // A footprint is a contact patch, with separate toes, worn heel and broken
 // wet edges. Use one texture and one instance buffer for the entire trail.
-function impression() {
+export function impression() {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
   canvas.height = 256;
