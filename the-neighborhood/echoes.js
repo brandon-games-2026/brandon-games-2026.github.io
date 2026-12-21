@@ -4,7 +4,7 @@ import * as T from "./three.js";
 // rendering of the neighborhood, screen readbacks, storage or device camera.
 export function playback({ tex, mats, part, prop, lightMaterial }) {
   const still = () => new T.WebGLRenderTarget(448, 252, { depthBuffer: false });
-  const frames = Array.from({ length: 13 }, still);
+  const frames = Array.from({ length: 15 }, still);
   let pending = -1;
   for (let i = 0; i < frames.length; i++) tex["still" + i] = frames[i].texture;
   const copy = new T.Scene(),

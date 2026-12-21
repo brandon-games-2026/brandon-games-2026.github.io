@@ -1,4 +1,4 @@
-import { encounters } from "./encounters.js?v=24";
+import { encounters } from "./encounters.js?v=31";
 import * as T from "./three.js";
 import { passage } from "./threshold.js?v=24";
 
@@ -182,6 +182,7 @@ export function visits({
   bend,
   lightMaterial,
   tapes,
+  replayAlarm,
   getBike,
   tone,
 }) {
@@ -229,6 +230,7 @@ export function visits({
     tex,
     lightMaterial,
     tapes,
+    replayAlarm,
     getBike,
     television,
     paint,
@@ -517,7 +519,7 @@ export function visits({
     b(x + 0.146, 0.389, z + 0.282, 0.01, 0.017, 0.016, 0xff381b, "lit");
     television(x, z, 1.223, "rewind", 1.084);
   }
-  function build(id, level, morning, props) {
+  function build(id, level, morning, props, visited) {
     reset();
     stage = level;
     fixtures = props;
@@ -525,6 +527,7 @@ export function visits({
     waterAt = morning.has("Shower") ? 0.64 : 2.83;
     showerTime = 0;
     story = seen.get(id) || { id, played: false, door: false };
+    if (level === 22) story.route ??= visited.slice(-4).concat(id);
     inside = false;
     watching = false;
     clock = story.elapsed || 0;
@@ -534,16 +537,22 @@ export function visits({
     if (level === 2) den();
     paint.set(level, story.played ? 0.375 : 1, 0, 0);
     scene = scenes.build(level, story, morning, fixtures);
-    if (story.played && stage <= 2) restoreMeal();
+    if (story.played && stage === 1) restoreMeal();
     showerTime = story.showerTime || 0;
     if (showerTime)
       fixtures.curtain.scale.x = 1 - 0.82 * smooth(showerTime, 0.07, 0.51);
-    if (stage === 2) tapes.play(story.played ? clock : -1);
+    if (stage === 2 && !story.played) tapes.play(-1);
   }
   function restoreMeal() {
     for (const [index, s] of seats.entries()) {
       const t = clock - 0.69 * index;
-      const reach = smooth(t, 0.73, 1.37) - 0.12 * smooth(t, 1.34, 1.51);
+      // When you catch the drawing changing, the child's seat tucks
+      // itself in. Your chair stays pulled out.
+      const tuck =
+        index === 1 && story.turnAt
+          ? smooth(clock - story.turnAt, 0.11, 0.38)
+          : 0;
+      const reach = smooth(t, 0.73, 1.37) - 0.12 * smooth(t, 1.34, 1.51) - tuck;
       s.chair.position.x = s.cx + s.side * 0.433 * reach;
       s.chair.rotation.y = s.side * (-pi / 2 + 0.28 * reach);
     }
@@ -579,12 +588,14 @@ export function visits({
     }
     if (!inside) {
       inside = true;
+      scene.last = null;
+      story.study = story.still = 0;
       seen.set(story.id, story);
       if (!story.played) clock = 0;
     }
     clock += dt;
     const at = (x, z) => source(x, z);
-    const tv = stage === 2;
+
     scene.secondary?.(dt, u, 4.98 + v, angle, (index, x, z, rate) =>
       shoes.play(index, 0.45, rate, at(x, z), 0, 1530),
     );
@@ -602,10 +613,9 @@ export function visits({
     ) {
       story.played = true;
       clock = 0;
-      if (stage <= 2) shoes.play(10, 0.56, 0.66, at(1.14, -0.1), 0, 870);
+      if (stage === 1) shoes.play(10, 0.56, 0.66, at(1.14, -0.1), 0, 870);
     }
-    if (story.played && stage <= 2) {
-      if (tv) tapes.play(clock);
+    if (story.played && stage === 1) {
       // The small sound is made by the first chair, then the others pull
       // away from the table in order. A return visit keeps them pulled out.
       for (const [index, s] of seats.entries()) {
@@ -624,8 +634,13 @@ export function visits({
     if (story.played) {
       story.elapsed = clock;
       story.slide = slide;
-      if (stage <= 4 && !story.recorded && clock > 0.98 && looking) {
-        tapes.remember(stage + 2);
+      if (
+        (stage <= 4 || stage === 7 || stage === 18) &&
+        !story.recorded &&
+        clock > 0.98 &&
+        looking
+      ) {
+        tapes.remember(stage === 7 ? 13 : stage === 18 ? 14 : stage + 2);
         story.recorded = true;
       }
       scenes.advance(
@@ -639,6 +654,8 @@ export function visits({
         shoes,
         source,
         noise,
+        angle,
+        pitch,
       );
     }
     traces.inside(
@@ -656,7 +673,7 @@ export function visits({
     );
     // Water runs where the player cannot quite see it. When they
     // step into the bathroom it stops, and the rings catch on the rail.
-    if (story.played && !story.shower && [2, 10].includes(stage)) {
+    if (story.played && !story.shower && stage === 2) {
       const inBath = depth > 5.08 && u > 0;
       if (clock > waterAt && showerTime === 0) {
         fixtures.spray.visible = true;
@@ -686,10 +703,8 @@ export function visits({
     }
     // Arm only after crossing the threshold. A glance back starts the
     // returning darkness. Keep the walking surface and the exit unchanged.
-    // The second house leaves the view outside intact, letting the
-    // impossible exit come back later with the approaching headlights.
-    if (depth > 1.39 && !story.door && [1, 3, 8, 16, 21].includes(stage))
-      watching = true;
+    // This is the only visit with a hallway instead of the street.
+    if (depth > 1.39 && !story.door && stage === 1) watching = true;
     const d = Math.hypot(u, depth);
     const glance =
       (u * Math.sin(angle) - depth * Math.cos(angle)) / Math.max(0.1, d);

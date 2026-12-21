@@ -7,43 +7,14 @@ const S = T.MathUtils.smoothstep;
 const { hypot, sin, cos, PI: pi } = Math;
 export function traces(options) {
   const { bend, tapes, coach, tone, world, doors } = options;
-  // Leave the existing mirror scenes unobstructed. On other visits,
-  // fragments of the pickup time and handprints can appear separately.
-  const fogPattern = [
-    null,
-    0,
-    2,
-    null,
-    null,
-    3,
-    2,
-    null,
-    1,
-    null,
-    3,
-    2,
-    null,
-    3,
-    null,
-    2,
-    1,
-    null,
-    null,
-    3,
-    2,
-    null,
-    1,
-    0,
-  ];
-  const busWindows = new Set([1, 4, 8, 12, 16, 21, 23]);
-  const emptyStops = new Set([6, 10, 18]);
-  const playrooms = new Set([2, 3, 7, 11, 15, 19, 22]);
+  // Each back-room event belongs to one visit, even after re-entry.
+  const fogPattern = { 5: 3, 10: 2, 14: 1, 20: 0 };
   const toy = playBall(options),
     mirror = condensation(bend),
     window = nightWindow(options);
   const roomProps = new T.Group();
   const dread = { value: new T.Vector4() };
-  const slamRooms = new Set([2, 5, 9, 14, 18, 22]);
+
   const bag = options.prop(
     -1.458,
     0.867,
@@ -186,7 +157,8 @@ export function traces(options) {
     visited = false;
     roomProps.visible = false;
     window.hide();
-    if (framed) {
+    if (framed && level === 18 && !story.windowSeen) {
+      story.windowSeen = true;
       queued = { door: current, age: 0, watched: 0, travel: 0 };
       street.position.set(current.a, 0, current.b);
       street.rotation.y = current.angle;
@@ -236,7 +208,6 @@ export function traces(options) {
       street.visible = false;
       roomProps.visible = true;
       framed = false;
-      story.arrivals = (story.arrivals || 0) + 1;
     }
     const s = story;
     const age = (s.age = (s.age || 0) + dt);
@@ -260,13 +231,7 @@ export function traces(options) {
       tapes.remember(8);
       framed = true;
     }
-    if (
-      level % 3 === 1 ||
-      (!busWindows.has(level) &&
-        !emptyStops.has(level) &&
-        !playrooms.has(level)) ||
-      s.arrivals > 1
-    ) {
+    if (level === 18) {
       if (!s.framed && age > 1.33 && facing(-2.42, 4.62) < -0.17)
         s.framed = true;
       if (s.framed) for (const pic of pictures) pic.visible = true;
@@ -286,10 +251,12 @@ export function traces(options) {
       front = facing(0, 4.98);
     if (
       !s.slam &&
-      age > 2.64 &&
+      played &&
+      story.turnAt != null &&
+      clock > story.turnAt + 0.8 &&
       depth > 2.4 &&
       front < 0.08 &&
-      (slamRooms.has(level) || (s.arrivals > 1 && s.door))
+      level === 9
     ) {
       s.slam = 0.001;
       knock(0, 4.81, 0.67, 11, 0.44);
@@ -306,7 +273,7 @@ export function traces(options) {
         s.answer = t;
       const reply = s.answer ? t - s.answer : 0;
       let rattle = 0;
-      const taps = level % 2 ? [1.36, 1.59, 2.8] : [1.38, 2.21, 2.46];
+      const taps = [1.36, 1.59, 2.8];
       for (let i = 0; i < 3; i++) {
         const beat = taps[i];
         if (hit(reply, beat)) {
@@ -344,6 +311,16 @@ export function traces(options) {
         );
       }
     }
+    // The last house uses the existing frames. After the second
+    // alarm the picture of leaving home shows the bedroom again.
+    if (level === 23 && s.returned && clock >= s.returned + 0.29) {
+      for (let i = 0; i < pictures.length; i++) {
+        const slot =
+          i === 1 ? (tapes.has(9) ? 9 : 10) : i === 2 && !s.turnAt ? 11 : 0;
+        pictures[i].visible = true;
+        pictures[i].material.uniforms.frame.value = tapes.photo(slot);
+      }
+    }
     // Keep the vignette in the mirror behind the condensation.
     const pattern = fogPattern[level];
     if (
@@ -366,8 +343,8 @@ export function traces(options) {
       if (pattern !== 2 && hit(t, 3.15))
         noise(0.76, 0.09, 3570, 0, source(2, -4.68));
     }
-    const empty = emptyStops.has(level);
-    if (busWindows.has(level) || empty) {
+    const empty = level === 6;
+    if (level === 16 || empty) {
       if (!s.bus && u < -0.3 && z < -0.43 && facing(-2.19, -4.7) > 0.61)
         s.bus = 0.001;
       if (s.bus) {
@@ -388,7 +365,7 @@ export function traces(options) {
             knock(-2.19, -4.71, 0.81, 10);
         } else window.hide();
       }
-    } else if (playrooms.has(level)) {
+    } else if (level === 15) {
       // The ball comes through the bedroom doorway instead of spawning
       // in front of the camera. Its path ends short of the rug.
       if (

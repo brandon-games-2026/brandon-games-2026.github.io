@@ -1,6 +1,7 @@
 import * as T from "./three.js";
+import { houseNumber } from "./lost.js?v=31";
 import { spot, bulb } from "./interior.js?v=24";
-import { impossibleView } from "./depth.js?v=24";
+import { impossibleView } from "./depth.js?v=31";
 
 const { sin, cos, PI: pi } = Math,
   half = pi / 2,
@@ -27,6 +28,7 @@ export function encounters({
   lightMaterial,
   tapes,
   getBike,
+  replayAlarm,
   television,
   paint,
   tone,
@@ -97,7 +99,20 @@ export function encounters({
   function focus(x, z, animate) {
     return kitchen ? { x: -x, z: 3.961 - z, animate } : { x, z, animate };
   }
-  function advance(scene, state, t, dt, looking, x, z, shoes, source, noise) {
+  function advance(
+    scene,
+    state,
+    t,
+    dt,
+    looking,
+    x,
+    z,
+    shoes,
+    source,
+    noise,
+    angle,
+    pitch,
+  ) {
     const { x: a, z: d } = scene;
     const hit = (k) => t >= k && t - dt < k;
     const at = (u = a, v = d) => source(u, v);
@@ -109,6 +124,18 @@ export function encounters({
       noise(len, vol, hz, 0, at());
     if (looking) state.seen = true;
     if (!looking && state.seen && t > 1.1) state.turned = true;
+    // Sample movement only while the room is occupied. Never count
+    // crossing the threshold, remounting or a change of address as a step.
+    const distance = scene.last
+      ? Math.min(5 * dt, Math.hypot(x - scene.last.x, z - scene.last.z))
+      : 0;
+    scene.last = { x, z };
+    state.walked = (state.walked || 0) + distance;
+    state.still = distance > 0.001 ? 0 : (state.still || 0) + dt;
+    const gaze =
+      ((x - a) * sin(angle) + (z - d) * cos(angle)) /
+      Math.max(0.01, Math.hypot(x - a, z - d));
+    state.study = looking ? (state.study || 0) + dt : 0;
     view.time.value = t;
     scene.animate({
       t,
@@ -118,6 +145,15 @@ export function encounters({
       ring,
       hiss,
       looking,
+      gaze,
+      angle,
+      pitch,
+      distance,
+      turn: (condition) => {
+        if (condition && state.turnAt == null) state.turnAt = t;
+        return state.turnAt == null ? -1 : t - state.turnAt;
+      },
+      alarm: (u, v) => replayAlarm(at(u, v)),
       x,
       z,
       state,
@@ -168,7 +204,13 @@ export function encounters({
       b(-4.37, 1.763, 0.163, 1.605, 1.128, 1, 0xffffff, "missed", "plane");
     });
     paper.visible = !!state.changed;
-    return focus(-2.35, 2.13, ({ t, looking, play }) => {
+    return focus(-2.35, 2.13, ({ t, looking, play, turn, hit }) => {
+      const q = turn(state.changed && looking);
+      if (q >= 0) {
+        if (q === 0) play(11, 1.31, 0.58, -3.2, 2.24);
+        if (hit(state.turnAt + 0.38)) play(12, 0.84, 0.41, -3.2, 2.24);
+        paint.y += 0.51 * S(q, 0, 0.41) * (1 - S(q, 0.47, 1.8));
+      }
       if (!state.changed && !looking && t > 1.8) {
         paper.visible = state.changed = true;
         play(10, 0.93, 0.28, -4.37, 0.23);
@@ -183,14 +225,29 @@ export function encounters({
         b(s * 0.143, 0.023, 0, 0.089, 0.005, 0.089, 0x706852, "", "pole");
       b(0, 0, 0.116, 0.339, 0.032, 0.003, ivory);
     });
-    return focus(2.57, 0.985, ({ t, hit, play, hiss }) => {
-      tape.position.z = 1.156 + 0.221 * S(t, 2.72, 3.21);
-      if (hit(2.72)) {
-        play(10, 1.34);
-        hiss(0.12, 0.52, 525);
-      }
-      if (hit(3.21)) play(12, 1.44, 0.32);
-    });
+    return focus(
+      2.57,
+      0.985,
+      ({ t, hit, play, hiss, state, turn, looking }) => {
+        const q = turn(t > 3.24 && looking && (state.turned || t > 6.2));
+        tape.position.z = 1.156 + 0.221 * (S(t, 2.72, 3.21) - S(q, 0, 0.18));
+        if (q === 0) {
+          play(10, 0.7, 0.62);
+          hiss(0.22, 0.43, 2900);
+        }
+        if (q >= 0 && hit(state.turnAt + 1.77)) play(10, 1.63, 0.4);
+        // The final frame is a view from this side of the screen, taken
+        // from the player's own first look at the set.
+        if (q >= 1.77) mats.rewind.map = tapes.photo(4);
+        else tapes.play(q >= 0 ? 3.53 - 1.72 * q : Math.min(3.15, t));
+        paint.y = 1 - 0.84 * S(t, 2.58, 2.84) + 0.46 * S(q, 1.71, 1.79);
+        if (hit(2.72)) {
+          play(10, 1.34);
+          hiss(0.12, 0.52, 525);
+        }
+        if (hit(3.21)) play(12, 1.44, 0.32);
+      },
+    );
   }
   function cycle(x, z, yaw, appears = false) {
     const { bike, wheels } = getBike();
@@ -224,21 +281,39 @@ export function encounters({
         );
       }
     light(-2.1, 1.23, 2.38, 0xffb05b, 3.6);
-    return focus(-2.32, 2.12, ({ t, hit, ring, play, state }) => {
-      const q = Math.max(0, t - 0.62);
-      wheel.rotation.z = 26 * (1 - Math.exp(-q * 0.85));
-      if (hit(0.6)) {
-        ring(1810, 0.038, 0.82);
-        ring(2397, 0.023, 0.54, 0.052);
-      }
-      if (hit(2.31)) play(10, 0.68, 0.5);
-      if (state.turned && !state.reply) {
-        state.reply = true;
-        ring(1810, 0.045, 0.85, 0, -3, -4);
-        ring(2397, 0.023, 0.54, 0.044, -3, -4);
-      }
-      spot.value.w = 3.6 - 2.42 * S(t, 2.2, 2.58);
-    });
+    return focus(
+      -2.32,
+      2.12,
+      ({ t, hit, ring, play, state, turn, distance, looking }) => {
+        // The freewheel catches on your stride, even when walking backward.
+        const caught = turn(
+          t > 2.31 && (distance > 0 || state.turned || t > 4),
+        );
+        if (caught >= 0) {
+          const prev = state.spokes || 0;
+          state.spokes = prev + distance * 4.4;
+          if (Math.floor(prev / 1.6) !== Math.floor(state.spokes / 1.6))
+            play(10, 1.48, 0.29);
+        }
+        const q = Math.max(0, t - 0.62);
+        wheel.rotation.z = 26 * (1 - Math.exp(-q * 0.85)) - (state.spokes || 0);
+        if (hit(0.6)) {
+          ring(1810, 0.038, 0.82);
+          ring(2397, 0.023, 0.54, 0.052);
+        }
+        if (hit(2.31)) play(10, 0.68, 0.5);
+        if (state.turned && !state.reply) {
+          state.reply = true;
+          ring(1810, 0.045, 0.85, 0, -3, -4);
+          ring(2397, 0.023, 0.54, 0.044, -3, -4);
+        }
+        const lean = S(caught, 0, 1);
+        wheel.parent.rotation.z =
+          lean * (0.19 + 0.058 * sin(state.spokes || 0));
+        spot.value.w =
+          3.6 - 2.42 * S(t, 2.2, 2.58) + (looking ? 1.6 * lean : 0);
+      },
+    );
   }
   function telephone() {
     stand(-2.25, 2.19, 1.01, 1.21, 0.89);
@@ -292,25 +367,42 @@ export function encounters({
       phone,
     );
     light(-2, 1.66, 2.17, 0xffaa66, 4);
-    return focus(-2.25, 2.19, ({ t, hit, ring, play, range, state }) => {
-      if (!state.answer && ((range < 1.69 && t > 0.79) || t > 4.52))
-        state.answer = t;
-      const u = state.answer ? t - state.answer : -1;
-      const ringing = u < 0 && t % 1.9 < 0.84;
-      if (ringing && hit(0.12 * Math.floor(t / 0.12))) {
-        ring(1160, 0.036, 0.23);
-        ring(1461, 0.028, 0.21, 0.051);
-      }
-      const lift = S(u, 0, 0.61);
-      handset.position.y =
-        0.32 + 0.36 * lift + (ringing ? 0.007 * sin(t * 85) : 0);
-      handset.rotation.z = -1.06 * lift;
-      if (u === 0) {
-        play(10, 1.19);
-        for (let i = 0; i < 3; i++) ring(950, 0.048, 0.19, 0.74 + i * 0.19);
-      }
-      spot.value.w = 4 - 3.3 * S(u, 0.8, 1.41);
-    });
+    return focus(
+      -2.25,
+      2.19,
+      ({ t, hit, ring, play, range, state, distance, turn, angle, x, z }) => {
+        if (!state.answer && ((range < 1.69 && t > 0.79) || t > 4.52))
+          state.answer = t;
+        const u = state.answer ? t - state.answer : -1;
+        const ringing = u < 0 && t % 1.9 < 0.84;
+        if (ringing && hit(0.12 * Math.floor(t / 0.12))) {
+          ring(1160, 0.036, 0.23);
+          ring(1461, 0.028, 0.21, 0.051);
+        }
+        // Footsteps on the other end match yours. When you stop,
+        // the next two are on this side of the line.
+        const q = turn(u > 1.39 && (state.still > 0.58 || u > 4.6));
+        if (u > 0.61 && q < 0) {
+          const n = Math.floor(state.walked / 0.61);
+          if (distance && n !== state.stride) play(2 + (n % 2), 1.03, 0.34);
+          state.stride = n;
+        }
+        if (q === 0) {
+          play(2, 0.83, 0.57, x + sin(angle) * 1.5, z + cos(angle) * 1.5);
+          play(3, 0.71, 0.67, x + sin(angle) * 0.6, z + cos(angle) * 0.6, 0.44);
+        }
+        if (q > 0 && hit(state.turnAt + 0.94)) play(10, 0.77, 0.79);
+        const lift = S(u, 0, 0.61) * (1 - S(q, 0.76, 0.94));
+        handset.position.y =
+          0.32 + 0.36 * lift + (ringing ? 0.007 * sin(t * 85) : 0);
+        handset.rotation.z = -1.06 * lift;
+        if (u === 0) {
+          play(10, 1.19);
+          for (let i = 0; i < 3; i++) ring(950, 0.048, 0.19, 0.74 + i * 0.19);
+        }
+        spot.value.w = 4 - 3.3 * S(u, 0.8, 1.41);
+      },
+    );
   }
   function morningWindow() {
     // A remembered dawn, on a wall with no window on the outside.
@@ -340,16 +432,36 @@ export function encounters({
       b(0.019, -1.78, 0, 0.056, 0.061, 3.33, brass);
       b(0.021, -0.9, 0, 1.18, 0.488, 1, 0xffffff, "late", "plane", 0, half);
     });
-    shade.scale.y = 0.01;
-    light(-4.78, 1.8, 2.2, 0xffcd89, 7);
-    return focus(-5.5, 2.21, ({ t, hit, play, hiss }) => {
-      const q = 0.37 * S(t, 1, 2.3) + 0.63 * S(t, 2.77, 3.07);
-      shade.scale.y = 0.01 + 0.99 * q;
-      spot.value.w = 7 * (1 - q);
-      paint.y = 1 - 0.81 * q;
-      if (hit(1)) hiss(0.11, 1, 830);
-      if (hit(3.06)) play(12, 0.51, 0.68);
+    // Where the shade has pulled away from the glass, a single
+    // fold opens at eye level and tracks you across the window.
+    const slit = prop(-5.51, 1.638, 2.21, () => {
+      b(0, 0, 0, 0.019, 0.059, 0.598, 0xffe2a4, "lit", "soft");
+      b(0.018, 0.047, 0, 0.046, 0.034, 0.624, ivory, "", "soft");
+      b(0.016, -0.048, 0, 0.053, 0.027, 0.614, ivory, "", "soft");
+      b(0.031, 0, 0, 1.55, 0.64, 1, 0xffc667, "glow", "plane", 0, half);
     });
+    light(-4.78, 1.8, 2.2, 0xffcd89, 7);
+    return focus(
+      -5.5,
+      2.21,
+      ({ t, hit, play, hiss, turn, state, z, gaze, dt }) => {
+        const peek = turn(t > 3.5 && (gaze > 0.75 || state.turned || t > 4.9));
+        if (peek === 0) play(11, 1.41, 0.28);
+        const target = T.MathUtils.clamp(z, 1, 3.42);
+        state.slit = T.MathUtils.damp(state.slit ?? 2.21, target, 4, dt);
+        slit.position.z = spot.value.z = state.slit;
+        slit.scale.y =
+          S(peek, 0, 0.56) *
+          (1 - 0.94 * S(gaze, 0.958, 1) * S(peek, 0.83, 1.1));
+        slit.visible = slit.scale.y > 0.01;
+        const q = 0.37 * S(t, 1, 2.3) + 0.63 * S(t, 2.77, 3.07);
+        shade.scale.y = 0.01 + 0.99 * q;
+        spot.value.w = 7 * (1 - q) + slit.scale.y * 4;
+        paint.y = 1 - 0.81 * q;
+        if (hit(1)) hiss(0.11, 1, 830);
+        if (hit(3.06)) play(12, 0.51, 0.68);
+      },
+    );
   }
   function bench(x, z) {
     block(x, z, 0.65, 2.47);
@@ -394,25 +506,46 @@ export function encounters({
       0,
       half,
     );
-    lunch(-3.34, 0.546, 2.66);
-    light(-3.1, 2.02, 2.38, 0xcaf3df, 3);
-    let late = false;
-    return focus(-3.44, 2.31, ({ t, hit, hiss, play, ring }) => {
-      spot.value.x = -3.1 + 8 * sin(pi * S(t, 1.5, 4.5));
-      spot.value.w = 3 + 11 * sin(pi * S(t, 1.5, 4.5));
-      if (hit(1.69)) {
-        hiss(0.31, 1.7, 528);
-        ring(74, 0.12, 1.83);
-      }
-      if (hit(3.96)) {
-        play(10, 0.56);
-        hiss(0.22, 0.71, 1680);
-      }
-      if (!late && t >= 4) {
-        late = true;
-        sign(["MAIN ROAD", "LAST BUS   3:15"], "#170b04", "#fa6432");
-      }
+    const box = prop(-3.34, 0.546, 2.66, () => lunch(0, 0, 0));
+    const slip = prop(-3.34, 0.547, 2.66, () => {
+      b(0, 0, 0, 0.31, 0.238, 1, 0xffffff, "homeNote", "plane", -half, 0, half);
     });
+    light(-3.1, 2.02, 2.38, 0xcaf3df, 3);
+    let board = 0;
+    return focus(
+      -3.44,
+      2.31,
+      ({ t, hit, hiss, play, ring, turn, looking, range }) => {
+        const q = turn(t > 4 && (!looking || range < 1.95 || t > 6.7));
+        box.visible = q < 0;
+        slip.visible = !box.visible;
+        if (q === 0) {
+          play(10, 1.33, 0.49);
+          ring(1400, 0.036, 0.29);
+        }
+        spot.value.x = -3.1 + 8 * sin(pi * S(t, 1.5, 4.5));
+        spot.value.w = 3 + 11 * sin(pi * S(t, 1.5, 4.5));
+        if (hit(1.69)) {
+          hiss(0.31, 1.7, 528);
+          ring(74, 0.12, 1.83);
+        }
+        if (hit(3.96)) {
+          play(10, 0.56);
+          hiss(0.22, 0.71, 1680);
+        }
+        const next = q >= 0 ? 2 : t >= 4 ? 1 : 0;
+        if (next !== board) {
+          board = next;
+          sign(
+            next === 1
+              ? ["MAIN ROAD", "LAST BUS   3:15"]
+              : ["1 CHILD ABOARD", "0 ADULTS"],
+            "#170b04",
+            "#fa6432",
+          );
+        }
+      },
+    );
   }
   function darkroom() {
     for (let i = 0; i < 7; i++) prints[i].map = tapes.photo(i);
@@ -465,14 +598,22 @@ export function encounters({
     b(-2.35, 2.91, 2.17, 0.31, 0.206, 0.31, 0xf32b0c, "lit", "pole");
     light(-2.35, 2.2, 2.18, 0xff210c, 7);
     paint.y = 0.082;
-    return focus(-2.93, 2.21, ({ t, hit, play }) => {
+    return focus(-2.93, 2.21, ({ t, hit, play, turn, state, looking }) => {
+      const develop = turn(t > 2.05 && (state.turned || !looking || t > 4.2));
+      // One exposure bleeds through all fifteen prints.
+      for (let i = 0; i < prints.length; i++) {
+        const f = S(develop, i * 0.24, i * 0.24 + 0.42);
+        prints[i].map = f > 0.48 ? tapes.photo(13) : tapes.photo(i);
+        prints[i].color.setScalar(0.05 + Math.abs(f - 0.48) * 2.24);
+      }
+      if (develop === 0) play(10, 0.7, 0.53, -2.93, 2.21);
       for (const [i, row] of rows.entries())
         row.rotation.set(0.16 * sin(t * 2.4 - i), half, 0, "YXZ");
       if (hit(1.66)) play(10, 1.46, 0.73, 0, 4.66);
       bulb.value
         .setHex(0xff210c)
         .lerp(flash, S(t, 1.62, 1.69) * (1 - S(t, 1.74, 2.46)));
-      spot.value.w = 7 - 6 * S(t, 2, 3);
+      spot.value.w = 7 - 6 * S(t, 2, 3) + 2 * S(develop, 0.8, 2);
     });
   }
   function wrongDoors() {
@@ -497,13 +638,28 @@ export function encounters({
     });
     paint.y = 0.44;
     light(-4.83, 1.19, 2.28, 0xffad51, 3);
-    return focus(-5, 2.28, ({ t, play, hit }) => {
+    return focus(-5, 2.28, ({ t, play, hit, turn, state, z, range, dt }) => {
+      const q = turn(t > 3.21 && (range < 3.8 || state.still > 0.67 || t > 5));
+      // An inch of light follows you from one jamb to the next.
+      const nearest = Math.round(T.MathUtils.clamp((z - 1.06) / 1.22, 0, 2));
+      state.gaps ??= [0, 0, 0];
+      if (dt > 0 && q >= 0 && nearest !== state.jamb) {
+        play(11, 0.67, 0.37, -5, 1.06 + nearest * 1.22);
+        state.jamb = nearest;
+      }
       let open = 0;
       doors.forEach((door, i) => {
         const start = 0.64 + i * 1.04,
           q = S(t, start, start + 0.18);
         door.rotation.y = half - (1 - q) * (0.33 + i * 0.24);
-        open += 1 - q;
+        const gap = (state.gaps[i] = T.MathUtils.damp(
+          state.gaps[i],
+          i === state.jamb ? 0.38 : 0,
+          4,
+          dt,
+        ));
+        door.rotation.y -= gap;
+        open += 1 - q + gap * 2;
         if (hit(start + 0.17)) {
           play(12, 0.82 - 0.12 * i, 0.7, -5, 1.06 + 1.22 * i);
           play(10, 1.04, 0.45, -5, 1.06 + 1.22 * i, 0.1);
@@ -544,11 +700,20 @@ export function encounters({
     });
     paint.y = 0.21;
     light(-2.9, 1.44, 2.2, 0xeec790, 5.8);
-    return focus(-3.42, 2.2, ({ t, x, z, hit, play }) => {
+    return focus(-3.42, 2.2, ({ t, x, z, hit, play, turn, state, looking }) => {
+      const wait = turn(t > 2.35 && (!looking || t > 5.2));
+      if (wait === 0) play(11, 0.47, 0.53);
       chairs.forEach((chair, i) => {
         const p = chair.position,
           q = 0.51 + i * 0.193;
-        const target = Math.atan2(x - p.x, z - p.z);
+        const pivot = S(wait, 0.06 * i, 0.06 * i + 0.52);
+        const target = Math.atan2(
+          x * (1 - pivot) - p.x,
+          z + (4.98 - z) * pivot - p.z,
+        );
+        // All seven seats turn toward the latch before it moves.
+        chair.rotation.x =
+          -0.11 * S(wait, 0.64, 0.87) * (1 - S(wait, 1.54, 1.94));
         chair.rotation.y =
           pi + (target + (target < 0 ? 2 * pi : 0) - pi) * S(t, q, q + 0.582);
         if (hit(q)) play(11, 0.63 + i * 0.08, 0.24, p.x, p.z);
@@ -559,9 +724,32 @@ export function encounters({
     additions.push(view.open(10, 0, 0.082, 2.427, 11.78, 4.71, true));
     paint.y = 0.24;
     light(0.1, 0.45, 0.57, 0x86cadd, 2);
-    return focus(0, 0.42, ({ t, hit, ring, hiss }) => {
+    return focus(0, 0.42, ({ t, hit, ring, hiss, play, x, z, turn, state }) => {
+      const catchUp = turn(t > 3.31 && (state.still > 0.38 || t > 4.4));
+      if (catchUp === 0) {
+        state.foothold = [
+          T.MathUtils.clamp(x, -5.2, 5.2),
+          T.MathUtils.clamp(z, 0.4, 4.17),
+        ];
+      }
+      if (catchUp >= 0) {
+        const [a, b] = state.foothold;
+        view.phase.value.set(a, b, catchUp);
+        for (let i = 0; i < 5; i++)
+          if (hit(state.turnAt + i * 0.414)) {
+            const f = i / 4;
+            play(
+              2 + (i % 2),
+              0.71 - 0.07 * f,
+              0.22 + 0.37 * f,
+              a * f,
+              2.05 + f * (b - 2.05),
+            );
+            hiss(0.09 + 0.16 * f, 0.28, 1410 - 630 * f);
+          }
+      }
       const step = Math.floor(t / 0.6);
-      if (step < 8 && hit(step * 0.6)) {
+      if (step < 5 && hit(step * 0.6)) {
         ring(489 - step * 26, 0.044, 0.33, 0, 0, 0.41 + step * 0.548);
         hiss(0.119, 0.24, 1930);
       }
@@ -572,6 +760,7 @@ export function encounters({
   function lockers() {
     sign(["315"], "#271c0e", "#eee4bd");
     let door;
+    const leaves = [];
     for (let i = 0; i < 7; i++) {
       const z = 0.67 + i * 0.515,
         open = i === 3;
@@ -637,25 +826,43 @@ export function encounters({
       if (open) door = prop(-4.223, 0, z + 0.25, leaf);
       else {
         b(-4.446, 1.08, z, 0.397, 2.12, 0.516, teal);
-        prop(-4.223, 0, z + 0.25, leaf);
+        leaves.push(prop(-4.223, 0, z + 0.25, leaf));
       }
     }
     block(-4.52, 2.2, 1.02, 3.66);
     block(-4, 2.33, 0.56, 0.63);
     paint.y = 0.21;
     light(-3.79, 1.41, 2.21, 0xb3dfcb, 3.43);
-    return focus(-4.2, 2.219, ({ t, hit, play }) => {
-      door.rotation.y =
-        -1.65 * S(t, 2.43, 2.84) +
-        0.18 *
-          sin(Math.max(0, t - 2.84) * 12) *
-          Math.exp(-3 * Math.max(0, t - 2.84));
-      for (let i = 0; i < 7; i++)
-        if (hit(0.18 + i * 0.326))
-          play(12, 1.38 - i * 0.081, 0.43, 4, 3.291 - i * 0.515);
-      if (hit(2.43)) play(11, 1.24);
-      spot.value.w = 3.43 - 2.71 * S(t, 2.26, 2.51) + 2.55 * S(t, 2.72, 3.01);
-    });
+    return focus(
+      -4.2,
+      2.219,
+      ({ t, hit, play, turn, state, range, looking }) => {
+        const q = turn(
+          t > 3.4 && looking && (range < 2.5 || state.turned || t > 5.5),
+        );
+        if (q === 0) play(10, 0.85, 0.55);
+        // The other doors buckle outwards in pairs, starting at both ends.
+        leaves.forEach((leaf, i) => {
+          const k = 0.36 * Math.min(i, 5 - i),
+            a = Math.max(0, q - k);
+          leaf.rotation.y = -0.31 * Math.abs(sin(a * 17)) * Math.exp(-6 * a);
+          if (q >= 0 && hit(state.turnAt + k))
+            play(12, 0.87 - i * 0.046, 0.39, 4.2, 3.54 - leaf.position.z);
+        });
+        door.rotation.y =
+          -1.65 * S(t, 2.43, 2.84) +
+          0.18 *
+            sin(Math.max(0, t - 2.84) * 12) *
+            Math.exp(-3 * Math.max(0, t - 2.84));
+        for (let i = 0; i < 7; i++)
+          if (hit(0.18 + i * 0.326))
+            play(12, 1.38 - i * 0.081, 0.43, 4, 3.291 - i * 0.515);
+        door.rotation.y *= 1 - S(q, 1, 1.16);
+        if (q >= 0 && hit(state.turnAt + 1.16)) play(12, 0.56, 0.86);
+        if (hit(2.43)) play(11, 1.24);
+        spot.value.w = 3.43 - 2.71 * S(t, 2.26, 2.51) + 2.55 * S(t, 2.72, 3.01);
+      },
+    );
   }
   function model() {
     stand(-2.67, 2.211, 2.06, 2.62, 0.874);
@@ -752,20 +959,40 @@ export function encounters({
         }
       });
     });
-    const dot = prop(-2.186, 0.984, 2.21, () => {
+    const dot = prop(-2.186, 1.057, 2.21, () => {
       b(0, 0, 0, 0.041, 0.074, 0.041, 0xff1602, "lit", "pole");
       b(0, 0.031, 0, 0.51, 0.51, 1, 0xff1200, "glow", "plane", -half);
     });
+    const tail = prop(-3.154, 0.99, 1.08, () => {
+      b(0, 0, 0, 0.056, 0.092, 0.056, 0xffffef, "lit", "pole");
+      b(0, 0.06, 0, 0.78, 0.78, 1, 0xfff9dc, "glow", "plane", -half);
+    });
     paint.y = 0.23;
     light(-2.54, 1.78, 2.23, 0x99d2df, 2.37);
-    return focus(-2.67, 2.21, ({ t, x, z, play, hit }) => {
+    return focus(-2.67, 2.21, ({ t, x, z, play, hit, state, turn, dt }) => {
+      const chase = turn(t > 2.47 && (state.still > 0.21 || t > 4.6));
       rows.forEach((row, j) => {
         const k = 1.57 + j * 0.512;
         row.visible = t < k;
         if (hit(k)) play(10, 0.61, 0.31, -2.67, row.position.z);
       });
-      dot.position.z = 2.21 + 0.43 * (z - 2.21);
+      dot.position.z = 2.21 + 1.18 * Math.tanh((z - 2.21) * 0.46);
       dot.position.x = -2.67 + 0.48 * Math.tanh((x + 2.67) * 1.47);
+      state.tail ??= 1.12;
+      if (chase >= 0 && state.still > 0.12 && !state.caught) {
+        state.tail = T.MathUtils.damp(state.tail, dot.position.z, 2.1, dt);
+        if (Math.abs(state.tail - dot.position.z) < 0.043 && chase > 0.76) {
+          state.caught = t;
+          play(10, 0.76, 0.49);
+        }
+      }
+      tail.position.set(dot.position.x, 1.057, state.tail);
+      tail.visible = chase >= 0;
+      if (state.caught) {
+        const f = S(t - state.caught, 0.02, 0.34);
+        tail.position.z = state.tail + f * (dot.position.z - state.tail);
+        dot.visible = f < 0.5;
+      }
       spot.value.w = 2.37 - 2.13 * S(t, 1.5, 4.53);
     });
   }
@@ -790,19 +1017,54 @@ export function encounters({
         }
       });
     });
+    const missing = prop(-3.298, 1.675, 2.4395, () => {
+      b(0, -0.055, 0, 0.123, 0.123, 0.123, brass, "", "ring", 0, half);
+      b(0, -0.175, 0, 0.054, 0.164, 0.091, iron, "", "soft");
+      b(0, -0.253, 0.021, 0.024, 0.187, 0.037, brass);
+      b(0, -0.329, 0.039, 0.023, 0.053, 0.053, brass);
+      b(0, -0.189, 0, 0.281, 0.39, 1, 0xffce66, "glow", "plane", 0, half);
+    });
     paint.y = 0.32;
     light(-2.38, 1.984, 2.19, 0xffd88d, 3.6);
-    return focus(-3.44, 2.24, ({ t, ring, hit }) => {
-      rows.forEach((row, i) => {
-        const u = Math.max(0, t - i * 0.457);
-        row.rotation.z =
-          1.49 * S(u, 0.22, 1.48) * (1 - S(u, 2.22, 2.41)) +
-          0.26 * sin(u * 13) * Math.exp(-1.52 * u);
-        if (hit(2.41 + i * 0.457))
-          for (let j = 0; j < 6; j++)
-            ring(1200 + 113 * j, 0.018, 0.266, j * 0.035);
-      });
-    });
+    return focus(
+      -3.44,
+      2.24,
+      ({ t, ring, hit, turn, state, x, z, range, looking }) => {
+        const q = turn(t > 3.63 && looking && (range < 2.9 || t > 4.21));
+        if (q === 0) {
+          state.pocket = [x, z];
+          ring(1534, 0.031, 0.44, 0, x, z);
+        }
+        missing.visible = q >= 0;
+        if (q >= 0) {
+          const f = S(q, 0, 0.74);
+          missing.position.set(
+            state.pocket[0] * (1 - f) - 3.298 * f,
+            0.85 + 0.825 * f + 0.43 * sin(pi * f),
+            state.pocket[1] * (1 - f) + 2.4395 * f,
+          );
+          missing.rotation.z =
+            2.3 * sin(f * pi) +
+            0.65 *
+              sin(13 * (q - 0.74)) *
+              Math.exp(-3 * Math.max(0, q - 0.74)) *
+              f;
+          if (hit(state.turnAt + 0.74)) {
+            ring(2091, 0.034, 0.59);
+            ring(1223, 0.043, 0.71, 0.08);
+          }
+        }
+        rows.forEach((row, i) => {
+          const u = Math.max(0, t - i * 0.457);
+          row.rotation.z =
+            1.49 * S(u, 0.22, 1.48) * (1 - S(u, 2.22, 2.41)) +
+            0.26 * sin(u * 13) * Math.exp(-1.52 * u);
+          if (hit(2.41 + i * 0.457))
+            for (let j = 0; j < 6; j++)
+              ring(1200 + 113 * j, 0.018, 0.266, j * 0.035);
+        });
+      },
+    );
   }
   function clocks() {
     // Each packing case holds the same clock. They change in a wave
@@ -839,17 +1101,33 @@ export function encounters({
     block(-3.15, 2.21, 0.781, 3.54);
     paint.y = 0.153;
     light(-2.473, 1.35, 2.21, 0xff4816, 3.1);
-    return focus(-3.11, 2.21, ({ t, hit, ring, play }) => {
-      rows.forEach(([am, pm], i) => {
-        const start = 1 + i * 0.431,
-          end = 4.85 - i * 0.202;
-        am.visible = t < start;
-        pm.visible = t >= start && t < end;
-        if (hit(start)) ring(950 - i * 13, 0.034, 0.188);
-        if (hit(end)) play(10, 0.9, 0.33, 2.79, 2.731 - i * 0.431);
-      });
-      spot.value.w = 3.1 * (1 - S(t, 4, 4.98));
-    });
+    return focus(
+      -3.11,
+      2.21,
+      ({ t, hit, ring, play, turn, state, distance }) => {
+        // After the last clock dies, walking restores the morning backwards,
+        // one bank per half metre. The last click comes from the bedroom.
+        const q = turn(t > 4.96 && (distance > 0 || state.still > 1.1));
+        if (q >= 0) {
+          const n = state.banks || 0;
+          state.rewind = (state.rewind || 0) + distance;
+          state.banks = Math.min(5, 1 + Math.floor(state.rewind / 0.53));
+          if (n !== state.banks) {
+            ring(1170 + state.banks * 62, 0.044, 0.31);
+            if (state.banks === 5) play(10, 0.9, 0.65, -3, -4);
+          }
+        }
+        rows.forEach(([am, pm], i) => {
+          const start = 1 + i * 0.431,
+            end = 4.85 - i * 0.202;
+          am.visible = t < start || i < (state.banks || 0);
+          pm.visible = t >= start && t < end;
+          if (hit(start)) ring(950 - i * 13, 0.034, 0.188);
+          if (hit(end)) play(10, 0.9, 0.33, 2.79, 2.731 - i * 0.431);
+        });
+        spot.value.w = 3.1 * (1 - S(t, 4, 4.98)) + 0.48 * (state.banks || 0);
+      },
+    );
   }
   function swings() {
     b(-3.32, 2.941, 2.22, 0.155, 0.206, 3.53, red, "", "soft");
@@ -868,19 +1146,38 @@ export function encounters({
     });
     light(-3, 1.94, 2.22, 0xffdfab, 3.12);
     paint.y = 0.13;
-    return focus(-3.31, 2.22, ({ t, play, hit, state, looking }) => {
-      if (!state.frozen && ((state.turned && looking) || t > 5.2))
-        state.frozen = t;
-      swings.forEach((s, i) => {
-        const a = state.frozen || t;
-        s.rotation.z =
-          (i ? -0.317 : 0.33) * sin(a * (2.13 + i * 0.17) + 0.52 * i);
-        if (!state.frozen && hit(0.59 + i * 1.21))
-          play(11, 0.78, 0.52, -3.32, s.position.z);
-      });
-      if (t === state.frozen) play(12, 0.57, 0.56);
-      spot.value.w = state.frozen ? 0.78 : 3.12;
-    });
+    return focus(
+      -3.31,
+      2.22,
+      ({ t, play, hit, state, looking, turn, range }) => {
+        const drop = turn(
+          state.frozen && t - state.frozen > 0.8 && (looking || range < 1.4),
+        );
+        if (!state.frozen && ((state.turned && looking) || t > 5.2))
+          state.frozen = t;
+        swings.forEach((s, i) => {
+          const a = state.frozen || t;
+          s.rotation.z =
+            (i ? -0.317 : 0.33) * sin(a * (2.13 + i * 0.17) + 0.52 * i);
+          if (!state.frozen && hit(0.59 + i * 1.21))
+            play(11, 0.78, 0.52, -3.32, s.position.z);
+        });
+        if (t === state.frozen) play(12, 0.57, 0.56);
+        // One chain pays out. The neighbouring swing stays suspended
+        // halfway through its arc, even while the first scrapes the rug.
+        if (drop >= 0) {
+          const sag = S(drop, 0, 0.94),
+            s = swings[0];
+          s.rotation.z *= 1 - sag;
+          s.scale.y = 1 + 0.167 * sag;
+          s.rotation.x =
+            0.16 * sag + 0.055 * sin(drop * 12) * Math.exp(-2 * drop);
+          if (drop === 0) play(11, 0.51, 0.58);
+          if (hit(state.turnAt + 0.94)) play(12, 0.56, 0.64, -3.32, 1.5);
+        }
+        spot.value.w = state.frozen ? 1.36 : 3.12;
+      },
+    );
   }
   function bus() {
     additions.push(view.open(16, -5.74, 1.77, 2.23, 3.98, 1.415));
@@ -936,24 +1233,38 @@ export function encounters({
     b(-3.714, 2.399, 2.196, 0.049, 3.96, 0.049, brass, "", "pole", half);
     paint.y = 0.83;
     light(-3.73, 1.77, 2.23, 0xbbecde, 4.33);
-    return focus(-3.72, 2.21, ({ t, hit, hiss, ring }) => {
-      const brake = Math.max(0, t - 5.19);
-      for (const [i, s] of straps.entries())
-        s.rotation.x =
-          0.156 * sin(t * 2 + i * 0.21) +
-          0.91 * sin(5.7 * brake) * Math.exp(-1.44 * brake);
-      spot.value.z = 2.22 + 1.84 * sin(Math.min(t, 6) ** 2 * 0.922);
-      spot.value.w = 4.33 - 4.19 * S(t, 5.45, 6);
-      paint.y = 0.83 - 0.779 * S(t, 5.57, 6);
-      if (hit(4.51)) {
-        ring(742, 0.049, 0.38);
-        ring(586, 0.047, 0.55, 0.29);
-      }
-      if (hit(5.18)) {
-        hiss(0.25, 1.16, 1392);
-        ring(92, 0.086, 1.11);
-      }
-    });
+    return focus(
+      -3.72,
+      2.21,
+      ({ t, hit, hiss, ring, turn, state, looking }) => {
+        const reverse = turn(t > 6.14 && looking && (state.turned || t > 7.2));
+        view.phase.value.z = reverse;
+        if (reverse === 0) {
+          ring(155, 0.07, 0.87);
+          hiss(0.18, 1.41, 641);
+        }
+        if (reverse > 0 && hit(state.turnAt + 2.78)) ring(587, 0.055, 0.61);
+        const brake = Math.max(0, t - 5.19);
+        for (const [i, s] of straps.entries())
+          s.rotation.x =
+            -0.69 * sin(2 * pi * S(reverse, 0, 2.78)) +
+            0.156 * sin(t * 2 + i * 0.21) +
+            0.91 * sin(5.7 * brake) * Math.exp(-1.44 * brake);
+        spot.value.z = 2.22 + 1.84 * sin(Math.min(t, 6) ** 2 * 0.922);
+        spot.value.w = 4.33 - 4.19 * S(t, 5.45, 6) + 3.16 * S(reverse, 0, 0.31);
+        if (reverse >= 0)
+          spot.value.z = 2.22 + 1.74 * sin(15 * S(reverse, 0, 2.78));
+        paint.y = 0.83 - 0.779 * S(t, 5.57, 6);
+        if (hit(4.51)) {
+          ring(742, 0.049, 0.38);
+          ring(586, 0.047, 0.55, 0.29);
+        }
+        if (hit(5.18)) {
+          hiss(0.25, 1.16, 1392);
+          ring(92, 0.086, 1.11);
+        }
+      },
+    );
   }
   function atrium() {
     additions.push(view.open(17, -2.13, 0.087, 2.23, 6.62, 3.64, true));
@@ -966,12 +1277,49 @@ export function encounters({
     b(-2.13, 0.092, 2.23, 6.62, 0.021, 0.023, iron);
     paint.y = 0.204;
     light(-1, 0.46, 2.32, 0x73b0c4, 2.61);
-    return focus(-1.5, 2.23, ({ t, play, hit, x, z }) => {
-      spot.value.w = 2.61 - 2.46 * S(t, 1.44, 3.77);
-      for (let i = 0; i < 6; i++)
-        if (hit(1.46 + i * 0.57))
-          play(12, 1.1 - 0.13 * i, 0.55 - i * 0.071, x, z);
-    });
+    return focus(
+      -1.5,
+      2.23,
+      ({
+        t,
+        play,
+        hit,
+        x,
+        z,
+        turn,
+        state,
+        pitch,
+        hiss,
+        ring,
+        looking,
+        range,
+      }) => {
+        const fall = turn(
+          t > 3.91 && (range < 1.55 || looking) && (pitch < -0.4 || t > 6.1),
+        );
+        if (fall === 0) {
+          state.impact = [
+            T.MathUtils.clamp(x, -5.2, 0.94),
+            T.MathUtils.clamp(z, 0.56, 3.92),
+          ];
+          ring(102, 0.065, 1.35);
+        }
+        if (fall >= 0) {
+          view.phase.value.set(...state.impact, fall);
+          if (hit(state.turnAt + 1.57)) {
+            play(12, 0.52, 0.66, x, z);
+            hiss(0.31, 0.38, 4050);
+          }
+        }
+        spot.value.w =
+          2.61 -
+          2.46 * S(t, 1.44, 3.77) +
+          6 * S(fall, 1.06, 1.5) * (1 - S(fall, 1.55, 1.91));
+        for (let i = 0; i < 6; i++)
+          if (hit(1.46 + i * 0.57))
+            play(12, 1.1 - 0.13 * i, 0.55 - i * 0.071, x, z);
+      },
+    );
   }
   function surveillance() {
     const sets = list(12, (i) => {
@@ -1010,21 +1358,50 @@ export function encounters({
           );
       }),
     );
+    const witness = prop(-4.028, 1.132, 1.834, () => {
+      b(0, 0, 0, 0.619, 0.48, 1, 0xffffff, "reflection", "plane", 0, half);
+      b(0.012, 0.18, 0.247, 0.03, 0.03, 0.03, 0xff3311, "lit", "round");
+    });
     light(-3.59, 1.421, 2.23, 0x6ed9ed, 4.52);
     paint.y = 0.112;
-    return focus(-4.23, 2.23, ({ t, hit, hiss, play }) => {
-      tapes.play(t);
-      masks.forEach((mask, i) => {
-        const k = 1.19 + 0.535 * i;
-        mask.visible = t > k && t < 4.61;
-        if (hit(k)) hiss(0.118, 0.23, 2863);
-      });
-      for (const tv of sets)
-        for (const mesh of tv.children)
-          if (mesh.geometry.type === "PlaneGeometry") mesh.visible = t < 4.61;
-      spot.value.w = 4.52 * (1 - S(t, 4.47, 4.63));
-      if (hit(4.61)) play(12, 0.78, 0.79);
-    });
+    return focus(
+      -4.23,
+      2.23,
+      ({ t, hit, hiss, play, turn, state, looking }) => {
+        const q = turn(t > 4.98 && (state.turned || t > 6.13));
+        witness.visible = q >= 0;
+        // Each inspection of the screen after looking away advances
+        // the evidence. End on the view of these monitors.
+        if (q >= 0) {
+          if (!looking) state.cut = true;
+          if (
+            state.cut &&
+            looking &&
+            state.study > 0.18 &&
+            q > 0 &&
+            (state.clip || 0) < 3
+          ) {
+            state.cut = false;
+            state.clip = (state.clip || 0) + 1;
+            hiss(0.13, 0.17, 1830);
+          }
+          const slot = [9, 10, 11, 14][state.clip || 0];
+          reflection.map = tapes.photo(tapes.has(slot) ? slot : 1);
+          if (q === 0) play(10, 1.41, 0.58);
+        }
+        tapes.play(t);
+        masks.forEach((mask, i) => {
+          const k = 1.19 + 0.535 * i;
+          mask.visible = t > k && t < 4.61;
+          if (hit(k)) hiss(0.118, 0.23, 2863);
+        });
+        for (const tv of sets)
+          for (const mesh of tv.children)
+            if (mesh.geometry.type === "PlaneGeometry") mesh.visible = t < 4.61;
+        spot.value.w = 4.52 * (1 - S(t, 4.47, 4.63)) + 1.5 * S(q, 0, 0.08);
+        if (hit(4.61)) play(12, 0.78, 0.79);
+      },
+    );
   }
   function inversion() {
     const x = -2.61,
@@ -1089,21 +1466,64 @@ export function encounters({
         );
       }),
     );
+    const drops = list(10, (i) =>
+      prop(
+        x + 0.344 + 0.186 * sin(i * 2),
+        0.13,
+        z - 0.403 + 0.145 * cos(i * 4),
+        () => {
+          b(0, 0, 0, 0.043, 0.12, 0.043, 0x643012, "", "round");
+          b(0.017, 0.019, 0, 0.012, 0.031, 0.012, 0xffc986, "wick", "round");
+        },
+      ),
+    );
+    const stain = prop(x + 0.344, 2.056, z - 0.403, () => {
+      for (let i = 0; i < 7; i++)
+        b(
+          0.101 * sin(i * 2.1),
+          -i * 0.001,
+          0.093 * cos(i * 2.1),
+          0.296,
+          0.008,
+          0.284,
+          0x401e14,
+          "",
+          "pole",
+        );
+    });
     light(-2.12, 1.57, 2.11, 0xffc276, 3.71);
     paint.y = 0.16;
-    return focus(x, z, ({ t, hit, ring }) => {
-      cups.forEach((cup, i) => {
-        const q = 1.11 + i * 0.882,
-          f = S(t, q, q + 1.62);
-        cup.rotation.z = pi * f;
-        cup.position.y = 0.146 + 1.827 * f;
-        if (hit(q + 1.62)) {
-          ring(893, 0.062, 0.21);
-          ring(1612, 0.018, 0.25, 0.05);
-        }
-      });
-      spot.value.y = 0.44 + 1.51 * S(t, 0.92, 3.27);
-    });
+    return focus(
+      x,
+      z,
+      ({ t, hit, ring, turn, state, play, pitch, range, looking }) => {
+        const pour = turn(
+          t > 3.66 &&
+            (looking || range < 1.5) &&
+            (pitch > 0.1 || range < 2 || t > 4.8),
+        );
+        drops.forEach((drop, i) => {
+          const age = pour - i * 0.13;
+          drop.visible = age >= 0 && age < 0.95;
+          drop.position.y = 0.13 + 1.9 * S(age, 0, 0.95);
+          if (pour >= 0 && hit(state.turnAt + i * 0.13 + 0.95))
+            play(10, 1.51 - 0.066 * i, 0.18);
+        });
+        stain.visible = pour > 0.9;
+        stain.scale.setScalar(0.02 + S(pour, 0.93, 2.25));
+        cups.forEach((cup, i) => {
+          const q = 1.11 + i * 0.882,
+            f = S(t, q, q + 1.62);
+          cup.rotation.z = pi * f + (i ? 0.63 : 0) * sin(pi * S(pour, 0, 2.27));
+          cup.position.y = 0.146 + 1.827 * f;
+          if (hit(q + 1.62)) {
+            ring(893, 0.062, 0.21);
+            ring(1612, 0.018, 0.25, 0.05);
+          }
+        });
+        spot.value.y = 0.44 + 1.51 * S(t, 0.92, 3.27);
+      },
+    );
   }
   function chalk() {
     // Fold the same chalk squares found on the porch up the wall
@@ -1139,19 +1559,43 @@ export function encounters({
       square.rotation.order = "YXZ";
       return square;
     });
+    // The last square is always under the player, no matter where
+    // they waited for the footsteps to get back from the ceiling.
+    const last = prop(0, 0.076, 0, () => {
+      for (const i of both) {
+        b(0.431 * i, 0, 0, 0.027, 0.009, 0.891, 0xffe6a1, "lit");
+        b(0, 0, 0.431 * i, 0.891, 0.009, 0.027, 0xffe6a1, "lit");
+      }
+      b(0, 0.003, 0, 0.72, 0.52, 1, 0xffffff, "homeNote", "plane", -half);
+    });
     paint.y = 0.51;
     light(-0.8, 0.38, 2.215, 0xffce77, 3.31);
-    return focus(-2.61, 2.23, ({ t, play, hit }) => {
-      const n = Math.min(16, Math.floor(t / 0.354));
-      marks.forEach((mark, i) => {
-        mark.visible = i <= n;
-        if (hit(i * 0.354))
-          play(12, 1.34 - i * 0.044, 0.383, mark.position.x, mark.position.z);
-      });
-      const p = marks[n].position;
-      spot.value.set(p.x, Math.min(2.81, Math.max(0.42, p.y)), 2.23, 3.3);
-      paint.y = 0.51 - 0.446 * S(t, 5.8, 6.21);
-    });
+    return focus(
+      -2.61,
+      2.23,
+      ({ t, play, hit, turn, state, x, z, pitch, ring }) => {
+        const q = turn(
+          t > 5.95 && z > 0.12 && (pitch > 0 || state.still > 0.51 || t > 7.11),
+        );
+        if (q === 0) {
+          state.square = [x, z];
+          play(12, 0.55, 0.74, x, z);
+          ring(85, 0.11, 0.73, 0, x, z);
+        }
+        if (q >= 0) last.position.set(state.square[0], 0.077, state.square[1]);
+        last.visible = q >= 0;
+        const n = Math.min(16, Math.floor(t / 0.354));
+        marks.forEach((mark, i) => {
+          mark.visible = i <= n && (q < 0 || q < 0.054 * (16 - i));
+          if (hit(i * 0.354))
+            play(12, 1.34 - i * 0.044, 0.383, mark.position.x, mark.position.z);
+        });
+        const p = marks[n].position;
+        spot.value.set(p.x, Math.min(2.81, Math.max(0.42, p.y)), 2.23, 3.3);
+        if (q >= 0) spot.value.set(last.position.x, 0.43, last.position.z, 4.1);
+        paint.y = 0.51 - 0.446 * S(t, 5.8, 6.21);
+      },
+    );
   }
   function shutter() {
     additions.push(view.open(21, -5.72, 1.42, 2.211, 3.818, 2.688));
@@ -1170,25 +1614,42 @@ export function encounters({
     );
     light(-4.781, 1.19, 2.132, 0xb8f4d9, 0.13);
     paint.y = 0.27;
-    return focus(-5.56, 2.211, ({ t, hit, hiss, play, ring }) => {
-      const lift = 0.186 * S(t, 0.71, 1.58) + 0.814 * S(t, 2.78, 5.89);
-      slats.forEach((s, i) => {
-        const y = 0.244 + i * 0.332 + lift * 2.62;
-        s.position.y = Math.min(2.755, y);
-        s.visible = y < 3.07;
-      });
-      spot.value.w = 0.13 + 4.41 * lift;
-      if (hit(0.71) || hit(2.78)) {
-        hiss(0.19, 0.95, 604);
-        play(11, 0.56, 0.54);
-      }
-      if (hit(5.87)) {
-        play(12, 0.55, 0.7);
-        ring(67, 0.116, 1.41);
-      }
-    });
+    return focus(
+      -5.56,
+      2.211,
+      ({ t, hit, hiss, play, ring, turn, state, range, gaze }) => {
+        const q = turn(
+          t > 6.04 && gaze > 0.6 && (gaze > 0.91 || range < 3.12 || t > 7.15),
+        );
+        view.phase.value.z = q;
+        const lift =
+          0.186 * S(t, 0.71, 1.58) +
+          0.814 * S(t, 2.78, 5.89) -
+          0.917 * S(q, 1.57, 1.94);
+        if (q >= 0 && hit(state.turnAt + 1.94)) {
+          play(12, 0.47, 0.76);
+          hiss(0.25, 0.55, 490);
+        }
+        slats.forEach((s, i) => {
+          const y = 0.244 + i * 0.332 + lift * 2.62;
+          s.position.y = Math.min(2.755, y);
+          s.visible = y < 3.07;
+        });
+        spot.value.x = -4.781 + 4.58 * S(q, 0.47, 1.57);
+        spot.value.w =
+          0.13 + 4.41 * lift + 9 * S(q, 0.4, 1.57) * (1 - S(q, 1.7, 1.94));
+        if (hit(0.71) || hit(2.78)) {
+          hiss(0.19, 0.95, 604);
+          play(11, 0.56, 0.54);
+        }
+        if (hit(5.87)) {
+          play(12, 0.55, 0.7);
+          ring(67, 0.116, 1.41);
+        }
+      },
+    );
   }
-  function departures() {
+  function departures(state) {
     bench(-3.841, 2.243);
     b(-4.74, 1.894, 2.21, 0.174, 1.511, 3.291, iron, "", "soft");
     b(
@@ -1209,29 +1670,46 @@ export function encounters({
     block(-4.73, 2.21, 0.2, 3.19);
     light(-4.12, 1.84, 2.21, 0xff9938, 2.785);
     paint.y = 0.16;
+    const stops = state.route.map((id) => houseNumber(id));
     let count = -1;
-    return focus(-4.621, 2.21, ({ t, hit, play, ring }) => {
-      const n = Math.min(5, Math.floor(t / 0.844));
-      if (count !== n) {
-        count = n;
-        const destinations = [
-          "08:00   MAIN ROAD",
-          "08:15   MAIN ROAD",
-          "08:30   MAIN ROAD",
-          "08:45   MAIN ROAD",
-          "09:00   MAIN ROAD",
-        ];
-        sign([
-          "DEPARTURES",
-          ...destinations.map((d, i) => (i < n ? "03:15   HOME     " : d)),
-        ]);
-        if (n > 0 && hit(n * 0.844)) play(10, 1.24, 0.45);
-      }
-      if (hit(4.91)) {
-        ring(742, 0.049, 0.38);
-        ring(586, 0.047, 0.55, 0.29);
-      }
-    });
+    return focus(
+      -4.621,
+      2.21,
+      ({ t, hit, play, ring, turn, looking, range }) => {
+        // The timetable prints the house numbers from this run in order.
+        const q = turn(t > 4.94 && (!looking || range < 2.3 || t > 7.1));
+        const n = q >= 0 ? 6 : Math.min(5, Math.floor(t / 0.844));
+        if (count !== n) {
+          count = n;
+          const destinations = [
+            "08:00   MAIN ROAD",
+            "08:15   MAIN ROAD",
+            "08:30   MAIN ROAD",
+            "08:45   MAIN ROAD",
+            "09:00   MAIN ROAD",
+          ];
+          if (n === 6) {
+            sign(
+              ["03:15   PICKUP", "EVIE", "SIGNED OUT BY YOU"],
+              "#150e0b",
+              "#f4a077",
+            );
+            if (q === 0) play(10, 0.63, 0.58);
+          } else
+            sign([
+              n === 0 ? "DEPARTURES" : "YOUR STOPS",
+              ...destinations.map((d, i) =>
+                i < n ? "03:15   HOUSE " + stops[i] : d,
+              ),
+            ]);
+          if (n > 0 && n <= 5 && hit(n * 0.844)) play(10, 1.24, 0.45);
+        }
+        if (hit(4.91)) {
+          ring(742, 0.049, 0.38);
+          ring(586, 0.047, 0.55, 0.29);
+        }
+      },
+    );
   }
   function home(state, morning) {
     // At the end, the familiar rooms are more important than a new prop.
@@ -1267,30 +1745,41 @@ export function encounters({
     const before = letter("pickup"),
       after = letter("homeNote");
     light(-3.011, 1.21, -3.85, 0xff9248, 0);
-    return focus(-2.41, 1.871, ({ t, x, z, play, ring, looking }) => {
-      if (!state.returned && t > 1.47 && (!looking || z < 0.09 || t > 6.13)) {
-        state.returned = t;
-        play(10, 0.69, 0.43, -3, -4);
-        for (let i = 0; i < 3; i++)
-          ring(950, 0.067, 0.19, 0.34 + i * 0.19, -3, -4);
-      }
-      const q = state.returned ? t - state.returned : -1;
-      paint.y = 1 - 0.972 * S(q, 0, 0.43);
-      spot.value.w = 2.91 * S(q, 0.31, 1.01);
-      early.visible = before.visible = q < 0.33;
-      after.visible = q >= 0.33;
-      bike.visible =
-        q > 0.43 && (bike.visible || Math.hypot(x + 1.477, z - 1.86) > 1.26);
-    });
+    return focus(
+      -2.41,
+      1.871,
+      ({ t, x, z, play, looking, turn, alarm, angle }) => {
+        if (!state.returned && t > 1.47 && (!looking || z < 0.09 || t > 6.13)) {
+          state.returned = t;
+          play(10, 0.69, 0.43, -3, -4);
+          alarm(-3, -4);
+        }
+        const q = state.returned ? t - state.returned : -1;
+        // Answer the bedroom alarm at the front door as the player
+        // heads back. The final picture now shows waking up again.
+        const loop = turn(
+          q > 1.56 && (cos(angle) < -0.43 || z < -1.72 || q > 5.92),
+        );
+        if (loop === 0) alarm(0, 4.7);
+
+        paint.y = 1 - 0.972 * S(q, 0, 0.43) + 0.85 * S(loop, 0.17, 1.45);
+        spot.value.w = 2.91 * S(q, 0.31, 1.01);
+        early.visible = q < 0.33 || loop > 0.31;
+        before.visible = q < 0.33;
+        after.visible = q >= 0.33;
+        bike.visible =
+          q > 0.43 && (bike.visible || Math.hypot(x + 1.477, z - 1.86) > 1.26);
+      },
+    );
   }
   // An optional second discovery in the back of the house. The player
   // may find it before the front room, or miss it entirely.
   function backRoom(level, state, morning, fixtures) {
-    if ([4, 7, 12, 18, 23].includes(level)) {
+    if (level === 7) {
       const mirror = prop(2, 1.828, -4.72, () => {
         b(0, 0, 0, 1.398, 1.19, 1, 0xb4cec6, "reflection", "plane");
       });
-      const slot = { 4: 1, 7: 3, 12: 4, 18: 5, 23: 0 }[level];
+      const slot = 3;
       return (dt, x, z, angle, sound) => {
         // Reaching the sink reveals an earlier view instead of a face.
         if (!state.mirror && z < -0.16 && x > 0 && Math.cos(angle) > 0.38) {
@@ -1308,10 +1797,10 @@ export function encounters({
           state.replaced = true;
           sound(12, 2, -4.68, 0.58);
         }
-        if (state.replaced) reflection.map = tapes.photo(level === 23 ? 1 : 0);
+        if (state.replaced) reflection.map = tapes.photo(0);
       };
     }
-    if ([3, 8, 13, 16, 21].includes(level)) {
+    if (level === 13) {
       // Something filed away with the work clothes.
       makeProp(
         0.18,
@@ -1327,7 +1816,7 @@ export function encounters({
             0.276,
             1,
             0xffffff,
-            level === 3 ? "pickup" : "homeNote",
+            "homeNote",
             "plane",
             -half,
             0,
@@ -1350,7 +1839,7 @@ export function encounters({
         }
       };
     }
-    if ([6, 11, 19].includes(level)) {
+    if (level === 11) {
       if (morning.has("Pack lunch"))
         b(3.736, 1.04, 4.146, 0.21, 0.081, 0.153, ivory, "", "soft");
       return (dt, x, z, angle, sound) => {
@@ -1416,6 +1905,12 @@ export function encounters({
       ring: () => {},
       hiss: () => {},
       looking: true,
+      gaze: 0,
+      angle: 0,
+      pitch: 0,
+      distance: 0,
+      turn: () => (state.turnAt == null ? -1 : state.elapsed - state.turnAt),
+      alarm: () => {},
       x: 0,
       z: 4.98,
       range: Infinity,

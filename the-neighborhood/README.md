@@ -97,17 +97,45 @@ Two chairs scrape back from a table set for breakfast. A drawing you saw on the 
 
 ![Photographs hung in an empty living room](prints.jpg)
 
-The darkroom hangs images from this morning and the first four houses. Frames come from the game’s existing render pass. The game keeps up to thirteen stills and a short loop of 16 views of the walk in local graphics memory.
+The darkroom hangs images from this morning and the first four houses. Photos come from the game’s existing render pass and stay in local graphics memory. The game keeps up to fifteen stills and a short loop of sixteen views of the walk. The darkroom and security monitors each keep their own exposure so a later visit can’t overwrite it.
 
 ![An empty bus outside the bedroom window](last-window.jpg)
 
-In some bedrooms the blinds rise onto the main road, even when the house is blocks away. Move sideways to see past the edge of the window. In others, look down by the bedroom door. Check the bathroom mirror and the pictures beside the front door twice. Once outside, turn around and watch the front windows.
+Two bedrooms face the main road, even when the house is blocks away. Only one has a bus outside. Move sideways to see past the edge of the window. In others, look down by the bedroom door. Check the bathroom mirror and the pictures beside the front door twice. Once outside, turn around and watch the front windows.
 
 If the front door slams, watch the light underneath it and the pictures beside it. Listen for the same knock twice. The pictures use your last morning activity, the keys and the door you opened. You can still walk straight out. At the end of the walk, give Evie’s note a second look.
 
 `traces.js` links the street and the rooms. `night-window.js` reuses the street bus in a small scene with a perspective that follows the player. `keepsakes.js` draws the ball and the marks on the mirror.
 
 The 23 scenes live in `encounters.js`. Only the current house is built. Its visit record tracks elapsed time, where you looked and which events have happened. Some rooms respond to whether you made coffee, packed lunch, showered or got dressed. The flooded floor, passing bus windows, light well and garage in `depth.js` share one view-dependent surface.
+
+Each house has its own second act. The list follows the order of first entry. A visit can end at any point. Walking back in resumes that house’s clock.
+
+| Visit | What to watch for |
+| --- | --- |
+| 1 | Look back at the drawing. Only one chair tucks itself in. |
+| 2 | The ejected tape pulls itself back in. The walk runs backwards and ends with a shot from inside the room. |
+| 3 | The bicycle wheel starts turning in reverse with your steps. A bell answers from the bedroom. |
+| 4 | Stop walking after the phone answers. The last two steps come from behind you. |
+| 5 | A gap in the shade tracks you across the window and narrows under your gaze. |
+| 6 | The lunch box disappears. The sign counts the passengers who left without you. |
+| 7 | The prints develop into a single picture of the darkroom itself. |
+| 8 | Walk across the three doors after they shut. The nearest one opens a crack. |
+| 9 | The audience turns from you to the front door just before the latch moves. |
+| 10 | Another set of ripples heads for the spot where you stopped. Step aside. |
+| 11 | The locker doors buckle in pairs, closing in on the open one. |
+| 12 | A second light catches up to your marker on the model when you stand still. |
+| 13 | The vacant hook pulls a key back from your pocket. You can still leave. |
+| 14 | Walk after the clocks die. Each half metre brings another row back to morning. |
+| 15 | One empty swing sags toward the rug while the other hangs frozen mid-arc. |
+| 16 | The straps jerk the other way. The bus runs its entire route in reverse. |
+| 17 | Light races up the shaft and the glass cracks beneath your feet. |
+| 18 | Keep glancing back at the last working monitor. It advances through your morning to the room you’re in. |
+| 19 | Drops of coffee fall up and pool under the table. |
+| 20 | The chalk path climbs the wall, crosses the ceiling and lands where you stood. |
+| 21 | Headlights accelerate through the garage toward the closing shutter. |
+| 22 | The departure board knows the last five addresses you entered and who signed Evie out. |
+| 23 | The bedroom alarm answers itself at the front door. The family photos show you waking up twice. |
 
 ![The open front door seen from the living room](passage.jpg)
 

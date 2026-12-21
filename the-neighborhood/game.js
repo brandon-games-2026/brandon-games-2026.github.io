@@ -1,11 +1,11 @@
-import { lost } from "./lost.js?v=30";
+import { lost } from "./lost.js?v=31";
 import { curbside } from "./curbside.js?v=30";
 import { pursuer, shadeShader, lookBackShader } from "./pursuer.js?v=30";
 import { familyAssets, livedIn } from "./home.js?v=25";
 import { morningLight } from "./morning-light.js?v=24";
-import { traces } from "./traces.js?v=27";
+import { traces } from "./traces.js?v=31";
 import { streetMemory, streetShader } from "./street-memory.js?v=30";
-import { visits, visitor } from "./visits.js?v=24";
+import { visits, visitor } from "./visits.js?v=31";
 import { porches, entry, panelRows } from "./porches.js?v=30";
 import { crossing } from "./crossing.js?v=18";
 import { rearMirror, lamps } from "./mirror.js?v=18";
@@ -14,7 +14,7 @@ import { tailor } from "./oxford.js?v=14";
 import { details, bedside } from "./keepsake.js?v=25";
 import { weather, mistShader } from "./weather.js?v=18";
 import { pressure, closing } from "./pressure.js?v=30";
-import { playback } from "./echoes.js?v=27";
+import { playback } from "./echoes.js?v=31";
 import { foley } from "./foley.js";
 import {
   afterDark,
@@ -1790,7 +1790,7 @@ function interior(id) {
     world.children[0].intensity = 0.94;
     world.children[1].intensity = 0.44;
     lamp.intensity = 0.38;
-    neighbors.build(id, level, morning, props);
+    neighbors.build(id, level, morning, props, visited);
   }
   flush();
   buildingRoom = false;
@@ -2007,6 +2007,7 @@ function relocate(exit) {
   room.updateMatrixWorld(true);
   tracesOfHome.relocate(next);
   lastView = null;
+  if (visitor.value.x !== 1) return;
   const out = evening.source(next.a, next.b);
   shoes.play(10, 0.51, 0.66, out, 0, 1100);
   tone(64, 0.63, 0.12, 0, out);
@@ -2057,6 +2058,13 @@ const neighbors = visits({
   lightMaterial,
   tapes,
   tone,
+  // A single cycle from the bedside clock, spatialized like other props.
+  replayAlarm(out) {
+    const src = audio.createBufferSource();
+    src.buffer = alarmBuffer ??= alarmPattern();
+    src.connect(out);
+    src.start();
+  },
   getBike: () => bicycle,
 });
 const home = doors[0];

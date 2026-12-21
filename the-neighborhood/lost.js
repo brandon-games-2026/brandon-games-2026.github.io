@@ -4,7 +4,7 @@ const S = T.MathUtils.smoothstep;
 
 // Warm enamel numbers, legible from both the walk and the house. A single
 // atlas keeps the plaques independent of the street's shifting name plates.
-const number = (id) => (id === 0 ? 315 : 101 + ((id * 37) % 617));
+export const houseNumber = (id) => (id === 0 ? 315 : 101 + ((id * 37) % 617));
 function paper(w, h) {
   const c = document.createElement("canvas");
   c.width = w;
@@ -24,7 +24,7 @@ function plate(g, id, x, y) {
   g.fillStyle = "#ffe4ae";
   g.font = "bold 86px Georgia,serif";
   g.textAlign = "center";
-  g.fillText(number(id), x + 128, y + 85);
+  g.fillText(houseNumber(id), x + 128, y + 85);
   for (const u of [24, 232]) {
     g.beginPath();
     g.arc(x + u, y + 56, 5, 0, 2 * PI);
@@ -165,7 +165,7 @@ function posters({ world, doors, unlocked, bend, tapes, pos, pavement, tex }) {
     );
     g.font = "bold 72px Georgia,serif";
     g.fillText(
-      reading ? "THIS NOTICE" : "No. " + number(origin),
+      reading ? "THIS NOTICE" : "No. " + houseNumber(origin),
       256,
       550,
       440,
@@ -187,7 +187,7 @@ function posters({ world, doors, unlocked, bend, tapes, pos, pavement, tex }) {
       reading
         ? "I was behind you."
         : found
-          ? "Still inside " + number(destination) + "."
+          ? "Still inside " + houseNumber(destination) + "."
           : origin
             ? "I saw you go in."
             : "You forgot me.",
@@ -432,7 +432,7 @@ export function lost(options) {
   }
   function attach(room, id, level) {
     const target = shifts.has(level) && !used.has(id) ? pick(id, level) : null;
-    exit = { id, target, age: 0, shift: null, moved: false };
+    exit = { id, target, level, age: 0, shift: null, moved: false };
     postersAt.attach(room);
   }
   function clear() {
@@ -444,7 +444,8 @@ export function lost(options) {
     if (!exit?.target) return;
     const e = exit;
     if (e.moved) {
-      postersAt.returnLook(dt, u, v, angle, e.id, e.target, knock);
+      if (e.level === 13)
+        postersAt.returnLook(dt, u, v, angle, e.id, e.target, knock);
       return;
     }
     e.age += dt;
@@ -457,7 +458,7 @@ export function lost(options) {
       u * sin(angle) + v * cos(angle) < -0.24 * hypot(u, v)
     ) {
       e.shift = 0;
-      knock();
+      if (e.level === 1) knock();
     }
     if (e.shift === null) return;
     e.shift += dt;
@@ -466,7 +467,16 @@ export function lost(options) {
       fade.value = 0;
       return;
     }
-    fade.value = S(e.shift, 0.065, 0.26) * (1 - S(e.shift, 0.38, 0.82));
+    // Only the first switch announces itself. Later switches are
+    // hidden behind the player. Abort if they turn to watch the street.
+    if (
+      e.level !== 1 &&
+      u * sin(angle) + v * cos(angle) > -0.17 * hypot(u, v)
+    ) {
+      e.shift = null;
+      return;
+    }
+    if (e.level === 1) fade.value = S(e.shift, 0.065, 0.26);
     if (e.shift >= 0.28) {
       move(e.target);
       e.moved = true;
