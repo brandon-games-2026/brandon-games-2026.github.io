@@ -53,7 +53,7 @@ After the car fails, the neighborhood reacts to pauses and changes in where you 
 
 ### The walk to the main road
 
-To mark a turn after the car stalls, move into the road and tap CHALK or press C when available. Draw in one stroke and lift to stand up. Use Cancel or Escape to discard a stroke. Your last 24 marks stay in place for this walk. The game keeps drawings in memory on your device and clears them when you start a new morning. Chalk is optional.
+After the car stalls, look at a surface and tap CHALK or press C. Draw across the view with a finger or mouse. Lift between strokes, then tap DONE or press C to keep the drawing. Cancel or Escape discards it. Move closer if your target is more than about 12 metres away. Try the pavement, lawn, fences, front doors and interior walls. The last 24 drawings stay in place. Drawings stay in memory on your device until the next morning. Chalk is optional.
 
 You can experience the whole street sequence without going indoors. Watch the street signs and listen for the bike bell. If you hear it again, try looking back. Stop walking for a few seconds and listen for the last step.
 
@@ -64,7 +64,7 @@ You can experience the whole street sequence without going indoors. Watch the st
 
 The design draws on Thomas Grip’s [9 Years, 9 Lessons on Horror](https://frictionalgames.com/2019-10-9-years-9-lessons-on-horror/) and the way [The Exit 8](https://store.steampowered.com/app/2653790/The_Exit_8/) and [I'm on Observation Duty](https://store.steampowered.com/app/1046820/Im_on_Observation_Duty/) reward remembering ordinary details. Here, you can leave your own evidence and retrace your steps to check it.
 
-`chalk.js` records the shape and timing of your first mark. Watch an unvisited stretch of asphalt ahead and the garages as a block loses power. Try stopping in the middle of the wave. Look beside the first door that takes you to the wrong house, then watch the bus window and check Evie’s signature after you silence the alarm. Without a drawing, the heart from the front path connects those scenes.
+`chalk.js` records the shape and timing of your marks. Later drawings can reappear turned around or in reverse order across a block. The bus borrows the most recent drawing and the bedroom remembers the first. Watch an unvisited stretch of asphalt ahead and the garages as a block loses power. Try stopping in the middle of the wave. Look beside the first door that takes you to the wrong house, then watch the bus window and check Evie’s signature after you silence the alarm. Without a drawing, the heart from the front path connects those scenes.
 
 Each major street encounter plays at most once per morning. Some trade places when you wake. Cutting across yards defers scenes that need a straight road. After a long detour, listen for a latch behind you and check the street you just left.
 

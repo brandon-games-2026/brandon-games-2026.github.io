@@ -27,7 +27,7 @@ function stroke(g, a, b, t, width) {
 function trace(layer, path) {
   const { g, map } = layer;
   g.clearRect(0, 0, g.canvas.width, g.canvas.height);
-  let left = 1,
+  let left = Infinity,
     top = 1,
     right = 0,
     bottom = 0;
@@ -44,6 +44,7 @@ function trace(layer, path) {
   });
   const end = path.at(-1).t;
   for (let i = 1; i < path.length; i++) {
+    if (path[i].begin) continue;
     const a = point(path[i - 1]),
       b = point(path[i]);
     const steps = Math.ceil(hypot(b.x - a.x, b.y - a.y) * 55);
@@ -173,98 +174,266 @@ export function streetChalk({
       return u <= (w === 31 ? 31 : 3.53) && v <= (d === 31 ? 31 : 3.53);
     });
   }
-  function create(x, z, yaw) {
-    const layer = paper(384),
-      mesh = print(world, bend, layer.map, 0xffdfac);
-    flat(mesh, x, z, yaw, 1.89);
-    return { layer, mesh, x, z, yaw, path: [] };
-  }
-  function drop(record) {
-    dispose(record.mesh);
-    record.layer.map.dispose();
-  }
-  function ready(x, z) {
-    if (
-      !paved(x, z) ||
-      echoes.some(
-        (m) =>
-          m.userData.placed && hypot(m.position.x - x, m.position.z - z) < 2.9,
-      )
-    )
-      return false;
-    return records.every((r) => hypot(r.x - x, r.z - z) > 1.32);
-  }
-  function start(x, z, yaw) {
-    if (!ready(x, z)) return;
-    active = create(x, z, yaw);
+  // Snapshot the existing scene depth once per drawing, before the hand
+  // appears. No raycasting against thousands of instanced props per stroke.
+  const depth = new T.WebGLRenderTarget(2, 2);
+  const copy = new T.Mesh(
+    new T.PlaneGeometry(2, 2),
+    new T.ShaderMaterial({
+      uniforms: { sceneDepth: { value: null } },
+      vertexShader: `varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+      fragmentShader: `varying vec2 st;uniform sampler2D sceneDepth;
+    void main(){
+      float z=.045/(1.-texture2D(sceneDepth,st).r*.99970968);
+      float n=min(65535.,floor(z*4096.+.5));
+      gl_FragColor=vec4(floor(n/256.),mod(n,256.),0.,255.)/255.;
+    }`,
+    }),
+  );
+  copy.frustumCulled = false;
+  let pixels, view, nearDoors;
+  const resolution = new T.Vector2();
+  const pigment = new T.ShaderMaterial({
+    uniforms: { bend, resolution: { value: resolution } },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `uniform float bend;uniform vec2 resolution;attribute float width;
+    void main(){
+      vec4 p=modelMatrix*vec4(position,1.);
+      p.xz+=bend*(sin(p.zx*.045)-sin(cameraPosition.zx*.045));
+      vec4 v=viewMatrix*p;
+      gl_PointSize=clamp(width*resolution.y/-v.z,1.,76.);
+      v.xyz*=.996;
+      gl_Position=projectionMatrix*v;
+    }`,
+    fragmentShader: `void main(){
+      float d=length(gl_PointCoord-.5);
+      if(d>.5)discard;
+      float grain=fract(52.982*fract(dot(floor(gl_PointCoord*19.),vec2(.06711,.005837))));
+      gl_FragColor=vec4(vec3(.94,.72,.47)*(.68+.32*grain),.83*(1.-smoothstep(.28,.5,d)));
+    }`,
+  });
+  function start(renderer, target, camera, room) {
+    const h = Math.min(512, target.height),
+      w = Math.round((h * target.width) / target.height);
+    depth.setSize(w, h);
+    if (pixels?.length !== 4 * w * h) pixels = new Uint8Array(4 * w * h);
+    copy.material.uniforms.sceneDepth.value = target.depthTexture;
+    const old = renderer.getRenderTarget();
+    renderer.setRenderTarget(depth);
+    renderer.render(copy, camera);
+    renderer.readRenderTargetPixels(depth, 0, 0, w, h, pixels);
+    renderer.setRenderTarget(old);
+    view = camera.clone();
+    nearDoors = doors.filter(
+      (d) =>
+        d.pivot && hypot(d.a - camera.position.x, d.b - camera.position.z) < 15,
+    );
+    active = {
+      parts: [],
+      path: [],
+      room,
+      x: camera.position.x,
+      z: camera.position.z,
+    };
     length = age = nextSound = 0;
   }
-  function draw(camera, px, py) {
-    if (!active) return;
-    const { x, z, yaw, path, layer } = active;
-    ray
-      .set((2 * px) / innerWidth - 1, 1 - (2 * py) / innerHeight, 0.4)
-      .unproject(camera)
-      .sub(camera.position);
-    const p = cameraPoint
-      .copy(camera.position)
-      .addScaledVector(ray, (0.08 - camera.position.y) / ray.y);
-    // Invert the curved street locally so the tip remains under a finger.
-    let a = p.x,
-      b = p.z;
-    for (let j = 0; j < 4; j++) {
-      a = p.x - bend.value * (sin(0.045 * b) - sin(0.045 * z));
-      b = p.z - bend.value * (sin(0.045 * a) - sin(0.045 * x));
-    }
-    const u = 0.5 + ((a - x) * cos(yaw) - (b - z) * sin(yaw)) / 1.89;
-    const v = 0.5 + ((a - x) * sin(yaw) + (b - z) * cos(yaw)) / 1.89;
-    const q = { x: clamp(u), y: clamp(v), t: age };
-    if (!path.length) age = q.t = 0;
-    const last = path.at(-1);
-    const d = last ? hypot(last.x - q.x, last.y - q.y) : 0;
-    if (!last || d > 0.0015) {
-      path.push(q);
-      if (last) {
-        length += d;
-        stroke(layer.g, last, q, 0, 0.021);
-        layer.map.needsUpdate = true;
-        if (age >= nextSound) {
-          noise(0.084, 0.073, 1270 + Math.min(1, d * 42) * 1190);
-          nextSound = age + 0.067;
-        }
+  // Store each dot in the local coordinates of the surface it belongs
+  // to. A hinged front door can carry its own piece of the drawing.
+  const local = new T.Vector3();
+  function dot(p, width) {
+    let owner = world;
+    for (const d of nearDoors) {
+      d.pivot.worldToLocal(local.copy(p));
+      if (
+        abs(local.z) < 0.084 &&
+        local.x >= 0 &&
+        local.x <= 1.05 &&
+        local.y >= 0 &&
+        local.y < 2.18
+      ) {
+        owner = d.pivot;
+        break;
       }
     }
-    pen = new T.Vector3(a, 0.127, b);
-    chalk.position.copy(p);
-    chalk.position.y += 0.048;
-    chalk.rotation.set(-0.2, yaw, -0.35, "YXZ");
-    chalk.visible = true;
+    if (owner === world && active.room) {
+      active.room.worldToLocal(local.copy(p));
+      if (abs(local.x) < 6.05 && abs(local.z) < 4.94) owner = active.room;
+    }
+    const q = owner === world ? p : local;
+    let part = active.parts.find((r) => r.mesh.parent === owner && r.n < 2048);
+    if (!part) {
+      const geometry = new T.BufferGeometry();
+      const pos = new T.BufferAttribute(new Float32Array(6144), 3),
+        size = new T.BufferAttribute(new Float32Array(2048), 1);
+      geometry.setAttribute("position", pos);
+      geometry.setAttribute("width", size);
+      const mesh = new T.Points(geometry, pigment);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 3;
+      mesh.onBeforeRender = (renderer) =>
+        renderer.getCurrentViewport(viewport) &&
+        resolution.set(viewport.z, viewport.w);
+      owner.add(mesh);
+      part = {
+        mesh,
+        n: 0,
+        pos,
+        size,
+        entry: owner === active.room ? owner.userData.entry : null,
+      };
+      active.parts.push(part);
+    }
+    part.pos.setXYZ(part.n, q.x, q.y, q.z);
+    part.size.setX(part.n++, width);
+    part.pos.needsUpdate = part.size.needsUpdate = true;
+    part.mesh.geometry.setDrawRange(0, part.n);
   }
-
-  // Keep real marks stationary. Only the first drawing is borrowed,
-  // so making a second one cannot change evidence already discovered.
+  const viewport = new T.Vector4();
+  function lift() {
+    chalk.visible = false;
+    if (active) active.prev = null;
+  }
+  function draw(px, py) {
+    if (!active || active.path.length > 16000) return false;
+    const last = active.prev || { px, py };
+    const steps = Math.max(
+      1,
+      Math.ceil(hypot(px - last.px, py - last.py) / (innerHeight * 0.004)),
+    );
+    let hit = false;
+    for (let i = 1; i <= steps; i++) {
+      const sx = last.px + ((px - last.px) * i) / steps,
+        sy = last.py + ((py - last.py) * i) / steps;
+      const u = sx / innerWidth - 0.5,
+        v = 0.5 - sy / innerHeight;
+      const lens = 0.973 + 0.05 * (u * u + v * v);
+      const a = 0.5 + u * lens,
+        b = 0.5 + v * lens;
+      const idx =
+        4 *
+        (Math.floor(b * depth.height) * depth.width +
+          Math.floor(a * depth.width));
+      const z = (pixels[idx] * 256 + pixels[idx + 1]) / 4096;
+      if (!(z > 0.09 && z < 12 && a >= 0 && a < 1 && b >= 0 && b < 1)) {
+        hit = false;
+        active.break = true;
+        continue;
+      }
+      ray
+        .set(
+          (2 * a - 1) / view.projectionMatrix.elements[0],
+          (2 * b - 1) / view.projectionMatrix.elements[5],
+          -1,
+        )
+        .applyQuaternion(view.quaternion);
+      const p = cameraPoint.copy(view.position).addScaledVector(ray, z);
+      const q = p.clone();
+      for (let j = 0; j < 4; j++) {
+        q.x =
+          p.x - bend.value * (sin(0.045 * q.z) - sin(0.045 * view.position.z));
+        q.z =
+          p.z - bend.value * (sin(0.045 * q.x) - sin(0.045 * view.position.x));
+      }
+      const sample = {
+        x: sx / innerHeight,
+        y: sy / innerHeight,
+        t: age,
+        begin: active.break || (!active.prev && i === 1),
+      };
+      const prev = active.path.at(-1);
+      if (
+        !prev ||
+        sample.begin ||
+        hypot(sample.x - prev.x, sample.y - prev.y) > 0.001
+      ) {
+        dot(q, 0.0125 * z);
+        if (prev && !sample.begin)
+          length += hypot(sample.x - prev.x, sample.y - prev.y);
+        active.path.push(sample);
+      }
+      active.break = false;
+      hit = true;
+      // Keep the physical hand within reach, even when marking a distant wall.
+      ray.normalize();
+      chalk.position
+        .copy(view.position)
+        .addScaledVector(
+          ray,
+          Math.min(0.73, p.distanceTo(view.position) - 0.05),
+        );
+      pen = chalk.position.clone();
+      for (let j = 0; j < 4; j++) {
+        pen.x =
+          chalk.position.x -
+          bend.value * (sin(0.045 * pen.z) - sin(0.045 * view.position.z));
+        pen.z =
+          chalk.position.z -
+          bend.value * (sin(0.045 * pen.x) - sin(0.045 * view.position.x));
+      }
+      chalk.quaternion.setFromUnitVectors(up, ray);
+    }
+    active.prev = { px, py };
+    chalk.visible = hit;
+    if (hit && age >= nextSound) {
+      noise(0.084, 0.072, 1580 + Math.random() * 520);
+      nextSound = age + 0.067;
+    }
+    return hit;
+  }
+  const up = new T.Vector3(0, 1, 0);
+  function drop(record) {
+    for (const { mesh } of record.parts) {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+    }
+  }
   function finish(cancel = false) {
     if (!active) return;
-    chalk.visible = false;
-    if (cancel || length < 0.049) {
-      drop(active);
-    } else {
+    lift();
+    if (cancel || !active.path.length) drop(active);
+    else {
+      active.room = null;
       records.push(active);
       if (records.length > 24) drop(records.shift());
-      if (!first) {
-        first = true;
+      if (length > 0.025) {
         const path = active.path;
         if (!path.at(-1).t) path.forEach((p, i) => (p.t = i));
+        const layer = paper(256);
+        trace(layer, path);
+        // Keep the earliest signature for the bedroom, and borrow later
+        // drawings for other locations without repainting existing clues.
+        first = true;
         trace(ink, path);
-        offer = meters + 34;
+        library.push(layer.map);
+        if (library.length > 24) {
+          // Never change a drawing already discovered on another surface.
+          const used = [...echoes, ...panels, insideMark].map(
+            (m) => m.material.uniforms.ink.value,
+          );
+          const index = library.findIndex(
+            (map, i) => i > 0 && !used.includes(map),
+          );
+          library.splice(index, 1)[0].dispose();
+        }
+        offer = Math.min(offer, meters + 34);
       }
+      active.path = null;
     }
     active = null;
+  }
+  const library = [];
+  function mount(room) {
+    for (const r of records)
+      for (const part of r.parts)
+        if (part.entry === room.userData.entry) room.add(part.mesh);
   }
   function reset() {
     finish(true);
     for (const mark of records) drop(mark);
     records.length = 0;
+    for (const map of library) map.dispose();
+    library.length = 0;
     first = false;
     trace(ink, heart);
     meters = 0;
@@ -288,7 +457,7 @@ export function streetChalk({
     replay = null;
   const echoes = [
     print(world, bend, original.map, 0xf49c82),
-    print(world, bend, ink.map, 0xffdcab),
+    ...Array.from({ length: 3 }, () => print(world, bend, ink.map, 0xffdcab)),
   ];
   const ground = [sample, ...echoes];
   function tick(dt, x, z, yaw, step, free, busy) {
@@ -314,7 +483,14 @@ export function streetChalk({
       }
       return;
     }
-    if (busy || meters < offer || step < 0.015 || x > 425 || count >= 2) return;
+    if (
+      busy ||
+      meters < offer ||
+      step < 0.015 ||
+      x > 425 ||
+      count >= echoes.length
+    )
+      return;
     const ahead = 14.2;
     const a = x - sin(yaw) * ahead,
       b = z - cos(yaw) * ahead;
@@ -325,10 +501,15 @@ export function streetChalk({
     )
       return;
     if (records.some((r) => hypot(a - r.x, b - r.z) < 9)) return;
-    const mesh = echoes[first ? 1 : 0];
+    const mesh = first
+      ? echoes.slice(1).find((m) => !m.userData.placed)
+      : echoes[0];
+    if (!mesh) return;
+    if (first) mesh.material.uniforms.ink.value = library.at(-1);
     if (mesh.userData.placed) return;
     mesh.userData.placed = true;
     flat(mesh, a, b, yaw, 4.12);
+    if (mesh === echoes[2]) mesh.rotation.y += PI;
     mesh.material.uniforms.amount.value = 0;
     replay = { mesh, sound: 0, duration: 1.62 };
     phase = 0;
@@ -347,10 +528,14 @@ export function streetChalk({
   let markedExit = null;
   function detach() {
     insideMark.removeFromParent();
+    for (const r of records)
+      for (const part of r.parts)
+        if (part.entry !== null) part.mesh.removeFromParent();
   }
   function inside(room, id) {
     if (markedExit !== null || room.userData.entry === id) return;
     markedExit = id;
+    insideMark.material.uniforms.ink.value = library.at(-1) || original.map;
     room.add(insideMark);
     insideMark.visible = true;
   }
@@ -388,7 +573,8 @@ export function streetChalk({
       m.translateX(-4.3);
       m.translateZ(1.328);
       m.scale.set(2.36, 2.36, 1);
-      m.material.uniforms.ink.value = first ? ink.map : original.map;
+      m.material.uniforms.ink.value =
+        library[library.length - 1 - (i % library.length)] || original.map;
       m.material.uniforms.amount.value = 0;
       m.visible = true;
       stained.push(m);
@@ -449,7 +635,9 @@ export function streetChalk({
     for (const m of stained)
       m.visible = !hidden && hypot(m.position.x - x, m.position.z - z) < 38;
     for (const r of records)
-      r.mesh.visible = !hidden && hypot(r.x - x, r.z - z) < 38;
+      for (const part of r.parts)
+        part.mesh.visible =
+          part.entry !== null || (!hidden && hypot(r.x - x, r.z - z) < 42);
   }
   return {
     inside,
@@ -458,7 +646,8 @@ export function streetChalk({
     advance(dt) {
       age += dt;
     },
-    ready,
+    mount,
+    lift,
     start,
     draw,
     finish,
@@ -476,6 +665,9 @@ export function streetChalk({
     },
     get signed() {
       return first;
+    },
+    get signature() {
+      return library[0]?.image;
     },
     get ink() {
       return ink.map;

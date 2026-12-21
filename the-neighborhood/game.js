@@ -1,4 +1,4 @@
-import { streetChalk } from "./chalk.js?v=35";
+import { streetChalk } from "./chalk.js?v=36";
 import { privacyFence } from "./boundary.js?v=34";
 import { gardens } from "./yards.js?v=34";
 import { terminus, busStop, stopSign } from "./terminus.js?v=35";
@@ -1995,6 +1995,7 @@ function mountRoom(id) {
   } else dawn.mount(room);
   for (const node of [...world.children].slice(2)) room.add(node);
   anchor(id);
+  chalk.mount(room);
   world = outside;
   world.add(room);
   if (!id) {
@@ -2431,7 +2432,7 @@ function wake(loop = false) {
   mountRoom(0);
   if (loop) {
     dawn.open.value = 1;
-    signedNote(tex, chalk.signed ? chalk.ink.image : null);
+    signedNote(tex, chalk.signature);
     lastStop.bedroom(room);
   }
   tapes.reset();
@@ -2659,81 +2660,70 @@ sprintButton.onpointerdown = toggleSprint;
 sprintButton.onclick = (e) => {
   if (e.detail === 0) toggleSprint();
 };
-// The road stays in view during the gesture. The camera only kneels
-// at the player's request and always returns to the previous aim.
-const chalkButton = $("chalk");
+const chalkButton = $("chalk"),
+  cancelChalk = $("cancelChalk");
 let drawing = null;
 function canWrite() {
   return (
-    mode === "walk" &&
+    (mode === "walk" || mode === "room") &&
     failed &&
     !air.arriving &&
     !motion &&
-    !grab &&
-    !walkStory.active &&
-    !chalk.tracing &&
-    !streetDoors.active &&
-    closing.value.w < 0.01 &&
-    chalk.ready(x, z)
+    !grab
   );
 }
 function toggleChalk() {
   if (!active) return;
   if (drawing) {
-    finishDrawing(true);
+    finishDrawing(false);
     return;
   }
   if (!canWrite()) return;
   reset();
-  chalk.start(x, z, yaw);
-  drawing = {
-    pose: pose(),
-    age: 0,
-    value: 1,
-    target: { o: { label: "Chalk" } },
-  };
+  chalk.start(renderer, target, camera, mode === "room" ? room : null);
+  drawing = { value: 1, target: { o: { label: "Chalk" } } };
   chalkButton.setAttribute("aria-pressed", "true");
-  chalkButton.setAttribute("aria-label", "Cancel drawing");
-  chalkButton.lastElementChild.textContent = "CANCEL";
+  chalkButton.setAttribute("aria-label", "Finish drawing");
+  chalkButton.lastElementChild.textContent = "DONE";
 }
 function finishDrawing(cancel) {
   if (!drawing) return;
   hands.release(drawing);
   chalk.finish(cancel);
-  const from = pose(),
-    to = drawing.pose;
   drawing = null;
+  cancelChalk.hidden = true;
   chalkButton.setAttribute("aria-pressed", "false");
   chalkButton.setAttribute("aria-label", "Draw a chalk mark");
   chalkButton.lastElementChild.textContent = "CHALK";
-  if (cancel && !active) place(...to);
-  else animate(0.54, (t) => place(...between(from, to, smooth(t))));
 }
 function pencil(e) {
-  if (drawing.age < 0.48) {
-    drawing.waiting = { clientX: e.clientX, clientY: e.clientY };
-    return;
-  }
-  drawing.waiting = null;
-  chalk.draw(camera, e.clientX, e.clientY);
-  if (!drawing.started) {
+  const hit = chalk.draw(e.clientX, e.clientY);
+  drawing.missed = !hit;
+  if (hit && !drawing.started) {
     drawing.started = true;
     hands.start(drawing, () => chalk.point, "pinch");
   }
 }
+cancelChalk.onpointerdown = () => finishDrawing(true);
+cancelChalk.onclick = (e) => {
+  if (e.detail === 0) finishDrawing(true);
+};
 chalkButton.onpointerdown = toggleChalk;
 chalkButton.onclick = (e) => {
   if (e.detail === 0) toggleChalk();
 };
 function ui() {
   chalkButton.hidden = !(drawing || canWrite());
+  cancelChalk.hidden = !drawing;
   $("dot").hidden = !!drawing;
   if (drawing) {
     $("stick").hidden = sprintButton.hidden = $("actions").hidden = true;
     $("hint").classList.remove("working");
-    $("hint").textContent = drawing.started
-      ? ""
-      : "Draw a mark · Lift to leave it";
+    $("hint").textContent = drawing.missed
+      ? "Too far · Try a closer surface"
+      : drawing.started
+        ? ""
+        : "Draw on nearby surfaces · Tap Done to finish";
     targets = [];
     return;
   }
@@ -3542,7 +3532,7 @@ addEventListener("keyup", (e) => {
 const pad = $("play");
 pad.onpointerdown = (e) => {
   // Keep the joystick responsive through the end of a gesture.
-  if (e.target.closest("#pause, #sprint, #chalk")) return;
+  if (e.target.closest("#pause, #sprint, #chalk, #cancelChalk")) return;
   pad.setPointerCapture(e.pointerId);
   if (drawing) {
     if (drawing.id == null) {
@@ -3624,7 +3614,10 @@ pad.onpointerup =
     (e) => {
       if (drawing?.id === e.pointerId) {
         if (e.type === "pointerup") pencil(e);
-        finishDrawing(e.type !== "pointerup");
+        chalk.lift();
+        hands.release(drawing);
+        drawing.started = false;
+        drawing.id = null;
         return;
       }
       if (grab?.id === e.pointerId) {
@@ -4040,23 +4033,13 @@ function frame(t) {
     resize();
   }
   if (mode === "title") place(9, 4.35, -pi / 2 + 0.105, 0.1, 1.63);
-  if (active) {
+  if (drawing) chalk.advance(dt);
+  if (active && !drawing) {
     const startX = x,
       startZ = z;
-    if (drawing) {
-      if (drawing.waiting && drawing.age >= 0.48) pencil(drawing.waiting);
-      drawing.age += dt;
-      chalk.advance(dt);
-      place(
-        ...between(
-          drawing.pose,
-          [x, z, yaw, -pi / 2, 0.726],
-          smooth(drawing.age / 0.48),
-        ),
-      );
-    } else walk(dt);
+    walk(dt);
     const travelled = dist(x - startX, z - startZ);
-    if (!drawing) transitions(dt);
+    transitions(dt);
     doorsAndLights(dt);
     addresses.tick(
       dt,

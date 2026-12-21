@@ -134,6 +134,12 @@
       font:600 9px system-ui,sans-serif;
       letter-spacing:.055em;
     }
+    #cancelChalk {
+      position:absolute;right:max(calc(8% + 7px),calc(env(safe-area-inset-right) + 21px));
+      bottom:calc(11% + 68px);width:54px;height:44px;
+      padding:0;background:#211e1bbd;border-radius:22px;
+      font:600 9px system-ui,sans-serif;
+    }
     #chalk svg {
       margin:0 auto 2px;
       width:21px;height:21px;
@@ -406,6 +412,7 @@
       </button>
       <div id="dot"></div>
       <div id="stick"><i></i></div>
+      <button id="cancelChalk" type="button" hidden>CANCEL</button>
       <button id="chalk" type="button" aria-label="Draw a chalk mark" aria-pressed="false" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15 11-12 5 4-11 12-6 1zM6 14l5 4m2 3q3-2 8-1"/></svg>
         <span>CHALK</span>
@@ -428,6 +435,6 @@
       </svg>
     </button>
     <div id="veil"></div>
-    <script type="module" src="game.js?v=35"></script>
+    <script type="module" src="game.js?v=36"></script>
   </body>
 </html>
