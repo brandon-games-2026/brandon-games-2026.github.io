@@ -1,4 +1,4 @@
-import { dialogue } from "./voice.js?v=37";
+import { dialogue } from "./voice.js?v=38";
 import { streetChalk } from "./chalk.js?v=37";
 import { privacyFence } from "./boundary.js?v=34";
 import { gardens } from "./yards.js?v=34";
@@ -9,7 +9,7 @@ import { pursuer, shadeShader, lookBackShader } from "./pursuer.js?v=30";
 import { familyAssets, livedIn } from "./home.js?v=25";
 import { morningLight } from "./morning-light.js?v=24";
 import { traces } from "./traces.js?v=32";
-import { streetMemory, streetShader } from "./street-memory.js?v=35";
+import { streetMemory, streetShader } from "./street-memory.js?v=38";
 import { visits, visitor } from "./visits.js?v=31";
 import { porches, entry, panelRows } from "./porches.js?v=30";
 import { crossing } from "./crossing.js?v=18";
@@ -2062,7 +2062,8 @@ function threshold() {
     const entered = room.userData.entry;
     if (entered && !visited.includes(entered)) visited.push(entered);
   } else if (b >= 0 && mode === "room") {
-    if (houseId && room.userData.entry !== houseId) voice.say("exit");
+    if (houseId && room.userData.entry !== houseId)
+      voice.wrongExit(room.userData.entry);
     if (houseId) addresses.left();
     mode = "walk";
   }
@@ -2219,6 +2220,7 @@ const chalk = streetChalk({
   evening,
 });
 const walkStory = streetMemory({
+  voice,
   chalk,
   ceiling,
   addresses,
@@ -2406,7 +2408,8 @@ function ending() {
   );
 }
 function wake(loop = false) {
-  voice.reset();
+  if (loop) voice.clear();
+  else voice.reset();
   returnThought = -1;
   late = loop;
   if (!loop) {
@@ -3241,7 +3244,7 @@ function finishAction(g) {
       silenceAlarm();
       if (mode === "wake") {
         lastStop.silence();
-        returnThought = 1.95;
+        returnThought = 1.67;
         restore(0.18);
         return;
       }
@@ -3447,6 +3450,13 @@ function transitions(dt) {
   } else if (mode === "sit") {
     elapsed += dt;
     if (lastStop.sit(dt, elapsed, yaw, pitch, shoes)) wake(true);
+    else if (
+      lastStop.boarded &&
+      elapsed >= 4.92 &&
+      elapsed < 5.47 &&
+      -Math.sin(yaw) * Math.cos(pitch) > 0.72
+    )
+      voice.say("seat");
   }
   if (room && mode === "room" && !motion && !grab) {
     height = mix(height, 1.82, clamp(dt * 7));
@@ -4074,6 +4084,7 @@ function frame(t) {
     }
     if (room && houseId) {
       const [a, b] = offset(houseId, x, z);
+      if (mode === "room") voice.inside(room.userData.entry, dt);
       neighbors.tick(
         dt,
         mode === "room",
@@ -4138,6 +4149,7 @@ function frame(t) {
         uncanny.y > 0.03 ||
         outage.value.w > 0.09,
       shoes,
+      pitch,
     );
     if (!walkStory.active || walkStory.scene === "departure")
       walkStory.school.bench(x, z, mode, lastStop.slide, lastStop.boarded);
@@ -4222,6 +4234,7 @@ function frame(t) {
       walkStory.active || streetDoors.active,
       shoes,
     );
+    if (free && tail.rush.value.w > 0.64 && !walkStory.active) voice.pursuit();
     curbs.tick(
       dt,
       x,

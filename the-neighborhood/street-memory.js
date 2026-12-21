@@ -79,8 +79,17 @@ const schedule = [
   [1400, "erasure"],
 ];
 export function streetMemory(options) {
-  const { pavement, evening, noise, tone, morning, doors, tapes, chalk } =
-    options;
+  const {
+    voice,
+    pavement,
+    evening,
+    noise,
+    tone,
+    morning,
+    doors,
+    tapes,
+    chalk,
+  } = options;
   const personal = closeCall(options);
   let sequence;
   const returned = homecoming(options);
@@ -263,7 +272,7 @@ export function streetMemory(options) {
     index++;
     start(kind, lane);
   }
-  function tick(dt, x, z, yaw, step, free, busy, shoes) {
+  function tick(dt, x, z, yaw, step, free, busy, shoes, pitch) {
     if (!event) strange.bench(x, z, yaw, free && x > 439 && z > 395);
     if (!free || busy || event || step > 0.001 || meters < nextVigil)
       pauseTime = 0;
@@ -313,6 +322,16 @@ export function streetMemory(options) {
       { kind, lane } = e;
     const t = (e.t += dt);
     const cross = (v) => t >= v && t - dt < v;
+    // Only count scenes that have time to register in front of the player.
+    const facing = (-sin(yaw) * lane.dx - cos(yaw) * lane.dz) * cos(pitch);
+    if (t >= 1.18 && facing > 0.5) voice.witness(kind);
+    if (t > 2.14 && t < 3.35 && !e.cut && !e.release && facing > 0.64) {
+      if (kind === "rollcall" && pitch < 0.14 && e.rows?.length)
+        voice.say("bags");
+      if (kind === "hall") voice.say("hall");
+      if (kind === "homecoming") voice.say("home");
+      if (kind === "below" && pitch < -0.23) voice.say("below");
+    }
     const sound = (a, b, len = 2.7) => evening.source(a, b, len);
     const relay = (a, b, rate = 0.76) =>
       shoes.play(10, 0.41, rate, sound(a, b), 0, 1260);
@@ -457,6 +476,8 @@ export function streetMemory(options) {
         -((a - x) * sin(yaw) + (b - z) * cos(yaw)) /
         Math.max(1, hypot(a - x, b - z));
       if (sight > 0.75) e.watched += dt;
+      if (!e.cut && e.watched > 0.65 && sight > 0.78 && gap < 15 && gap > 6.3)
+        voice.say("near");
       if (sight < -0.24) e.away += dt;
       else if (sight > 0.35) e.away = 0;
       if (
