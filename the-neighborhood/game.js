@@ -1,12 +1,14 @@
-import { traces } from "./traces.js?v=22";
+import { familyAssets, livedIn } from "./home.js?v=24";
+import { morningLight } from "./morning-light.js?v=24";
+import { traces } from "./traces.js?v=24";
 import { streetMemory, streetShader } from "./street-memory.js?v=23";
-import { visits, visitor } from "./visits.js?v=22";
+import { visits, visitor } from "./visits.js?v=24";
 import { porches } from "./porches.js?v=19";
 import { crossing } from "./crossing.js?v=18";
 import { rearMirror, lamps } from "./mirror.js?v=18";
 import { court, ride } from "./court.js?v=21";
 import { tailor } from "./oxford.js?v=14";
-import { details, bedside } from "./keepsake.js?v=14";
+import { details, bedside } from "./keepsake.js?v=24";
 import { weather, mistShader } from "./weather.js?v=18";
 import { pressure, closing } from "./pressure.js?v=12";
 import { playback } from "./echoes.js?v=22";
@@ -36,10 +38,10 @@ import {
   intoRoom,
   roomLight,
   daylightThroughBlinds,
-} from "./interior.js?v=20";
+} from "./interior.js?v=24";
 import * as T from "./three.js";
-import { morningRoutine } from "./morning.js?v=14";
-import { makeHands } from "./hands.js?v=17";
+import { morningRoutine } from "./morning.js?v=24";
+import { makeHands } from "./hands.js?v=24";
 const $ = (id) => document.getElementById(id),
   pi = Math.PI,
   dist = Math.hypot;
@@ -280,6 +282,8 @@ tri.computeVertexNormals();
 shapes.tri = tri;
 shapes.ring = new T.TorusGeometry(0.46, 0.045, 8, 40);
 await details(shapes, tex);
+familyAssets(shapes, tex);
+const dawn = morningLight(bend);
 const garment = tailor(shapes, tex);
 function siding() {
   const c = document.createElement("canvas");
@@ -401,13 +405,22 @@ function part(
     !display &&
     !["lit", "glow", "shade", "feed0", "feed1", "rewind"].includes(type);
   const material = inside ? "house-" + type : fixture;
-  const key = shape + material;
+  // Keep high-detail static props in separate quadrants so that
+  // a bedside view doesn't submit the kitchen and bathroom fittings.
+  const zone =
+    buildingRoom &&
+    !houseId &&
+    ["round", "pole", "knit", "vase", "brassLoop"].includes(shape)
+      ? (x < 0 ? "W" : "E") + (z < 0 ? "N" : "S")
+      : "";
+  const key = shape + material + zone;
   if (!mats[material]) {
     let opts = { map: tex[type] || null };
     if (type === "drape" || type === "lampsilk") opts.side = T.DoubleSide;
     if (type === "oxford")
       Object.assign(opts, { side: T.DoubleSide, vertexColors: true });
-    if (type === "cup") opts.side = T.DoubleSide;
+    if (type === "cup" || type === "quilt" || type === "knit")
+      opts.side = T.DoubleSide;
     if (type === "nameTag") Object.assign(opts, { alphaTest: 0.37 });
     if (type === "leaves")
       Object.assign(opts, { side: T.DoubleSide, alphaTest: 0.36 });
@@ -1451,7 +1464,14 @@ function interior(id) {
   let lamp = new T.PointLight(0xffcb8a, 0.66, 4);
   lamp.position.set(-3.114, 1.213, -4.474);
   world.add(lamp);
-  furnish({ part, block, shadow, level: level === 23 ? 0 : level });
+  if (!id) livedIn(part, shadow);
+  furnish({
+    part,
+    block,
+    shadow,
+    family: !id,
+    level: level === 23 ? 0 : level,
+  });
   part(-1.733, 0.039, 2.23, 4.33, 0.021, 2.791, 0xffffff, "rug");
   // Three drawers in a 96 cm chest. The top drawer slides toward the bed.
   for (let j = 0; j < 3; j++) {
@@ -1491,7 +1511,7 @@ function interior(id) {
   part(0, 2.25, 4.89, 1.61, 0.135, 0.36, 0xeee6d3);
   furniture(-4.59, -3.65, 1.926, 0.405, 2.142, 0x623827, "veneer");
   part(-4.59, 0.51, -3.65, 1.93, 0.226, 2.142, 0xe2dacd, "linen");
-  part(-4.59, 0.641, -3.34, 1.973, 0.162, 1.542, 0x6e857e, "linen");
+  if (id) part(-4.59, 0.641, -3.34, 1.973, 0.162, 1.542, 0x6e857e, "linen");
   furniture(-2.89, -4.25, 1, 0.72, 0.93, 0x724528, "veneer");
   props.alarm = bedside(part, prop, shadow, late || level > 0, level);
   // A recessed shower with a low tray, tiled side wall and a sliding curtain.
@@ -1502,9 +1522,11 @@ function interior(id) {
   for (let j = 0; j < 5; j++)
     part(5.25, 0.47 + j * 0.4, -4.86, 1.38, 0.012, 0.015, 0x88847a);
   furniture(2, -4.39, 2.12, 0.851, 1, 0x3f5850, "veneer");
-  part(2, 0.918, -4.298, 0.715, 0.068, 0.418, 0xf6f6ef, "", "round");
-  part(2, 0.95, -4.298, 0.622, 0.015, 0.342, 0xc2ccc3, "", "round");
-  part(2, 0.96, -4.298, 0.058, 0.009, 0.058, 0x544c40, "", "pole");
+  if (id) {
+    part(2, 0.918, -4.298, 0.715, 0.068, 0.418, 0xf6f6ef, "", "round");
+    part(2, 0.95, -4.298, 0.622, 0.015, 0.342, 0xc2ccc3, "", "round");
+    part(2, 0.96, -4.298, 0.058, 0.009, 0.058, 0x544c40, "", "pole");
+  }
   furniture(4.1, 4.26, 3.43, 0.876, 1.12, 0x405750, "veneer");
   part(4.1, 0.902, 4.26, 3.5, 0.066, 1.2, 0xe2ddd2);
   for (let j = 0; j < 4; j++) {
@@ -1526,9 +1548,11 @@ function interior(id) {
   });
   props.lid.rotation.x = 1.68;
   part(3.736, 0.982, 4.145, 0.271, 0.015, 0.217, 0x374b41);
-  part(2, 1.039, -4.579, 0.041, 0.248, 0.041, 0xbbbcb2, "", "pole");
-  part(2, 1.162, -4.489, 0.044, 0.043, 0.217, 0xc3c0b8);
-  part(2, 1.144, -4.39, 0.038, 0.04, 0.036, 0x9b988f);
+  if (id) {
+    part(2, 1.039, -4.579, 0.041, 0.248, 0.041, 0xbbbcb2, "", "pole");
+    part(2, 1.162, -4.489, 0.044, 0.043, 0.217, 0xc3c0b8);
+    part(2, 1.144, -4.39, 0.038, 0.04, 0.036, 0x9b988f);
+  }
   part(2.492, 0.973, -4.391, 0.087, 0.115, 0.087, 0x4a7068, "", "pole");
   props.brush = prop(2.492, 1.061, -4.391, () => {
     part(0, 0, 0, 0.027, 0.33, 0.027, 0x448d89);
@@ -1553,6 +1577,24 @@ function interior(id) {
 
   part(5.26, 2.25, -3.21, 1.43, 0.065, 0.09, 0x403a37);
   props.curtain = prop(4.66, 0, 0, () => {
+    if (!id) {
+      part(0, 0, -3.145, 1, 1, 1, 0x72938d, "knit", "curtainFold");
+      for (let j = 0; j < 9; j++)
+        part(
+          0.075 + 0.15 * j,
+          2.227,
+          -3.19,
+          0.094,
+          0.122,
+          0.076,
+          0xd7b36d,
+          "",
+          "brassLoop",
+          0,
+          pi / 2,
+        );
+      return;
+    }
     for (let i = 0; i < 9; i++)
       part(
         i * 0.15,
@@ -1565,16 +1607,17 @@ function interior(id) {
       );
   });
   props.spray = prop(5.2, 1.18, -3.62, () => {
-    for (let j = 0; j < 17; j++)
-      part(
-        Math.sin(j) * 0.18,
-        0,
-        Math.cos(j) * 0.14,
-        0.008,
-        1.54,
-        0.008,
-        0xa8c0c3,
-      );
+    if (id)
+      for (let j = 0; j < 17; j++)
+        part(
+          Math.sin(j) * 0.18,
+          0,
+          Math.cos(j) * 0.14,
+          0.008,
+          1.54,
+          0.008,
+          0xa8c0c3,
+        );
   });
   props.spray.visible = false;
   if (hasSofa(level))
@@ -1768,6 +1811,7 @@ function releaseRoom() {
   if (!room) return;
   if (!houseId && !grab && !motion) hands.reset();
   if (houseId) neighbors.reset();
+  if (!houseId) dawn.open.value = 1;
   room.removeFromParent();
   room.traverse((m) => {
     if (m.isInstancedMesh) m.dispose();
@@ -1795,6 +1839,7 @@ function mountRoom(id) {
   room.rotation.y = door.angle;
   room.updateMatrix();
   if (id) neighbors.mount(room);
+  else dawn.mount(room);
   intoRoom.value.copy(room.matrix).invert();
   for (const node of [...world.children].slice(2)) room.add(node);
   const localBlocks = blocks.map(([a, b, w, d]) => [
@@ -2054,8 +2099,12 @@ function stand() {
     1.25,
     (t) => {
       const p = between(start, end, smooth(t));
-      p[3] -= 0.33 * Math.sin(t * pi);
-      p[4] -= 0.18 * Math.sin(pi * t);
+      // Sit up before shifting weight over the feet and rising.
+      p[3] -= 0.21 * Math.sin(pi * t);
+      p[4] =
+        mix(start[4], 1.39, smooth(t / 0.36)) -
+        0.062 * Math.sin(pi * t) +
+        0.43 * smooth((t - 0.48) / 0.52);
       place(...p);
     },
     () => {
@@ -2111,6 +2160,7 @@ function wake(loop = false) {
   daylight(true);
   releaseRoom();
   mountRoom(0);
+  if (loop) dawn.open.value = 1;
   mode = loop ? "wake" : "bed";
   stride = travel = elapsed = nextAlarm = 0;
   place(home.a - 3.604, home.b - 8.485, -0.888, -0.22, 1.28);
@@ -2313,7 +2363,10 @@ function ui() {
   const pressed = sprinting() ? "true" : "false";
   if (sprintButton.getAttribute("aria-pressed") !== pressed)
     sprintButton.setAttribute("aria-pressed", pressed);
-  const visibility = String(1 - smooth((shock.value.x - 0.18) / 0.44));
+  const visibility = String(
+    (mode === "bed" ? smooth((dawn.open.value - 0.22) / 0.78) : 1) *
+      (1 - smooth((shock.value.x - 0.18) / 0.44)),
+  );
   if ($("actions").style.opacity !== visibility) {
     $("actions").style.opacity = visibility;
     $("dot").style.opacity =
@@ -2347,6 +2400,11 @@ function ui() {
       [kind, label] = o.step?.control || actions[o.label];
     el.style.opacity = grab?.reach ? "0" : "1";
     el.firstChild.style.opacity = grab ? ".09" : "1";
+    // Keep the touch target centered on the item. Lift the visible cue
+    // just enough that it no longer covers the key fob or the alarm.
+    const bedside = o.label === "Alarm" || o.label === "Return";
+    const lifted = bedside || o.label === "Take keys";
+    el.classList.toggle("lifted", lifted);
     el.style.left = u + "px";
     el.style.top = v + "px";
     el.style.setProperty("--p", (grab ? grab.value : 0) * 360 + "deg");
@@ -2354,7 +2412,13 @@ function ui() {
       kind === "hold"
         ? "Hold to " + (o.label === "Ignition" ? "start" : label)
         : verbs[kind] + " · " + label;
-    const title = coarse ? text : label + " · Hold E";
+    const title = coarse
+      ? bedside
+        ? "Slide down"
+        : o.label === "Take keys"
+          ? "Slide up for keys"
+          : text
+      : label + " · Hold E";
     if (el.title !== title) {
       el.title = title;
       el.setAttribute("aria-label", title);
@@ -2365,7 +2429,9 @@ function ui() {
       i > 0 || !!grab || (failed && air.foreseen && o.label === "Ignition");
     el.lastChild.style.top =
       v > innerHeight - 78 || o.label === "Alarm" || o.label === "Return"
-        ? "-16px"
+        ? lifted
+          ? "-20px"
+          : "-16px"
         : "69px";
     el.lastChild.style.left =
       30 + T.MathUtils.clamp(0, 102 - u, innerWidth - u - 102) + "px";
@@ -2392,9 +2458,7 @@ function ui() {
   }
   if (!grab && !motion) {
     if (mode === "up")
-      line = coarse
-        ? "Push up on the stick to get out of bed"
-        : "Move to get out of bed";
+      line = coarse ? "Push up to get out of bed" : "Move to get out of bed";
     else if (!targets.length && (mode === "wake" || mode === "bed"))
       line = "Look back at the alarm";
     else if (
@@ -3075,6 +3139,8 @@ pad.onpointerdown = (e) => {
       if (
         (t.o.step ||
           [
+            "Alarm",
+            "Return",
             "Front door",
             "Driver door",
             "Get out",
@@ -3280,6 +3346,7 @@ const finish = new T.ShaderMaterial({
   uniforms: {
     ...airEffects.shared,
     ...walkStory.uniforms,
+    waking: dawn.open,
     mood: { value: 0 },
     shock,
     lamps,
@@ -3295,7 +3362,7 @@ const finish = new T.ShaderMaterial({
   fragmentShader: `varying vec2 v;
  uniform sampler2D colorMap,depthMap;
  uniform vec2 px;
- uniform float mood;
+ uniform float mood,waking;
  uniform vec4 shock;
  uniform vec3 lamps;
  uniform vec4 closing,pursuit;
@@ -3392,6 +3459,12 @@ const finish = new T.ShaderMaterial({
     float spill=.13+rim*.83;
     c+=lamps.z*vec3(1.,.67,.37)*spill*c;
  }
+ if(waking<1.){
+   // Eyes adjusting to daylight. No lockout on the alarm.
+   float lid=abs(q.y)+.44*q.x*q.x;
+   c*=mix(.075,1.,1.-smoothstep(.08+.57*waking,.26+.58*waking,lid));
+   c=mix(c*.62+bloom*.12,c,waking);
+ }
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  gl_FragColor.rgb+=(grain-.5)*.032;
@@ -3454,6 +3527,8 @@ function render() {
     hall.prepare(renderer, camera, target);
   }
   if (mode === "room" && houseId) tracesOfHome.draw(renderer, camera);
+  if (mode === "room" && !houseId && room)
+    dawn.draw(renderer, world, camera, room);
   renderer.setRenderTarget(target);
   renderer.render(world, camera);
   hall.glass.visible = false;
@@ -3499,6 +3574,8 @@ function frame(t) {
         noise,
       );
     }
+    if (room && !houseId)
+      dawn.tick(dt, props.spray.visible, mode === "bed" && !grab, failed);
     sounds(t);
     const free = failed && mode === "walk" && !motion && !grab;
     bicycle.tick(dt, x, z, yaw, free, evening.bell, message, travelled);
@@ -3620,7 +3697,13 @@ function frame(t) {
     mode === "walk" || mode === "room" ? Math.sin(stride * pi) * 0.018 : 0;
   const idle = active && !motion && !grab ? 0.005 * Math.sin(t * 0.0017) : 0;
   camera.position.set(x, height + idle + bob + jitter, z);
-  camera.rotation.set(pitch + jitter * 0.6, yaw, 0, "YXZ");
+  const waking = mode === "bed" ? 1 - dawn.open.value : 0;
+  camera.rotation.set(
+    pitch + jitter * 0.6 - 0.046 * waking,
+    yaw + 0.022 * waking,
+    -0.045 * waking,
+    "YXZ",
+  );
   const steering =
     mode === "car" && !motion?.exiting && grab?.target.o.label !== "Get out";
   const phase = motion ? motion.time / motion.duration : 0;

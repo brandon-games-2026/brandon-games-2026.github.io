@@ -23,6 +23,7 @@ export function morningRoutine(p, part, prop, cloth) {
   const shirt = prop(-0.879, 0.766, -3.366, () =>
     part(0, 0, 0, 1, 1, 1, 0xffffff, "oxford", "shirt"),
   );
+  shirt.visible = false;
   const shoulderGrip = (side) => () =>
     shirt.localToWorld(V(...cloth.grip(side)));
   function open(t) {
@@ -31,9 +32,20 @@ export function morningRoutine(p, part, prop, cloth) {
   }
   const pull = anchor(drawer, -0.09, 0, 0);
   const dress = [
-    step("down", "Pull drawer open", 0.44, pull, "bar", (t) => open(t), {
-      sound: "wood",
-    }),
+    step(
+      "down",
+      "Pull drawer open",
+      0.44,
+      pull,
+      "bar",
+      (t) => {
+        shirt.visible = t > 0.005;
+        open(t);
+      },
+      {
+        sound: "wood",
+      },
+    ),
     step(
       "up",
       "Put on work shirt",

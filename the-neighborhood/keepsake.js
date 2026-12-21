@@ -344,7 +344,7 @@ export function bedside(part, prop, shadow, late, level) {
         0.049,
         0x201e20,
         "",
-        "soft",
+        "box",
       );
     for (let j = 0; j < 3; j++)
       part(
@@ -356,7 +356,7 @@ export function bedside(part, prop, shadow, late, level) {
         0.039,
         j === 2 ? 0xbb4228 : 0x645950,
         "",
-        "soft",
+        "cushion",
       );
     part(-0.057, 0.165, 0.036, 0.165, 0.009, 0.061, 0x191413, "", "soft");
   });

@@ -62,6 +62,26 @@ export function roomLight(shader, visitor) {
        light*=1.-.84*exp(-23.*d);
      }
    }
+   if(visitor.x==0. && morningLight>0.){
+     // Indirect amber light, soft-edged slats, and cool fill in the shadows.
+     vec3 d=q-vec3(-3.114,1.246,-4.474);
+     float spread=1./(1.+6.8*dot(d,d));
+     vec2 front=vec2(q.x,q.z-4.83);
+     float spill=exp(-.31*dot(front,front));
+     float path=1.-smoothstep(.56,1.33,abs(q.x+.19*(q.z-4.83)));
+     float panes=.55+.45*smoothstep(.03,.12,abs(fract(2.46*q.x+.31*q.z)-.5));
+     float sun=shade*(.22+.82*bands)+.58*spill+
+       path*panes*smoothstep(.6,4.1,q.z)*(1.-smoothstep(.14,.62,q.y));
+     light+=morningLight*(vec3(1.54,.84,.29)*sun+vec3(2.1,.93,.31)*spread);
+     if(q.x<0. && q.z<0.){
+       float window=exp(-.61*dot(diffuseWindow,diffuseWindow));
+       light+=vec3(1.01,.84,.48)*window*morningLight;
+       float shadow=1.-smoothstep(.78,1.08,abs(q.x+4.59));
+       if(q.y<.085 && q.z<-2.21)light*=1.-.65*shadow*smoothstep(2.24,2.61,-q.z);
+     }
+     if(q.x>0. && q.z<0.) light+=vec3(.32,.34,.35);
+     if(q.z>0. && q.x<-1.2)light+=vec3(.52,.365,.215)/(1.+.17*dot(q.xz-vec2(-3.,2.5),q.xz-vec2(-3.,2.5)));
+   }
    if(visitor.x>0.){
      float stage=visitor.x;
      float meal=stage==1.?1.:0.;
@@ -241,7 +261,7 @@ export function houseTextures(tex) {
 }
 
 // All static details join the same instanced batches as the house.
-export function furnish({ part: b, block, shadow, level }) {
+export function furnish({ part: b, block, shadow, level, family = false }) {
   const ivory = 0xeee7d5,
     brass = 0xb58851,
     walnut = 0x68412d,
@@ -299,7 +319,15 @@ export function furnish({ part: b, block, shadow, level }) {
       h - 0.168,
       0.017,
       0xffffff,
-      memory === null ? "print" + (level > 1 ? 1 : id) : "still" + memory,
+      family && z > 4
+        ? ["kitePrint", "ourPlace", "bikePrint"][id]
+        : family && x < -5
+          ? "seaside"
+          : family && angle < 0
+            ? "wildflowers"
+            : memory === null
+              ? "print" + (level > 1 ? 1 : id)
+              : "still" + memory,
       "box",
       0,
       angle,
@@ -325,7 +353,7 @@ export function furnish({ part: b, block, shadow, level }) {
     b(x, 1.21, 0.095, 0.112, 0.173, 0.035, ivory);
     b(x, 1.213, 0.121, 0.037, 0.062, 0.028, 0xb1a58d);
   }
-  bedding(b);
+  bedding(b, family);
   art(-4.637, 2.208, -4.865, 1.447, 0.836, 0, 0, level >= 2 ? 0 : null);
   art(-0.122, 1.912, -3.57, 1.04, 1.03, -Math.PI / 2, 2);
   wood(-2.176, 0.943, -4.713, 2.012, 0.07, 0.315, ivory);
@@ -336,7 +364,7 @@ export function furnish({ part: b, block, shadow, level }) {
     1.87,
     1.606,
     0.05,
-    level ? 0x555d54 : 0xb0b6ad,
+    level ? 0x555d54 : family ? 0xffe8bc : 0xb0b6ad,
     "lit",
   );
   for (let j = 0; j < 15; j++)
@@ -458,16 +486,32 @@ export function furnish({ part: b, block, shadow, level }) {
       "",
       "round",
     );
-    for (let j = 0; j < 5; j++)
+    if (family)
       b(
         x,
-        y + 0.044 - 0.026 * j,
-        3.702,
-        0.119 - 0.022 * (j % 3),
-        0.006,
-        0.006,
-        0x756754,
+        y,
+        3.701,
+        0.2,
+        0.242,
+        1,
+        0xffffff,
+        ["bikePrint", "pickupSlip", "ourPlace"][i],
+        "plane",
+        0,
+        Math.PI,
+        i * 0.09 - 0.13,
       );
+    else
+      for (let j = 0; j < 5; j++)
+        b(
+          x,
+          y + 0.044 - 0.026 * j,
+          3.702,
+          0.119 - 0.022 * (j % 3),
+          0.006,
+          0.006,
+          0x756754,
+        );
   }
   for (let j = 0; j < 2; j++) {
     wood(5.749, 1.54 + j * 0.496, 1.99, 0.343, 0.055, 2.482);
@@ -585,7 +629,7 @@ export function furnish({ part: b, block, shadow, level }) {
 }
 
 // Used by the real bedroom and the one outside.
-export function bedding(b) {
+export function bedding(b, family = false) {
   const brass = 0xb58851;
   const wood = (x, y, z, w, h, d, c = 0x68412d) =>
     b(x, y, z, w, h, d, c, "veneer");
@@ -593,50 +637,51 @@ export function bedding(b) {
   wood(-4.59, 1.01, -4.819, 2.064, 1.28, 0.141);
   for (let j = 0; j < 5; j++)
     wood(-5.52 + 0.46 * j, 1.296, -4.736, 0.419, 0.505, 0.032, 0x795439);
-  for (const s of [-1, 1]) {
-    b(
-      -4.59 + s * 0.429,
-      0.788,
-      -4.16,
-      0.819,
-      0.266,
-      0.692,
-      0xf9edd2,
-      "linen",
-      "round",
-      0.31,
-      0,
-      s * 0.052,
-    );
-    b(
-      -4.59 + s * 0.429,
-      0.704,
-      -3.902,
-      0.816,
-      0.052,
-      0.109,
-      0xe8d6b9,
-      "linen",
-      "round",
-    );
+  if (!family) {
+    for (const s of [-1, 1]) {
+      b(
+        -4.59 + s * 0.429,
+        0.788,
+        -4.16,
+        0.819,
+        0.266,
+        0.692,
+        0xf9edd2,
+        "linen",
+        "round",
+        0.31,
+        0,
+        s * 0.052,
+      );
+      b(
+        -4.59 + s * 0.429,
+        0.704,
+        -3.902,
+        0.816,
+        0.052,
+        0.109,
+        0xe8d6b9,
+        "linen",
+        "round",
+      );
+    }
+    for (let i = 0; i < 12; i++)
+      b(
+        -5.471 + i * 0.16,
+        0.699,
+        -3.334,
+        0.254,
+        0.165,
+        1.52,
+        i % 2 ? 0x72817a : 0x74857b,
+        "linen",
+        "round",
+      );
+    b(-4.59, 0.768, -3.943, 1.974, 0.097, 0.295, 0xe9d9be, "linen");
+    b(-4.59, 0.777, -2.879, 2.01, 0.075, 0.413, 0xae704e, "linen");
+    for (let i = 0; i < 5; i++)
+      b(-4.59, 0.817, -3.036 + i * 0.036, 2.014, 0.007, 0.014, 0xe4c89c);
   }
-  for (let i = 0; i < 12; i++)
-    b(
-      -5.471 + i * 0.16,
-      0.699,
-      -3.334,
-      0.254,
-      0.165,
-      1.52,
-      i % 2 ? 0x72817a : 0x74857b,
-      "linen",
-      "round",
-    );
-  b(-4.59, 0.768, -3.943, 1.974, 0.097, 0.295, 0xe9d9be, "linen");
-  b(-4.59, 0.777, -2.879, 2.01, 0.075, 0.413, 0xae704e, "linen");
-  for (let i = 0; i < 5; i++)
-    b(-4.59, 0.817, -3.036 + i * 0.036, 2.014, 0.007, 0.014, 0xe4c89c);
-
   for (let i = 0; i < 2; i++) {
     wood(-2.89, 0.247 + i * 0.277, -3.769, 0.877, 0.245, 0.056, 0x966041);
     b(-2.89, 0.247 + i * 0.277, -3.715, 0.225, 0.029, 0.045, brass);

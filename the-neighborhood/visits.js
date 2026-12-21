@@ -1,6 +1,6 @@
-import { encounters } from "./encounters.js?v=20";
+import { encounters } from "./encounters.js?v=24";
 import * as T from "./three.js";
-import { passage } from "./threshold.js?v=20";
+import { passage } from "./threshold.js?v=24";
 
 const smooth = T.MathUtils.smoothstep;
 const pi = Math.PI;

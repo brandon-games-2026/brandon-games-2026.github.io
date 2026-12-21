@@ -12,9 +12,17 @@ Drag with your left thumb to walk and your right to look around. Outdoors, tap S
 
 Slide down on the little bicycle bell to ring it. You can explore the court to the right of the house and come back whenever you like.
 
+### The morning at home
+
+![The bedside clock and Evie’s pickup note at sunrise](morning.jpg)
+
+You can reach for the clock as soon as the alarm sounds. After you silence it, push up on the stick to sit up and stand. Try moving sideways in front of the bathroom mirror and checking the glass after a shower.
+
 Only the keys are required to leave home. For the full routine, open the shower curtain, turn on the water, wash, and turn it off before dressing. Pull the top drawer toward you, lift out the folded shirt and push the drawer shut. Putting the shirt on first skips the shower for this morning.
 
 Hold to apply toothpaste, scrub side to side and rinse. Place the mug under the machine, brew, then lift it to drink. Layer the sandwich, pack it, close the lunchbox and fasten the latch. You can step away between gestures.
+
+The drawings, bedding and other personal items are built in `home.js`. The window light falls across the furniture in room coordinates. `morning-light.js` uses a small reflection camera at the vanity and one batch of particles for the dust, droplets and steam.
 
 The walk after the failed start uses spatial audio. Headphones are optional. The street layout is fixed. The house interiors depend on the order of first visits and retain that order until the game ends. Progress lasts for the current page session.
 

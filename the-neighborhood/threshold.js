@@ -1,5 +1,5 @@
 import * as T from "./three.js";
-import { intoRoom } from "./interior.js?v=20";
+import { intoRoom } from "./interior.js?v=24";
 
 // A view through the open front door. Rays start at the eye, in the
 // current house's coordinates. Moving sideways reveals the opposite wall.

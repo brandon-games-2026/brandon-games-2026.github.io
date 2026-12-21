@@ -1,6 +1,6 @@
 import * as T from "./three.js";
 import { playBall, condensation } from "./keepsakes.js?v=22";
-import { nightWindow } from "./night-window.js?v=22";
+import { nightWindow } from "./night-window.js?v=24";
 
 const S = T.MathUtils.smoothstep;
 const { hypot, sin, cos, PI: pi } = Math;

@@ -1,5 +1,5 @@
 import * as T from "./three.js";
-import { intoRoom } from "./interior.js?v=20";
+import { intoRoom } from "./interior.js?v=24";
 
 // The room has no way to face the main road. Look through the blinds
 // anyway. A small off-axis camera renders only the view in the opening.

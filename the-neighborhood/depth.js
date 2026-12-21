@@ -1,5 +1,5 @@
 import * as T from "./three.js";
-import { intoRoom } from "./interior.js?v=20";
+import { intoRoom } from "./interior.js?v=24";
 
 // A single reusable aperture. Intersect rays in house coordinates so the
 // reflection, well and garage keep their perspective when the player moves.

@@ -204,6 +204,19 @@
       box-shadow: 0 1px 9px #18140969;
       pointer-events: none;
     }
+    .handle.lifted i {
+      transform: translateY(-22px);
+      font-size: 15px;
+      width: 25px;
+      height: 25px;
+      background: rgba(23, 19, 13, .46);
+    }
+    .handle.lifted span {
+      background: rgba(24, 19, 12, .53);
+      border-radius: 9px;
+      padding: 2px 7px;
+      font-size: 12px;
+    }
     .handle:before {
       content: "";
       position: absolute;
@@ -391,6 +404,6 @@
       </svg>
     </button>
     <div id="veil"></div>
-    <script type="module" src="game.js?v=23"></script>
+    <script type="module" src="game.js?v=24"></script>
   </body>
 </html>

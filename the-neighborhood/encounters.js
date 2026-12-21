@@ -1,6 +1,6 @@
 import * as T from "./three.js";
-import { spot, bulb } from "./interior.js?v=20";
-import { impossibleView } from "./depth.js?v=20";
+import { spot, bulb } from "./interior.js?v=24";
+import { impossibleView } from "./depth.js?v=24";
 
 const { sin, cos, PI: pi } = Math,
   half = pi / 2,
