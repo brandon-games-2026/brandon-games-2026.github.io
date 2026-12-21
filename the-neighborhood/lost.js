@@ -211,9 +211,11 @@ function posters({ world, doors, unlocked, bend, tapes, pos, pavement, tex }) {
   const poles = [];
   for (let i = 0; i < 49; i++) {
     const [x, z] = pos(i);
-    poles.push([x + 5.4, z + 5.4, -PI * 0.75, 1.74]);
+    if (i % 4 === 0) poles.push([x + 5.4, z + 5.4, -PI * 0.75, 1.74]);
   }
+  let block = 0;
   for (const [a, b, w, h] of pavement) {
+    if ((w === 4.7 || h === 4.7) && block++ % 5 !== 2) continue;
     if (w === 31 && h === 4.7)
       poles.push(
         [a - 8, b - 7.26, 0.45, 1.6],

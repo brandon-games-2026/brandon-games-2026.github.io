@@ -52,6 +52,10 @@ You can experience the whole street sequence without going indoors. Watch the st
 
 ![The road under a second ceiling, lined with pictures of the player's morning](hall.jpg)
 
+Each major street encounter plays at most once per morning. Some trade places when you wake. Cutting across yards defers scenes that need a straight road. After a long detour, listen for a latch behind you and check the street you just left.
+
+The faster you run over the chalk, the faster the countdown writes itself. In another block, a fold travels along the real fluorescent ceiling until the tiles almost touch your head. `close-call.js` temporarily subdivides the ceiling for the fold and restores its flat geometry when you leave the scene.
+
 A second set of footfalls follows your path around corners, changes pace and sometimes keeps going when you stop. Look back at the wet pavement. On an uninterrupted stretch the steps can pass you, taking the light with them.
 
 Watch how a gap in the curtains moves as you pass a house. Look directly at it, then turn away. Some old TVs left at the curb replay your walk with a delay. The screens use the same short in-game recording as the houses.
@@ -66,7 +70,7 @@ The street can take on the light from the bedroom blinds, the garages play back 
 
 During a quiet stretch, stand still and face a row of houses. If the windows light up in sequence, watch which room stays lit when you take a step.
 
-Evie’s ball bounces into the road. Stop near it, then watch which way it rolls. Parked cars try to start one after another. Retracing your steps can make them answer in reverse order. During a power cut, look above the street for the block you left home on.
+Evie’s ball bounces into the road. Stop near it, then watch which way it rolls. Parked cars try to start one after another. On a return trip, a breath can mist the view. Watch what slides through it. During a power cut, look above the street for the block you left home on.
 
 For a few seconds the sky comes back. Look at the name on the school bags, then check the bench when you reach the stop. Watch the headlights of the red sedan. It has the same starter trouble you had this morning.
 

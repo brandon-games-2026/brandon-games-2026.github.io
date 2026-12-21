@@ -126,7 +126,7 @@ export function curbside({
     if (id < 2 || id % 7 === 0) return;
     const x = 4.51,
       z = 7.89;
-    const setOut = id % 9 === 2 || id % 17 === 7;
+    const setOut = id === 2 || id % 37 === 7;
     const dark = 0x232324;
     if (setOut) {
       const a = id % 4 === 2 ? -0.48 : 0.38;
@@ -271,6 +271,7 @@ export function curbside({
     }
   }
   function reset() {
+    for (const p of lots) p.off = false;
     signal.value.set(0, 0);
     age = still = steps = watched = shut = 0;
     selected = last = null;
@@ -306,12 +307,12 @@ export function curbside({
       const gaze =
         ((a * sin(yaw) + b * cos(yaw)) * cos(pitch) - 0.55 * sin(pitch)) /
         hypot(0.55, d);
-      if (!shut && gaze > 0.948 && d < 14) watched += dt;
+      if (!selected.off && !shut && gaze > 0.948 && d < 14) watched += dt;
       if (watched > 1.28 && !shut) {
+        selected.off = true;
         shut = age;
         shoes.play(10, 0.36, 1.35, source(selected.x, selected.z), 0, 2660);
       }
-      if (shut && gaze < 0.26 && age - shut > 1.25) shut = watched = 0;
     }
     // The set keeps playing the approach once the player stops. A sustained
     // look cuts the picture down to a dot of reflected light.
@@ -320,7 +321,9 @@ export function curbside({
       age,
       shut
         ? 1 - T.MathUtils.smoothstep(age - shut, 0, 0.112)
-        : T.MathUtils.smoothstep(steps, 0, 4),
+        : selected?.off
+          ? 0
+          : T.MathUtils.smoothstep(steps, 0, 4),
     );
   }
   return { set, tick, reset };

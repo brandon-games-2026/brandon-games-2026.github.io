@@ -281,7 +281,6 @@ export function porches(world, doors, unlocked, bend) {
     v.w = T.MathUtils.clamp(level * 1.6, 0, 1);
     chalk.visible = failed;
     if (!free || blackout || x > 446) {
-      if (age >= 0) next = meters + 60;
       age = -1;
       v.z = -1;
       shafts.visible = false;
@@ -310,6 +309,7 @@ export function porches(world, doors, unlocked, bend) {
         return;
       }
       age = 0;
+      next = Infinity;
       v.set(x, z, 0, 1);
       shafts.visible = true;
       for (const d of watching.slice(0, 3)) {
@@ -325,7 +325,6 @@ export function porches(world, doors, unlocked, bend) {
     if (age > 6.4) {
       age = v.z = -1;
       shafts.visible = false;
-      next = meters + 176 + 100 * Math.random();
     }
   }
   reset();

@@ -1,5 +1,5 @@
 import * as T from "./three.js";
-import { impression } from "./pressure.js?v=26";
+import { impression } from "./pressure.js?v=30";
 
 const { hypot, sin, cos, min, max, abs, exp, PI } = Math;
 const ease = T.MathUtils.smoothstep;
@@ -180,6 +180,7 @@ function windows({ doors, outside, bend, endPanes }) {
   outside.add(ribbon);
   const m = new T.Matrix4(),
     parameters = new T.Color();
+  const noticed = new Set();
   let wait,
     silence,
     near = [],
@@ -209,6 +210,7 @@ function windows({ doors, outside, bend, endPanes }) {
       let score = 0,
         best;
       for (const p of near) {
+        if (noticed.has(p)) continue;
         const dx = x - p.x,
           dz = z - p.z,
           range = hypot(dx, dz);
@@ -230,11 +232,12 @@ function windows({ doors, outside, bend, endPanes }) {
       }
       const slot = slots.find((s) => !s.pane);
       if (best && slot) {
+        noticed.add(best);
         slot.pane = best;
         slot.v.set(best.x, best.z, 0.001, 0);
         slot.age = slot.stare = 0;
         slot.shut = false;
-        wait = 0.77;
+        wait = 6.5;
       }
     }
     let n = 0;
@@ -285,7 +288,7 @@ function windows({ doors, outside, bend, endPanes }) {
         ribbon.instanceColor.needsUpdate = true;
   }
   reset();
-  return { seams, tick, reset };
+  return { seams, tick, reset, wake: () => noticed.clear() };
 }
 
 export function pursuer(options) {
@@ -324,6 +327,7 @@ export function pursuer(options) {
     watch.reset();
   }
   function reset() {
+    watch.wake();
     after = 48;
     flank = 1;
     time = distance = passes = quiet = 0;
@@ -378,7 +382,7 @@ export function pursuer(options) {
       }
       pass = { a, b, dx, dz, t: 0, at: -4, next: -3, foot: 1 };
       flank = -flank;
-      after = distance + 148 + 55 * abs(sin(distance));
+      after = Infinity;
     }
     if (!pass) return;
     const q = pass,
@@ -390,7 +394,7 @@ export function pursuer(options) {
       return;
     }
     if (q.fade || t > 3.94 || abs(h) > 23) {
-      if (t < 1.13) after = distance + 21;
+      if (t < 0.32) after = distance + 40;
       rush.value.w = 0;
       pass = null;
       return;
@@ -447,17 +451,20 @@ export function pursuer(options) {
     if (!seen && distance - at > 1.6) armed = true;
 
     const r = recoil.value;
-    if (armed && sight > 0.64 && distance >= cooldown && !turn && !covered) {
+    if (
+      armed &&
+      sight > 0.64 &&
+      distance >= cooldown &&
+      !turn &&
+      !covered &&
+      !major
+    ) {
       armed = false;
       passes++;
-      cooldown = distance + 23 + 14 * (passes % 3);
-      if (!major && (passes % 3 !== 2 || still > 0.66)) {
-        turn = { x, z, age: 0 };
-        const out = evening.source(point.x, point.z);
-        shoes.play(11, 0.48, 0.62, out, 0, 1640);
-      } else {
-        shoes.play(10, 0.31, 0.83, evening.source(point.x, point.z), 0, 1720);
-      }
+      cooldown = Infinity;
+      turn = { x, z, age: 0 };
+      const out = evening.source(point.x, point.z);
+      shoes.play(11, 0.48, 0.62, out, 0, 1640);
     }
     if (turn) {
       const t = (turn.age += dt);

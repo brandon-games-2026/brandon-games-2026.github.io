@@ -55,7 +55,7 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
     nextStop,
     nextWindow,
     nextSound,
-    previous;
+    remaining;
   const trail = [];
   let context, output, chase, flash, nextFlash, firstPane;
   let watcher, nextCurtain;
@@ -88,7 +88,7 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
     nextWindow = 5;
     nextSound = 24;
     bankAge = null;
-    previous = -1;
+    remaining = [0, 1, 2];
     dusk.value = 0;
     outage.value.set(0, 0, 0, 0);
   }
@@ -171,7 +171,7 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
       -(dx * Math.sin(yaw) + dz * Math.cos(yaw)) > 0.13 * Math.hypot(dx, dz);
     if (looking || c.age > 4.8 || stopped > 0.78) {
       chase = null;
-      nextStop = meters + between(74, 132);
+      nextStop = Infinity;
       quietUntil = time + 3;
       if (!looking && c.age > 2.5)
         shoes.play(11, 0.17, 0.72, source(point.x, point.z), 0.2, 2050);
@@ -223,7 +223,7 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
       follow(dt, x, z, yaw, travelled, shoes);
     if (meters >= nextFlash && !chase && flash === null && time > quietUntil) {
       flash = 0;
-      nextFlash = meters + between(150, 241);
+      nextFlash = Infinity;
       quietUntil = time + 6;
       shoes.play(
         11,
@@ -291,16 +291,17 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
         for (const win of windows)
           if (!win.dark && Math.hypot(win.x - w.x, win.z - w.z) < 3.1)
             blackout(win);
-        nextCurtain = meters + between(53, 118);
+        nextCurtain = meters + between(155, 267);
         watcher = null;
       }
     }
   }
   function distant(out) {
     // Separate incidents punctuated by long stretches of silence.
-    let event = Math.floor(Math.random() * 3);
-    if (event === previous) event = (event + 1) % 3;
-    previous = event;
+    const [event] = remaining.splice(
+      Math.floor(Math.random() * remaining.length),
+      1,
+    );
     if (event === 0) {
       // A loose garage door catches and settles against its track.
       for (let i = 0; i < 5; i++) {
@@ -366,7 +367,7 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
       streetEvents(dt, x, z, yaw, travelled, shoes);
     } else {
       stopped = 0;
-      if (chase) nextStop = meters + between(17, 40);
+      if (chase) nextStop = chase.age > 1 ? Infinity : meters + 30;
       chase = null;
       trail.length = 0;
     }
@@ -416,12 +417,12 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
         bankAge = 0;
         relay(source(u, v));
         quietUntil = time + between(6, 9);
-        nextBank = meters + between(125, 236);
+        nextBank = Infinity;
       } else if (time > nextSound) {
         const angle =
           yaw + (Math.random() < 0.5 ? -1 : 1) * between(1.12, 2.68);
         distant(source(x - 17 * Math.sin(angle), z - 17 * Math.cos(angle), 3));
-        nextSound = time + between(24, 49);
+        nextSound = remaining.length ? time + between(32, 58) : Infinity;
         quietUntil = time + between(5, 8);
       } else if (meters > nextWindow && travelled > 0.001) {
         nextWindow = meters + 0.85;
@@ -440,7 +441,7 @@ export function afterDark({ windows, refresh, home, noise, tone }) {
             continue;
           blackout(win);
           noise(0.21, 0.102, 1230, 0, source(win.x, win.z));
-          nextWindow = meters + between(46, 92);
+          nextWindow = meters + between(125, 201);
           quietUntil = time + 2.5;
           break;
         }

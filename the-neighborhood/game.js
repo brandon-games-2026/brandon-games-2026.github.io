@@ -1,19 +1,19 @@
-import { lost } from "./lost.js?v=28";
-import { curbside } from "./curbside.js?v=26";
-import { pursuer, shadeShader, lookBackShader } from "./pursuer.js?v=26";
+import { lost } from "./lost.js?v=30";
+import { curbside } from "./curbside.js?v=30";
+import { pursuer, shadeShader, lookBackShader } from "./pursuer.js?v=30";
 import { familyAssets, livedIn } from "./home.js?v=25";
 import { morningLight } from "./morning-light.js?v=24";
 import { traces } from "./traces.js?v=27";
-import { streetMemory, streetShader } from "./street-memory.js?v=28";
+import { streetMemory, streetShader } from "./street-memory.js?v=30";
 import { visits, visitor } from "./visits.js?v=24";
-import { porches, entry, panelRows } from "./porches.js?v=28";
+import { porches, entry, panelRows } from "./porches.js?v=30";
 import { crossing } from "./crossing.js?v=18";
 import { rearMirror, lamps } from "./mirror.js?v=18";
-import { court, ride } from "./court.js?v=21";
+import { court, ride } from "./court.js?v=30";
 import { tailor } from "./oxford.js?v=14";
 import { details, bedside } from "./keepsake.js?v=25";
 import { weather, mistShader } from "./weather.js?v=18";
-import { pressure, closing } from "./pressure.js?v=26";
+import { pressure, closing } from "./pressure.js?v=30";
 import { playback } from "./echoes.js?v=27";
 import { foley } from "./foley.js";
 import {
@@ -21,7 +21,7 @@ import {
   collectWindows,
   uncanny,
   watching,
-} from "./after-dark.js?v=26";
+} from "./after-dark.js?v=30";
 import { vehicles } from "./vehicles.js?v=18";
 import { cockpit, starterMotor, starterBeat } from "./cabin.js?v=18";
 import {
@@ -2160,6 +2160,7 @@ const tail = pursuer({
   ripple: airEffects.ripple,
 });
 const walkStory = streetMemory({
+  ceiling,
   addresses,
   bicycle,
   tex,
@@ -3643,6 +3644,7 @@ const finish = new T.ShaderMaterial({
      c+=pursuit.w*pool*lobe*cutoff*vec3(1.,.728,.419)*(.149+2.14*c);
    }
    if(roadCue.x+roadCue.z+roadCue.w+headlamps.w>0.)c=streetLight(c,p);
+   if(erasing>0.)c=eraseStreet(c,p,ray);
    ${lookBackShader}
    if(closing.w>0.){
    // Switch each diffuser together while the shade on the surrounding
@@ -3690,6 +3692,7 @@ const finish = new T.ShaderMaterial({
     night+=c*(.11*nearEye+.83*lit+.12*dread.y);
     c=mix(c,night,dread.x)*(1.-.94*dread.w);
  }
+ if(breathAge>0.)c=fogGlass(c,uv,px,grain);
  c*=1.-max(blink,missing);
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
@@ -3961,7 +3964,9 @@ function frame(t) {
         !!grab ||
         closing.value.w > 0.08 ||
         walkStory.school.day.value > 0 ||
-        walkStory.scene === "vigil" ||
+        ["vigil", "counting", "glass", "compression", "erasure"].includes(
+          walkStory.scene,
+        ) ||
         uncanny.y > 0.06,
       walkStory.active || streetDoors.active,
       shoes,

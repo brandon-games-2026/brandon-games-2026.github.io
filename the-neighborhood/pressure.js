@@ -64,13 +64,13 @@ export function pressure({ outside, lightMaterial, clear, pavement, ripple }) {
   const stamp = new T.Object3D();
   const flip = new T.Matrix4().makeRotationY(Math.PI);
   const edge = closing.value;
-  let age, until, step, meters, wait, still, footX, footZ, done, first;
+  let age, step, meters, still, footX, footZ, done, spent;
   function reset() {
     edge.set(0, 0, 0, 0);
     age = null;
-    meters = still = wait = 0;
-    first = true;
-    until = 54;
+    meters = still = 0;
+    spent = false;
+
     marks.count = 0;
     marks.visible = false;
   }
@@ -118,27 +118,25 @@ export function pressure({ outside, lightMaterial, clear, pavement, ripple }) {
     if (!free) {
       still = 0;
       edge.w = Math.max(0, edge.w - 3 * dt);
-      if (age !== null) {
-        wait = 13;
-        until = meters + 60;
-      }
+
       age = null;
       marks.visible = false;
       return;
     }
     meters += travelled;
     still = travelled < 0.001 ? still + dt : 0;
-    wait -= dt;
+
     if (age === null) {
       edge.w = Math.max(0, edge.w - 3 * dt);
       wet.opacity = Math.max(0, wet.opacity - dt * 0.18);
       if (!wet.opacity) marks.visible = false;
-      if (wait > 0 || meters < 12 || x > 437 || (meters < until && still < 5.6))
+      if (spent || meters < 12 || x > 437 || (meters < 54 && still < 5.6))
         return;
       // The blackout closes around one spot in the street. It follows
       // only sluggishly, so running takes you to the edge sooner.
       edge.set(x, z, 49, 0);
       age = 0;
+      spent = true;
       footX = null;
       step = 2.32;
       done = false;
@@ -169,9 +167,6 @@ export function pressure({ outside, lightMaterial, clear, pavement, ripple }) {
     if (age >= 9.4) {
       age = null;
       still = 0;
-      until = meters + 155 + Math.random() * 165;
-      wait = first ? 19 : 27 + Math.random() * 29;
-      first = false;
     }
   }
   reset();

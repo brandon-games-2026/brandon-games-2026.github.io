@@ -692,7 +692,7 @@ export function ride({
         if (curb) {
           park(curb);
           ring = false;
-          nextBike = distance + 212;
+          nextBike = Infinity;
         }
       }
     }

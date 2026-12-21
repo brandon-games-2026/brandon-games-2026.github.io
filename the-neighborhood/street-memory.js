@@ -1,3 +1,4 @@
+import { closeCall, glassShader } from "./close-call.js?v=30";
 import { homecoming } from "./homecoming.js?v=28";
 import { dismissal } from "./dismissal.js?v=25";
 import { wrongSide } from "./wrong-side.js?v=22";
@@ -11,7 +12,9 @@ const { sin, cos, abs, hypot, PI: pi } = Math,
 // Light falling through the bedroom blinds, a passing bus with no source,
 // and one short power cut. All three are projected onto world surfaces.
 // The controller below supplies a *fixed* origin and axis for each cue.
-export const streetShader = `
+export const streetShader =
+  glassShader +
+  `
  uniform vec4 roadAxis,roadCue,headlamps;
  vec3 streetLight(vec3 c,vec3 p){
     vec2 r=p.xz-roadAxis.xy;
@@ -46,24 +49,27 @@ export const streetShader = `
 
 // Distances are earliest starts. A busy street defers a scene; a time
 // budget never forces the player into a specific street or direction.
-const sequence = [
+const schedule = [
   [21, "passing"],
-  [89, "waiting"],
+  [89, "counting"],
   [136, "ball"],
   [191, "rollcall"],
   [249, "film"],
   [314, "hall"],
   [365, "homecoming"],
-  [402, "backwards"],
+  [426, "compression"],
   [485, "engines"],
   [557, "below"],
   [646, "driver"],
   [727, "nearer"],
   [831, "ceiling"],
   [913, "morning"],
+  [1215, "erasure"],
 ];
 export function streetMemory(options) {
   const { pavement, evening, noise, tone, morning, doors, tapes } = options;
+  const personal = closeCall(options);
+  let sequence;
   const returned = homecoming(options);
   const school = dismissal(options);
   const strange = wrongSide(options);
@@ -76,11 +82,14 @@ export function streetMemory(options) {
     cue = new T.Vector4(),
     lamps = new T.Vector4();
   const uniforms = {
+    ...personal.uniforms,
     roadAxis: { value: axis },
     roadCue: { value: cue },
     headlamps: { value: lamps },
   };
-  const streets = pavement.filter(([, , w, h]) => w === 31 || h === 31);
+  const streets = pavement.filter(
+    ([, , w, h]) => (w === 31 && h === 4.7) || (h === 31 && w === 4.7),
+  );
   const windows = { value: new T.Vector4() },
     lastPane = { value: new T.Vector3() };
   let pauseTime, nextVigil;
@@ -105,14 +114,14 @@ export function streetMemory(options) {
       }
     }
     if (best === Infinity) return;
-    nextVigil = meters + 210;
+    nextVigil = Infinity;
     start("vigil", axisHere(x, z, yaw));
   }
-  let meters, index, until, event, final, cycle, films, remembered;
+  let meters, index, until, event, final, remembered, breathed;
   // A turn of the camera isn't a change of route. Match actual footsteps
   // on the way back down a stretch of pavement, ignoring small detours.
   const trail = [];
-  let nextSample, replyUntil, cooldown;
+  let nextSample, glassUntil, cooldown;
   function retrace(x, z) {
     if (meters < nextSample) return;
     nextSample = meters + 1.5;
@@ -128,8 +137,8 @@ export function streetMemory(options) {
           dx * p.dx + dz * p.dz < -1.8,
       )
     ) {
-      replyUntil = meters + 32;
-      cooldown = meters + 240;
+      glassUntil = meters + 54;
+      cooldown = Infinity;
     }
     trail.push({ x, z, dx, dz, meters });
     if (trail.length > 40) trail.shift();
@@ -140,6 +149,7 @@ export function streetMemory(options) {
     event = null;
     cue.set(0, 0, 0, 0);
     lamps.set(0, 0, 0, 0);
+    personal.hide();
     school.stop();
     returned.hide();
     strange.hide();
@@ -152,10 +162,21 @@ export function streetMemory(options) {
     stop();
     strange.reset();
     signs.reset();
-    trail.length = nextSample = replyUntil = 0;
+    trail.length = nextSample = glassUntil = 0;
     cooldown = 115;
     nextVigil = 36;
-    meters = index = until = cycle = films = 0;
+    // One pass per morning, with pairs trading places across runs.
+    sequence = schedule.map((pair) => pair.slice());
+    for (const [i, j] of [
+      [1, 2],
+      [4, 5],
+      [7, 9],
+    ]) {
+      if (Math.random() < 0.5)
+        [sequence[i][1], sequence[j][1]] = [sequence[j][1], sequence[i][1]];
+    }
+    breathed = false;
+    meters = index = until = 0;
     final = remembered = false;
   }
   // Select a real, paved straightaway and never drive through a fence.
@@ -184,43 +205,31 @@ export function streetMemory(options) {
     const { x, z, dx, dz, angle, start } = lane;
     axis.set(x, z, dx, dz);
     event = { kind, lane, t: 0, watched: 0, away: 0 };
-    if (kind === "film") event.replay = films++ % 2 === 1;
-    if (["waiting", "backwards", "nearer"].includes(kind)) {
-      const facing = kind !== "backwards";
-      const ahead = Math.min(29, start + (facing ? 33 : 28));
+    if (kind === "nearer") {
+      const ahead = Math.min(29, start + 33);
       event.distance = ahead;
-      coach.park(
-        x + dx * ahead,
-        z + dz * ahead,
-        angle + (facing ? pi : 0),
-        kind === "waiting"
-          ? "315 MAIN RD"
-          : kind === "nearer"
-            ? "315 HOME"
-            : "315  3:15 PM",
-      );
+      coach.park(x + dx * ahead, z + dz * ahead, angle + pi, "315 HOME");
       coach.power(0.04);
     }
   }
   function begin(x, z, yaw) {
-    const [at, kind] = sequence[index];
-    if (meters < Math.max(at + cycle, until)) return;
-    const required = !["passing", "morning", "film", "engines"].includes(kind);
-    const lane = required ? laneAt(x, z, yaw, kind) : axisHere(x, z, yaw);
-    if (!lane) {
-      // A player who sticks to yards should still get the later cues.
-      if (meters > Math.max(at + cycle, until) + 122) {
-        start("passing", axisHere(x, z, yaw));
-        if (++index === sequence.length) {
-          cycle += 963;
-          index = 1;
-        }
-      }
-      return;
+    if (meters < until || index >= sequence.length) return;
+    // Defer lane scenes in yards instead of replaying the opening cue.
+    let slot = index,
+      lane;
+    for (; slot < sequence.length; slot++) {
+      const [at, kind] = sequence[slot];
+      if (meters < at) return;
+      lane = ["passing", "morning", "film", "engines"].includes(kind)
+        ? axisHere(x, z, yaw)
+        : laneAt(x, z, yaw, kind);
+      if (lane) break;
     }
+    if (!lane) return;
+    const [at, kind] = sequence[slot];
     if (
       kind === "film" &&
-      meters < Math.max(at + cycle, until) + 62 &&
+      meters < Math.max(at, until) + 62 &&
       !doors.some((d) => {
         const a = d.a - x,
           b = d.b - z,
@@ -234,11 +243,10 @@ export function streetMemory(options) {
       })
     )
       return;
+    if (slot !== index)
+      [sequence[index], sequence[slot]] = [sequence[slot], sequence[index]];
+    index++;
     start(kind, lane);
-    if (++index === sequence.length) {
-      cycle += 963;
-      index = 1;
-    }
   }
   function tick(dt, x, z, yaw, step, free, busy, shoes) {
     if (!event) strange.bench(x, z, yaw, free && x > 439 && z > 395);
@@ -271,15 +279,15 @@ export function streetMemory(options) {
       }
     } else if (!event && !busy) {
       if (
-        meters < replyUntil &&
-        meters >= until - 15 &&
-        options.parkedLights.some(([a, b]) => hypot(x - a, z - b) < 27)
+        !breathed &&
+        meters >= until &&
+        (meters < glassUntil || meters > 1050)
       ) {
-        replyUntil = 0;
-        start("reply", axisHere(x, z, yaw));
+        breathed = true;
+        start("glass", axisHere(x, z, yaw));
       } else {
         begin(x, z, yaw);
-        if (!event && pauseTime > 3.3) {
+        if (!event && meters >= until && pauseTime > 3.3) {
           vigil(x, z, yaw);
           pauseTime = 2.7;
         }
@@ -299,7 +307,21 @@ export function streetMemory(options) {
       stop();
       until = meters + 29;
     };
-    if (kind === "homecoming") {
+    if (["compression", "counting", "glass", "erasure"].includes(kind)) {
+      if (
+        personal.tick(
+          e,
+          dt,
+          x,
+          z,
+          along,
+          side,
+          shoes,
+          -sin(yaw) * lane.dx - cos(yaw) * lane.dz,
+        )
+      )
+        end();
+    } else if (kind === "homecoming") {
       if (returned.tick(e, along, school.blink, shoes)) end();
     } else if (kind === "rollcall") {
       if (school.rollcall(e, dt, x, z, shoes)) end();
@@ -322,8 +344,8 @@ export function streetMemory(options) {
         relay(pane.x, pane.y, 0.66 + 0.11 * t);
       }
       if (e.release && age === 0 && t > 1.1) relay(pane.x, pane.y, 0.58);
-      if (e.release && age > 2.07) stop();
-    } else if (["ball", "engines", "ceiling", "reply"].includes(kind)) {
+      if (e.release && age > 2.07) end();
+    } else if (["ball", "engines", "ceiling"].includes(kind)) {
       if (strange.play(e, dt, x, z, yaw, step, cue, shoes)) end();
     } else if (kind === "passing") {
       // Headlights go by first. A line of empty windows washes over
@@ -361,17 +383,13 @@ export function streetMemory(options) {
         power,
         !cut && tapes.has(8)
           ? 8
-          : e.replay
-            ? cut && remembered
-              ? 7
-              : 2
-            : cut
-              ? 1
-              : tapes.has(9)
-                ? 9
-                : tapes.has(10)
-                  ? 10
-                  : 0,
+          : cut
+            ? 1
+            : tapes.has(9)
+              ? 9
+              : tapes.has(10)
+                ? 10
+                : 0,
       );
       if (cross(0.08) || cross(3.45) || cross(6.1))
         relay(x + lane.dz * 7, z - lane.dx * 7, cut ? 0.68 : 1.16);
@@ -412,10 +430,7 @@ export function streetMemory(options) {
         tone(71, 2.48, 0.137, 0, out);
       }
       if (t >= 10 || x > 477 || z < 405) end();
-    } else {
-      const reverse = kind === "backwards";
-      if (reverse)
-        e.distance = Math.min(29, e.distance + dt * (t > 2.8 ? -2.35 : 0.48));
+    } else if (kind === "nearer") {
       const d = e.distance;
       const a = lane.x + d * lane.dx,
         b = lane.z + d * lane.dz;
@@ -464,7 +479,7 @@ export function streetMemory(options) {
         !e.cut &&
         (gap < 6.1 ||
           t > 9.6 ||
-          e.watched > (reverse ? 6.3 : 7.62) ||
+          e.watched > 7.62 ||
           e.away > (e.moved ? 4.25 : 2.24))
       )
         e.cut = t;
@@ -472,13 +487,7 @@ export function streetMemory(options) {
       cue.w = 0.974 * S(age, 0, 0.21) * (1 - S(age, 0.45, 0.94));
       const power = S(t, 0.09, 0.75) * (1 - S(age, 0, 0.19));
       coach.power(power);
-      if (!reverse)
-        lamps.set(
-          a - lane.dx * 5.39,
-          b - lane.dz * 5.39,
-          lane.angle + pi,
-          power,
-        );
+      lamps.set(a - lane.dx * 5.39, b - lane.dz * 5.39, lane.angle + pi, power);
       if (age >= 0.22 && coach.bus.visible) {
         coach.hide();
         relay(x, z, 0.53);
