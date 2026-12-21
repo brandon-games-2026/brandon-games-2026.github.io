@@ -76,6 +76,33 @@ export function streetMemory(options) {
     headlamps: { value: lamps },
   };
   const streets = pavement.filter(([, , w, h]) => w === 31 || h === 31);
+  const windows = { value: new T.Vector4() },
+    lastPane = { value: new T.Vector3() };
+  let pauseTime, nextVigil;
+  // Pick a real front window on the side of a house facing the player.
+  function vigil(x, z, yaw) {
+    let best = Infinity;
+    for (const d of doors) {
+      const nx = sin(d.angle),
+        nz = cos(d.angle);
+      const a = d.a + 2.98 * nz,
+        b = d.b - 2.98 * nx;
+      const dx = x - a,
+        dz = z - b,
+        distance = hypot(dx, dz);
+      if (distance < 6 || distance > 31 || dx * nx + dz * nz < 0.46 * distance)
+        continue;
+      const gaze = (dx * sin(yaw) + dz * cos(yaw)) / distance;
+      const score = distance * (2 - gaze);
+      if (gaze > 0.52 && score < best) {
+        best = score;
+        lastPane.value.set(a, b, 0);
+      }
+    }
+    if (best === Infinity) return;
+    nextVigil = meters + 210;
+    start("vigil", axisHere(x, z, yaw));
+  }
   let meters, index, until, event, final, cycle, films, remembered;
   // A turn of the camera isn't a change of route. Match actual footsteps
   // on the way back down a stretch of pavement, ignoring small detours.
@@ -103,6 +130,8 @@ export function streetMemory(options) {
     if (trail.length > 40) trail.shift();
   }
   function stop() {
+    windows.value.set(0, 0, 0, 0);
+    lastPane.value.z = pauseTime = 0;
     event = null;
     cue.set(0, 0, 0, 0);
     lamps.set(0, 0, 0, 0);
@@ -118,6 +147,7 @@ export function streetMemory(options) {
     signs.reset();
     trail.length = nextSample = replyUntil = 0;
     cooldown = 115;
+    nextVigil = 36;
     meters = index = until = cycle = films = 0;
     final = remembered = false;
   }
@@ -205,6 +235,9 @@ export function streetMemory(options) {
   }
   function tick(dt, x, z, yaw, step, free, busy, shoes) {
     if (!event) strange.bench(x, z, yaw, free && x > 439 && z > 395);
+    if (!free || busy || event || step > 0.001 || meters < nextVigil)
+      pauseTime = 0;
+    else pauseTime += dt;
     if (!free) {
       if (event) {
         stop();
@@ -237,7 +270,13 @@ export function streetMemory(options) {
       ) {
         replyUntil = 0;
         start("reply", axisHere(x, z, yaw));
-      } else begin(x, z, yaw);
+      } else {
+        begin(x, z, yaw);
+        if (!event && pauseTime > 3.3) {
+          vigil(x, z, yaw);
+          pauseTime = 2.7;
+        }
+      }
     }
     if (!event) return;
     const e = event,
@@ -253,7 +292,25 @@ export function streetMemory(options) {
       stop();
       until = meters + 29;
     };
-    if (["ball", "engines", "ceiling", "reply"].includes(kind)) {
+    if (kind === "vigil") {
+      // Lights come on from the far end of the block. The first real
+      // footfall cuts them together, leaving one bedroom awake.
+      if (!e.release && (step > 0.001 || t > 6.35)) e.release = t;
+      const age = e.release ? t - e.release : 0;
+      const pane = lastPane.value;
+      windows.value.set(
+        lane.x,
+        lane.z,
+        56 - 55 * S(e.release || t, 0, 2.58),
+        1 - S(age, 0, 0.18),
+      );
+      pane.z = S(e.release || t, 0.42, 2.21) * (1 - S(age, 1.69, 2.04));
+      if (!e.release && (cross(0.84) || cross(1.58) || cross(2.09))) {
+        relay(pane.x, pane.y, 0.66 + 0.11 * t);
+      }
+      if (e.release && age === 0 && t > 1.1) relay(pane.x, pane.y, 0.58);
+      if (e.release && age > 2.07) stop();
+    } else if (["ball", "engines", "ceiling", "reply"].includes(kind)) {
       if (strange.play(e, dt, x, z, yaw, step, cue, shoes)) end();
     } else if (kind === "passing") {
       // Headlights go by first. A line of empty windows washes over
@@ -415,6 +472,8 @@ export function streetMemory(options) {
     reset,
     tick,
     uniforms,
+    windows,
+    lastPane,
     coach,
     get active() {
       return !!event;

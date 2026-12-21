@@ -48,6 +48,8 @@ A bus passes as a row of moving lights before you see the vehicle itself. Watch 
 
 The street can take on the light from the bedroom blinds, the garages play back earlier views, and a second road appears under the asphalt. In the long hall, standing still makes the far end go dark. The pavement, collisions, fences and turns stay in the same places throughout. All these encounters are optional. The only place to wait for the bus is the bench on the main road.
 
+During a quiet stretch, stand still and face a row of houses. If the windows light up in sequence, watch which room stays lit when you take a step.
+
 Evie’s ball bounces into the road. Stop near it, then watch which way it rolls. Parked cars try to start one after another. Retracing your steps can make them answer in reverse order. During a power cut, look above the street for the block you left home on.
 
 `wrong-side.js` handles these outdoor encounters. `street-memory.js` tracks outdoor distance after the failed start. It schedules events around the existing porch and blackout sequences. `street-views.js`, `long-hall.js` and `last-bus.js` draw the scenes. Nothing requires entering a house, looking in a particular direction or stopping to advance the story.

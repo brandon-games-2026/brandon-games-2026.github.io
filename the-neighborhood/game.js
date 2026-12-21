@@ -1,5 +1,5 @@
 import { traces } from "./traces.js?v=22";
-import { streetMemory, streetShader } from "./street-memory.js?v=22";
+import { streetMemory, streetShader } from "./street-memory.js?v=23";
 import { visits, visitor } from "./visits.js?v=22";
 import { porches } from "./porches.js?v=19";
 import { crossing } from "./crossing.js?v=18";
@@ -45,7 +45,9 @@ const $ = (id) => document.getElementById(id),
   dist = Math.hypot;
 const renderer = new T.WebGLRenderer({
   canvas: document.querySelector("canvas"),
-  antialias: true,
+  // The world renders to a texture. The canvas only gets a full-screen quad.
+  antialias: false,
+  depth: false,
   powerPreference: "high-performance",
 });
 const camera = new T.PerspectiveCamera(68, 1, 0.045, 155);
@@ -510,6 +512,9 @@ function glow(x, y, z, size) {
 function blinds(shader) {
   lightMaterial(shader);
   shader.uniforms.watching = watching;
+  shader.uniforms.vigil = walkStory.windows;
+  shader.uniforms.lastPane = walkStory.lastPane;
+  shader.uniforms.waking = { value: tex.still0 };
   shader.vertexShader =
     "varying vec3 pane;\n" +
     shader.vertexShader.replace(
@@ -520,7 +525,8 @@ function blinds(shader) {
   `,
     );
   shader.fragmentShader =
-    "uniform vec4 watching; varying vec3 pane;\n" + shader.fragmentShader;
+    "uniform vec4 watching,vigil; uniform vec3 lastPane; uniform sampler2D waking; varying vec3 pane;\n" +
+    shader.fragmentShader;
   shader.fragmentShader = shader.fragmentShader.replace(
     "#include <opaque_fragment>",
     `
@@ -538,6 +544,17 @@ function blinds(shader) {
     float fabric=.021+.012*sin(125.*pane.z);
     vec3 drape=mix(vec3(fabric),vec3(1.78,1.26,.55),gap);
     outgoingLight=mix(outgoingLight,drape,smoothstep(2.44-1.67*lift,2.56-1.67*lift,lot.y)*lift);
+    if(vigil.w>0. || lastPane.z>0.){
+       float radius=length(pane.xy-vigil.xy);
+       float block=1.-smoothstep(39.,54.,radius);
+       float lit=smoothstep(vigil.z,vigil.z+2.,radius)*block;
+       outgoingLight*=1.-.993*block*lastPane.z*(1.-vigil.w);
+       outgoingLight=mix(outgoingLight,vec3(1.68,1.36,.83),vigil.w*lit);
+    }
+    if(lastPane.z>0. && distance(pane.xy,lastPane.xy)<.4){
+       vec2 photo=vec2(.5+.72*pane.z,.5+(lot.y-1.81)*.68);
+       outgoingLight=mix(outgoingLight,vec3(.03,.016,.009)+texture2D(waking,photo).rgb*2.9,lastPane.z);
+    }
     float slat = smoothstep(.38,.49,abs(fract(lot.y*10.)-.5));
     float shade = .68+.32*smoothstep(1.08,2.31,lot.y);
     float lamp = smoothstep(.12,.4,outgoingLight.r);
@@ -1199,6 +1216,14 @@ for (const g of [...outside.children]) {
     if (!bins.has(key)) bins.set(key, { all: [], mesh: null });
     const bin = bins.get(key);
     m.computeBoundingSphere();
+    // Match the street warp in lightMaterial. Its maximum stretch is
+    // 1 + 3.45 * .045, so a sphere padded by 16% still bounds the lot.
+    const c = m.boundingSphere.center;
+    m.userData.warped = new T.Vector3(
+      c.x + 3.45 * Math.sin(c.z * 0.045),
+      c.y,
+      c.z + 3.45 * Math.sin(c.x * 0.045),
+    );
     bin.all.push(m);
   }
   outside.remove(g);
@@ -1210,18 +1235,76 @@ for (const [key, bin] of [...bins]) {
   bin.detail = true;
   bins.set(key + "-far", { all: bin.all, mesh: null, far });
 }
-let cell = "";
-function neighborhood() {
+let cell = "",
+  lastView;
+const doorway = new T.Sphere(new T.Vector3(), 1.85);
+const planes = new T.Frustum(),
+  clip = new T.Matrix4(),
+  center = new T.Vector3();
+function neighborhood(enclosed, surrounded) {
+  const hidden = enclosed || surrounded;
+  // Mirrors may look straight back through the street behind the player.
+  const mirrors =
+    mode === "car" ||
+    (mode === "walk" && dist(x - home.a + 4.3, z - home.b - 5.05) < 9);
   const next = Math.floor(x / 14) + "," + Math.floor(z / 14);
-  if (next === cell) return;
+  const moved = next !== cell;
+  if (
+    !moved &&
+    lastView &&
+    lastView.hidden === hidden &&
+    lastView.mirrors === mirrors &&
+    (hidden ||
+      mirrors ||
+      (camera.aspect === lastView.aspect &&
+        dist(x - lastView.x, z - lastView.z) < 3 &&
+        Math.abs(yaw - lastView.yaw) + Math.abs(pitch - lastView.pitch) < 0.17))
+  )
+    return;
+  lastView = { x, z, yaw, pitch, hidden, mirrors, aspect: camera.aspect };
   cell = next;
+  const warpX = 3.45 * Math.sin(z * 0.045),
+    warpZ = 3.45 * Math.sin(x * 0.045);
+  if (!hidden && !mirrors)
+    planes.setFromProjectionMatrix(
+      clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
   for (const bin of bins.values()) {
-    const near = bin.all.filter((m) => {
-      const b = m.boundingSphere;
-      const range = dist(x - b.center.x, z - b.center.z) - b.radius;
-      if (bin.detail) return range < 43;
-      return range < 113 && (!bin.far || range >= 43);
-    });
+    if (moved) {
+      bin.local = bin.all.filter((m) => {
+        const b = m.boundingSphere;
+        const range = dist(x - b.center.x, z - b.center.z) - b.radius;
+        if (bin.detail) return range < 43;
+        return range < 113 && (!bin.far || range >= 43);
+      });
+    }
+    if (hidden) {
+      if (bin.mesh) bin.mesh.visible = false;
+      continue;
+    }
+    const near = mirrors
+      ? bin.local
+      : bin.local.filter((m) => {
+          const c = m.userData.warped;
+          center.set(c.x - warpX, c.y, c.z - warpZ);
+          // Allow 3 m of motion, eye height changes and a .17 rad turn
+          // between checks. Keep partially visible lots intact.
+          const pad =
+            5 +
+            0.18 * center.distanceTo(camera.position) +
+            1.16 * m.boundingSphere.radius;
+          return planes.planes.every(
+            (plane) => plane.distanceToPoint(center) >= -pad,
+          );
+        });
+    if (bin.mesh) bin.mesh.visible = near.length > 0;
+    if (!near.length) continue;
+    if (
+      bin.shown?.length === near.length &&
+      near.every((source, i) => source === bin.shown[i])
+    )
+      continue;
+    bin.shown = near;
     let n = near.reduce((v, m) => v + m.count, 0);
     if (!bin.mesh || n > bin.mesh.instanceMatrix.count) {
       if (bin.mesh) {
@@ -1245,6 +1328,10 @@ function neighborhood() {
       m.instanceColor.array.set(source.instanceColor.array, m.count * 3);
       m.count += source.count;
     }
+    m.instanceMatrix.clearUpdateRanges();
+    m.instanceColor.clearUpdateRanges();
+    m.instanceMatrix.addUpdateRange(0, m.count * 16);
+    m.instanceColor.addUpdateRange(0, m.count * 3);
     m.instanceMatrix.needsUpdate = true;
     m.instanceColor.needsUpdate = true;
   }
@@ -1844,7 +1931,9 @@ const dark = pressure({
 const evening = afterDark({
   windows: collectWindows(bins, mats.paneLight),
   refresh: () => {
-    cell = "";
+    for (const bin of bins.values())
+      if (bin.all[0].material === mats.paneLight) bin.shown = null;
+    lastView = null;
   },
   home,
   noise,
@@ -3518,13 +3607,12 @@ function frame(t) {
   finish.uniforms.mood.value = dusk.value * (1 - amount);
   daylightThroughBlinds.value = 1 - immersion.value;
   bend.value = 3.45;
-  neighborhood();
   const enclosed = indoor && !passable && grab?.target.o.label !== "Front door";
   // When all windows look into the hall the street batches cannot
   // contribute pixels, even in the rear-view capture.
   const surrounded =
     mode === "car" && crossingLight.value.x >= 1.013 && air.foreseen;
-  for (const bin of bins.values()) bin.mesh.visible = !enclosed && !surrounded;
+
   streetDoors.cull(x, z, enclosed);
   if (room) doors[houseId].pivot.visible = true;
 
@@ -3566,6 +3654,25 @@ function frame(t) {
   );
   hands.update(camera, active ? dt : 0, steering, wheelPoint, home.angle);
   camera.updateMatrixWorld();
+  // The doorway is the only opening in the opaque interior shell.
+  let behindWall = false;
+  if (indoor && passable && amount > 0.94) {
+    const { a, b } = doors[houseId];
+    doorway.center.set(
+      a + 3.45 * (Math.sin(0.045 * b) - Math.sin(0.045 * z)),
+      1.35,
+      b + 3.45 * (Math.sin(0.045 * a) - Math.sin(0.045 * x)),
+    );
+    behindWall = !planes
+      .setFromProjectionMatrix(
+        clip.multiplyMatrices(
+          camera.projectionMatrix,
+          camera.matrixWorldInverse,
+        ),
+      )
+      .intersectsSphere(doorway);
+  }
+  neighborhood(enclosed || behindWall, surrounded);
   if (finish.uniforms.mood.value > 0)
     finish.uniforms.rays.value
       .copy(camera.matrixWorld)
