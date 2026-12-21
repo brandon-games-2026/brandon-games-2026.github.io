@@ -568,51 +568,7 @@ export function livedIn(b, shadow) {
   b(-1.003, 1.009, -3.596, 0.046, 0.014, 0.245, 0x563a25);
   peg(-1.003, 1.019, -3.595, 0.074, 0.016, brass);
   peg(-1.003, 1.029, -3.595, 0.061, 0.006, 0x213f41);
-  // Woven bag on the arm of the sofa. A stitched patch, two-way zip
-  // and hanging straps pick up the red and cream of the bicycle.
-  const red = 0xb63d2a;
-  for (const s of [-1, 1]) {
-    soft(
-      -4.967,
-      0.831,
-      2.47 + s * 0.153,
-      0.12,
-      0.46,
-      0.052,
-      0x762e24,
-      s * 0.18,
-    );
-    soft(
-      -4.69,
-      0.68,
-      2.47 + s * 0.192,
-      0.28,
-      0.041,
-      0.044,
-      0x8d3424,
-      s * 0.275,
-      0.27 * s,
-    );
-  }
-  b(
-    -4.823,
-    1.079,
-    2.47,
-    0.174,
-    0.137,
-    0.13,
-    0x703522,
-    "",
-    "brassLoop",
-    0,
-    pi / 2,
-  );
-  soft(-4.811, 0.814, 2.47, 0.236, 0.542, 0.435, red, 0, 0, -0.106);
-  soft(-4.771, 0.816, 2.47, 0.033, 0.545, 0.439, 0x642929);
-  soft(-4.663, 0.701, 2.47, 0.109, 0.225, 0.353, 0xca5739);
-  soft(-4.609, 0.756, 2.47, 0.012, 0.011, 0.293, 0x733424);
-  b(-4.599, 0.737, 2.592, 0.017, 0.059, 0.018, brass);
-  print(-4.676, 0.921, 2.47, 0.153, 0.071, "bagPatch", pi / 2);
+  schoolBag(b);
   shadow(-4.77, 2.47, 0.65, 0.8, 0.565);
   // A half-eaten breakfast on the low table.
   b(
@@ -768,4 +724,58 @@ export function livedIn(b, shadow) {
   b(2, 0.988, -4.555, 1, 1, 1, 0xdddcd3, "", "faucetArch");
   b(2.175, 1.002, -4.554, 0.078, 0.123, 0.078, 0xb4b0a9, "", "pole");
   b(2.175, 1.054, -4.5, 0.047, 0.025, 0.154, 0xbdbab6);
+}
+
+// Local placement on the sofa, also used to build the lost-property rows.
+export function schoolBag(b) {
+  const brass = 0xc39a62;
+  const soft = (x, y, z, w, h, d, color, rx = 0, ry = 0, rz = 0) =>
+    b(x, y, z, w, h, d, color, "linen", "cushion", rx, ry, rz);
+  const print = (x, y, z, w, h, name, angle = pi, roll = 0) =>
+    b(x, y, z, w, h, 1, 0xffffff, name, "plane", 0, angle, roll);
+  // Woven bag on the arm of the sofa. A stitched patch, two-way zip
+  // and hanging straps pick up the red and cream of the bicycle.
+  const red = 0xb63d2a;
+  for (const s of [-1, 1]) {
+    soft(
+      -4.967,
+      0.831,
+      2.47 + s * 0.153,
+      0.12,
+      0.46,
+      0.052,
+      0x762e24,
+      s * 0.18,
+    );
+    soft(
+      -4.69,
+      0.68,
+      2.47 + s * 0.192,
+      0.28,
+      0.041,
+      0.044,
+      0x8d3424,
+      s * 0.275,
+      0.27 * s,
+    );
+  }
+  b(
+    -4.823,
+    1.079,
+    2.47,
+    0.174,
+    0.137,
+    0.13,
+    0x703522,
+    "",
+    "brassLoop",
+    0,
+    pi / 2,
+  );
+  soft(-4.811, 0.814, 2.47, 0.236, 0.542, 0.435, red, 0, 0, -0.106);
+  soft(-4.771, 0.816, 2.47, 0.033, 0.545, 0.439, 0x642929);
+  soft(-4.663, 0.701, 2.47, 0.109, 0.225, 0.353, 0xca5739);
+  soft(-4.609, 0.756, 2.47, 0.012, 0.011, 0.293, 0x733424);
+  b(-4.599, 0.737, 2.592, 0.017, 0.059, 0.018, brass);
+  print(-4.676, 0.921, 2.47, 0.153, 0.071, "bagPatch", pi / 2);
 }

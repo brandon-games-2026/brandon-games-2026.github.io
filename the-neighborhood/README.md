@@ -60,7 +60,9 @@ During a quiet stretch, stand still and face a row of houses. If the windows lig
 
 Evie’s ball bounces into the road. Stop near it, then watch which way it rolls. Parked cars try to start one after another. Retracing your steps can make them answer in reverse order. During a power cut, look above the street for the block you left home on.
 
-`wrong-side.js` handles these outdoor encounters. `street-memory.js` tracks outdoor distance after the failed start. It schedules events around the existing porch and blackout sequences. `street-views.js`, `long-hall.js` and `last-bus.js` draw the scenes. Nothing requires entering a house, looking in a particular direction or stopping to advance the story.
+For a few seconds the sky comes back. Look at the name on the school bags, then check the bench when you reach the stop. Watch the headlights of the red sedan. It has the same starter trouble you had this morning.
+
+`dismissal.js` draws the rows of bags in two instanced draws, including their shadows. It also handles the sedan and the brief return of daylight. `wrong-side.js` handles the ball and the parked cars. `street-memory.js` tracks outdoor distance after the failed start. It schedules events around the existing porch and blackout sequences. `street-views.js`, `long-hall.js` and `last-bus.js` draw the scenes. Nothing requires entering a house, looking in a particular direction or stopping to advance the story.
 
 </details>
 
@@ -79,11 +81,13 @@ Two chairs scrape back from a table set for breakfast. A drawing you saw on the 
 
 ![Photographs hung in an empty living room](prints.jpg)
 
-The darkroom hangs images from this morning and the first four houses. Frames come from the game’s existing render pass. The game keeps up to nine stills and a short loop of 16 views of the walk in local graphics memory.
+The darkroom hangs images from this morning and the first four houses. Frames come from the game’s existing render pass. The game keeps up to twelve stills and a short loop of 16 views of the walk in local graphics memory.
 
 ![An empty bus outside the bedroom window](last-window.jpg)
 
 In some bedrooms the blinds rise onto the main road, even when the house is blocks away. Move sideways to see past the edge of the window. In others, look down by the bedroom door. Check the bathroom mirror and the pictures beside the front door twice. Once outside, turn around and watch the front windows.
+
+If the front door slams, watch the light underneath it and the pictures beside it. Listen for the same knock twice. The pictures use your last morning activity, the keys and the door you opened. You can still walk straight out. At the end of the walk, give Evie’s note a second look.
 
 `traces.js` links the street and the rooms. `night-window.js` reuses the street bus in a small scene with a perspective that follows the player. `keepsakes.js` draws the ball and the marks on the mirror.
 

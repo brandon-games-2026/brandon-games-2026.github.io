@@ -93,7 +93,7 @@ function dial(c, w, h, late) {
   c.lineTo(0, 107);
   c.fill();
 }
-function letter(c, w, h, late) {
+function letter(c, w, h, late, second = false) {
   c.fillStyle = "#ffedbf";
   c.fillRect(0, 0, w, h);
   for (let i = 0; i < 36000; i++) {
@@ -108,9 +108,14 @@ function letter(c, w, h, late) {
   c.fillStyle = "#1c2e50";
   c.textAlign = "center";
   c.font = "125px Hand, cursive";
-  c.fillText(late ? "I walked" : "Pick me up", 339, 165, 648);
+  c.fillText(
+    second ? "You drove" : late ? "I walked" : "Pick me up",
+    339,
+    165,
+    648,
+  );
   c.font = "157px Hand, cursive";
-  c.fillText(late ? "home." : "at 3:15!", 328, 351, 605);
+  c.fillText(second ? "past me." : late ? "home." : "at 3:15!", 328, 351, 605);
   c.fillStyle = "#ae272d";
   c.font = "116px Hand, cursive";
   c.fillText("Evie", 451, 522);
@@ -133,6 +138,7 @@ export async function details(shapes, tex) {
       letter(...args, late),
     );
   }
+  tex.driveNote = canvas(720, 600, (...args) => letter(...args, true, true));
   shapes.soft = new RoundedBoxGeometry(1, 1, 1, 3, 0.095);
   shapes.trim = new RoundedBoxGeometry(1, 1, 1, 2, 0.032);
   // Turned ceramic and a pleated linen shade.

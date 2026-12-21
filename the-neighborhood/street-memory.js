@@ -1,3 +1,4 @@
+import { dismissal } from "./dismissal.js?v=25";
 import { wrongSide } from "./wrong-side.js?v=22";
 import * as T from "./three.js";
 import { lastBus } from "./last-bus.js?v=21";
@@ -48,19 +49,20 @@ const sequence = [
   [21, "passing"],
   [89, "waiting"],
   [136, "ball"],
-  [191, "morning"],
+  [191, "rollcall"],
   [249, "film"],
   [314, "hall"],
   [402, "backwards"],
   [485, "engines"],
   [557, "below"],
-  [646, "film"],
+  [646, "driver"],
   [727, "nearer"],
   [831, "ceiling"],
   [913, "morning"],
 ];
 export function streetMemory(options) {
   const { pavement, evening, noise, tone, morning, doors, tapes } = options;
+  const school = dismissal(options);
   const strange = wrongSide(options);
   const signs = corners(options),
     project = projections(options),
@@ -135,6 +137,7 @@ export function streetMemory(options) {
     event = null;
     cue.set(0, 0, 0, 0);
     lamps.set(0, 0, 0, 0);
+    school.stop();
     strange.hide();
     coach.hide();
     hall.hide();
@@ -292,7 +295,11 @@ export function streetMemory(options) {
       stop();
       until = meters + 29;
     };
-    if (kind === "vigil") {
+    if (kind === "rollcall") {
+      if (school.rollcall(e, dt, x, z, shoes)) end();
+    } else if (kind === "driver") {
+      if (school.drive(e, dt, x, z, lamps, shoes)) end();
+    } else if (kind === "vigil") {
       // Lights come on from the far end of the block. The first real
       // footfall cuts them together, leaving one bedroom awake.
       if (!e.release && (step > 0.001 || t > 6.35)) e.release = t;
@@ -336,6 +343,8 @@ export function streetMemory(options) {
         tone(coffee ? 835 : 950, 0.19, 0.045, 0, out);
         tone(950, 0.214, 0.046, 0.19, out);
       }
+      // The final sunbeam develops a picture of the bus seen earlier.
+      if (tapes.has(7)) project(t, 0.81 * cue.x, 7);
       if (cross(5.83)) relay(x, z);
       if (t >= 6.22) end();
     } else if (kind === "film") {
@@ -352,7 +361,11 @@ export function streetMemory(options) {
               : 2
             : cut
               ? 1
-              : 0,
+              : tapes.has(9)
+                ? 9
+                : tapes.has(10)
+                  ? 10
+                  : 0,
       );
       if (cross(0.08) || cross(3.45) || cross(6.1))
         relay(x + lane.dz * 7, z - lane.dx * 7, cut ? 0.68 : 1.16);
@@ -472,6 +485,7 @@ export function streetMemory(options) {
     reset,
     tick,
     uniforms,
+    school,
     windows,
     lastPane,
     coach,

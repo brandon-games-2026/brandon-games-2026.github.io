@@ -1,3 +1,4 @@
+import { schoolBag } from "./home.js?v=25";
 import * as T from "./three.js";
 import { playBall, condensation } from "./keepsakes.js?v=22";
 import { nightWindow } from "./night-window.js?v=24";
@@ -41,6 +42,61 @@ export function traces(options) {
     mirror = condensation(bend),
     window = nightWindow(options);
   const roomProps = new T.Group();
+  const dread = { value: new T.Vector4() };
+  const slamRooms = new Set([2, 5, 9, 14, 18, 22]);
+  const bag = options.prop(
+    -1.458,
+    0.867,
+    4.406,
+    () => {
+      schoolBag((x, y, z, ...piece) =>
+        options.part(x + 4.81, y - 0.543, z - 2.47, ...piece),
+      );
+    },
+    roomProps,
+  );
+  bag.rotation.y = pi / 2;
+  // Two interruptions in the pool of porch light. They approach the
+  // threshold one at a time, then leave it in the wrong direction.
+  const spill = new T.Mesh(
+    new T.PlaneGeometry(2.65, 3.79),
+    new T.ShaderMaterial({
+      uniforms: { bend, dread },
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      vertexShader: `uniform float bend;varying vec2 st;void main(){
+       vec4 p=modelMatrix*vec4(position,1.);
+       p.xz+=bend*(sin(.045*p.zx)-sin(.045*cameraPosition.zx));
+       st=uv;gl_Position=projectionMatrix*viewMatrix*p;
+    }`,
+      fragmentShader: `uniform vec4 dread;varying vec2 st;
+      void main(){
+        float t=dread.z,y=st.y;
+        float x=(st.x-.5)/(1.+.91*y);
+        float beam=(1.-smoothstep(.22-.032*y,.267+.022*y,abs(x)))*(1.-smoothstep(.05,1.,y));
+        float left=smoothstep(.31,.88,t)-smoothstep(3.23,3.7,t);
+        float right=smoothstep(.95,1.31,t)-smoothstep(3.52,4.03,t);
+        float penumbra=.019+.041*y;
+        float a=abs(x+.077+.35*(1.-left));
+        float b=abs(x-.064-.35*(1.-right));
+        float shadow=smoothstep(.028,.05+penumbra,min(a,b));
+        float light=beam*shadow*(.33+1.8*exp(-18.*y)+.37*dread.y);
+        gl_FragColor=vec4(vec3(1.,.59,.24)*light,dread.x);
+      }`,
+    }),
+  );
+  spill.rotation.x = -pi / 2;
+  spill.position.set(0, 0.063, 3.025);
+  roomProps.add(spill);
+  function release() {
+    dread.value.set(0, 0, 0, 0);
+    spill.visible = false;
+    if (story?.slam && !story.done) {
+      current.pivot.rotation.y = current.angle + 1.54;
+      story.done = true;
+    }
+  }
   roomProps.add(toy.group, mirror.mesh, window.glass);
   // Three prints at the entrance are cropped from the approach to *this*
   // house. The arrival is kept in the tape ring until the player leaves.
@@ -96,6 +152,8 @@ export function traces(options) {
   world.add(street);
   let current, story, level, visited, framed, queued;
   function clear() {
+    release();
+    bag.visible = false;
     roomProps.removeFromParent();
     roomProps.visible = false;
     mirror.update(0);
@@ -124,6 +182,7 @@ export function traces(options) {
   }
   function leave() {
     if (!visited) return;
+    release();
     visited = false;
     roomProps.visible = false;
     window.hide();
@@ -221,6 +280,70 @@ export function traces(options) {
     }
     if (s.changedFrame)
       pictures[2].material.uniforms.frame.value = tapes.photo(1);
+    // Wait for a turned back. The latch is visual only. Moving towards
+    // the exit always opens the door before the leaf can reach the player.
+    const depth = 4.98 - z,
+      front = facing(0, 4.98);
+    if (
+      !s.slam &&
+      age > 2.64 &&
+      depth > 2.4 &&
+      front < 0.08 &&
+      (slamRooms.has(level) || (s.arrivals > 1 && s.door))
+    ) {
+      s.slam = 0.001;
+      knock(0, 4.81, 0.67, 11, 0.44);
+    }
+    if (s.slam && !s.done) {
+      const t = (s.slam += dt);
+      if (hit(t, 0.36)) {
+        knock(0, 4.77, 0.65, 10, 0.84);
+        noise(0.43, 0.51, 451, 0, source(0, 4.82));
+        tone(59, 0.62, 0.14);
+      }
+      // The sound waits for eye contact, but the player can ignore it.
+      if (!s.answer && t > 0.47 && (front > 0.64 || t > 3.14 || depth < 2.77))
+        s.answer = t;
+      const reply = s.answer ? t - s.answer : 0;
+      let rattle = 0;
+      const taps = level % 2 ? [1.36, 1.59, 2.8] : [1.38, 2.21, 2.46];
+      for (let i = 0; i < 3; i++) {
+        const beat = taps[i];
+        if (hit(reply, beat)) {
+          knock(-0.41, 4.86, 0.85 - 0.11 * i, 12, 0.46 + 0.13 * i);
+          tone(93 - i * 11, 0.31, 0.09, 0, source(-0.4, 4.7));
+          s.prints = i + 1;
+        }
+        if (reply >= beat) rattle += Math.exp(-14 * (reply - beat));
+      }
+      if (reply > 3.9 && !s.insideKnock) {
+        s.insideKnock = true;
+        // Reverse the position, keeping the same rhythm just behind the listener.
+        const out = source(u + sin(yaw) * 0.92, z + cos(yaw) * 0.92);
+        for (const beat of taps)
+          shoes.play(12, 0.49, 0.73, out, (beat - taps[0]) * 0.52, 1550);
+      }
+      const shut =
+        S(t, 0.06, 0.37) * (1 - S(reply, 4.13, 4.63)) * S(depth, 1.66, 2.58);
+      const black = S(reply, 3.69, 3.93) * (1 - S(reply, 4.46, 4.87));
+      dread.value.set(shut, rattle, reply, black);
+      current.pivot.rotation.y =
+        current.angle + 1.54 * (1 - shut) + 0.038 * rattle * shut;
+      spill.visible = shut > 0.02;
+      if ((t > 0.4 && facing(-1.46, 4.4) < 0.1) || black > 0.95)
+        s.leftBag = true;
+      if (reply > 4.88 || depth < 1.66) release();
+    }
+    if (s.leftBag) bag.visible = true;
+    if (s.prints) {
+      for (let i = 0; i < s.prints; i++) {
+        const pic = pictures[2 - i];
+        pic.visible = true;
+        pic.material.uniforms.frame.value = tapes.photo(
+          tapes.has(9 + i) ? 9 + i : i,
+        );
+      }
+    }
     // Keep the vignette in the mirror behind the condensation.
     const pattern = fogPattern[level];
     if (
@@ -290,5 +413,14 @@ export function traces(options) {
     }
   }
   reset();
-  return { clear, reset, mount, inside, leave, outside, draw: window.draw };
+  return {
+    dread,
+    clear,
+    reset,
+    mount,
+    inside,
+    leave,
+    outside,
+    draw: window.draw,
+  };
 }

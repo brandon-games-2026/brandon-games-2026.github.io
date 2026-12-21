@@ -1,17 +1,17 @@
-import { familyAssets, livedIn } from "./home.js?v=24";
+import { familyAssets, livedIn } from "./home.js?v=25";
 import { morningLight } from "./morning-light.js?v=24";
-import { traces } from "./traces.js?v=24";
-import { streetMemory, streetShader } from "./street-memory.js?v=23";
+import { traces } from "./traces.js?v=25";
+import { streetMemory, streetShader } from "./street-memory.js?v=25";
 import { visits, visitor } from "./visits.js?v=24";
 import { porches } from "./porches.js?v=19";
 import { crossing } from "./crossing.js?v=18";
 import { rearMirror, lamps } from "./mirror.js?v=18";
 import { court, ride } from "./court.js?v=21";
 import { tailor } from "./oxford.js?v=14";
-import { details, bedside } from "./keepsake.js?v=24";
+import { details, bedside } from "./keepsake.js?v=25";
 import { weather, mistShader } from "./weather.js?v=18";
 import { pressure, closing } from "./pressure.js?v=12";
-import { playback } from "./echoes.js?v=22";
+import { playback } from "./echoes.js?v=25";
 import { foley } from "./foley.js";
 import {
   afterDark,
@@ -1985,6 +1985,8 @@ const evening = afterDark({
   tone,
 });
 const walkStory = streetMemory({
+  tex,
+  shapes,
   bins,
   parkedLights,
   clear,
@@ -2161,6 +2163,7 @@ function wake(loop = false) {
   releaseRoom();
   mountRoom(0);
   if (loop) dawn.open.value = 1;
+  if (mats.homeNote) mats.homeNote.map = tex.homeNote;
   mode = loop ? "wake" : "bed";
   stride = travel = elapsed = nextAlarm = 0;
   place(home.a - 3.604, home.b - 8.485, -0.888, -0.22, 1.28);
@@ -2840,6 +2843,7 @@ function finishAction(g) {
       restore(0.18);
       return;
     case "Return":
+      walkStory.school.blink.value = 0;
       releaseRoom();
       daylight(false);
       mode = "title";
@@ -3346,6 +3350,8 @@ const finish = new T.ShaderMaterial({
   uniforms: {
     ...airEffects.shared,
     ...walkStory.uniforms,
+    blink: walkStory.school.blink,
+    dread: tracesOfHome.dread,
     waking: dawn.open,
     mood: { value: 0 },
     shock,
@@ -3362,7 +3368,8 @@ const finish = new T.ShaderMaterial({
   fragmentShader: `varying vec2 v;
  uniform sampler2D colorMap,depthMap;
  uniform vec2 px;
- uniform float mood,waking;
+ uniform float mood,waking,blink;
+ uniform vec4 dread;
  uniform vec4 shock;
  uniform vec3 lamps;
  uniform vec4 closing,pursuit;
@@ -3465,6 +3472,15 @@ const finish = new T.ShaderMaterial({
    c*=mix(.075,1.,1.-smoothstep(.08+.57*waking,.26+.58*waking,lid));
    c=mix(c*.62+bloom*.12,c,waking);
  }
+ if(dread.x>0.){
+    // Let the last light cling to the prints and to the slit under the door.
+    float lit=smoothstep(.17,.69,max(c.r,c.g));
+    float nearEye=1.-smoothstep(.46,2.4,z);
+    vec3 night=c*vec3(.077,.106,.138)*(1.-.73*edge);
+    night+=c*(.11*nearEye+.83*lit+.12*dread.y);
+    c=mix(c,night,dread.x)*(1.-.94*dread.w);
+ }
+ c*=1.-blink;
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  gl_FragColor.rgb+=(grain-.5)*.032;
@@ -3532,6 +3548,32 @@ function render() {
   renderer.setRenderTarget(target);
   renderer.render(world, camera);
   hall.glass.visible = false;
+  // Only the rendered world is copied. Keep one image per gesture,
+  // overwriting the last optional chore with the most recent one.
+  if (
+    active &&
+    mode === "room" &&
+    !houseId &&
+    !failed &&
+    grab &&
+    !grab.locked &&
+    !grab.releasing &&
+    !grab.photographed &&
+    grab.value > 0.54
+  ) {
+    const label = grab.target.o.label;
+    const slot = grab.step
+      ? 9
+      : label === "Take keys"
+        ? 10
+        : label === "Front door"
+          ? 11
+          : -1;
+    if (slot >= 0) {
+      tapes.remember(slot);
+      grab.photographed = true;
+    }
+  }
   if (active) tapes.record(renderer, target, mode, failed, !!grab || passable);
   renderer.setRenderTarget(null);
   renderer.render(screen, flat);
@@ -3576,6 +3618,42 @@ function frame(t) {
     }
     if (room && !houseId)
       dawn.tick(dt, props.spray.visible, mode === "bed" && !grab, failed);
+    if (mode === "wake") {
+      // Nothing holds the player here. Wait through the next alarm or
+      // turn away from the nightstand and the handwriting contradicts itself.
+      elapsed += dt;
+      const away = Math.cos(yaw + 0.888) < 0.14;
+      if (mats.homeNote.map === tex.homeNote) {
+        if (elapsed > 2.34 && elapsed - dt <= 2.34) {
+          for (const delay of [0, 0.27, 0.48])
+            shoes.play(
+              12,
+              0.34,
+              0.77,
+              evening.source(home.a - 1.67, home.b - 9.43, 2),
+              delay,
+              1160,
+            );
+        }
+        if ((elapsed > 0.7 && away) || elapsed > 3.15) {
+          mats.homeNote.map = tex.driveNote;
+          tone(57, 0.49, 0.065);
+          tone(60, 0.42, 0.049, 0.163);
+        }
+      }
+      if (
+        !grab &&
+        elapsed > 2.88 &&
+        elapsed < 3.15 &&
+        mats.homeNote.map === tex.homeNote
+      )
+        walkStory.school.blink.value = smooth((elapsed - 2.88) / 0.23);
+      else if (walkStory.school.blink.value > 0)
+        walkStory.school.blink.value = Math.max(
+          0,
+          walkStory.school.blink.value - dt * 3.4,
+        );
+    }
     sounds(t);
     const free = failed && mode === "walk" && !motion && !grab;
     bicycle.tick(dt, x, z, yaw, free, evening.bell, message, travelled);
@@ -3594,6 +3672,8 @@ function frame(t) {
         outage.value.w > 0.09,
       shoes,
     );
+    if (!walkStory.active || walkStory.scene === "departure")
+      walkStory.school.bench(x, z, mode, elapsed, dt);
     dark.update(
       dt,
       x,
@@ -3642,6 +3722,15 @@ function frame(t) {
       audio,
       master,
     });
+  }
+  // Temporarily relight the real street, without rerunning or resetting
+  // the ignition, audio, controls, or the player's route.
+  const schoolDay = walkStory.school.day.value > 0;
+  const savedRoof = immersion.value,
+    savedDusk = dusk.value;
+  if (schoolDay) {
+    immersion.value = 0;
+    dusk.value = 0;
   }
   air.update(
     active ? dt : 0,
@@ -3763,6 +3852,10 @@ function frame(t) {
       .multiply(camera.projectionMatrixInverse);
   if (active) ui();
   render();
+  if (schoolDay) {
+    immersion.value = savedRoof;
+    dusk.value = savedDusk;
+  }
   requestAnimationFrame(frame);
 }
 $("begin").disabled = false;
