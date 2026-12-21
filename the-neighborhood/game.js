@@ -1,4 +1,4 @@
-import { dialogue } from "./voice.js?v=38";
+import { dialogue } from "./voice.js?v=39";
 import { streetChalk } from "./chalk.js?v=37";
 import { privacyFence } from "./boundary.js?v=34";
 import { gardens } from "./yards.js?v=34";
@@ -1506,14 +1506,16 @@ function clock(a, b, h) {
   for (let s of [-1, 1])
     part(a - 0.07, h + s * 0.035, b + 0.12, 0.02, 0.02, 0.01, 0xff5b33, "lit");
 }
-function task(a, b, label, result, y) {
+function task(a, b, label, y) {
   item(
     a,
     b,
     label,
     () => {
       morning.add(label);
-      voice.say(result);
+      // Let him finish the sip before he reacts. The other chores
+      // already have physical feedback and don't need a spoken receipt.
+      if (label === "Make coffee") voice.say("coffee");
     },
     2.3,
     y,
@@ -1805,11 +1807,11 @@ function interior(id) {
         0.91,
       );
     }
-    task(-1.27, -3.57, "Get dressed", "dressed", 1.04);
-    task(1.35, -4.39, "Brush teeth", "teeth", 1.41);
-    task(5.04, -3.13, "Shower", "shower", 1.53);
-    task(4.8, 4.01, "Make coffee", "coffee", 1.31);
-    task(3.11, 4.15, "Pack lunch", "lunch", 1.29);
+    task(-1.27, -3.57, "Get dressed", 1.04);
+    task(1.35, -4.39, "Brush teeth", 1.41);
+    task(5.04, -3.13, "Shower", 1.53);
+    task(4.8, 4.01, "Make coffee", 1.31);
+    task(3.11, 4.15, "Pack lunch", 1.29);
   } else {
     world.children[0].intensity = 0.94;
     world.children[1].intensity = 0.44;
@@ -3237,6 +3239,7 @@ function finishAction(g) {
     animate(duration, (t) => displayAction(g, 1 - smooth(t)));
   switch (o.label) {
     case "Bell":
+      if (!failed) voice.rememberBell();
       bicycle.ringBell(evening.bell, failed);
       restore(0.13);
       return;
@@ -3244,7 +3247,7 @@ function finishAction(g) {
       silenceAlarm();
       if (mode === "wake") {
         lastStop.silence();
-        returnThought = 1.67;
+        returnThought = 1.28;
         restore(0.18);
         return;
       }
