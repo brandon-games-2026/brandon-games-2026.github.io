@@ -121,6 +121,26 @@
     #pause {
       right: max(72px, calc(env(safe-area-inset-right) + 54px));
     }
+    #chalk {
+      position:absolute;
+      right:max(calc(8% + 7px),calc(env(safe-area-inset-right) + 21px));
+      bottom:max(calc(10% + 83px),calc(env(safe-area-inset-bottom) + 93px));
+      width:54px;
+      height:54px;
+      padding:0;
+      border-radius:50%;
+      color:#fdebc5;
+      background:#16161194;
+      font:600 9px system-ui,sans-serif;
+      letter-spacing:.055em;
+    }
+    #chalk svg {
+      margin:0 auto 2px;
+      width:21px;height:21px;
+      display:block;
+      stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+    }
+    #chalk[aria-pressed=true] {bottom:11%;background:#211e1bed;}
     #sprint {
       position: absolute;
       right: max(8%, calc(env(safe-area-inset-right) + 14px));
@@ -386,6 +406,10 @@
       </button>
       <div id="dot"></div>
       <div id="stick"><i></i></div>
+      <button id="chalk" type="button" aria-label="Draw a chalk mark" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15 11-12 5 4-11 12-6 1zM6 14l5 4m2 3q3-2 8-1"/></svg>
+        <span>CHALK</span>
+      </button>
       <button id="sprint" type="button" aria-pressed="false" hidden>
         <svg aria-hidden="true" viewBox="0 0 24 24">
           <circle cx="16" cy="4" r="2" fill="currentColor" stroke="none"/>
@@ -404,6 +428,6 @@
       </svg>
     </button>
     <div id="veil"></div>
-    <script type="module" src="game.js?v=34"></script>
+    <script type="module" src="game.js?v=35"></script>
   </body>
 </html>

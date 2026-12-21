@@ -1,20 +1,21 @@
+import { streetChalk } from "./chalk.js?v=35";
 import { privacyFence } from "./boundary.js?v=34";
 import { gardens } from "./yards.js?v=34";
-import { terminus, busStop, stopSign } from "./terminus.js?v=34";
+import { terminus, busStop, stopSign } from "./terminus.js?v=35";
 import { lost } from "./lost.js?v=31";
 import { curbside } from "./curbside.js?v=30";
 import { pursuer, shadeShader, lookBackShader } from "./pursuer.js?v=30";
 import { familyAssets, livedIn } from "./home.js?v=25";
 import { morningLight } from "./morning-light.js?v=24";
 import { traces } from "./traces.js?v=32";
-import { streetMemory, streetShader } from "./street-memory.js?v=34";
+import { streetMemory, streetShader } from "./street-memory.js?v=35";
 import { visits, visitor } from "./visits.js?v=31";
 import { porches, entry, panelRows } from "./porches.js?v=30";
 import { crossing } from "./crossing.js?v=18";
 import { rearMirror, lamps } from "./mirror.js?v=18";
 import { court, ride } from "./court.js?v=30";
 import { tailor } from "./oxford.js?v=14";
-import { details, bedside } from "./keepsake.js?v=34";
+import { details, bedside, signedNote } from "./keepsake.js?v=35";
 import { weather, mistShader } from "./weather.js?v=18";
 import { pressure, closing } from "./pressure.js?v=30";
 import { playback } from "./echoes.js?v=32";
@@ -47,7 +48,7 @@ import {
 } from "./interior.js?v=24";
 import * as T from "./three.js";
 import { morningRoutine } from "./morning.js?v=24";
-import { makeHands } from "./hands.js?v=32";
+import { makeHands } from "./hands.js?v=35";
 const $ = (id) => document.getElementById(id),
   pi = Math.PI,
   dist = Math.hypot;
@@ -1963,6 +1964,7 @@ function releaseRoom() {
     addresses.clear();
   }
   if (!houseId) dawn.open.value = 1;
+  chalk.detach();
   room.removeFromParent();
   room.traverse((m) => {
     if (m.isInstancedMesh) m.dispose();
@@ -2037,6 +2039,7 @@ function relocate(exit) {
   );
   houseId = exit;
   anchor(exit);
+  chalk.inside(room, exit);
   room.updateMatrixWorld(true);
   tracesOfHome.relocate(next);
   lastView = null;
@@ -2200,7 +2203,17 @@ const tail = pursuer({
   pavement,
   ripple: airEffects.ripple,
 });
+const chalk = streetChalk({
+  world: outside,
+  bend,
+  pavement,
+  doors,
+  clear,
+  noise,
+  evening,
+});
 const walkStory = streetMemory({
+  chalk,
   ceiling,
   addresses,
   bicycle,
@@ -2226,6 +2239,7 @@ const walkStory = streetMemory({
   tone,
 });
 const lastStop = terminus({
+  chalk,
   world: outside,
   bend,
   part,
@@ -2385,7 +2399,10 @@ function ending() {
 }
 function wake(loop = false) {
   late = loop;
-  if (!loop) lastStop.reset();
+  if (!loop) {
+    lastStop.reset();
+    chalk.reset();
+  }
   keys = failed = false;
   closer = opened = watched = elapsedOutside = 0;
   latched = gap.visible = false;
@@ -2414,6 +2431,7 @@ function wake(loop = false) {
   mountRoom(0);
   if (loop) {
     dawn.open.value = 1;
+    signedNote(tex, chalk.signed ? chalk.ink.image : null);
     lastStop.bedroom(room);
   }
   tapes.reset();
@@ -2641,7 +2659,85 @@ sprintButton.onpointerdown = toggleSprint;
 sprintButton.onclick = (e) => {
   if (e.detail === 0) toggleSprint();
 };
+// The road stays in view during the gesture. The camera only kneels
+// at the player's request and always returns to the previous aim.
+const chalkButton = $("chalk");
+let drawing = null;
+function canWrite() {
+  return (
+    mode === "walk" &&
+    failed &&
+    !air.arriving &&
+    !motion &&
+    !grab &&
+    !walkStory.active &&
+    !chalk.tracing &&
+    !streetDoors.active &&
+    closing.value.w < 0.01 &&
+    chalk.ready(x, z)
+  );
+}
+function toggleChalk() {
+  if (!active) return;
+  if (drawing) {
+    finishDrawing(true);
+    return;
+  }
+  if (!canWrite()) return;
+  reset();
+  chalk.start(x, z, yaw);
+  drawing = {
+    pose: pose(),
+    age: 0,
+    value: 1,
+    target: { o: { label: "Chalk" } },
+  };
+  chalkButton.setAttribute("aria-pressed", "true");
+  chalkButton.setAttribute("aria-label", "Cancel drawing");
+  chalkButton.lastElementChild.textContent = "CANCEL";
+}
+function finishDrawing(cancel) {
+  if (!drawing) return;
+  hands.release(drawing);
+  chalk.finish(cancel);
+  const from = pose(),
+    to = drawing.pose;
+  drawing = null;
+  chalkButton.setAttribute("aria-pressed", "false");
+  chalkButton.setAttribute("aria-label", "Draw a chalk mark");
+  chalkButton.lastElementChild.textContent = "CHALK";
+  if (cancel && !active) place(...to);
+  else animate(0.54, (t) => place(...between(from, to, smooth(t))));
+}
+function pencil(e) {
+  if (drawing.age < 0.48) {
+    drawing.waiting = { clientX: e.clientX, clientY: e.clientY };
+    return;
+  }
+  drawing.waiting = null;
+  chalk.draw(camera, e.clientX, e.clientY);
+  if (!drawing.started) {
+    drawing.started = true;
+    hands.start(drawing, () => chalk.point, "pinch");
+  }
+}
+chalkButton.onpointerdown = toggleChalk;
+chalkButton.onclick = (e) => {
+  if (e.detail === 0) toggleChalk();
+};
 function ui() {
+  chalkButton.hidden = !(drawing || canWrite());
+  $("dot").hidden = !!drawing;
+  if (drawing) {
+    $("stick").hidden = sprintButton.hidden = $("actions").hidden = true;
+    $("hint").classList.remove("working");
+    $("hint").textContent = drawing.started
+      ? ""
+      : "Draw a mark · Lift to leave it";
+    targets = [];
+    return;
+  }
+  $("actions").hidden = false;
   if (mode !== "walk") sprintOn = false;
   const hideSprint = mode !== "walk" || !!motion || !!grab;
   if (sprintButton.hidden !== hideSprint) sprintButton.hidden = hideSprint;
@@ -3366,6 +3462,7 @@ function transitions(dt) {
   }
 }
 function reset() {
+  if (drawing) finishDrawing(true);
   if (!motion) hands.reset();
   if (grab) {
     cancelAction(grab);
@@ -3421,6 +3518,14 @@ document.addEventListener("visibilitychange", () => {
 });
 addEventListener("keydown", (e) => {
   if (!active || e.repeat) return;
+  if (e.code === "KeyC") {
+    toggleChalk();
+    return;
+  }
+  if (drawing) {
+    if (e.code === "Escape") finishDrawing(true);
+    return;
+  }
   held[e.code] = true;
   if (e.code === "Escape") pause();
   if (e.code === "KeyE" || e.code === "Space") {
@@ -3437,8 +3542,15 @@ addEventListener("keyup", (e) => {
 const pad = $("play");
 pad.onpointerdown = (e) => {
   // Keep the joystick responsive through the end of a gesture.
-  if (e.target.closest("#pause, #sprint")) return;
+  if (e.target.closest("#pause, #sprint, #chalk")) return;
   pad.setPointerCapture(e.pointerId);
+  if (drawing) {
+    if (drawing.id == null) {
+      drawing.id = e.pointerId;
+      pencil(e);
+    }
+    return;
+  }
   const p = { id: e.pointerId, x: e.clientX, y: e.clientY };
   let index = marks.indexOf(e.target.closest(".handle"));
   // Let the player start a gesture on the object just beyond its marker.
@@ -3479,6 +3591,10 @@ pad.onpointerdown = (e) => {
   else look = p;
 };
 pad.onpointermove = (e) => {
+  if (drawing) {
+    if (drawing.id === e.pointerId) pencil(e);
+    return;
+  }
   if (grab?.id === e.pointerId && !grab.releasing) {
     drag(grab, e.clientX - grab.start.x, e.clientY - grab.start.y);
   } else if (move?.id === e.pointerId) {
@@ -3506,6 +3622,11 @@ pad.onpointerup =
   pad.onpointercancel =
   pad.onlostpointercapture =
     (e) => {
+      if (drawing?.id === e.pointerId) {
+        if (e.type === "pointerup") pencil(e);
+        finishDrawing(e.type !== "pointerup");
+        return;
+      }
       if (grab?.id === e.pointerId) {
         if (e.type === "pointerup" && grab.pull && grab.start)
           drag(grab, e.clientX - grab.start.x, e.clientY - grab.start.y);
@@ -3753,7 +3874,7 @@ const finish = new T.ShaderMaterial({
      float cutoff=1.-smoothstep(1.12,1.72,p.y+.018*along);
      c+=pursuit.w*pool*lobe*cutoff*vec3(1.,.728,.419)*(.149+2.14*c);
    }
-   if(roadCue.x+roadCue.z+roadCue.w+headlamps.w>0.)c=streetLight(c,p);
+   if(roadCue.x+roadCue.z+roadCue.w+headlamps.w+replyLight.y>0.)c=streetLight(c,p);
    if(erasing>0.)c=eraseStreet(c,p,ray);
    ${lookBackShader}
    if(closing.w>0.){
@@ -3922,9 +4043,20 @@ function frame(t) {
   if (active) {
     const startX = x,
       startZ = z;
-    walk(dt);
+    if (drawing) {
+      if (drawing.waiting && drawing.age >= 0.48) pencil(drawing.waiting);
+      drawing.age += dt;
+      chalk.advance(dt);
+      place(
+        ...between(
+          drawing.pose,
+          [x, z, yaw, -pi / 2, 0.726],
+          smooth(drawing.age / 0.48),
+        ),
+      );
+    } else walk(dt);
     const travelled = dist(x - startX, z - startZ);
-    transitions(dt);
+    if (!drawing) transitions(dt);
     doorsAndLights(dt);
     addresses.tick(
       dt,
@@ -3976,7 +4108,16 @@ function frame(t) {
         visited,
       );
     sounds(t);
-    const free = failed && mode === "walk" && !motion && !grab;
+    const free = failed && mode === "walk" && !motion && !grab && !drawing;
+    chalk.tick(
+      dt,
+      x,
+      z,
+      yaw,
+      travelled,
+      free && !air.arriving,
+      walkStory.active || streetDoors.active || closing.value.w > 0.01,
+    );
     bicycle.tick(dt, x, z, yaw, free, evening.bell, message, travelled);
     tapes.tick(dt, x, z, free);
     tracesOfHome.outside(dt, x, z, yaw, travelled, free);
@@ -3987,7 +4128,8 @@ function frame(t) {
       yaw,
       travelled,
       free && !air.arriving,
-      streetDoors.active ||
+      chalk.tracing ||
+        streetDoors.active ||
         closing.value.w > 0.01 ||
         uncanny.y > 0.03 ||
         outage.value.w > 0.09,
@@ -4001,7 +4143,11 @@ function frame(t) {
       z,
       yaw,
       travelled,
-      free && !air.arriving && !streetDoors.active && !walkStory.active,
+      free &&
+        !air.arriving &&
+        !streetDoors.active &&
+        !walkStory.active &&
+        !chalk.tracing,
     );
     airEffects.tick(
       dt,
@@ -4018,7 +4164,7 @@ function frame(t) {
       yaw,
       travelled,
       failed,
-      free && !air.arriving && !walkStory.active,
+      free && !air.arriving && !walkStory.active && !chalk.tracing,
       closing.value.w > 0.02,
       dusk.value,
       evening.latchAt,
@@ -4036,6 +4182,8 @@ function frame(t) {
       busy:
         !!motion ||
         !!grab ||
+        !!drawing ||
+        chalk.tracing ||
         lastStop.near ||
         air.arriving ||
         streetDoors.active ||
@@ -4056,9 +4204,16 @@ function frame(t) {
         !!grab ||
         closing.value.w > 0.08 ||
         walkStory.school.day.value > 0 ||
-        ["vigil", "counting", "glass", "compression", "erasure"].includes(
-          walkStory.scene,
-        ) ||
+        !!drawing ||
+        chalk.tracing ||
+        [
+          "vigil",
+          "counting",
+          "glass",
+          "compression",
+          "erasure",
+          "reply",
+        ].includes(walkStory.scene) ||
         uncanny.y > 0.06,
       walkStory.active || streetDoors.active,
       shoes,
@@ -4070,7 +4225,13 @@ function frame(t) {
       yaw,
       pitch,
       travelled,
-      mode === "walk" && failed && !air.arriving && !walkStory.school.day.value,
+      mode === "walk" &&
+        failed &&
+        !air.arriving &&
+        !walkStory.school.day.value &&
+        !drawing &&
+        !chalk.tracing &&
+        walkStory.scene !== "reply",
       shoes,
       evening.source,
     );
@@ -4136,8 +4297,11 @@ function frame(t) {
   if (room) doors[houseId].pivot.visible = true;
 
   const bob =
-    mode === "walk" || mode === "room" ? Math.sin(stride * pi) * 0.018 : 0;
-  const idle = active && !motion && !grab ? 0.005 * Math.sin(t * 0.0017) : 0;
+    !drawing && (mode === "walk" || mode === "room")
+      ? Math.sin(stride * pi) * 0.018
+      : 0;
+  const idle =
+    active && !motion && !grab && !drawing ? 0.005 * Math.sin(t * 0.0017) : 0;
   camera.position.set(x, height + idle + bob + jitter, z);
   const waking = mode === "bed" ? 1 - dawn.open.value : 0;
   camera.rotation.set(
@@ -4198,6 +4362,7 @@ function frame(t) {
       .intersectsSphere(doorway);
   }
   neighborhood(enclosed || behindWall, surrounded);
+  chalk.cull(x, z, enclosed || behindWall || surrounded);
   yards.update(
     enclosed || behindWall || surrounded,
     x,

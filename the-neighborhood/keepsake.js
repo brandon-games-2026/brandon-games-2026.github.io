@@ -93,7 +93,7 @@ function dial(c, w, h, late) {
   c.lineTo(0, 107);
   c.fill();
 }
-function letter(c, w, h, late, second = false) {
+function letter(c, w, h, late, second = false, mark = null) {
   c.fillStyle = "#ffedbf";
   c.fillRect(0, 0, w, h);
   for (let i = 0; i < 36000; i++) {
@@ -119,12 +119,28 @@ function letter(c, w, h, late, second = false) {
   c.fillStyle = "#ae272d";
   c.font = "116px Hand, cursive";
   c.fillText("Evie", 451, 522);
-  c.beginPath();
-  c.moveTo(216, 517);
-  c.bezierCurveTo(25, 373, 190, 355, 217, 432);
-  c.bezierCurveTo(286, 340, 356, 415, 216, 517);
-  c.fill();
+  if (mark) {
+    const signature = document.createElement("canvas");
+    signature.width = signature.height = 182;
+    const g = signature.getContext("2d");
+    g.drawImage(mark, 0, 0, 182, 182);
+    g.globalCompositeOperation = "source-in";
+    g.fillStyle = c.fillStyle;
+    g.fillRect(0, 0, 182, 182);
+    c.drawImage(signature, 114, 363);
+  } else {
+    c.beginPath();
+    c.moveTo(216, 517);
+    c.bezierCurveTo(25, 373, 190, 355, 217, 432);
+    c.bezierCurveTo(286, 340, 356, 415, 216, 517);
+    c.fill();
+  }
   c.restore();
+}
+export function signedNote(tex, mark) {
+  const paper = tex.seatNote.image;
+  letter(paper.getContext("2d"), paper.width, paper.height, true, true, mark);
+  tex.seatNote.needsUpdate = true;
 }
 export async function details(shapes, tex) {
   try {

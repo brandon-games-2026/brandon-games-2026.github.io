@@ -15,6 +15,7 @@ const { sin, cos, abs, hypot, PI: pi } = Math,
 export const streetShader =
   glassShader +
   `
+ uniform vec2 replyLight;
  uniform vec4 roadAxis,roadCue,headlamps;
  vec3 streetLight(vec3 c,vec3 p){
     vec2 r=p.xz-roadAxis.xy;
@@ -44,6 +45,16 @@ export const streetShader =
        float pool=smoothstep(.05,2.,depth)*(1.-smoothstep(3.,17.,depth));
        c+=vec3(1.,.8,.48)*headlamps.w*exp(-dot(lobe,lobe))*pool*(.26+2.*c);
     }
+    if(replyLight.y>0.){
+       float fixture=step(10.17,p.y)*smoothstep(.18,.72,max(c.r,c.g));
+       float row=dot(6.*floor(p.xz/6.)+3.-roadAxis.xy,roadAxis.zw);
+       float radius=mix(3.,.36,fixture);
+       float wave=smoothstep(-radius,radius,mix(along,row,fixture)-replyLight.x);
+       float nearFloor=1.-smoothstep(.8,3.4,length(eye-p));
+       float warm=smoothstep(.055,.31,c.r-c.b)*(1.-step(2.7,p.y));
+       vec3 cold=c*vec3(.064,.119,.142)*(1.-.97*fixture);
+       c=mix(c,cold,replyLight.y*wave*(1.-max(nearFloor,warm)));
+    }
     return c*(1.-roadCue.w*smoothstep(.65,3.7,length(p.xz-eye.xz)));
  }`;
 
@@ -54,20 +65,22 @@ const schedule = [
   [89, "counting"],
   [136, "ball"],
   [191, "rollcall"],
-  [249, "film"],
-  [314, "hall"],
-  [365, "homecoming"],
-  [426, "compression"],
-  [485, "engines"],
-  [557, "below"],
-  [646, "driver"],
-  [727, "nearer"],
-  [831, "ceiling"],
-  [913, "morning"],
-  [1215, "erasure"],
+  [257, "reply"],
+  [342, "hall"],
+  [421, "homecoming"],
+  [503, "compression"],
+  [622, "engines"],
+  [712, "below"],
+  [826, "driver"],
+  [899, "nearer"],
+  [1060, "ceiling"],
+  [1150, "film"],
+  [1250, "morning"],
+  [1400, "erasure"],
 ];
 export function streetMemory(options) {
-  const { pavement, evening, noise, tone, morning, doors, tapes } = options;
+  const { pavement, evening, noise, tone, morning, doors, tapes, chalk } =
+    options;
   const personal = closeCall(options);
   let sequence;
   const returned = homecoming(options);
@@ -83,6 +96,7 @@ export function streetMemory(options) {
     lamps = new T.Vector4();
   const uniforms = {
     ...personal.uniforms,
+    replyLight: chalk.replyLight,
     roadAxis: { value: axis },
     roadCue: { value: cue },
     headlamps: { value: lamps },
@@ -146,6 +160,7 @@ export function streetMemory(options) {
   function stop() {
     windows.value.set(0, 0, 0, 0);
     lastPane.value.z = pauseTime = 0;
+    if (event?.kind === "reply") chalk.settle();
     event = null;
     cue.set(0, 0, 0, 0);
     lamps.set(0, 0, 0, 0);
@@ -169,8 +184,8 @@ export function streetMemory(options) {
     sequence = schedule.map((pair) => pair.slice());
     for (const [i, j] of [
       [1, 2],
-      [4, 5],
-      [7, 9],
+      [5, 8],
+      [7, 10],
     ]) {
       if (Math.random() < 0.5)
         [sequence[i][1], sequence[j][1]] = [sequence[j][1], sequence[i][1]];
@@ -321,6 +336,8 @@ export function streetMemory(options) {
         )
       )
         end();
+    } else if (kind === "reply") {
+      if (chalk.answer(e, dt, step, shoes)) end();
     } else if (kind === "homecoming") {
       if (returned.tick(e, along, school.blink, shoes)) end();
     } else if (kind === "rollcall") {

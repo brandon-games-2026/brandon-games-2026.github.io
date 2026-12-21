@@ -256,20 +256,20 @@ export function busStop(part, shadow) {
 }
 
 // Condensation catches the ceiling lights. In just one pane the mist
-// clears around the bag. The two strokes trace the heart from Evie's note.
-function glazing(bend) {
+// clears around the bag. Trace the first chalk drawing, or Evie's heart.
+function glazing(bend, chalk) {
   const clock = { value: -1 };
   const group = new T.Mesh(
     new T.PlaneGeometry(10.456, 1.17, 24, 1),
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { clock, bend },
+      uniforms: { clock, bend, handwriting: { value: chalk.ink } },
       vertexShader: `uniform float bend; varying vec2 st;
         void main(){st=uv;vec4 p=modelMatrix*vec4(position,1.);
           p.xz+=bend*(sin(.045*p.zx)-sin(.045*cameraPosition.zx));
           gl_Position=projectionMatrix*viewMatrix*p;}`,
-      fragmentShader: `uniform float clock;varying vec2 st;
+      fragmentShader: `uniform sampler2D handwriting;uniform float clock;varying vec2 st;
         float grain(vec2 p){return fract(52.982*fract(dot(floor(p),vec2(.06711,.005837))));}
         void main(){
           vec2 uv=vec2(st.x*8.,st.y);
@@ -280,19 +280,14 @@ function glazing(bend) {
           float drip=.009*sin(66.*uv.x)+.006*sin(118.*uv.y)+.011*damp;
           float edge=smoothstep(.26,.52,max(trim,abs(uv.y-.5))+drip);
           float gap=1.-smoothstep(.22,.5,length((uv-vec2(4.27,.32))*vec2(1.22,.91))+drip);
-          vec2 p=(uv-vec2(4.707,.324))*vec2(6.9,6.15);
-          p.y+=.11*p.x;
-          float lobe=length(vec2(abs(p.x)-.46,p.y-.43))-.46;
-          float tail=abs(p.x)-.92*(p.y+.62)/1.05;
-          float line=abs(p.y>.43 ? lobe : tail*.75);
-          float progress=clock-4.93;
-          float draw=step(-.65,p.y)*smoothstep(.0,.144,progress-(p.y+.66)*.28-step(.0,p.x)*.426);
-          float heart=(1.-smoothstep(.036,.12,line+drip))*draw;
+          vec2 writing=(uv-vec2(4.70,.29))*vec2(2.88,2.67)+.5;
+          vec4 ink=texture2D(handwriting,clamp(writing,.0,1.));
+          float line=ink.a*smoothstep(.0,.096,clock-4.87-ink.r*1.38);
           float glint=.064*smoothstep(.74,.79,uv.y);
           vec3 haze=mix(vec3(.112,.165,.16),vec3(.36,.355,.246),edge*.63+damp*.17);
-          vec3 color=mix(haze,vec3(.012,.022,.019),heart)+glint;
+          vec3 color=mix(haze,vec3(.012,.022,.019),line)+glint;
           float mist=(.76+.182*edge)*frost*(1.-.982*gap*smoothstep(3.91,4.65,clock));
-          gl_FragColor=vec4(color,.056+max(mist,.88*heart));}`,
+          gl_FragColor=vec4(color,.056+max(mist,.88*line));}`,
     }),
   );
   group.rotation.y = -PI / 2;
@@ -315,9 +310,10 @@ export function terminus({
   tone,
   noise,
   windowView,
+  chalk,
 }) {
   const ticket = transfer(),
-    panes = glazing(bend);
+    panes = glazing(bend, chalk);
   const shade = prop(
     0,
     0,
