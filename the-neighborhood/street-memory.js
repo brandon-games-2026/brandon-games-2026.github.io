@@ -1,3 +1,4 @@
+import { wrongSide } from "./wrong-side.js?v=22";
 import * as T from "./three.js";
 import { lastBus } from "./last-bus.js?v=21";
 import { corners, projections, underpass } from "./street-views.js?v=21";
@@ -46,19 +47,21 @@ export const streetShader = `
 const sequence = [
   [21, "passing"],
   [89, "waiting"],
-  [154, "morning"],
-  [228, "film"],
+  [136, "ball"],
+  [191, "morning"],
+  [249, "film"],
   [314, "hall"],
   [402, "backwards"],
-  [485, "passing"],
+  [485, "engines"],
   [557, "below"],
   [646, "film"],
   [727, "nearer"],
-  [831, "hall"],
+  [831, "ceiling"],
   [913, "morning"],
 ];
 export function streetMemory(options) {
   const { pavement, evening, noise, tone, morning, doors, tapes } = options;
+  const strange = wrongSide(options);
   const signs = corners(options),
     project = projections(options),
     well = underpass(options);
@@ -74,10 +77,36 @@ export function streetMemory(options) {
   };
   const streets = pavement.filter(([, , w, h]) => w === 31 || h === 31);
   let meters, index, until, event, final, cycle, films, remembered;
+  // A turn of the camera isn't a change of route. Match actual footsteps
+  // on the way back down a stretch of pavement, ignoring small detours.
+  const trail = [];
+  let nextSample, replyUntil, cooldown;
+  function retrace(x, z) {
+    if (meters < nextSample) return;
+    nextSample = meters + 1.5;
+    const last = trail.at(-1);
+    const dx = last ? x - last.x : 0,
+      dz = last ? z - last.z : 0;
+    if (
+      meters > cooldown &&
+      trail.some(
+        (p) =>
+          meters - p.meters > 16 &&
+          hypot(p.x - x, p.z - z) < 2 &&
+          dx * p.dx + dz * p.dz < -1.8,
+      )
+    ) {
+      replyUntil = meters + 32;
+      cooldown = meters + 240;
+    }
+    trail.push({ x, z, dx, dz, meters });
+    if (trail.length > 40) trail.shift();
+  }
   function stop() {
     event = null;
     cue.set(0, 0, 0, 0);
     lamps.set(0, 0, 0, 0);
+    strange.hide();
     coach.hide();
     hall.hide();
     project(0, 0);
@@ -85,7 +114,10 @@ export function streetMemory(options) {
   }
   function reset() {
     stop();
+    strange.reset();
     signs.reset();
+    trail.length = nextSample = replyUntil = 0;
+    cooldown = 115;
     meters = index = until = cycle = films = 0;
     final = remembered = false;
   }
@@ -136,7 +168,7 @@ export function streetMemory(options) {
   function begin(x, z, yaw) {
     const [at, kind] = sequence[index];
     if (meters < Math.max(at + cycle, until)) return;
-    const required = !["passing", "morning", "film"].includes(kind);
+    const required = !["passing", "morning", "film", "engines"].includes(kind);
     const lane = required ? laneAt(x, z, yaw, kind) : axisHere(x, z, yaw);
     if (!lane) {
       // A player who sticks to yards should still get the later cues.
@@ -172,6 +204,7 @@ export function streetMemory(options) {
     }
   }
   function tick(dt, x, z, yaw, step, free, busy, shoes) {
+    if (!event) strange.bench(x, z, yaw, free && x > 439 && z > 395);
     if (!free) {
       if (event) {
         stop();
@@ -180,6 +213,7 @@ export function streetMemory(options) {
       return;
     }
     meters += step;
+    retrace(x, z);
     signs.tick(x, z, yaw, meters);
     const exit = x > 435 && z > 400;
     if (exit && event && event.kind !== "departure") stop();
@@ -195,7 +229,16 @@ export function streetMemory(options) {
         start("departure", axisHere(486, 432, 0));
         coach.park(484, 463, pi, "315 MAIN RD");
       }
-    } else if (!event && !busy) begin(x, z, yaw);
+    } else if (!event && !busy) {
+      if (
+        meters < replyUntil &&
+        meters >= until - 15 &&
+        options.parkedLights.some(([a, b]) => hypot(x - a, z - b) < 27)
+      ) {
+        replyUntil = 0;
+        start("reply", axisHere(x, z, yaw));
+      } else begin(x, z, yaw);
+    }
     if (!event) return;
     const e = event,
       { kind, lane } = e;
@@ -210,7 +253,9 @@ export function streetMemory(options) {
       stop();
       until = meters + 29;
     };
-    if (kind === "passing") {
+    if (["ball", "engines", "ceiling", "reply"].includes(kind)) {
+      if (strange.play(e, dt, x, z, yaw, step, cue, shoes)) end();
+    } else if (kind === "passing") {
       // Headlights go by first. A line of empty windows washes over
       // houses on both sides, even when the player is standing still.
       const u = 31 - 13 * t;
@@ -239,7 +284,19 @@ export function streetMemory(options) {
     } else if (kind === "film") {
       const power = S(t, 0, 0.83) * (1 - S(t, 6.06, 6.44));
       const cut = t > 3.45;
-      project(t, power, e.replay ? (cut && remembered ? 7 : 2) : cut ? 1 : 0);
+      project(
+        t,
+        power,
+        !cut && tapes.has(8)
+          ? 8
+          : e.replay
+            ? cut && remembered
+              ? 7
+              : 2
+            : cut
+              ? 1
+              : 0,
+      );
       if (cross(0.08) || cross(3.45) || cross(6.1))
         relay(x + lane.dz * 7, z - lane.dx * 7, cut ? 0.68 : 1.16);
       if (t >= 6.45) end();
@@ -358,6 +415,7 @@ export function streetMemory(options) {
     reset,
     tick,
     uniforms,
+    coach,
     get active() {
       return !!event;
     },

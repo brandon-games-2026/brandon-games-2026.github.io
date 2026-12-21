@@ -4,7 +4,7 @@ import * as T from "./three.js";
 // rendering of the neighborhood, screen readbacks, storage or device camera.
 export function playback({ tex, mats, part, prop, lightMaterial }) {
   const still = () => new T.WebGLRenderTarget(448, 252, { depthBuffer: false });
-  const frames = Array.from({ length: 8 }, still);
+  const frames = Array.from({ length: 9 }, still);
   let pending = -1;
   for (let i = 0; i < frames.length; i++) tex["still" + i] = frames[i].texture;
   const copy = new T.Scene(),
@@ -203,7 +203,7 @@ export function playback({ tex, mats, part, prop, lightMaterial }) {
     pending = -1;
     if (slot < 0) return;
     let out;
-    if (!saved[slot]) {
+    if (!saved[slot] || slot === 8) {
       saved[slot] = true;
       out = frames[slot];
     } else if (slot === 2 && live && age > until) {
@@ -236,6 +236,12 @@ export function playback({ tex, mats, part, prop, lightMaterial }) {
     remember: (slot) => {
       pending = slot;
     },
+    approach(i) {
+      if (!savedViews) return frames[2].texture;
+      const behind = 1 + Math.round((savedViews - 1) * (2 - i) * 0.5);
+      return trail[(headOfWalk - behind + trail.length) % trail.length].texture;
+    },
+    has: (slot) => !!saved[slot],
     photo: (slot) => frames[saved[slot] ? slot : 0].texture,
   };
 }

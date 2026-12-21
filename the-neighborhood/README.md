@@ -48,7 +48,9 @@ A bus passes as a row of moving lights before you see the vehicle itself. Watch 
 
 The street can take on the light from the bedroom blinds, the garages play back earlier views, and a second road appears under the asphalt. In the long hall, standing still makes the far end go dark. The pavement, collisions, fences and turns stay in the same places throughout. All these encounters are optional. The only place to wait for the bus is the bench on the main road.
 
-`street-memory.js` tracks outdoor distance after the failed start. It schedules events around the existing porch and blackout sequences. `street-views.js`, `long-hall.js` and `last-bus.js` draw the scenes. Nothing requires entering a house, looking in a particular direction or stopping to advance the story.
+Evie’s ball bounces into the road. Stop near it, then watch which way it rolls. Parked cars try to start one after another. Retracing your steps can make them answer in reverse order. During a power cut, look above the street for the block you left home on.
+
+`wrong-side.js` handles these outdoor encounters. `street-memory.js` tracks outdoor distance after the failed start. It schedules events around the existing porch and blackout sequences. `street-views.js`, `long-hall.js` and `last-bus.js` draw the scenes. Nothing requires entering a house, looking in a particular direction or stopping to advance the story.
 
 </details>
 
@@ -67,7 +69,13 @@ Two chairs scrape back from a table set for breakfast. A drawing you saw on the 
 
 ![Photographs hung in an empty living room](prints.jpg)
 
-The darkroom hangs images from this morning and the first four houses. Frames come from the game’s existing render pass. The game keeps up to eight stills and a short loop of 16 views of the walk in local graphics memory.
+The darkroom hangs images from this morning and the first four houses. Frames come from the game’s existing render pass. The game keeps up to nine stills and a short loop of 16 views of the walk in local graphics memory.
+
+![An empty bus outside the bedroom window](last-window.jpg)
+
+In some bedrooms the blinds rise onto the main road, even when the house is blocks away. Move sideways to see past the edge of the window. In others, look down by the bedroom door. Check the bathroom mirror and the pictures beside the front door twice. Once outside, turn around and watch the front windows.
+
+`traces.js` links the street and the rooms. `night-window.js` reuses the street bus in a small scene with a perspective that follows the player. `keepsakes.js` draws the ball and the marks on the mirror.
 
 The 23 scenes live in `encounters.js`. Only the current house is built. Its visit record tracks elapsed time, where you looked and which events have happened. Some rooms respond to whether you made coffee, packed lunch, showered or got dressed. The flooded floor, passing bus windows, light well and garage in `depth.js` share one view-dependent surface.
 

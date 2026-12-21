@@ -171,6 +171,7 @@ function paper(night) {
 }
 
 export function visits({
+  traces,
   tex,
   mats,
   shapes,
@@ -235,6 +236,7 @@ export function visits({
   });
   let scene;
   function reset() {
+    traces.clear();
     scenes.clear();
     scene = null;
     paint.set(0, 0, 0, 0);
@@ -246,6 +248,7 @@ export function visits({
   }
   function wake() {
     reset();
+    traces.reset();
     seen.clear();
   }
   function dining(morning) {
@@ -556,6 +559,7 @@ export function visits({
     if (story) {
       room.add(passageway.pane);
       scenes.mount(room);
+      traces.mount(room, story.id, stage, story);
     }
   }
   function tick(dt, entered, u, v, angle, pitch, shoes, source, noise) {
@@ -564,6 +568,7 @@ export function visits({
     const p = passageway,
       was = clock;
     if (!entered) {
+      traces.leave();
       fixtures.spray.visible = false;
       inside = false;
       watching = false;
@@ -636,6 +641,19 @@ export function visits({
         noise,
       );
     }
+    traces.inside(
+      dt,
+      u,
+      4.98 + v,
+      angle,
+      pitch,
+      looking,
+      story.played,
+      clock,
+      shoes,
+      source,
+      noise,
+    );
     // Water runs where the player cannot quite see it. When they
     // step into the bathroom it stops, and the rings catch on the rail.
     if (story.played && !story.shower && [2, 10].includes(stage)) {

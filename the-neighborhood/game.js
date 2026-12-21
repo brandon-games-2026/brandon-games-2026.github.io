@@ -1,5 +1,6 @@
-import { streetMemory, streetShader } from "./street-memory.js?v=21";
-import { visits, visitor } from "./visits.js?v=20";
+import { traces } from "./traces.js?v=22";
+import { streetMemory, streetShader } from "./street-memory.js?v=22";
+import { visits, visitor } from "./visits.js?v=22";
 import { porches } from "./porches.js?v=19";
 import { crossing } from "./crossing.js?v=18";
 import { rearMirror, lamps } from "./mirror.js?v=18";
@@ -8,7 +9,7 @@ import { tailor } from "./oxford.js?v=14";
 import { details, bedside } from "./keepsake.js?v=14";
 import { weather, mistShader } from "./weather.js?v=18";
 import { pressure, closing } from "./pressure.js?v=12";
-import { playback } from "./echoes.js?v=21";
+import { playback } from "./echoes.js?v=22";
 import { foley } from "./foley.js";
 import {
   afterDark,
@@ -574,10 +575,17 @@ function windowPane(x, z, y = 1.7, w = 1.9) {
   part(x, y, z + 0.16, w, 0.05, 0.05, 0xeee6d8);
 }
 vehicles(shapes, mats, lightMaterial);
+const parkedLights = [];
 function car(x, z, c, player = false) {
   block(x, z, 1.94, 4.78);
   const road = Math.abs(x) === 3.55;
   const y = road ? -0.017 : 0;
+  if (!player)
+    parkedLights.push([
+      ...point(x, z),
+      Math.atan2(sin, cos) + (x > 0 ? pi : 0),
+      y,
+    ]);
   shadow(x, z, 4.36, 7.78, 0.097 + y);
   shadow(x, z, 3.89, 7.89, 0.098 + y);
   for (let j of [-1, 1]) shadow(x, z + 1.214 * j, 3.99, 4.32, 0.1 + y);
@@ -1730,7 +1738,18 @@ function threshold() {
     if (houseId && !visited.includes(houseId)) visited.push(houseId);
   } else if (b >= 0 && mode === "room") mode = "walk";
 }
+const tracesOfHome = traces({
+  world: outside,
+  part,
+  prop,
+  bend,
+  doors,
+  tapes,
+  tone,
+  coach: () => walkStory.coach,
+});
 const neighbors = visits({
+  traces: tracesOfHome,
   tex,
   mats,
   shapes,
@@ -1832,6 +1851,10 @@ const evening = afterDark({
   tone,
 });
 const walkStory = streetMemory({
+  bins,
+  parkedLights,
+  clear,
+  ripple: airEffects.ripple,
   world: outside,
   part,
   prop,
@@ -3341,6 +3364,7 @@ function render() {
     hall.glass.visible = true;
     hall.prepare(renderer, camera, target);
   }
+  if (mode === "room" && houseId) tracesOfHome.draw(renderer, camera);
   renderer.setRenderTarget(target);
   renderer.render(world, camera);
   hall.glass.visible = false;
@@ -3390,6 +3414,7 @@ function frame(t) {
     const free = failed && mode === "walk" && !motion && !grab;
     bicycle.tick(dt, x, z, yaw, free, evening.bell, message, travelled);
     tapes.tick(dt, x, z, free);
+    tracesOfHome.outside(dt, x, z, yaw, travelled, free);
     walkStory.tick(
       dt,
       x,
