@@ -1800,7 +1800,8 @@ let shoes,
   audio,
   master,
   muted = false,
-  nextAlarm = 0,
+  alarmBuffer,
+  alarmSource,
   nextSound = 0;
 function sound() {
   if (!audio) {
@@ -1850,6 +1851,36 @@ function thump(d = 0) {
   tone(84, 0.24, 0.12, d);
 }
 
+// Radar-style paired tones. Render once at the device sample rate so
+// the rapid pulses stay on time even during a slow frame on a phone.
+function alarmPattern() {
+  const rate = audio.sampleRate;
+  const buffer = audio.createBuffer(1, Math.round(rate * 1.5), rate);
+  const samples = buffer.getChannelData(0);
+  for (const [delay, gain] of [[0, 1], [0.375, 0.7], [1.125, 0.17]]) {
+    for (let pulse = 0; pulse < 4; pulse++) {
+      const start = Math.round((delay + pulse / 12) * rate);
+      for (let i = 0; i < 0.073 * rate; i++) {
+        const t = i / rate;
+        const attack = Math.min(1, t / 0.002) * (0.82 + 4 * t);
+        const decay = Math.exp(-Math.max(0, t - 0.045) / 0.005);
+        const phase = 2 * pi * t;
+        samples[start + i] = 0.095 * gain * attack * decay *
+          (Math.sin(1469 * phase) + Math.sin(2693 * phase));
+      }
+    }
+  }
+  return buffer;
+}
+function silenceAlarm() {
+  if (!alarmSource) return;
+  const { source, gain } = alarmSource;
+  const now = audio.currentTime;
+  gain.gain.setValueAtTime(1, now);
+  gain.gain.linearRampToValueAtTime(0, now + 0.008);
+  source.stop(now + 0.009);
+  alarmSource = null;
+}
 let nextWater = 0;
 function sounds(t) {
   if (mode === "room" && !houseId && props.spray.visible && t > nextWater) {
@@ -1859,9 +1890,16 @@ function sounds(t) {
     noise(0.74, 0.19 / (1 + 0.4 * d * d), 3000);
     nextWater = t + 206;
   }
-  if ((mode === "bed" || mode === "wake") && t > nextAlarm) {
-    nextAlarm = t + 1200;
-    for (let i = 0; i < 3; i++) tone(950, 0.19, 0.1, i * 0.19);
+  if ((mode === "bed" || mode === "wake") && !alarmSource) {
+    const source = audio.createBufferSource();
+    const gain = audio.createGain();
+    alarmBuffer ??= alarmPattern();
+    source.buffer = alarmBuffer;
+    source.loop = true;
+    source.connect(gain);
+    gain.connect(master);
+    source.start();
+    alarmSource = { source, gain };
   }
   if (mode === "walk" && !failed && t > nextSound) {
     nextSound = t + 3500 + Math.random() * 5500;
@@ -2307,7 +2345,8 @@ function wake(loop = false) {
   if (loop) dawn.open.value = 1;
   if (mats.homeNote) mats.homeNote.map = tex.homeNote;
   mode = loop ? "wake" : "bed";
-  stride = travel = elapsed = nextAlarm = 0;
+  silenceAlarm();
+  stride = travel = elapsed = 0;
   place(home.a - 3.604, home.b - 8.485, -0.888, -0.22, 1.28);
   driverDoor.rotation.y = home.angle;
   dash.reset();
@@ -2995,12 +3034,14 @@ function finishAction(g) {
       restore(0.13);
       return;
     case "Alarm":
+      silenceAlarm();
       mode = "up";
       noise(0.1, 0.17, 1630);
       message("I promised Evie I’d be there at 3:15.", 3100);
       restore(0.18);
       return;
     case "Return":
+      silenceAlarm();
       walkStory.school.blink.value = 0;
       releaseRoom();
       daylight(false);
