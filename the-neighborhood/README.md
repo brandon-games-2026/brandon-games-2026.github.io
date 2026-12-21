@@ -60,6 +60,8 @@ Watch how a gap in the curtains moves as you pass a house. Look directly at it, 
 
 A bus passes as a row of moving lights before you see the vehicle itself. Watch its destination, where it stops, and what happens if you turn away. Street names change out of sight. The actual bicycle can move to new stretches of sidewalk and remembers how you rang the bell before the car failed.
 
+Read a missing person notice up close. Walk past it, then go back and check the photograph. Farther along, look for your red car and Evie’s bike together. If you recognize your front porch, watch the two windows and listen for the latch.
+
 The street can take on the light from the bedroom blinds, the garages play back earlier views, and a second road appears under the asphalt. In the long hall, standing still makes the far end go dark. The pavement, collisions, fences and turns stay in the same places throughout. All these encounters are optional. The only place to wait for the bus is the bench on the main road.
 
 During a quiet stretch, stand still and face a row of houses. If the windows light up in sequence, watch which room stays lit when you take a step.
@@ -83,11 +85,15 @@ The order you cross the thresholds determines what you find. Opening a door for 
 
 ![A table set for two under a pendant light](breakfast.jpg)
 
+Try to remember the number beside the door. In nine of the 23 visits, going far enough inside and turning your back on the entrance can leave you on another block. Look at the refrigerator and the photographs by the door, then check the number on the mailbox as you go out. Step back in before the latch catches to revisit the same room. After the latch catches, you can enter the house at the new address.
+
+`lost.js` moves the room, interactions, collision boxes and player together. The original address still owns the visit. Each house can move you once per morning. `homecoming.js` borrows the original facade for the outdoor encounter. It leaves the real road open.
+
 Two chairs scrape back from a table set for breakfast. A drawing you saw on the table changes when you look away. The next house plays back the last few seconds of your approach. Later on, Evie’s pickup time starts appearing in places it doesn’t belong.
 
 ![Photographs hung in an empty living room](prints.jpg)
 
-The darkroom hangs images from this morning and the first four houses. Frames come from the game’s existing render pass. The game keeps up to twelve stills and a short loop of 16 views of the walk in local graphics memory.
+The darkroom hangs images from this morning and the first four houses. Frames come from the game’s existing render pass. The game keeps up to thirteen stills and a short loop of 16 views of the walk in local graphics memory.
 
 ![An empty bus outside the bedroom window](last-window.jpg)
 

@@ -1,3 +1,4 @@
+import { homecoming } from "./homecoming.js?v=27";
 import { dismissal } from "./dismissal.js?v=25";
 import { wrongSide } from "./wrong-side.js?v=22";
 import * as T from "./three.js";
@@ -52,6 +53,7 @@ const sequence = [
   [191, "rollcall"],
   [249, "film"],
   [314, "hall"],
+  [365, "homecoming"],
   [402, "backwards"],
   [485, "engines"],
   [557, "below"],
@@ -62,6 +64,7 @@ const sequence = [
 ];
 export function streetMemory(options) {
   const { pavement, evening, noise, tone, morning, doors, tapes } = options;
+  const returned = homecoming(options);
   const school = dismissal(options);
   const strange = wrongSide(options);
   const signs = corners(options),
@@ -138,6 +141,7 @@ export function streetMemory(options) {
     cue.set(0, 0, 0, 0);
     lamps.set(0, 0, 0, 0);
     school.stop();
+    returned.hide();
     strange.hide();
     coach.hide();
     hall.hide();
@@ -295,7 +299,9 @@ export function streetMemory(options) {
       stop();
       until = meters + 29;
     };
-    if (kind === "rollcall") {
+    if (kind === "homecoming") {
+      if (returned.tick(e, along, school.blink, shoes)) end();
+    } else if (kind === "rollcall") {
       if (school.rollcall(e, dt, x, z, shoes)) end();
     } else if (kind === "driver") {
       if (school.drive(e, dt, x, z, lamps, shoes)) end();

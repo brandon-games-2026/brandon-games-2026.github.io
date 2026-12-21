@@ -418,6 +418,9 @@ export function traces(options) {
     clear,
     reset,
     mount,
+    relocate(door) {
+      current = door;
+    },
     inside,
     leave,
     outside,

@@ -1,9 +1,10 @@
+import { lost } from "./lost.js?v=27";
 import { curbside } from "./curbside.js?v=26";
 import { pursuer, shadeShader, lookBackShader } from "./pursuer.js?v=26";
 import { familyAssets, livedIn } from "./home.js?v=25";
 import { morningLight } from "./morning-light.js?v=24";
-import { traces } from "./traces.js?v=25";
-import { streetMemory, streetShader } from "./street-memory.js?v=25";
+import { traces } from "./traces.js?v=27";
+import { streetMemory, streetShader } from "./street-memory.js?v=27";
 import { visits, visitor } from "./visits.js?v=24";
 import { porches } from "./porches.js?v=19";
 import { crossing } from "./crossing.js?v=18";
@@ -13,7 +14,7 @@ import { tailor } from "./oxford.js?v=14";
 import { details, bedside } from "./keepsake.js?v=25";
 import { weather, mistShader } from "./weather.js?v=18";
 import { pressure, closing } from "./pressure.js?v=26";
-import { playback } from "./echoes.js?v=25";
+import { playback } from "./echoes.js?v=27";
 import { foley } from "./foley.js";
 import {
   afterDark,
@@ -953,6 +954,7 @@ function house(id) {
   part(0, 0.062, 5, 1.48, 0.04, 8, 0xffffff, "concrete");
   if (home) {
     flush();
+    door.facade = group;
     chunk(ox, oz, Math.atan2(sin, cos));
     parked = group;
   }
@@ -1868,7 +1870,10 @@ function offset(id, a, b) {
 function releaseRoom() {
   if (!room) return;
   if (!houseId && !grab && !motion) hands.reset();
-  if (houseId) neighbors.reset();
+  if (houseId) {
+    neighbors.reset();
+    addresses.clear();
+  }
   if (!houseId) dawn.open.value = 1;
   room.removeFromParent();
   room.traverse((m) => {
@@ -1883,7 +1888,7 @@ function releaseRoom() {
   items = streetItems;
 }
 function mountRoom(id) {
-  if (room && houseId === id) return;
+  if (room && room.userData.entry === id && houseId === id) return;
   releaseRoom();
 
   interior(id);
@@ -1891,26 +1896,15 @@ function mountRoom(id) {
   room.userData.light = world.children[0].intensity;
   room.userData.sun = world.children[1].intensity;
   room.userData.mist = world.fog.density;
-  const door = doors[id];
-  const [u, v] = localPoint(id, 0, -4.98);
-  room.position.set(u, 0.18, v);
-  room.rotation.y = door.angle;
-  room.updateMatrix();
-  if (id) neighbors.mount(room);
-  else dawn.mount(room);
-  intoRoom.value.copy(room.matrix).invert();
+  room.userData.entry = id;
+  room.userData.localBlocks = blocks;
+  room.userData.localItems = items;
+  if (id) {
+    neighbors.mount(room);
+    addresses.attach(room, id, visited.indexOf(id) + 1 || visited.length + 1);
+  } else dawn.mount(room);
   for (const node of [...world.children].slice(2)) room.add(node);
-  const localBlocks = blocks.map(([a, b, w, d]) => [
-    ...localPoint(id, a, b - 4.98),
-    ...(Math.abs(Math.cos(door.angle)) > 0.5 ? [w, d] : [d, w]),
-  ]);
-  blocks = streetBlocks.filter((b) => b !== door.solid).concat(localBlocks);
-  items = streetItems.concat(
-    items.map((o) => {
-      const [a, b] = localPoint(id, o.a, o.b - 4.98);
-      return { ...o, a, b, y: o.y + 0.18 };
-    }),
-  );
+  anchor(id);
   world = outside;
   world.add(room);
   if (!id) {
@@ -1920,14 +1914,71 @@ function mountRoom(id) {
     }
   }
 }
+// Keep story ownership on the entry house. The physical doorway,
+// its colliders, and the player's pose move as one rigid transform.
+function anchor(id) {
+  const door = doors[id];
+  const [u, v] = localPoint(id, 0, -4.98);
+  room.position.set(u, 0.18, v);
+  room.rotation.y = door.angle;
+  room.updateMatrix();
+  intoRoom.value.copy(room.matrix).invert();
+  const localBlocks = room.userData.localBlocks.map(([a, b, w, d]) => [
+    ...localPoint(id, a, b - 4.98),
+    ...(Math.abs(Math.cos(door.angle)) > 0.5 ? [w, d] : [d, w]),
+  ]);
+  blocks = streetBlocks.filter((b) => b !== door.solid).concat(localBlocks);
+  items = streetItems.concat(
+    room.userData.localItems.map((o) => {
+      const [a, b] = localPoint(id, o.a, o.b - 4.98);
+      return { ...o, a, b, y: o.y + 0.18 };
+    }),
+  );
+}
+function relocate(exit) {
+  const previous = doors[houseId],
+    next = doors[exit];
+  const [side, depth] = offset(houseId, x, z);
+  previous.pivot.rotation.y = previous.angle;
+  next.pivot.rotation.y = next.angle + 1.54;
+  place(
+    ...localPoint(exit, side, depth),
+    yaw + next.angle - previous.angle,
+    pitch,
+    height,
+  );
+  houseId = exit;
+  anchor(exit);
+  room.updateMatrixWorld(true);
+  tracesOfHome.relocate(next);
+  lastView = null;
+  const out = evening.source(next.a, next.b);
+  shoes.play(10, 0.51, 0.66, out, 0, 1100);
+  tone(64, 0.63, 0.12, 0, out);
+  tone(58, 0.51, 0.083, 0.159, out);
+}
 function threshold() {
   if (!room) return;
   const [, b] = offset(houseId, x, z);
   if (b < 0 && mode === "walk") {
     mode = "room";
-    if (houseId && !visited.includes(houseId)) visited.push(houseId);
-  } else if (b >= 0 && mode === "room") mode = "walk";
+    const entered = room.userData.entry;
+    if (entered && !visited.includes(entered)) visited.push(entered);
+  } else if (b >= 0 && mode === "room") {
+    if (houseId) addresses.left();
+    mode = "walk";
+  }
 }
+const addresses = lost({
+  world: outside,
+  doors,
+  unlocked,
+  bend,
+  tapes,
+  tex,
+  pos,
+  pavement,
+});
 const tracesOfHome = traces({
   world: outside,
   part,
@@ -2054,6 +2105,8 @@ const tail = pursuer({
   ripple: airEffects.ripple,
 });
 const walkStory = streetMemory({
+  addresses,
+  bicycle,
   tex,
   shapes,
   bins,
@@ -2216,6 +2269,7 @@ function wake(loop = false) {
   silence.value.set(0, 0, -1);
   evening.reset();
   tail.reset();
+  addresses.reset();
   curbs.reset();
   streetDoors.reset();
   walkStory.reset();
@@ -3424,6 +3478,7 @@ const finish = new T.ShaderMaterial({
     ...airEffects.shared,
     ...walkStory.uniforms,
     blink: walkStory.school.blink,
+    missing: addresses.fade,
     dread: tracesOfHome.dread,
     waking: dawn.open,
     mood: { value: 0 },
@@ -3443,7 +3498,7 @@ const finish = new T.ShaderMaterial({
   fragmentShader: `varying vec2 v;
  uniform sampler2D colorMap,depthMap;
  uniform vec2 px;
- uniform float mood,waking,blink;
+ uniform float mood,waking,blink,missing;
  uniform vec4 dread;
  uniform vec4 shock;
  uniform vec3 lamps;
@@ -3556,7 +3611,7 @@ const finish = new T.ShaderMaterial({
     night+=c*(.11*nearEye+.83*lit+.12*dread.y);
     c=mix(c,night,dread.x)*(1.-.94*dread.w);
  }
- c*=1.-blink;
+ c*=1.-max(blink,missing);
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  gl_FragColor.rgb+=(grain-.5)*.032;
@@ -3678,6 +3733,23 @@ function frame(t) {
     const travelled = dist(x - startX, z - startZ);
     transitions(dt);
     doorsAndLights(dt);
+    addresses.tick(
+      dt,
+      failed && mode === "walk" && !air.arriving,
+      x,
+      z,
+      yaw,
+      pitch,
+    );
+    if (room && houseId && passable && mode === "room" && !grab && !motion) {
+      const [a, b] = offset(houseId, x, z);
+      addresses.inside(dt, a, b, yaw - doors[houseId].angle, relocate, () => {
+        const d = doors[houseId],
+          out = evening.source(d.a, d.b);
+        shoes.play(12, 0.52, 0.8, out, 0, 1390);
+        shoes.play(12, 0.43, 0.82, out, 0.147, 1250);
+      });
+    }
     if (room && houseId) {
       const [a, b] = offset(houseId, x, z);
       neighbors.tick(
