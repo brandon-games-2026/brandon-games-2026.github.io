@@ -255,67 +255,49 @@ export function busStop(part, shadow) {
   }
 }
 
-// A single strip of glass on the curb side, just inside the mullions.
-// Initially clear. Condensation reveals the walk in reverse, ending in
-// one continuous image of the opening view across the middle windows.
-function glazing(bend, tapes) {
+// Condensation catches the ceiling lights. In just one pane the mist
+// clears around the bag. The two strokes trace the heart from Evie's note.
+function glazing(bend) {
   const clock = { value: -1 };
-  const group = new T.Group();
-  const geometry = new T.PlaneGeometry(1.217, 1.164);
-  const windows = [];
-  for (let j = 0; j < 8; j++) {
-    const uniforms = {
-      bend,
-      clock,
-      slot: { value: j },
-      still: { value: null },
-      bed: { value: null },
-    };
-    const glass = new T.Mesh(
-      geometry,
-      new T.ShaderMaterial({
-        uniforms,
-        transparent: true,
-        depthWrite: false,
-        vertexShader: `uniform float bend;varying vec2 st;
+  const group = new T.Mesh(
+    new T.PlaneGeometry(10.456, 1.17, 24, 1),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { clock, bend },
+      vertexShader: `uniform float bend; varying vec2 st;
+        void main(){st=uv;vec4 p=modelMatrix*vec4(position,1.);
+          p.xz+=bend*(sin(.045*p.zx)-sin(.045*cameraPosition.zx));
+          gl_Position=projectionMatrix*viewMatrix*p;}`,
+      fragmentShader: `uniform float clock;varying vec2 st;
+        float grain(vec2 p){return fract(52.982*fract(dot(floor(p),vec2(.06711,.005837))));}
         void main(){
-          st=uv;vec4 w=modelMatrix*vec4(position,1.);
-          w.xz+=bend*(sin(.045*w.zx)-sin(.045*cameraPosition.zx));
-          gl_Position=projectionMatrix*viewMatrix*w;
-        }`,
-        fragmentShader: `uniform float slot,clock;uniform sampler2D still,bed;varying vec2 st;
-       void main(){
-        vec2 q=st-.5;
-        float u=slot+st.x;
-        float mist=smoothstep(.0,.46,clock-(7.-slot)*.19-.18*q.y);
-        float merge=smoothstep(2.23,2.96,clock-.14*abs(u-4.));
-        float edge=1.-smoothstep(.26,.56,max(abs(q.x),abs(q.y)));
-        float stripe=smoothstep(.75,.79,st.y)*.09;
-        vec3 pic=texture2D(still,vec2(.5)+q*vec2(.73,1.)).rgb;
-        vec2 p=vec2((u-4.)*.342+.5,st.y*.81+.105);
-        float center=1.-smoothstep(1.24,1.51,abs(u-4.));
-        vec3 morning=texture2D(bed,clamp(p,.001,.999)).rgb*center;
-        vec3 tint=mix(vec3(.68,.99,1.12)*pic,vec3(1.17,.92,.65)*morning,merge);
-        vec3 c=(.78+.45*edge)*tint*1.5+vec3(.008,.017,.019)+stripe;
-        gl_FragColor=vec4(c,.08+.90*mist);
-       }`,
-      }),
-    );
-    glass.position.set(-1.259, 2.185, -5.24 + (j + 0.5) * 1.307);
-    glass.rotation.y = -PI / 2;
-    group.add(glass);
-    windows.push(uniforms);
-  }
-  function load() {
-    const walk = [0, 9, 10, 11, 1, 2, 8, 12];
-    windows.forEach((w, j) => {
-      w.bed.value = tapes.photo(0);
-      w.still.value = tapes.has(walk[j])
-        ? tapes.photo(walk[j])
-        : tapes.approach(j % 3);
-    });
-  }
-  return { group, load, clock };
+          vec2 uv=vec2(st.x*8.,st.y);
+          float trim=abs(fract(uv.x)-.5);
+          if(trim>.46||abs(uv.y-.51)<.025)discard;
+          float frost=smoothstep(2.66,3.72,clock);
+          float damp=grain(uv*420.);
+          float drip=.009*sin(66.*uv.x)+.006*sin(118.*uv.y)+.011*damp;
+          float edge=smoothstep(.26,.52,max(trim,abs(uv.y-.5))+drip);
+          float gap=1.-smoothstep(.22,.5,length((uv-vec2(4.27,.32))*vec2(1.22,.91))+drip);
+          vec2 p=(uv-vec2(4.707,.324))*vec2(6.9,6.15);
+          p.y+=.11*p.x;
+          float lobe=length(vec2(abs(p.x)-.46,p.y-.43))-.46;
+          float tail=abs(p.x)-.92*(p.y+.62)/1.05;
+          float line=abs(p.y>.43 ? lobe : tail*.75);
+          float progress=clock-4.93;
+          float draw=step(-.65,p.y)*smoothstep(.0,.144,progress-(p.y+.66)*.28-step(.0,p.x)*.426);
+          float heart=(1.-smoothstep(.036,.12,line+drip))*draw;
+          float glint=.064*smoothstep(.74,.79,uv.y);
+          vec3 haze=mix(vec3(.112,.165,.16),vec3(.36,.355,.246),edge*.63+damp*.17);
+          vec3 color=mix(haze,vec3(.012,.022,.019),heart)+glint;
+          float mist=(.76+.182*edge)*frost*(1.-.982*gap*smoothstep(3.91,4.65,clock));
+          gl_FragColor=vec4(color,.056+max(mist,.88*heart));}`,
+    }),
+  );
+  group.rotation.y = -PI / 2;
+  group.position.set(-1.266, 2.194, -0.012);
+  return { group, clock };
 }
 
 export function terminus({
@@ -335,7 +317,18 @@ export function terminus({
   windowView,
 }) {
   const ticket = transfer(),
-    panes = glazing(bend, tapes);
+    panes = glazing(bend);
+  const shade = prop(
+    0,
+    0,
+    0,
+    () => {
+      for (const z of [-3.3, 0, 3.3])
+        part(0, 0.014, z, 5.1, 7.51, 1, 0x100f0d, "shade", "plane", -PI / 2);
+    },
+    coach.bus,
+  );
+  shade.visible = false;
   const slip = new T.MeshBasicMaterial({ map: ticket.map });
   slip.defines = { KEEP_LIGHT: 1 };
   slip.onBeforeCompile = lightMaterial;
@@ -368,16 +361,16 @@ export function terminus({
     gap = 0,
     shot = false,
     quiet = -1,
-    changed = false,
     near = false;
   function reset() {
     evidence = bag = null;
     if (print) print.map = tex.still0;
+    shade.visible = false;
     panes.group.removeFromParent();
     coach.hide();
     windowView.hide();
     windowView.glass.removeFromParent();
-    paper.visible = started = shot = changed = near = false;
+    paper.visible = started = shot = near = false;
     quiet = -1;
     gap = time = slide = 0;
     if (mats.late) mats.late.map = tex.late;
@@ -409,42 +402,43 @@ export function terminus({
   }
   function sit(dt, elapsed, yaw, pitch, shoes) {
     const front = -sin(yaw) * cos(pitch) > 0.54;
-    // Give a player who turned around a little longer to notice the
-    // windows. Nobody has to find a particular angle to reach the bed.
-    if (elapsed - gap > 4.7 && !front && gap < 1.65) gap += dt;
+    // Looking away buys a little time without trapping anyone on the bench.
+    if (elapsed - gap > 5.28 && !front && gap < 0.94) gap += dt;
     const t = elapsed - gap,
-      hit = (k) => t >= k && t - dt < k;
+      hit = (k) => time < k && t >= k;
     if (!panes.group.parent) {
-      panes.load();
-      coach.park(477.74, 398, 0, "315  HOME");
+      coach.park(476.84, 390, 0, "315  HOME");
       coach.bus.add(panes.group);
+      shade.visible = true;
     }
-    const a = Math.min(1, t / 3.56);
-    coach.bus.position.z = 422.52 - 29 * (1 - a) ** 2;
-    panes.clock.value = t - 3.48;
-    coach.power(1 - 0.94 * S(t, 3.33, 3.66));
-    const out = (z = 422) => evening.source(477.7, z, 3);
-    if (hit(1.35)) {
-      noise(1.99, 0.31, 392, 0, out(414));
-      tone(73, 1.47, 0.103, 0, out(414));
+    const a = Math.min(1, t / 3.53);
+    coach.bus.position.z = 422.1 - 32 * (1 - a) ** 2;
+    panes.clock.value = t;
+    // Lose the lights once, just long enough for the seat beside you
+    // to empty. The same bag is now inside the bus. No door ever opens.
+    const dip = S(t, 3.39, 3.59) * (1 - S(t, 3.79, 4.12));
+    coach.power(1 - 0.985 * dip - 0.76 * S(t, 3.8, 4.19));
+    const out = (z = 422) => evening.source(476.1, z, 3);
+    if (hit(0.85)) {
+      noise(2.28, 0.28, 384, 0, out(412));
+      tone(73, 1.77, 0.097, 0, out(412));
     }
-    if (hit(2.91)) {
-      noise(1.04, 0.31, 1580, 0, out(425));
-      shoes.play(11, 0.39, 0.62, out(425), 0.37, 1380);
+    if (hit(2.69)) {
+      noise(1.06, 0.29, 1540, 0, out(425));
+      shoes.play(11, 0.36, 0.64, out(425), 0.31, 1380);
     }
-    if (hit(3.55)) shoes.play(10, 0.54, 0.76, out(), 0, 1940);
-    if (hit(4.11) || hit(4.46) || hit(5.28)) {
-      const p = out(t < 4.4 ? 425 : t < 5 ? 423 : 422);
-      shoes.play(12, 0.51, 0.87, p, 0, 1040);
-      tone(88, 0.32, 0.089, 0, p);
+    if (hit(3.55)) shoes.play(10, 0.46, 0.76, out(), 0, 1940);
+    if (hit(4.42) || hit(4.77) || hit(5.59)) {
+      shoes.play(12, 0.54, 0.87, out(), 0, 1040);
+      tone(88, 0.3, 0.086, 0, out());
     }
-    if (!shot && t > 5.49 && (front || t > 6.38)) {
+    if (!shot && t > 6.46 && (front || t > 7.33)) {
       shot = true;
       tapes.remember(15);
     }
-    school.blink.value = S(t, 7.06, 7.51);
+    school.blink.value = Math.max(dip, S(t, 8.14, 8.72));
     time = t;
-    return t;
+    return t > 8.9;
   }
   const stand = new T.Vector3(-2.565, 0.902, -3.945);
   const rest = new T.Quaternion().setFromEuler(
@@ -484,6 +478,7 @@ export function terminus({
     }
   }
   function bedroom(room) {
+    shade.visible = false;
     panes.group.removeFromParent();
     coach.hide();
     paper.visible = false;
@@ -521,13 +516,12 @@ export function terminus({
     card.rotation.set(-0.24, -0.94, 0, "YXZ");
     card.visible = false;
     evidence = card;
-    // The bag has left the bench. It can only settle on the duvet
-    // while that part of the room is outside the player's field of view.
+    // It has already made the return trip when the player opens their eyes.
     bag = new T.Group();
     bag.position.set(-4.738, 0.828, -2.848);
     bag.rotation.set(0, 0.52, -0.08, "YXZ");
     prop(4.81, -0.543, -2.47, () => schoolBag(part), bag);
-    bag.visible = false;
+
     room.add(bag);
     room.add(windowView.glass);
     // The first moment is indistinguishable from waking for work.
@@ -538,6 +532,8 @@ export function terminus({
   let evidence;
   function silence() {
     quiet = 0;
+    mats.late.map = tex.late;
+    mats.homeNote.map = tex.seatNote;
     noise(0.096, 0.19, 1250);
   }
   function wake(dt, t, yaw, pitch, shoes) {
@@ -545,28 +541,15 @@ export function terminus({
     const before = quiet;
     if (quiet >= 0) quiet += dt;
     const crossed = (k) => quiet >= k && before < k;
-    if (!changed && (t > 2.46 || (away && t > 0.65) || quiet >= 0)) {
-      changed = true;
-      mats.late.map = tex.late;
-      mats.homeNote.map = tex.homeNote;
-    }
     school.blink.value = 1 - S(t, 0.09, 0.56);
-    if (quiet < 0) {
-      if (t > 3.98 || (changed && away && t > 1.26))
-        mats.homeNote.map = tex.driveNote;
-      return;
-    }
+    if (quiet < 0) return;
     // The same three taps, now on the bedroom side of the glass.
     for (const beat of [0.31, 0.66, 1.48])
       if (crossed(beat))
         shoes.play(12, 0.41 + beat * 0.15, 0.87, undefined, 0, 1040);
-    if (crossed(1.52)) {
-      shoes.play(11, 0.42, 1.31, undefined, 0, 1690);
-      mats.homeNote.map = tex.driveNote;
-    }
+    if (crossed(1.52)) shoes.play(11, 0.42, 1.31, undefined, 0, 1690);
     expose(dt, shoes);
-    if (!bag.visible && quiet > 3.52 && cos(yaw - 2.1) < -0.2) {
-      bag.visible = true;
+    if (crossed(3.52)) {
       const p = bag.getWorldPosition(target);
       const out = evening.source(p.x, p.z);
       noise(0.47, 0.19, 2100, 0, out);
@@ -574,13 +557,9 @@ export function terminus({
     }
     if (quiet > 1.52) windowView.terminus(quiet - 1.52, coach);
     if (crossed(2.76)) noise(1.16, 0.16, 508);
-    if (crossed(4.62)) {
-      tone(742, 0.048, 0.041);
-      tone(586, 0.21, 0.048, 0.19);
-    }
+
     if (!evidence.visible && quiet > 3.06 && (away || quiet > 4.23)) {
       evidence.visible = true;
-      mats.late.map = tex.time;
       noise(0.092, 0.29, 414);
       noise(0.11, 0.15, 1397, 0.083);
     }
@@ -603,8 +582,11 @@ export function terminus({
     get near() {
       return near;
     },
+    get boarded() {
+      return time >= 3.68;
+    },
     get ringing() {
-      return time >= 6.84;
+      return time >= 7.89;
     },
     get stopped() {
       return quiet >= 0;

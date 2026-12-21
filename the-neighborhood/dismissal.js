@@ -318,31 +318,26 @@ export function dismissal(options) {
       );
     return cut > 0.9;
   }
-  // The approaching sedan dies across the road. The returning bus
-  // passes between it and the bench before the car can disappear.
-  function bench(x, z, mode, t, dt, slide) {
-    // The bag clears exactly one seat while you approach. Update
-    // its contact shadow in the same instance pass.
+  // The road-side window aligns with the fourth seat on the near
+  // side of the bus. The satchel and its shadow move together.
+  const aboard = [
+    [476.84 - 0.908, 0.077 + 1.659, 422.1 + 0.328, pi - 0.07, 1.13],
+  ];
+  function bench(x, z, mode, slide, boarded) {
     const stop = 422.03 + 0.89 * slide;
     if (waiting[0][2] !== stop) {
       waiting[0][2] = stop;
-      waiting[0][3] = 0.27 + 0.18 * Math.sin(slide * pi);
+      waiting[0][3] = 0.27 + 0.18 * sin(slide * pi);
       waiting = [waiting[0]];
     }
-    const seated = mode === "sit";
-    place(
-      (mode === "walk" && x > 440 && z > 395) || (seated && t < 3.49)
-        ? waiting
-        : null,
-    );
-    car.visible = seated && t < 3.49;
-    if (!car.visible) return;
-    const a = S(t, 0.08, 1.72);
-    car.position.set(493 - 9.63 * a, -0.015, 422.79);
-    car.rotation.y = pi / 2;
-    light.visible = t < 1.74;
-    if (t >= 0.11 && t - dt < 0.11) engine(483, 422);
-    if (t >= 1.74 && t - dt < 1.74) pulse();
+    car.visible = false;
+    if (mode === "sit" && boarded) place(aboard, 1);
+    else
+      place(
+        (mode === "walk" && x > 440 && z > 395) || mode === "sit"
+          ? waiting
+          : null,
+      );
   }
   stop();
   return { stop, day, blink, rollcall, drive, bench };

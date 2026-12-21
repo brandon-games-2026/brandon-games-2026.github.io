@@ -109,13 +109,13 @@ function letter(c, w, h, late, second = false) {
   c.textAlign = "center";
   c.font = "125px Hand, cursive";
   c.fillText(
-    second ? "You drove" : late ? "I walked" : "Pick me up",
+    second ? "I saved you" : late ? "I walked" : "Pick me up",
     339,
     165,
     648,
   );
   c.font = "157px Hand, cursive";
-  c.fillText(second ? "past me." : late ? "home." : "at 3:15!", 328, 351, 605);
+  c.fillText(second ? "a seat." : late ? "home." : "at 3:15!", 328, 351, 605);
   c.fillStyle = "#ae272d";
   c.font = "116px Hand, cursive";
   c.fillText("Evie", 451, 522);
@@ -138,7 +138,7 @@ export async function details(shapes, tex) {
       letter(...args, late),
     );
   }
-  tex.driveNote = canvas(720, 600, (...args) => letter(...args, true, true));
+  tex.seatNote = canvas(720, 600, (...args) => letter(...args, true, true));
   shapes.soft = new RoundedBoxGeometry(1, 1, 1, 3, 0.095);
   shapes.trim = new RoundedBoxGeometry(1, 1, 1, 2, 0.032);
   // Turned ceramic and a pleated linen shade.

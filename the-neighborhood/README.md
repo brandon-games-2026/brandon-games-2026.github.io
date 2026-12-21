@@ -45,6 +45,10 @@ The room in `crossing.js` uses the same 3D geometry for the driver's view and th
 
 The front yards in `yards.js` have ten small scenes, from a half-mowed lawn to a tea party for two. Look around the garden at home before you get into the car. Check the chairs again on the way out.
 
+![The back steps and picnic table under the fluorescent ceiling](backyard.jpg)
+
+Follow the stepping stones between houses. The back yards have kitchen doors, potting beds, patios, clotheslines, and sheds. The back doors are scenery. Enter houses from the street. The privacy fences use short sections so the visible boards follow the bends in the street all the way to the corners.
+
 After the car fails, the neighborhood reacts to pauses and changes in where you look. You can keep walking through every event. The visual effects work with sound muted. Some scenery reuses low-resolution views of your playthrough. They stay in local graphics memory for the session. The game does not use your device camera, store screenshots or upload images.
 
 ### The walk to the main road
@@ -158,7 +162,7 @@ Slide down on the bench to sit. You can look around while you wait. When the ala
 
 The ticket carries the number of the last new house you entered, or 315 if you went straight to the stop. Its punches record which morning tasks you finished. Watch the space beside Evie’s bag as you approach the bench.
 
-The bus windows show memories from the walk in reverse order. The last image spans several windows. The same alarm continues across the cut to the bed. Listen for the rhythm of the knocks, then check the clock, the note, the blinds and the other side of the bed.
+The bus pulls up empty. Its doors stay shut. During a dip in the lights, Evie’s bag moves from the bench to a seat on the bus. Watch the condensation on the glass and listen for three knocks. The alarm continues as you wake up. Silence it, then check the time, the note, the window and the other side of the bed.
 
 The photograph starts with your own view from the bench. Hold it until the shutter clicks. The next exposure includes the hand holding that very photograph.
 

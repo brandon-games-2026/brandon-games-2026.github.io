@@ -1,3 +1,4 @@
+import { backlots } from "./backlots.js?v=34";
 import * as T from "./three.js";
 
 const { sin, cos, PI } = Math;
@@ -162,6 +163,7 @@ function gardenChairs(world, geometry, lightMaterial) {
     if (!dirty) return;
     dirty = false;
     mesh.count = 0;
+    if (!near.length) return;
     for (const c of near) {
       obj.position.set(c.x, 0.045, c.z);
       obj.rotation.set(0, c.angle, 0);
@@ -811,5 +813,24 @@ export function gardens({
       planter(6.318, 4.479, 0.359, cream);
     }
   }
-  return { add, update: chairs.update, reset: chairs.reset };
+  function finish(layout) {
+    backlots({
+      ...layout,
+      point,
+      part,
+      block,
+      shadow,
+      box,
+      tube,
+      oval,
+      rim,
+      flowers,
+      border,
+      planter,
+      picnic,
+      washing,
+      lantern,
+    });
+  }
+  return { add, finish, update: chairs.update, reset: chairs.reset };
 }

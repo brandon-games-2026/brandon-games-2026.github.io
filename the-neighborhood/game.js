@@ -1,19 +1,20 @@
-import { gardens } from "./yards.js?v=33";
-import { terminus, busStop, stopSign } from "./terminus.js?v=32";
+import { privacyFence } from "./boundary.js?v=34";
+import { gardens } from "./yards.js?v=34";
+import { terminus, busStop, stopSign } from "./terminus.js?v=34";
 import { lost } from "./lost.js?v=31";
 import { curbside } from "./curbside.js?v=30";
 import { pursuer, shadeShader, lookBackShader } from "./pursuer.js?v=30";
 import { familyAssets, livedIn } from "./home.js?v=25";
 import { morningLight } from "./morning-light.js?v=24";
 import { traces } from "./traces.js?v=32";
-import { streetMemory, streetShader } from "./street-memory.js?v=32";
+import { streetMemory, streetShader } from "./street-memory.js?v=34";
 import { visits, visitor } from "./visits.js?v=31";
 import { porches, entry, panelRows } from "./porches.js?v=30";
 import { crossing } from "./crossing.js?v=18";
 import { rearMirror, lamps } from "./mirror.js?v=18";
 import { court, ride } from "./court.js?v=30";
 import { tailor } from "./oxford.js?v=14";
-import { details, bedside } from "./keepsake.js?v=25";
+import { details, bedside } from "./keepsake.js?v=34";
 import { weather, mistShader } from "./weather.js?v=18";
 import { pressure, closing } from "./pressure.js?v=30";
 import { playback } from "./echoes.js?v=32";
@@ -374,8 +375,9 @@ function scene() {
   items = [];
   chunk();
 }
-function chunk(x = 0, z = 0, a = 0) {
+function chunk(x = 0, z = 0, a = 0, rear = false) {
   group = new T.Group();
+  group.userData.rear = rear;
   world.add(group);
   batches = {};
   ox = x;
@@ -658,6 +660,7 @@ const tapes = playback({ tex, mats, part, prop, lightMaterial });
 // from the seeded house generator here: that would change the maze.
 const endPanes = [];
 function endWindows(side, id) {
+  doors[id].endSide = side;
   const angle = (side * pi) / 2;
   for (const z of [-2.76, -6.91]) {
     const pane = (u, y, v, w, h, d, c, type = "") =>
@@ -1108,13 +1111,7 @@ let parked,
   ceiling,
   streetBlocks,
   streetItems;
-function fence(x, z, w, vertical) {
-  let a = vertical ? 0.19 : w,
-    b = vertical ? w : 0.19;
-  part(x, 1.65, z, a, 3.3, b, 0x897a63, "wood");
-  block(x, z, a, b);
-  for (let y of [0.6, 2.86]) part(x, y, z, a + 0.09, 0.16, b + 0.09, 0x675c4b);
-}
+const fence = privacyFence({ part, block, tex, T });
 const airEffects = weather();
 const pavement = [];
 function street() {
@@ -1270,13 +1267,31 @@ function street() {
     pavement,
     airEffects,
   });
+  yards.finish({ doors, chunk, flush, blocks, pavement });
   chunk(432, 432);
-  fence(63, 0, 320, true);
-  part(32, 0.056, 0, 54, 0.02, 10, 0xfdf8f6, "asphalt");
-  part(54, 0.055, 0, 18, 0.02, 900, 0x555152, "road");
-  for (let i = -40; i < 40; i++)
-    part(54, 0.074, i * 9, 0.19, 0.01, 4, 0xd2bc86);
-  part(41, 0.088, 0, 8, 0.08, 64, 0xffffff, "concrete");
+  // Close both returns between the subdivision and the far curb.
+  fence(63, 0, 72, true);
+  for (const side of [-36, 36]) fence(49.5, side, 27, false);
+  // Keep the curb, asphalt and concrete on the same bend as the
+  // bench. The far lane ends at the privacy wall on the main road.
+  part(24, 0.056, 0, 38, 0.02, 10, 0xfdf8f6, "asphalt");
+  for (let i = 0; i < 18; i++) {
+    const v = -34 + 4 * i;
+    part(53.06, 0.057, v, 19.94, 0.02, 4.01, 0x616060, "road");
+    part(53.06, 0.073, v, 0.151, 0.008, 2.39, 0xc8ac69);
+    part(40.108, 0.088, v, 6.244, 0.08, 3.978, 0xe2dbca, "concrete");
+    part(43.254, 0.096, v, 0.183, 0.089, 3.986, 0xb5afa4, "road");
+    part(43.473, 0.074, v, 0.24, 0.01, 4.002, 0x666460, "concrete");
+    if (v >= -18 && v <= -2)
+      part(47.429, 0.074, v, 0.106, 0.009, 2.67, 0xcca355);
+  }
+  for (const v of [-19.52, -0.524]) {
+    part(45.5, 0.073, v, 3.947, 0.008, 0.109, 0xd4ad60);
+    part(43.825, 0.074, v + 1.014, 0.485, 0.009, 0.926, 0x242825);
+    for (let i = -4; i <= 4; i++)
+      part(43.825, 0.079, v + 1.014 + i * 0.091, 0.49, 0.014, 0.032, 0x746d5f);
+  }
+  block(43, -6.43, 0.126, 0.126);
   busStop(part, shadow);
   part(38, 2.56, -12, 0.129, 5.1, 0.129, 0x262321, "", "pole");
   airEffects.addLamp(point(38, -12), 5.19);
@@ -1314,6 +1329,7 @@ for (const g of [...outside.children]) {
       c.y,
       c.z + 3.45 * Math.sin(c.x * 0.045),
     );
+    if (g.userData.rear) m.userData.rear = true;
     bin.all.push(m);
   }
   outside.remove(g);
@@ -1365,6 +1381,9 @@ function neighborhood(enclosed, surrounded) {
       bin.local = bin.all.filter((m) => {
         const b = m.boundingSphere;
         const range = dist(x - b.center.x, z - b.center.z) - b.radius;
+        // Rear gardens hide behind houses from the street. Keep their
+        // detail close by, including a margin for movement within a cell.
+        if (m.userData.rear) return range < 43;
         if (rangeLimit) return range < rangeLimit + 10;
         if (bin.detail) return range < 43;
         return range < 113 && (!bin.far || range >= 43);
@@ -2341,10 +2360,20 @@ function stand() {
 function ending() {
   const start = pose();
   animate(
-    0.86,
+    1.21,
     (t) => {
-      place(...between(start, [472.16, 422, -pi / 2, -0.023, 1.32], smooth(t)));
-      pitch -= 0.31 * Math.sin(pi * t);
+      // Turn before settling onto the slats. The seated sightline
+      // falls slightly above the curb, through the bus windows.
+      const p = between(
+        start,
+        [472.16, 422, -pi / 2, 0.104, 1.32],
+        smooth(t / 0.94),
+      );
+      p[4] =
+        mix(start[4], 1.32, smooth((t - 0.45) / 0.55)) -
+        0.025 * Math.sin(pi * t);
+      p[3] -= 0.26 * Math.sin(pi * t);
+      place(...p);
     },
     () => {
       thump();
@@ -3318,7 +3347,7 @@ function transitions(dt) {
     }
   } else if (mode === "sit") {
     elapsed += dt;
-    if (lastStop.sit(dt, elapsed, yaw, pitch, shoes) > 7.72) wake(true);
+    if (lastStop.sit(dt, elapsed, yaw, pitch, shoes)) wake(true);
   }
   if (room && mode === "room" && !motion && !grab) {
     height = mix(height, 1.82, clamp(dt * 7));
@@ -3965,7 +3994,7 @@ function frame(t) {
       shoes,
     );
     if (!walkStory.active || walkStory.scene === "departure")
-      walkStory.school.bench(x, z, mode, elapsed, dt, lastStop.slide);
+      walkStory.school.bench(x, z, mode, lastStop.slide, lastStop.boarded);
     dark.update(
       dt,
       x,
