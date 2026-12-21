@@ -275,6 +275,33 @@
       pointer-events: none;
       opacity: 0.56;
     }
+    #captions {
+      position: absolute;
+      top: max(14px,env(safe-area-inset-top));
+      right: max(73px,calc(env(safe-area-inset-right) + 55px));
+      width: 46px;
+      height: 45px;
+      padding: 0;
+      border-radius: 50%;
+      font: bold 14px system-ui;
+    }
+    #captions[aria-pressed=true] { background:#f7edd3; color:#16160f; }
+    #subtitle {
+      position:absolute;
+      top: 27%;
+      left:50%;
+      transform:translateX(-50%);
+      width:max-content;
+      max-width:72%;
+      padding:.32em .65em;
+      background:#070806c9;
+      color:#fff3dc;
+      border-radius:4px;
+      pointer-events:none;
+      font:500 clamp(15px, 4.4vh, 21px)/1.25 system-ui;
+      text-align:center;
+    }
+    #subtitle:empty {display:none}
     #note {
       position: absolute;
       left: 50%;
@@ -311,6 +338,7 @@
     }
     @media (orientation: portrait) and (any-pointer: coarse) {
       #begin,
+      #captions,
       #menu footer,
       #sound {
         display: none;
@@ -394,6 +422,7 @@
           lock.</small
         >
       </div>
+      <button id="captions" type="button" aria-pressed="false" aria-label="Dialogue captions" title="Dialogue captions">CC</button>
       <button id="begin" disabled>LOADING</button>
       <footer>
         <svg viewBox="0 0 24 24">
@@ -425,6 +454,7 @@
         SPRINT
       </button>
       <div id="note"></div>
+      <div id="subtitle" aria-live="polite"></div>
       <div id="actions"></div>
       <div id="hint"></div>
     </div>
@@ -435,6 +465,6 @@
       </svg>
     </button>
     <div id="veil"></div>
-    <script type="module" src="game.js?v=36"></script>
+    <script type="module" src="game.js?v=37"></script>
   </body>
 </html>

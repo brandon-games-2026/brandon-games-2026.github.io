@@ -660,6 +660,23 @@ export function streetChalk({
       return pen.clone();
     },
 
+    // Only react after the borrowed stroke has formed within view.
+    recognizes(x, z, yaw, pitch) {
+      if (
+        !first ||
+        !replay ||
+        phase < replay.duration ||
+        replay.mesh === echoes[0]
+      )
+        return false;
+      const p = replay.mesh.position;
+      const dx = p.x - x,
+        dz = p.z - z;
+      return (
+        (-dx * sin(yaw) - dz * cos(yaw)) * cos(pitch) - 1.56 * sin(pitch) >
+        0.91 * hypot(dx, dz, 1.56)
+      );
+    },
     get tracing() {
       return !!replay;
     },

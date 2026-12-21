@@ -4,6 +4,8 @@
 
 A first-person browser game for phones and desktop. Serve this directory over HTTP with WebGL 2 enabled. No build step or external asset requests are required.
 
+The player speaks during the morning routine and reacts to a few things on the walk. Tap **CC** on the title or pause screen for dialogue captions. Muting the game or a missing voice recording automatically shows captions. Instructions for movement and interactions stay visible when needed.
+
 Turn your phone sideways to begin. Turning it upright pauses the game. Turn it sideways again and press Resume.
 
 Drag with your left thumb to walk and your right to look around. Outdoors, tap SPRINT to toggle running or hold Shift on a keyboard. Entering a house or car clears the toggle. Follow the arrows on objects. Slide the alarm switch down, lift the keys and pull doors open. Hold the ignition to insert the key and crank the engine. Release early to pull the key back out. Look right to find the door handle. On desktop use WASD to walk, drag to look, and either drag the indicated controls or hold E. Escape pauses the game.
@@ -191,6 +193,8 @@ Other references include [The Exit 8](https://store.steampowered.com/app/2653790
 - The remaining scenery, textures, and Web Audio effects are generated at runtime.
 
 ### Audio credits
+
+`dialogue.mp3` contains 14 synthetic lines rendered offline with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) using [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) and a blend of the am_michael and am_fenrir presets. [VoiceStudio](https://github.com/debpalash/VoiceStudio) was a reference for local generation. Only the mixed recording ships with the game. `voice.js` lists each line and its timing.
 
 [footfalls.mp3](footfalls.mp3) is an adapted sound bank distributed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The following recordings were retrieved from the [Minetest Game default sounds](https://github.com/luanti-org/minetest_game/tree/master/mods/default/sounds) and [doors sounds](https://github.com/luanti-org/minetest_game/tree/master/mods/doors/sounds), then trimmed, mixed, filtered, pitch-adjusted and encoded as MP3.
 

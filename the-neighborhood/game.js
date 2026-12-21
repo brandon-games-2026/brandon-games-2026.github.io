@@ -1,4 +1,5 @@
-import { streetChalk } from "./chalk.js?v=36";
+import { dialogue } from "./voice.js?v=37";
+import { streetChalk } from "./chalk.js?v=37";
 import { privacyFence } from "./boundary.js?v=34";
 import { gardens } from "./yards.js?v=34";
 import { terminus, busStop, stopSign } from "./terminus.js?v=35";
@@ -1470,6 +1471,8 @@ function place(a, b, angle = 0, p = 0, h = 1.64) {
   pitch = p;
   height = h;
 }
+const voice = dialogue($);
+const bikeThought = () => voice.say("bike");
 function message(s, ms = 4000) {
   clearTimeout(timer);
   $("note").textContent = s;
@@ -1510,7 +1513,7 @@ function task(a, b, label, result, y) {
     label,
     () => {
       morning.add(label);
-      message(result, 1800);
+      voice.say(result);
     },
     2.3,
     y,
@@ -1802,11 +1805,11 @@ function interior(id) {
         0.91,
       );
     }
-    task(-1.27, -3.57, "Get dressed", "Ready for work.", 1.04);
-    task(1.35, -4.39, "Brush teeth", "Minty.", 1.41);
-    task(5.04, -3.13, "Shower", "That woke me up.", 1.53);
-    task(4.8, 4.01, "Make coffee", "Just how I like it.", 1.31);
-    task(3.11, 4.15, "Pack lunch", "Lunch packed.", 1.29);
+    task(-1.27, -3.57, "Get dressed", "dressed", 1.04);
+    task(1.35, -4.39, "Brush teeth", "teeth", 1.41);
+    task(5.04, -3.13, "Shower", "shower", 1.53);
+    task(4.8, 4.01, "Make coffee", "coffee", 1.31);
+    task(3.11, 4.15, "Pack lunch", "lunch", 1.29);
   } else {
     world.children[0].intensity = 0.94;
     world.children[1].intensity = 0.44;
@@ -1832,6 +1835,7 @@ function sound() {
     shoes = foley(audio, master);
     starter = starterMotor(audio, master);
   }
+  voice.connect(audio, master, muted);
   audio.resume();
   master.gain.value = muted ? 0 : 0.65;
 }
@@ -2058,6 +2062,7 @@ function threshold() {
     const entered = room.userData.entry;
     if (entered && !visited.includes(entered)) visited.push(entered);
   } else if (b >= 0 && mode === "room") {
+    if (houseId && room.userData.entry !== houseId) voice.say("exit");
     if (houseId) addresses.left();
     mode = "walk";
   }
@@ -2257,6 +2262,7 @@ const lastStop = terminus({
   windowView: tracesOfHome.windowView,
 });
 let ignition, driverDoor, dash, insideMirror, busThought, hall;
+let returnThought = -1;
 const mirror = new T.WebGLRenderTarget(384, 96);
 mirror.texture.wrapS = T.RepeatWrapping;
 mirror.texture.repeat.x = -1;
@@ -2393,12 +2399,15 @@ function ending() {
     () => {
       thump();
       mode = "sit";
+      voice.clear();
       message("");
       elapsed = 0;
     },
   );
 }
 function wake(loop = false) {
+  voice.reset();
+  returnThought = -1;
   late = loop;
   if (!loop) {
     lastStop.reset();
@@ -2861,6 +2870,7 @@ function ui() {
       mode === "car" &&
       failed &&
       !air.arriving &&
+      !voice.speaking &&
       !$("note").textContent &&
       !targets.some((t) => t.o.label === "Get out")
     )
@@ -3231,15 +3241,17 @@ function finishAction(g) {
       silenceAlarm();
       if (mode === "wake") {
         lastStop.silence();
+        returnThought = 1.95;
         restore(0.18);
         return;
       }
       mode = "up";
       noise(0.1, 0.17, 1630);
-      message("I promised Evie I’d be there at 3:15.", 3100);
+      voice.say("promise");
       restore(0.18);
       return;
     case "Return":
+      voice.clear();
       silenceAlarm();
       walkStory.school.blink.value = 0;
       lastStop.reset();
@@ -3415,6 +3427,7 @@ function transitions(dt) {
         if (beat >= 0 && beat !== g.beat && g.value < 0.9) {
           g.beat = beat;
           if (beat === 0) noise(0.115, 0.43, 1280);
+          if (beat === 1) voice.say("start");
           starter.play(g.value);
         }
         if (g.value > 0.47 && !ceiling.visible) air.start(x, z);
@@ -3427,7 +3440,7 @@ function transitions(dt) {
       if (g.locked && g.value > 0.29) {
         noise(0.15, 0.28, 1200);
         noise(0.22, 0.23, 720, 0.12);
-        message(keys ? "Locked." : "My keys…", 1500);
+        voice.say(keys ? "locked" : "keys");
         settle(g);
       } else if (g.value >= 0.9999 && name !== "Photo") finishAction(g);
     }
@@ -4033,6 +4046,7 @@ function frame(t) {
     resize();
   }
   if (mode === "title") place(9, 4.35, -pi / 2 + 0.105, 0.1, 1.63);
+  if (active) voice.tick();
   if (drawing) chalk.advance(dt);
   if (active && !drawing) {
     const startX = x,
@@ -4079,6 +4093,12 @@ function frame(t) {
         dawn.open.value = 1 - smooth(grab.value);
       elapsed += dt;
       lastStop.wake(dt, elapsed, yaw, pitch, shoes);
+      if (
+        returnThought > 0 &&
+        (returnThought -= dt) <= 0 &&
+        Math.cos(yaw + 0.888) * Math.cos(pitch) > 0.8
+      )
+        voice.say("wake");
     }
     if (mode === "walk")
       lastStop.approach(
@@ -4101,7 +4121,8 @@ function frame(t) {
       free && !air.arriving,
       walkStory.active || streetDoors.active || closing.value.w > 0.01,
     );
-    bicycle.tick(dt, x, z, yaw, free, evening.bell, message, travelled);
+    if (free && chalk.recognizes(x, z, yaw, pitch)) voice.say("chalk");
+    bicycle.tick(dt, x, z, yaw, free, evening.bell, bikeThought, travelled);
     tapes.tick(dt, x, z, free);
     tracesOfHome.outside(dt, x, z, yaw, travelled, free);
     walkStory.tick(
@@ -4248,7 +4269,7 @@ function frame(t) {
     },
   );
   if (busThought && !insideMirror.active) {
-    message("Guess I’ll catch the bus out on the main road.", 5400);
+    voice.say("bus");
     busThought = false;
   }
   const indoor =
