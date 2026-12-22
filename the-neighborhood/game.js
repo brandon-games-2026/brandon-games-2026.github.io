@@ -3668,13 +3668,30 @@ portraitPhone.addEventListener("change", () => {
   if (portraitPhone.matches && active) pause();
 });
 // Some mobile browsers suppress the click immediately after a rotation.
+// Test link only. The next playthrough still begins at home.
+let startAtStop = new URLSearchParams(location.search).get("test") === "bus";
 function beginPlay() {
   if (active || portraitPhone.matches || $("begin").disabled) return;
   sound();
   active = true;
   $("menu").hidden = true;
   $("play").hidden = false;
-  if (mode === "title") wake();
+  if (mode === "title") {
+    wake();
+    if (startAtStop) {
+      startAtStop = false;
+      releaseRoom();
+      daylight(false);
+      mode = "walk";
+      keys = failed = true;
+      place(473, 422, pi / 2, -0.67, 1.64);
+      // The bench plays positional audio before the first street update.
+      evening.update({
+        dt: 0, x, z, yaw, pitch, mode, failed, travelled: 0,
+        shoes, busy: true, blackoutActive: false, audio, master,
+      });
+    }
+  }
 }
 $("begin").onclick = beginPlay;
 $("begin").onpointerup = (e) => {
