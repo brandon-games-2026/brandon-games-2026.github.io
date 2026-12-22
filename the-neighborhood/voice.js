@@ -1,41 +1,41 @@
 // One local recording, with silent handles between takes for MP3 decoder padding.
 // Offset, duration, caption, and optional relative level.
 const takes = {
-  promise: [0.2, 2.926, "Three fifteen… Don’t forget Evie.", 0.96],
-  keys: [3.381, 1.506, "Ah, keys.", 0.91],
-  locked: [5.142, 1.406, "Of course it’s locked.", 0.86],
-  coffee: [6.803, 1.781, "God, I needed that.", 0.8],
-  start: [8.839, 1.106, "Oh, come on.", 1.17],
+  promise: [0.2, 3.3, "Three fifteen… Don’t forget Evie.", 0.94],
+  keys: [3.755, 1.22, "Ah, keys.", 0.89],
+  locked: [5.23, 1.62, "Of course it’s locked.", 0.87],
+  coffee: [7.105, 1.77, "God, I needed that.", 0.82],
+  start: [9.13, 1.86, "Oh, come on.", 1.33],
   bus: [
-    10.2,
-    3.426,
+    11.245,
+    2.97,
     "Right… I can still catch the bus out on the main road.",
-    1.08,
+    1.07,
   ],
-  bike: [13.881, 1.876, "I swear I left that at the house.", 0.96],
-  chalk: [16.012, 3.288, "Hang on, I put that… back there.", 0.96],
-  exit: [19.555, 2.392, "Wait, which door did I use?", 0.96],
-  wake: [22.202, 3.276, "Three fifteen… Oh, God. I’m late.", 0.87],
-  locked2: [25.733, 2.462, "Please, just… open.", 0.96],
-  bike2: [28.45, 1.676, "How’d she get all the way out here?", 0.96],
-  chalk2: [30.381, 2.496, "I haven’t been down here. I know I haven’t.", 0.96],
-  exit2: [33.132, 3.318, "No, I came in off… Oh, God.", 0.96],
-  hall: [36.705, 1.186, "Is that my room?", 0.96],
-  below: [38.146, 2.582, "Just… eyes up. Eyes up.", 0.81],
-  home: [40.983, 1.956, "Did I walk in a circle?", 0.96],
-  follow: [43.194, 2.732, "They’re my steps. They’re just my steps.", 0.88],
-  near: [46.181, 1.456, "Don’t turn around.", 0.84],
-  seat: [47.892, 2.206, "Please, let her be on there.", 1.04],
-  again: [50.353, 2.706, "I can’t… I can’t keep doing this.", 0.96],
-  home2: [53.314, 3.098, "No, I went straight. I went straight.", 0.96],
-  hall2: [56.667, 1.506, "I was alone in there.", 0.86],
-  bags: [58.428, 1.216, "That’s Evie’s…", 0.96],
-  bikeBell: [59.899, 1.656, "I just had my hand on that.", 0.96],
+  bike: [14.47, 2.26, "I swear I left that at the house.", 0.96],
+  chalk: [16.985, 2.82, "Hang on, I put that… back there.", 0.96],
+  exit: [20.06, 2.58, "Wait, which door did I use?", 0.96],
+  wake: [22.895, 3.102, "Three fifteen… Oh, God. I’m late.", 0.94],
+  locked2: [26.252, 2.18, "Please, just… open.", 0.92],
+  bike2: [28.687, 3.46, "How did she get all the way out here?", 0.96],
+  chalk2: [32.402, 2.58, "I haven’t been down here. I know I haven’t.", 0.96],
+  exit2: [35.237, 4.154, "No, I came in off… Oh, God.", 0.96],
+  hall: [39.646, 1.29, "Is that my room?", 0.96],
+  below: [41.191, 3.154, "Just… eyes up. Eyes up.", 0.88],
+  home: [44.6, 1.22, "Did I walk in a circle?", 0.96],
+  follow: [46.075, 3.38, "They’re my steps. They’re just my steps.", 0.9],
+  near: [49.71, 1.06, "Don’t turn around.", 0.87],
+  seat: [51.025, 3.374, "Please, let her be on there.", 1.04],
+  again: [54.654, 2.26, "I can’t… I can’t keep doing this.", 0.91],
+  home2: [57.169, 2.232, "No, I went straight. I went straight.", 0.96],
+  hall2: [59.656, 1.22, "I was alone in there.", 0.89],
+  bags: [61.131, 1.14, "That’s Evie’s…", 0.96],
+  bikeBell: [62.526, 1.54, "I just had my hand on that.", 0.96],
 };
 export function dialogue($) {
   const button = $("captions"),
     caption = $("subtitle");
-  const bytes = fetch(new URL("./dialogue.mp3?v=39", import.meta.url))
+  const bytes = fetch(new URL("./dialogue.mp3?v=40", import.meta.url))
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .catch(() => null);
   let audio,
@@ -64,6 +64,10 @@ export function dialogue($) {
         .then((data) => data && audio.decodeAudioData(data))
         .then((decoded) => {
           buffer = decoded;
+          // A slow connection can finish loading during the pause before
+          // the first thought. Never start a take over a caption in progress.
+          if (current && !current.started && audio.currentTime <= current.start)
+            playTake();
         })
         .catch(() => {});
     }
@@ -112,6 +116,7 @@ export function dialogue($) {
     home: "home2",
     hall: "hall2",
   };
+  const frightened = 8;
   const asides = new Set([
     "bags",
     "hall",
@@ -130,22 +135,39 @@ export function dialogue($) {
   const delay = {
     promise: 0.54,
     coffee: 0.52,
+    start: 0.12,
     keys: 0.31,
     locked: 0.32,
     locked2: 0.11,
     bike: 0.63,
+    bike2: 0.28,
     bikeBell: 0.48,
     chalk: 0.51,
+    chalk2: 0.21,
     exit: 0.65,
+    exit2: 0.19,
     home: 0.42,
+    home2: 0.26,
     bags: 0.34,
     hall: 0.53,
+    hall2: 0.29,
     below: 0.16,
     follow: 0.27,
     near: 0.11,
     bus: 0.32,
     again: 0.11,
   };
+  function playTake() {
+    if (!buffer || current.source) return;
+    const [offset, length, , level = 1] = takes[current.take];
+    const source = audio.createBufferSource(),
+      gain = audio.createGain();
+    source.buffer = buffer;
+    gain.gain.value = 0.91 * level;
+    source.connect(gain).connect(master);
+    source.start(current.start, offset - 0.062, length + 0.166);
+    Object.assign(current, { source, gain });
+  }
   function say(id) {
     if (!audio) return;
     const now = audio.currentTime;
@@ -153,7 +175,7 @@ export function dialogue($) {
     if (id === "seat") stress = Math.max(12, stress);
     if (asides.has(id) && now < nextAside) return;
     const take =
-      stress >= 8 && alternatives[id]
+      stress >= frightened && alternatives[id]
         ? alternatives[id]
         : id === "bike" && rangBell
           ? "bikeBell"
@@ -162,27 +184,24 @@ export function dialogue($) {
     // but he never recites the same line twice on a walk.
     if (history.has(take)) return;
     if (current && id !== "bus") return;
+    // Once he's trying to avoid being heard, keep the hushed reactions
+    // even on a short route where he missed earlier street events.
+    if (id === "follow" || id === "near" || id === "below")
+      stress = Math.max(stress, frightened);
     clear();
-    const [offset, length, line, level = 1] = takes[take];
+    const [, length, line] = takes[take];
     const start = now + (delay[take] ?? 0);
     if (asides.has(id)) nextAside = start + length + (id === "locked" ? 3 : 9);
     if (id === "bus") nextAside = start + length + 1.8;
     current = {
+      take,
       line,
       start,
       started: start <= now,
       end: start + Math.max(1.52, length + 0.42),
     };
     history.add(take);
-    if (buffer) {
-      const source = audio.createBufferSource(),
-        gain = audio.createGain();
-      source.buffer = buffer;
-      gain.gain.value = 0.91 * level;
-      source.connect(gain).connect(master);
-      source.start(start, offset - 0.062, length + 0.166);
-      Object.assign(current, { source, gain });
-    }
+    playTake();
     display();
   }
   return {
@@ -194,7 +213,7 @@ export function dialogue($) {
       rangBell = true;
     },
     pursuit() {
-      if (stress >= 6 && witness("overtake")) say("follow");
+      if (stress >= 6 && !history.has("near")) say("follow");
     },
     say,
     clear,

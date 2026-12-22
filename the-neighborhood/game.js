@@ -1,11 +1,11 @@
-import { dialogue } from "./voice.js?v=39";
+import { dialogue } from "./voice.js?v=40";
 import { streetChalk } from "./chalk.js?v=37";
 import { privacyFence } from "./boundary.js?v=34";
 import { gardens } from "./yards.js?v=34";
 import { terminus, busStop, stopSign } from "./terminus.js?v=35";
 import { lost } from "./lost.js?v=31";
 import { curbside } from "./curbside.js?v=30";
-import { pursuer, shadeShader, lookBackShader } from "./pursuer.js?v=30";
+import { pursuer, shadeShader, lookBackShader } from "./pursuer.js?v=40";
 import { familyAssets, livedIn } from "./home.js?v=25";
 import { morningLight } from "./morning-light.js?v=24";
 import { traces } from "./traces.js?v=32";
@@ -3455,8 +3455,8 @@ function transitions(dt) {
     if (lastStop.sit(dt, elapsed, yaw, pitch, shoes)) wake(true);
     else if (
       lastStop.boarded &&
-      elapsed >= 4.92 &&
-      elapsed < 5.47 &&
+      elapsed >= 4.63 &&
+      elapsed < 5.18 &&
       -Math.sin(yaw) * Math.cos(pitch) > 0.72
     )
       voice.say("seat");
@@ -4211,7 +4211,7 @@ function frame(t) {
       audio,
       master,
     });
-    tail.tick(
+    const heardStep = tail.tick(
       dt,
       x,
       z,
@@ -4237,7 +4237,8 @@ function frame(t) {
       walkStory.active || streetDoors.active,
       shoes,
     );
-    if (free && tail.rush.value.w > 0.64 && !walkStory.active) voice.pursuit();
+    if (free && !walkStory.active && (heardStep || tail.rush.value.w > 0.64))
+      voice.pursuit();
     curbs.tick(
       dt,
       x,

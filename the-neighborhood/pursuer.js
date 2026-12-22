@@ -557,6 +557,9 @@ export function pursuer(options) {
       lastStep = time;
       if (last) reply = { time: time + 0.49, x: a, z: b };
       if (still < 0.05 && sin(time * 0.71) > 0.94) quiet = time + 2.25;
+      // The player stopped but a foot landed, or the trailing steps
+      // have grown distinct enough to hear under a sustained walk.
+      return !major && !seen && (last || (close > 0.7 && intensity > 0.24));
     }
   }
   reset();

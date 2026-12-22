@@ -4,7 +4,7 @@
 
 A first-person browser game for phones and desktop. Serve this directory over HTTP with WebGL 2 enabled. No build step or external asset requests are required.
 
-He talks himself through parts of the morning and the walk. Most chores are quiet. Ringing the bicycle bell before trying the car can change what he says later. Seeing distinct events, spending time in unfamiliar homes and leaving through the wrong door change the delivery of later lines. Waiting in place does not advance the performance. Tap **CC** on the title or pause screen for dialogue captions. Muting the game or a missing voice recording automatically shows captions. Instructions for movement and interactions stay visible when needed.
+He talks himself through parts of the morning and the walk. Most chores are quiet. Ringing the bicycle bell before trying the car can change what he says later. Seeing distinct events, spending time in unfamiliar homes and leaving through the wrong door change the delivery of later lines. Once he starts whispering to himself about what’s following him, even familiar sights draw a more frightened reaction. Waiting in place does not advance the performance. Tap **CC** on the title or pause screen for dialogue captions. Muting the game or a missing voice recording automatically shows captions. Instructions for movement and interactions stay visible when needed.
 
 Turn your phone sideways to begin. Turning it upright pauses the game. Turn it sideways again and press Resume.
 
@@ -194,7 +194,7 @@ Other references include [The Exit 8](https://store.steampowered.com/app/2653790
 
 ### Audio credits
 
-`dialogue.mp3` contains 25 synthetic takes rendered offline with [Kyutai Pocket TTS](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning) using [KevinAHM’s ONNX export](https://huggingface.co/KevinAHM/pocket-tts-onnx) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The Javert preset uses a [CC0 voice donation](https://huggingface.co/kyutai/tts-voices). The dialogue was scripted for this game, edited for timing, equalized and mixed. Only the finished recording ships with the game. `voice.js` lists each line and its timing.
+`dialogue.mp3` contains 25 synthetic lines recorded offline with the Aiden preset from [Qwen3-TTS CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice) using the [ONNX community export](https://huggingface.co/onnx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice) (Apache 2.0). Each line has its own acting direction. Only the finished recording ships with the game. `voice.js` lists the timing, levels and captions, and chooses reactions based on the player's experiences.
 
 [footfalls.mp3](footfalls.mp3) is an adapted sound bank distributed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The following recordings were retrieved from the [Minetest Game default sounds](https://github.com/luanti-org/minetest_game/tree/master/mods/default/sounds) and [doors sounds](https://github.com/luanti-org/minetest_game/tree/master/mods/doors/sounds), then trimmed, mixed, filtered, pitch-adjusted and encoded as MP3.
 
