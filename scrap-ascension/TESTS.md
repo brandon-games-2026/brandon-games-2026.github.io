@@ -1,3 +1,20 @@
+# 1.3 release checks
+
+Scripted production runs used Playwright with mobile viewports, simulated touch and 60 Hz gameplay steps on Linux. Times exclude menus. WebKit and Chromium emulation cannot establish performance on physical iPhones or iPads.
+
+| Chassis and viewport | First choice | Chassis | First boss defeated | End | Bosses defeated |
+|---|---:|---:|---:|---:|---:|
+| Titan · WebKit 390 × 844 | 8.6 s | 25.0 s | 69.1 s | 262 s | 2 |
+| Hive · WebKit 820 × 1180 | 7.8 s | 27.5 s | 72.9 s | 320 s limit | 3 |
+| Wraith · Chromium 375 × 667 | 8.6 s | 28.6 s | 95.9 s | 146 s | 1 |
+
+Titan stayed still. Hive and Wraith circled for 100 seconds, then stopped moving. Hive reached Frostline and was salvaged at the time limit. First choices appear later than in 1.2 so the initial weapon gets time to establish its rhythm.
+
+- Compared a stationary WebKit replay on the public 1.2 game with the revised opening using the same seed and build preferences. At 5, 12 and 20 seconds the old run had zero enemies within 165 world units. The new one had 4, 3 and 3. At 12 seconds there were 57 active enemies versus 27 before. Random drafts differed between versions.
+- On a circle of 12 enemies the base, two-sided and evolved cutters killed 5, 10 and 12 with one swing. Against an identical 80-enemy opening pack the cutter alone killed 54 in four seconds. Adding two orbiting saws raised that to 61. Verified all four module combinations and the distinct Mk III attacks.
+- Verified two-touch steering and marking, overdrive, draft pause and resume, boss heals and caches, duplicate core prevention, permanent upgrades and rebuilds. Transferred a live 1.2 save into 1.3 and verified the installed ranks. Checked short landscape and portrait upgrade layouts.
+- Synthetic load held at least 300 enemies for 130 animation frames in a 390 × 844 viewport at device scale 2. After warmup the median and 95th percentile frame intervals were 16.7 and 33.3 ms in Chromium, 35 and 59 ms in WebKit. WebKit occasionally stuttered. Its median was 41 ms before sprite caching and adaptive resolution. These are short headless measurements with audio muted.
+
 # 1.2 release checks
 
 Scripted Playwright runs on the production folder, with Linux WebKit and Chromium in touch emulation. These runs used deterministic spawns, a 60 Hz simulation clock, touch selections and active game seconds. The Titan stayed in place. Hive and Wraith moved in a circle for the first 100 seconds. No physical iOS hardware was used.

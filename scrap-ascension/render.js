@@ -5,14 +5,45 @@ const sprites = [0, 1, 2, 3, 4, 5, 6, 7, 8, "deck"].map((n) => {
   im.src = "assets/" + n + ".webp";
   return im;
 });
+const grounds = [0, 1, 2, 3].map((i) => {
+  let im = new Image();
+  im.src = "assets/zone" + i + ".webp";
+  return im;
+});
+const equipment = Array.from({ length: 9 }, (_, i) => {
+  let im = new Image();
+  im.src = "assets/gear" + i + ".webp";
+  return im;
+});
 let W, H, Z, D, cx, cy;
+// Keep the DOM HUD at native resolution. Only lower the battlefield resolution
+// after sustained slow frames, and restore with hysteresis between crowds.
+let resolutionLimit = 1.75,
+  slow = 0,
+  fast = 0;
+const units = new Map();
+function adapt(dt) {
+  if (dt <= 0 || dt > 0.15) return;
+  slow = dt > 0.029 ? slow + 1 : Math.max(0, slow - 2);
+  fast = dt < 0.021 && s.enemy.length < 145 ? fast + 1 : 0;
+  if (slow >= 14 && D > 1.28) {
+    resolutionLimit = 1.25;
+    slow = 0;
+    size();
+  } else if (fast > 160 && resolutionLimit < 1.75) {
+    resolutionLimit = 1.75;
+    fast = 0;
+    size();
+  }
+}
 function size() {
   W = innerWidth;
   H = innerHeight;
-  D = Math.min(devicePixelRatio, 1.75, Math.sqrt(2600000 / W / H));
+  D = Math.min(devicePixelRatio, resolutionLimit, Math.sqrt(2600000 / W / H));
+  units.clear();
   canvas.width = W * D;
   canvas.height = H * D;
-  Z = Math.max(0.42, Math.min(W / 590, H / 664, 1.55));
+  Z = Math.max(0.42, Math.min(W / 642, H / 712, 1.55));
   cx = W / 2;
   cy = H / 2;
 }
@@ -64,6 +95,28 @@ function glow(x, y, r, c) {
 function sprite(k, x, y, r, dir, bob, flash) {
   let im = sprites[k];
   if (!im.naturalWidth) return;
+  // Bake the mirrored sprite and ground shadow once per enemy type and size.
+  if (k >= 4 && k <= 7 && r < 63 && flash <= 0) {
+    const id = (k * 1000 + Math.round(r)) * dir;
+    let sheet = units.get(id);
+    if (!sheet) {
+      sheet = document.createElement("canvas");
+      sheet.width = sheet.height = Math.ceil(r * D * Z * 2.4);
+      const c = sheet.getContext("2d");
+      const scale = sheet.width / (r * 2.4);
+      c.translate(sheet.width / 2, sheet.height / 2);
+      c.scale(dir * scale, scale);
+      c.fillStyle = "#01050aae";
+      c.beginPath();
+      c.ellipse(0, r * 0.65, r * 0.86, r * 0.36, 0, 0, TAU);
+      c.fill();
+      const h = (2 * r * im.height) / im.width;
+      c.drawImage(im, -r, -h * 0.53, 2 * r, h);
+      units.set(id, sheet);
+    }
+    g.drawImage(sheet, x - r * 1.2, y + bob - r * 1.2, r * 2.4, r * 2.4);
+    return;
+  }
   g.save();
   g.translate(x, y);
   g.fillStyle = "#01050aae";
@@ -95,59 +148,54 @@ function draw(dt) {
   g.translate(-x, -y);
   let w = W / Z / 2 + 35,
     h = H / Z / 2 + 105;
-  let deck = sprites[9],
-    tile = 680;
-  g.fillStyle = "#152531";
-  g.fillRect(x - w, y - h, 2 * w, 2 * h);
-  if (deck.naturalWidth)
-    for (let i = Math.floor((x - w) / tile); i <= (x + w) / tile; i++)
-      for (
-        let j = Math.floor((y - h) / (tile * 0.8));
-        j <= (y + h) / (tile * 0.8);
-        j++
-      )
-        g.drawImage(
-          deck,
-          (i - 0.0) * tile,
-          j * tile * 0.8,
-          tile + 1,
-          tile * 0.8 + 1,
-        );
-  g.fillStyle = ["#02111f66", "#2e0c0866", "#14102f77"][
-    Math.floor((s.stage - 1) / 4) % 3
-  ];
-  g.fillRect(x - w, y - h, 2 * w, 2 * h);
-  // Furnace grates and running lights share world coordinates with the plates.
-  let zone = Math.floor((s.stage - 1) / 4) % 3;
-  for (let i = Math.floor((x - w) / tile) - 1; i <= (x + w) / tile; i++) {
+  // Mirrored terrain and drifting particles keep the deck continuous while kiting.
+  const zoneId = zone(),
+    tile = 844,
+    th = tile * 0.83;
+  function terrain(k) {
+    let deck = grounds[k];
+    if (!deck.naturalWidth) deck = sprites[9];
+    if (!deck.naturalWidth) return;
     for (
-      let j = Math.floor((y - h) / (tile * 0.8)) - 1;
-      j <= (y + h) / (tile * 0.8);
-      j++
-    ) {
-      let X = i * tile + 201,
-        Y = j * tile * 0.8 + 26;
-      g.save();
-      g.translate(X, Y);
-      g.scale(1, 0.44);
-      g.globalAlpha = 0.35 + 0.08 * Math.sin(t * 5);
-      glow(0, 0, 142, zone === 2 ? violet : "#ff700f");
-      g.restore();
-      if (!save.reduced)
-        for (let n = 0; n < 8; n++) {
-          let l = (t * 0.53 + n * 0.135) % 1;
-          g.globalAlpha = 1 - l;
-          g.fillStyle = n % 2 ? "#ffd988" : "#ff7f13";
-          g.fillRect(X + Math.sin(n * 4 + i) * 54 + 19 * l, Y - l * 90, 2, 3);
-        }
-      g.globalAlpha = 1;
-      glow(X - 187, Y + 60, 15, cyan);
-      if (zone === 1) {
-        g.globalAlpha = 0.17;
-        glow(X + 290, Y + 190, 240, "#f94a12");
-        g.globalAlpha = 1;
+      let i = Math.floor((x - w + 291) / tile);
+      i <= (x + w + 291) / tile;
+      i++
+    )
+      for (
+        let j = Math.floor((y - h + 242) / th);
+        j <= (y + h + 242) / th;
+        j++
+      ) {
+        g.save();
+        g.translate((i + 0.5) * tile - 291, (j + 0.5) * th - 242);
+        g.scale(i % 2 ? -1 : 1, j % 2 ? -1 : 1);
+        g.drawImage(deck, -tile / 2, -th / 2, tile + 1, th + 1);
+        g.restore();
       }
+  }
+  const fade = save.reduced ? 1 : Math.min(1, (t - s.arrival) / 2);
+  if (fade < 1 && s.stage > 1) {
+    terrain((zoneId + 3) % 4);
+    g.globalAlpha = fade;
+  }
+  terrain(zoneId);
+  g.globalAlpha = 1;
+  g.fillStyle = ["#020d1e3a", "#1908034a", "#0b042640", "#06122365"][zoneId];
+  g.fillRect(x - w, y - h, 2 * w, 2 * h);
+  if (!save.reduced) {
+    let ink = ["#72f9c5", "#ff873b", "#cf9bff", "#cdf3ff"][zoneId];
+    for (let i = 0; i < 56; i++) {
+      let u = ((i % 4) + 2) * 0.24,
+        v = (zoneId === 3 ? 47 : zoneId === 1 ? -59 : -11) * u;
+      let a = (cx / Z) * 2 + 90,
+        b = (cy / Z) * 2 + 210;
+      let px = x - w + ((((i * 433.7 - x * u + t * 13 * u) % a) + a) % a);
+      let py = y - h + ((((i * 269.3 - y * u + t * v) % b) + b) % b);
+      g.globalAlpha = 0.4 + 0.32 * Math.sin(i * 1.84 + t * 2.2);
+      if (zoneId !== 3) glow(px, py, 6 * u, ink);
+      line(px, py, px + 1, py + v * 0.065, ink, 2 * u);
     }
+    g.globalAlpha = 1;
   }
   if (s.crate) {
     let X = s.crate.x,
@@ -177,15 +225,42 @@ function draw(dt) {
       );
     }
   }
+  if (s.frost?.until > t) {
+    circle(s.frost.x, s.frost.y, s.frost.r, "#3dbfff26");
+    circle(s.frost.x, s.frost.y, s.frost.r, "#83eaff90", 2);
+  }
   for (let m of s.mines) {
-    circle(m.x, m.y, 18, violet, 2);
-    circle(m.x, m.y, 11, "#221638");
-    glow(m.x, m.y, 10 + Math.sin(t * 7) * 3, violet);
+    glow(m.x, m.y, 52, "#8a1ac0");
+    if (equipment[7].naturalWidth) {
+      g.globalCompositeOperation = "lighter";
+      g.drawImage(equipment[7], m.x - 22, m.y - 22, 44, 44);
+      g.globalCompositeOperation = "source-over";
+    }
+    if (m.t < 4.35) {
+      for (let i = 0; i < 3; i++) {
+        g.strokeStyle = "#fa83ffac";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.arc(
+          m.x,
+          m.y,
+          120 - ((t * 104 + i * 33) % 95),
+          i + t * 2.5,
+          i + t * 2.5 + 2.3,
+        );
+        g.stroke();
+      }
+    }
   }
   for (let m of s.missiles) {
-    glow(m.x, m.y, 16, gold);
-    line(m.x, m.y, m.x - m.vx * 26, m.y - m.vy * 26, gold, 3);
-    circle(m.x, m.y, 4, "#fffad5");
+    g.save();
+    g.translate(m.x, m.y);
+    g.rotate(Math.atan2(m.vy, m.vx));
+    glow(-6, 0, 21, "#ff6600");
+    line(-31, 0, 0, 0, gold, 4);
+    line(-10, 0, 6, 0, "#fff1bb", 6);
+    line(4, 0, 10, 0, red, 5);
+    g.restore();
   }
   for (let e of s.enemy) {
     if (Math.abs(x - e.x) > w + 60 || Math.abs(y - e.y) > h) continue;
@@ -225,7 +300,7 @@ function draw(dt) {
       Math.sin(t * 9 + e.id) * (e.k === 6 ? 5 : 2),
       e.flash,
     );
-    if (e.hp < e.max || e.k === 8) {
+    if ((e.elite && e.hp < e.max) || e.k === 8) {
       g.fillStyle = "#220709";
       g.fillRect(e.x - e.r, e.y - e.r * 1.55, 2 * e.r, 4);
       g.fillStyle = red;
@@ -293,24 +368,28 @@ function draw(dt) {
   for (let p of blades()) {
     g.save();
     g.translate(p.x, p.y);
-    g.rotate(t * 11 + p.a);
-    glow(0, 0, 26, cyan);
-    for (let j = 0; j < 7; j++) {
-      g.rotate(TAU / 7);
-      g.fillStyle = "#e0faff";
-      g.fillRect(-2, -15, 6, 10);
-    }
-    circle(0, 0, 10, "#204661");
-    circle(0, 0, 7, cyan, 2);
-    circle(0, 0, 3, gold);
+    g.rotate(t * 9 + p.a);
+    g.globalCompositeOperation = "lighter";
+    if (equipment[5].naturalWidth) g.drawImage(equipment[5], -20, -20, 40, 40);
     g.restore();
+    g.strokeStyle = "#68faff99";
+    g.lineWidth = 3;
+    g.beginPath();
+    let r = Math.hypot(p.x - x, (p.y - y) / 0.88);
+    g.ellipse(x, y, r, r * 0.88, 0, p.a - 0.7, p.a);
+    g.stroke();
   }
-  for (let i = 0; i < fleet(); i++) {
-    let p = drone(i);
-    glow(p.x, p.y, 16, cyan);
-    circle(p.x, p.y, 8, "#182836");
-    circle(p.x, p.y, 6, gold, 2.5);
-    circle(p.x, p.y, 3, cyan);
+  const count = fleet();
+  for (let i = 0; i < Math.max(count, s.wasps.length); i++) {
+    const p = s.wasps[i] || drone(i);
+    if (!p) continue;
+    g.save();
+    g.translate(p.x, p.y);
+    g.rotate((p.angle ?? s.t) + Math.PI * 0.75);
+    if (p.cuts) line(0, 0, 25, 25, "#ffae2e9c", 4);
+    g.globalCompositeOperation = "lighter";
+    if (equipment[3].naturalWidth) g.drawImage(equipment[3], -16, -16, 32, 32);
+    g.restore();
   }
   labelCells.clear();
   let blasts = 0,
@@ -327,7 +406,37 @@ function draw(dt) {
     let a = f.t / f.life,
       u = 1 - a;
     g.globalAlpha = Math.min(1, a * 2);
-    if (f.kind === "beam") {
+    if (f.kind === "cut") {
+      g.save();
+      g.translate(f.x, f.y);
+      g.rotate(f.angle);
+      g.scale(1, 0.92);
+      g.globalAlpha = a * 0.84;
+      const reach = f.reach * (1 - a * a * 0.4);
+      for (let i = 0; i < 3; i++) {
+        g.beginPath();
+        let mid = reach * (1 - 0.13 * i);
+        g.arc(0, 0, mid, -f.half, f.half);
+        g.quadraticCurveTo(
+          mid * (1.35 - 0.15 * i),
+          0,
+          Math.cos(f.half) * mid,
+          -Math.sin(f.half) * mid,
+        );
+        g.fillStyle = i === 0 ? f.c + "b0" : f.c + "44";
+        g.fill();
+        g.strokeStyle = i === 0 ? "#ffffff" : f.c;
+        g.lineWidth = i === 0 ? 3 : 1;
+        g.stroke();
+      }
+      g.restore();
+    } else if (f.kind === "echo") {
+      let p = u ** 3,
+        X = f.x + (x - f.x) * p + Math.sin(u * Math.PI) * f.bend,
+        Y = f.y + (y - f.y) * p;
+      glow(X, Y, 10, cyan);
+      line(X, Y, X + (x - X) * 0.05, Y + (y - Y) * 0.05, "#d0fffe", 3);
+    } else if (f.kind === "beam") {
       let X = f.x,
         Y = f.y,
         j = f.arc ? 6 : 1;
@@ -446,6 +555,7 @@ function frame(now) {
     else
       for (let left = dt; left > 0 && mode === "play"; left -= 1 / 60)
         step(Math.min(left, 1 / 60));
+    adapt(dt);
     draw(dt);
   }
   requestAnimationFrame(frame);

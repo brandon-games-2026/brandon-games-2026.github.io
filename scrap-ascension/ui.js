@@ -157,7 +157,7 @@ function help() {
   show(
     "Field manual",
     "How to play",
-    "<p>Drag to dodge. Lead crowds into red strike zones and get out before impact. Fire is automatic. Tap a machine to mark it for 2.4× damage. Marked kills explode, give 50% more XP and charge the gold ring faster.</p><p>Kills level you up automatically. Choose one upgrade every three levels. Your chassis changes at level 9. A weapon evolves at rank 5.</p><p>Survive 22-second waves. Every third wave brings a boss. Destroy it for a full repair, a choice of rare parts and three extra data cores at run end.</p>" +
+    "<p>Drag to steer your cutter. Stop to aim at the nearest threat. Lead crowds into red strike zones and get out before impact. Fire is automatic. Tap a machine to mark it for 2.4× damage. Marked kills explode, give 50% more XP and charge the gold ring faster.</p><p>Kills level you up automatically. Choose one upgrade every three levels. Your chassis changes at level 9. A weapon evolves at rank 5.</p><p>Fight through 32-second waves. Every third wave brings a boss. Destroy it for a full repair, a choice of rare parts and three extra data cores at run end.</p>" +
       btn("home", "Got it", "primary"),
   );
 }
@@ -183,7 +183,7 @@ function pause() {
   if (!save.run || s.choice) return;
   persist();
   show(
-    "Wave " + s.stage + " · " + Math.floor(s.t) + "s",
+    zones[zone()] + " · Wave " + s.stage + " · " + Math.floor(s.t) + "s",
     "Paused",
     stats() +
       "<p>" +
@@ -200,38 +200,101 @@ function pause() {
       btn("end", "Salvage run"),
   );
 }
-const descriptions = [
-  "Raise all weapon damage and fire your main gun faster.",
-  "Chain lightning from your blaster to nearby machines.",
-  "Release a circular shockwave that clears close threats.",
-  "Deploy autonomous turrets that orbit and fire.",
-  "Repair 72 HP. Gain 35 max HP and faster movement.",
-  "Cut a path with spinning blades that orbit your hull.",
-  "Launch volleys of homing missiles with explosive warheads.",
-  "Leave proximity bombs behind you. Lure a pack across them.",
+const gearColor = [
+  "#52ecff",
+  "#ce8bff",
+  "#66c6ff",
+  "#ffcc55",
+  "#79ed80",
+  "#93fbfe",
+  "#ff8850",
+  "#ff75e6",
 ];
-const evolutions = [
-  "Fire three shots at once.",
-  "Fork lightning into longer chains.",
-  "Add a second, wider shockwave.",
-  "Double your drone fleet.",
-  "Ignore one hit every six seconds.",
-  "Spin two rings of blades.",
-  "Scatter extra shards from explosions.",
-  "Freeze nearby machines when a mine detonates.",
+const pair = [3, 5, 4, 0, 2, 1, 7, 6];
+const combo = [
+  "Stingers fire a dart with every cut.",
+  "Saw hits chain lightning.",
+  "Frozen enemies are thrown back.",
+  "Each cut fires a dart.",
+  "Frost pulse knocks packs back.",
+  "Blade hits conduct lightning.",
+  "Mines fire six shells.",
+  "Mines fire six shells.",
+];
+const ranks = [
+  [
+    "Sweep a plasma blade in your direction of travel.",
+    "Add a second slash behind you.",
+    "Launch a bolt with every cut.",
+    "Launch a fan of three bolts.",
+    "Slash in four directions at once.",
+  ],
+  [
+    "Chain a violet bolt through four enemies.",
+    "Jump to two more enemies per bolt.",
+    "Longer arcs reach the next pack.",
+    "Chain through up to ten enemies.",
+    "Split off extra bolts as lightning jumps.",
+  ],
+  [
+    "Freeze the crowd around you in a cold snap.",
+    "Widen the freeze and hold enemies longer.",
+    "Leave a frost patch after each pulse.",
+    "Freeze a wider circle for 1.4 seconds.",
+    "Cast twelve ice shards in every direction.",
+  ],
+  [
+    "Send a wasp through a pack and back again.",
+    "Deploy a second diving wasp.",
+    "Wasp strikes leave a burning sting.",
+    "Launch four wasps with faster recall.",
+    "Double the swarm. Hits explode.",
+  ],
+  [
+    "Counter hits with a thorn blast. +35 hull and repair.",
+    "Grow a larger thorn field. Repair 72 HP.",
+    "Fire eight spikes when hit. +35 hull.",
+    "Extend thorn stuns. +35 hull.",
+    "Block one hit every six seconds.",
+  ],
+  [
+    "Two orbiting blades shred close packs.",
+    "A third saw closes gaps in the ring.",
+    "Spin four blades faster around your hull.",
+    "Add a fifth blade and increase cutting speed.",
+    "Split blades into inner and outer orbits.",
+  ],
+  [
+    "Two homing rockets hunt elites first.",
+    "Launch three rockets per salvo.",
+    "Hunt four targets in one salvo.",
+    "Fire five rockets in faster volleys.",
+    "Every warhead bursts into five shards.",
+  ],
+  [
+    "Leave a trap that pulls enemies in, then blows.",
+    "Tighter spacing and a wider blast.",
+    "Plant a second trap off your flank.",
+    "Drop mines faster with a larger blast.",
+    "Freeze an entire pack after detonation.",
+  ],
 ];
 function describe(i, rank) {
-  if (!s.lv[i]) return descriptions[i];
-  return [
-    "Boost all damage and shorten the delay between shots.",
-    "Chain to another target and increase lightning damage.",
-    "A larger, faster shockwave with more damage.",
-    "Increase drone damage and attack speed.",
-    descriptions[4],
-    "Add a blade and raise the damage of each hit.",
-    "Launch stronger rockets more frequently.",
-    "Drop bombs faster with a larger blast radius.",
-  ][i];
+  if (i === 0 && rank === 2 && s.form === 2)
+    return "Shoot a bolt behind you with each cut.";
+  return (
+    ranks[i][rank - 1] ||
+    [
+      "Cut faster and farther.",
+      "Chain to more targets.",
+      "Widen your frost field.",
+      "Increase sting damage.",
+      "Grow thorns and restore 72 HP.",
+      "Spin faster and shred armor.",
+      "Launch volleys faster.",
+      "Deploy wider blasts.",
+    ][i]
+  );
 }
 function choose() {
   const c = s.choice;
@@ -240,45 +303,55 @@ function choose() {
       relic = c.type === "relic";
     const rows = c.options
       .map((i) => {
-        let rank = s.lv[i] + (boss ? 2 : 1),
-          evolve = !relic && s.lv[i] < 5 && rank >= 5;
-        let type = relic
-          ? "RARE"
-          : evolve
+        const rank = s.lv[i] + (boss ? 2 : 1),
+          evo = !relic && s.lv[i] < 5 && rank >= 5;
+        const item = relic ? [6, 1, 4, 0, 5, 2][i] : i;
+        const link = !relic && !s.lv[i] && s.lv[pair[i]] > 0;
+        const badge = relic
+          ? "RELIC"
+          : evo
             ? "EVOLVE"
-            : s.lv[i]
-              ? "RANK " + rank
-              : "NEW";
-        let title = relic ? parts[i] : rank >= 5 ? evolved[i] : names[i];
-        return btn(
-          "pick" + i,
-          icon(relic ? [0, 1, 4, 2, 3, "core"][i] : i) +
-            "<span>" +
-            title +
-            "<small>" +
-            (relic ? perks[i] : evolve ? evolutions[i] : describe(i, rank)) +
-            "</small></span><b>" +
-            type +
-            "</b>",
-          "row reward" + (evolve ? " apex" : ""),
+            : !s.lv[i]
+              ? "NEW"
+              : "RANK " + rank;
+        const title = relic ? parts[i] : rank >= 5 ? evolved[i] : names[i];
+        const line = relic ? perks[i] : describe(i, evo ? 5 : rank);
+        return (
+          '<button data-action="pick' +
+          i +
+          '" class="reward row' +
+          (evo ? " apex" : "") +
+          '" style="--ink:' +
+          gearColor[item] +
+          '"><img src="assets/gear' +
+          item +
+          '.webp" alt=""><span><strong>' +
+          title +
+          "<b>" +
+          badge +
+          "</b></strong><small>" +
+          line +
+          "</small>" +
+          (link ? "<em>" + combo[i] + "</em>" : "") +
+          "</span></button>"
         );
       })
       .join("");
     show(
       boss ? s.prize + " destroyed" : "Level " + s.level + " · choose one",
-      boss ? "Boss cache" : "Upgrade",
-      (boss ? '<p class="gold">Hull restored · +3 cores at run end</p>' : "") +
-        rows,
+      boss ? "Boss cache" : "Install a module",
+      (boss
+        ? '<p class="gold"><img alt="" class="treasure" src="assets/gear8.webp"> Full repair · +3 cores at run end</p>'
+        : "") + rows,
     );
     return;
   }
-
   if (s.choice === "form") {
     let desc = [
       "",
-      "Explosive shells · 37% less damage. Charge a radial shrapnel blast.",
-      "Rapid twin fire · +45% speed. Charge piercing crossfire.",
-      "Five strike drones. Charge a swarm of electric blasts.",
+      "Armored siege frame. Each cut blasts the ground ahead. Take 37% less damage.",
+      "Cut forward and back at high speed. Move 45% faster.",
+      "Five attack wasps pierce crowds on the way out and back.",
     ];
     show(
       "Level " + s.level + " · chassis evolution",
@@ -293,7 +366,21 @@ function choose() {
               forms[i] +
               (s.form ? " MK " + (s.rank + 1) : "") +
               "<small>" +
-              (s.form ? "New plating, +60 hull and +36% base power" : desc[i]) +
+              (s.form
+                ? (s.rank === 1
+                    ? [
+                        "",
+                        "Aftershocks blast a lane beyond each cut.",
+                        "Leave a delayed slash in your wake.",
+                        "Each returning wasp launches a bolt.",
+                      ]
+                    : [
+                        "",
+                        "Tear open a second aftershock farther out.",
+                        "Echo cuts strike in both directions.",
+                        "Each wasp fires twin bolts on return.",
+                      ])[i] + " +60 hull."
+                : desc[i]) +
               "</small></span>",
             "row",
           ),
@@ -355,9 +442,9 @@ function pick(id) {
     ring(s, 120, cyan);
   }
   s.choice = null;
-  s.draftAfter = s.t + 4;
+  s.draftAfter = s.t + 5;
   s.hurt = Math.max(0.65, s.hurt);
-  chord(true);
+  chord(!id.startsWith("pick") || s.lv[i] === 5);
   resume();
   persist();
 }
@@ -458,9 +545,9 @@ function updateUI() {
     s.t < until
       ? note
       : !s.moved && s.t < 3
-        ? "Drag to move"
+        ? "Drag to steer your blade"
         : !s.focused && s.t < 5
-          ? "Tap to mark a target"
+          ? "Tap a threat to focus fire"
           : "";
 }
 $("pause").innerHTML = icon("pause");
