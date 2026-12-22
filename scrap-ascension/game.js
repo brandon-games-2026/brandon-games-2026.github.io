@@ -112,6 +112,8 @@ function start() {
     pulse: 1,
     orb: 0.6,
     hurt: 0,
+    auto: false,
+    energy: 0,
     mark: 0,
     id: 0,
     multi: 1,
@@ -141,7 +143,7 @@ function resume() {
   uiTime = lastSave = 0;
   $("home").hidden = $("overlay").hidden = true;
   $("hud").hidden = false;
-  updateUI();
+  setShop(false);
   if (s.choice) choose();
 }
 function die() {
@@ -176,7 +178,7 @@ function power() {
     (s.boost > 0 ? 1.65 : 1)
   );
 }
-function price(i) {
+function price(i, bulk = s.multi > 1) {
   let l = s.lv[i],
     cost = 0,
     n = 0;
@@ -185,11 +187,11 @@ function price(i) {
     if (n && cost + p > s.cash) break;
     cost += p;
     n++;
-  } while (s.multi > 1 && n < 100);
+  } while (bulk && n < 100);
   return [cost, n];
 }
-function buy(i) {
-  let [cost, n] = price(i);
+function buy(i, automatic = false) {
+  let [cost, n] = price(i, !automatic && s.multi > 1);
   if (cost > s.cash) {
     hint(
       names[i] +
@@ -214,21 +216,29 @@ function buy(i) {
   }
   if (i === 2) s.pulse = 0;
   let up = l < 5 && s.lv[i] >= 5;
-  chord(up);
+  if (up || !automatic) chord(up);
+  else tone(470, 720, 0.11, 0.05);
+  if (up) {
+    s.banner = evolved[i] + " online";
+    s.bannerT = 1.35;
+    s.shot = s.pulse = s.orb = 0;
+    for (let b of s.loot) b.pull = true;
+  }
   ring(s, up ? 220 : 95, up ? gold : cyan);
-  hint(
-    up
-      ? evolved[i] +
-          " evolved! · " +
-          [
-            "Triple shot",
-            "Lightning forks",
-            "Double ring",
-            "Double fleet",
-            "Global pickup",
-          ][i]
-      : names[i] + " +" + n + " installed",
-  );
+  if (up || !automatic)
+    hint(
+      up
+        ? evolved[i] +
+            " evolved! · " +
+            [
+              "Triple shot",
+              "Lightning forks",
+              "Double ring",
+              "Double fleet",
+              "Global pickup",
+            ][i]
+        : names[i] + " +" + n + " installed",
+    );
   updateUI();
   persist();
 }
@@ -333,7 +343,9 @@ function wave() {
   }
 }
 function effect(kind, p, c, life, data = {}) {
-  if (fx.length < 550)
+  if (kind === "spark" && fx.length > 190) return;
+  if (kind === "number" && !data.crit && fx.length > 265) return;
+  if (fx.length < 360)
     fx.push({ kind, x: p.x, y: p.y, c, t: life, life, ...data });
 }
 function ring(p, r, c) {
@@ -373,7 +385,15 @@ function hit(e, d, c = cyan) {
   s.damage += d;
   e.hp -= d;
   e.flash = 0.11;
-  effect("number", e, crit ? gold : c, 0.55, { n: d, crit, dx: R() * 22 - 11 });
+  if (crit || s.t >= (e.nextNumber || 0)) {
+    effect("number", e, crit ? gold : c, 0.43, {
+      n: d + (e.pending || 0),
+      crit,
+      dx: R() * 22 - 11,
+    });
+    e.nextNumber = s.t + 0.16;
+    e.pending = 0;
+  } else e.pending = (e.pending || 0) + d;
   if (e.hp > 0) {
     if (e.k < 7) {
       let k = crit ? 10 : 3,
@@ -385,6 +405,16 @@ function hit(e, d, c = cyan) {
     return;
   }
   s.kills++;
+  s.energy = Math.min(
+    1,
+    (s.energy || 0) + (crit ? 3 : 1) / (10 + Math.min(38, s.stage * 2)),
+  );
+  if (crit) {
+    s.mark = 0;
+    e.detonate = true;
+    tone(180, 42, 0.28, 0.21, "triangle");
+    shake = Math.max(shake, 3);
+  }
   s.count++;
   s.combo = s.chain > 0 ? s.combo + 1 : 1;
   s.chain = 1.5;
@@ -394,7 +424,13 @@ function hit(e, d, c = cyan) {
     shake = 9;
     freeze = 0.06;
     ring(e, 174, gold);
-    if (e.k === 8) chord();
+    if (e.k === 8) {
+      chord(true);
+      s.bullets = s.bullets.filter((b) => b.ally);
+      for (let b of s.loot) b.pull = true;
+      s.banner = "Drill lord down";
+      s.bannerT = 1.2;
+    }
     s.hp = Math.min(s.max, s.hp + 18);
   }
   if (big || s.t > (s.boom || 0)) {
@@ -402,15 +438,31 @@ function hit(e, d, c = cyan) {
     tone(950 + R() * 500, 20, 0.24, 0.15, "noise");
     s.boom = s.t + 0.065;
   }
-  sparks(e, gold, big ? 34 : 11);
+  if (!save.reduced && fx.length < 150)
+    for (let i = 0; i < (big ? 5 : 2); i++) {
+      let a = TAU * R();
+      effect("wreck", e, gold, 0.42, {
+        k: e.k,
+        angle: a,
+        vx: Math.cos(a) * 135,
+        vy: Math.sin(a) * 95 - 55,
+      });
+    }
+  sparks(e, gold, big ? 27 : 8);
   effect("blast", e, gold, 0.26, { r: e.r * 2 });
-  if (has(0) && explosions.length < 36) explosions.push(e);
+  if (crit || (has(0) && explosions.length < 36)) explosions.push(e);
   let value = Math.round(
     (e.k === 8 ? 65 : e.elite ? 20 : e.k === 7 ? 6 : 2) *
       (1 + 0.16 * s.stage) *
       (1 + save.tech[2] * 0.25),
   );
-  s.loot.push({ x: e.x, y: e.y, value, t: 0, pull: big });
+  s.loot.push({
+    x: e.x,
+    y: e.y,
+    value: crit ? Math.ceil(value * 1.5) : value,
+    t: 0,
+    pull: big || crit,
+  });
 }
 function area(p, r, d, c) {
   ring(p, r, c);
@@ -510,7 +562,10 @@ function weapons() {
     shake = Math.max(3, shake);
   }
   for (let i = 0; i < explosions.length; i++)
-    area(explosions[i], 74, d * 0.55, gold);
+    if (explosions[i].detonate) {
+      area(explosions[i], 126, d * 1.35, gold);
+      sparks(explosions[i], cyan, 12);
+    } else area(explosions[i], 74, d * 0.55, gold);
   explosions.length = 0;
 }
 function bullet(e, a, v, ally = false) {
@@ -522,6 +577,45 @@ function bullet(e, a, v, ally = false) {
     ally,
     t: 3.5,
   });
+}
+// Each frame vents the same defensive pulse, with a chassis-specific payload.
+function discharge() {
+  const d = power();
+  ring(s, 280, cyan);
+  if (s.form === 1) {
+    area(s, 285, d * 2.6, gold);
+    for (let i = 0; i < 10; i++) bullet(s, (i * TAU) / 10, 410, true);
+  } else if (s.form === 2) {
+    const target = nearest(s, 250),
+      angle = Math.atan2(target.y - s.y, target.x - s.x);
+    for (let j = 0; j < 3; j++) {
+      const a = angle + (j * Math.PI) / 3,
+        dx = Math.cos(a),
+        dy = Math.sin(a);
+      beam(
+        { x: s.x - dx * 375, y: s.y - dy * 375 },
+        { x: s.x + dx * 375, y: s.y + dy * 375 },
+        cyan,
+      );
+      for (let e of s.enemy)
+        if (
+          e.hp > 0 &&
+          dist(e, s) < 375 &&
+          Math.abs((e.x - s.x) * dy - (e.y - s.y) * dx) < e.r + 24
+        )
+          hit(e, d * 3, cyan);
+    }
+    s.shot = 0;
+  } else if (s.form === 3) {
+    for (let i = 0; i < fleet(); i++) {
+      let p = drone(i),
+        e = nearest(p, 335);
+      if (!e) continue;
+      beam(p, e, violet, true);
+      area(e, 66, d * 1.45, violet);
+    }
+    s.orb = 0;
+  } else area(s, 248, d * 1.55, gold);
 }
 function hurt(n) {
   if (s.hurt > 0) return;
@@ -656,6 +750,16 @@ function step(dt) {
   s.y += y * v;
   s.moving = !!(x || y);
   if (s.moving) s.moved = true;
+  if (s.energy >= 1 && s.t >= (s.cooldown || 0) && nearest(s, 250)) {
+    s.energy = 0;
+    s.cooldown = s.t + 3.8;
+    s.bullets = s.bullets.filter((b) => b.ally || dist(s, b) > 280);
+    discharge();
+    for (let b of s.loot) b.pull = true;
+    tone(320, 45, 0.42, 0.29);
+    tone(165, 650, 0.25, 0.12, "triangle");
+    shake = Math.max(4, shake);
+  }
   weapons();
   enemies(dt);
   for (let b of s.loot) {
@@ -673,7 +777,7 @@ function step(dt) {
         if (has(1)) s.charge++;
         if (s.t > (s.ping || 0)) {
           tone(600 + (s.kills % 5) * 75, 1100, 0.11, 0.074);
-          s.ping = s.t + 0.09;
+          s.ping = s.t + 0.19;
           effect("number", s, gold, 0.48, { n: "+" + b.value, dx: 26 });
         }
       }
@@ -697,6 +801,13 @@ function step(dt) {
     area(s, 230, power() * 2, cyan);
     chord(true);
     hint("Overdrive · +65% damage & repair");
+  }
+  if (s.auto && !shopOpen && s.t >= (s.autoTime || 0)) {
+    let best = 0;
+    for (let i = 1; i < 5; i++)
+      if (price(i, false)[0] < price(best, false)[0]) best = i;
+    if (s.cash >= price(best, false)[0]) buy(best, true);
+    s.autoTime = s.t + 0.28;
   }
   wave();
   if (s.t - lastSave >= 2) {

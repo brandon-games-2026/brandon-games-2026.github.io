@@ -1,3 +1,18 @@
+# 1.1 release checks
+
+Compared a live 1.0 session with the production 1.1 folder in touch-enabled WebKit emulation. Measured vertical clearance on the center line from the bottom of the stage indicator to the top of the shop or the bottom edge with the shop closed. Temporary banners are excluded. The new Upgrade button occupies the right corner.
+
+| Viewport | 1.0 clear pixels | 1.1 clear pixels |
+|---|---:|---:|
+| 390 × 844 | 656 | 803 |
+| 844 × 390 | 260 | 347 |
+| 820 × 1180 | 965 | 1138 |
+| 1180 × 820 | 598 | 776 |
+
+- Transferred a test run from live 1.0 to local 1.1 and verified identical kills, elapsed time, scrap and HP. Separately checked opening and closing the tray, auto-buy, multi-touch steering and marking, upgrade purchasing, overdrive pickup, permanent purchases, replay and duplicate settlement protection.
+- In seeded active-time simulations, WebKit Titan reached stage 20 at destruction (197 s), WebKit Hive reached 16 (149 s) and Chromium Wraith reached 16 (156 s). First purchase at 5 s and evolution at 21–22 s. Hot Start brought those down to 3 s and 17–18 s.
+- In the 240-enemy burst test described below, median / p95 CPU and draw time in milliseconds was 6 / 16 on phone-size WebKit, 5 / 28 on tablet-size WebKit and 1.5 / 41 in Chromium. The new discharge killed most enemies during the sample. Results do not predict sustained performance or physical device frame rates.
+
 # 1.0 release checks
 
 Playwright tests used the static production folder. These were scripted checks in Linux browser engines at touch-enabled iPhone and iPad viewport sizes, without physical devices or iOS Safari chrome. The runs used a seeded simulation clock at 60 steps per second. Times are active game seconds excluding menus. The strategy bought inexpensive modules, favoring Blaster and a second module, and took the first offered salvage. Actual outcomes vary with decisions, movement and spawns.

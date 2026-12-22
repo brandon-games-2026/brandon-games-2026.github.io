@@ -12,9 +12,9 @@ function size() {
   D = Math.min(devicePixelRatio, 1.75, Math.sqrt(2600000 / W / H));
   canvas.width = W * D;
   canvas.height = H * D;
-  Z = Math.max(0.42, Math.min(W / 536, H / 630, 1.55));
+  Z = Math.max(0.42, Math.min(W / 590, H / 664, 1.55));
   cx = W / 2;
-  cy = H / 2 - Math.min(44, H * 0.05);
+  cy = H / 2;
 }
 size();
 addEventListener("resize", size);
@@ -81,6 +81,28 @@ function sprite(k, x, y, r, dir, bob, flash) {
   }
   g.restore();
 }
+// Pre-render repeating pickups once. Hundreds can arrive on a single boss kill.
+const scrapTile = document.createElement("canvas");
+scrapTile.width = scrapTile.height = 64;
+{
+  const brush = scrapTile.getContext("2d");
+  brush.translate(32, 32);
+  const aura = brush.createRadialGradient(0, 0, 0, 0, 0, 32);
+  aura.addColorStop(0, gold);
+  aura.addColorStop(1, "#ff9d1400");
+  brush.fillStyle = aura;
+  brush.fillRect(-32, -32, 64, 64);
+  brush.beginPath();
+  brush.arc(0, 0, 12, 0, TAU);
+  brush.fillStyle = "#773500";
+  brush.fill();
+  brush.lineWidth = 5;
+  brush.strokeStyle = gold;
+  brush.stroke();
+  brush.fillStyle = "#fff3a6";
+  brush.fillRect(-6, -3, 12, 6);
+}
+const labelCells = new Set();
 function draw(dt) {
   let x = s.x,
     y = s.y,
@@ -160,12 +182,10 @@ function draw(dt) {
     label("OVERDRIVE", X, Y - 32, cyan, 15);
   }
   for (let b of s.loot) {
+    if (Math.abs(b.x - x) > w || Math.abs(b.y - y) > h) continue;
     let l = b.x,
       m = b.y + Math.sin(t * 6 + b.x) * 2;
-    glow(l, m, 16, "#ff9d14");
-    circle(l, m, 7, "#773500");
-    circle(l, m, 6, gold, 3);
-    line(l - 3, m, l + 3, m, "#fff3a6", 3);
+    g.drawImage(scrapTile, l - 16, m - 16, 32, 32);
   }
   for (let e of s.enemy) {
     if (Math.abs(x - e.x) > w + 60 || Math.abs(y - e.y) > h) continue;
@@ -213,6 +233,13 @@ function draw(dt) {
   let r = s.form ? 39 + s.rank * 9 : 34 + Math.min(6, s.lv[4]),
     bob = Math.sin(t * (s.moving ? 16 : 5)) * 2;
   circle(x, y + 4, r + 3, "#4bedff80", 1.8);
+  if (s.energy) {
+    g.beginPath();
+    g.arc(x, y + 4, r + 4, -Math.PI * 0.5, TAU * s.energy - Math.PI * 0.5);
+    g.strokeStyle = gold;
+    g.lineWidth = 3.5;
+    g.stroke();
+  }
   if (s.assembly > 0 && !save.reduced) {
     for (let i = 0; i < 12; i++) {
       let a = (i * TAU) / 12 + t,
@@ -252,9 +279,18 @@ function draw(dt) {
     circle(p.x, p.y, 6, gold, 2.5);
     circle(p.x, p.y, 3, cyan);
   }
+  labelCells.clear();
+  let blasts = 0,
+    smallRings = 0;
   for (let f of fx) {
     f.t -= dt;
     if (f.t <= 0) continue;
+    if (
+      f.kind !== "beam" &&
+      f.kind !== "ring" &&
+      (Math.abs(f.x - x) > w || Math.abs(f.y - y) > h)
+    )
+      continue;
     let a = f.t / f.life,
       u = 1 - a;
     g.globalAlpha = Math.min(1, a * 2);
@@ -271,6 +307,28 @@ function draw(dt) {
         X = xx;
         Y = yy;
       }
+    } else if (f.kind === "wreck") {
+      let im = sprites[f.k],
+        r = 7 * a + 2;
+      if (!im.naturalWidth) continue;
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.vy += dt * 440;
+      g.save();
+      g.translate(f.x, f.y);
+      g.rotate(f.angle + u * 9);
+      g.drawImage(
+        im,
+        im.width * 0.35,
+        im.height * 0.42,
+        im.width * 0.27,
+        im.height * 0.21,
+        -r,
+        -r * 0.7,
+        r * 2,
+        r * 1.4,
+      );
+      g.restore();
     } else if (f.kind === "spark") {
       f.x += f.vx * dt;
       f.y += f.vy * dt;
@@ -284,14 +342,25 @@ function draw(dt) {
         f.chip ? 5 : 2,
       );
     } else if (f.kind === "blast") {
+      if (f.r < 65 && ++blasts > 14) continue;
       glow(f.x, f.y, f.r * (1 + u), gold);
       circle(f.x, f.y, f.r * 0.74 * u, "#fff8cd", 4 * a);
     } else if (f.kind === "ring") {
+      if (f.r < 100 && ++smallRings > 10) continue;
       let l = f.r * (1 - a * a);
       circle(f.x, f.y, l, f.c + "33", 14);
       circle(f.x, f.y, l, f.c, 3 * a);
-    } else if (f.kind === "number")
+    } else if (f.kind === "number") {
+      const cell = Math.floor(f.x / 52) + 65536 * Math.floor(f.y / 36);
+      if (
+        !f.crit &&
+        typeof f.n === "number" &&
+        (labelCells.has(cell) || labelCells.size >= 12)
+      )
+        continue;
+      labelCells.add(cell);
       label(f.n, f.x + f.dx, f.y - 22 - u * 42, f.c, f.crit ? 27 : 19);
+    }
   }
   g.globalAlpha = 1;
   fx = fx.filter((f) => f.t > 0);
@@ -314,32 +383,19 @@ function draw(dt) {
   v.addColorStop(1, s.hurt > 0.29 && !save.reduced ? "#de251bbb" : "#000510db");
   g.fillStyle = v;
   g.fillRect(0, 0, W, H);
-  let boss = s.enemy.find((e) => e.k === 8);
-  if (boss) {
-    let by = Math.max(78, H * 0.12),
-      bw = Math.min(300, W * 0.5);
-    g.fillStyle = "#200814";
-    g.fillRect(cx - bw / 2, by, bw, 6);
-    g.fillStyle = red;
-    g.fillRect(cx - bw / 2, by, (bw * boss.hp) / boss.max, 6);
-    label("DRILL LORD", cx, by + 23, "#ff987b", 16);
-  }
-  if (s.bannerT > 0 && !boss)
+  if (s.bannerT > 0 && s.banner !== "Drill lord") {
+    g.globalAlpha = Math.min(1, s.bannerT * 2);
     label(
       s.banner.toUpperCase(),
       cx,
-      Math.max(84, H * 0.24),
+      Math.max(74, H * 0.2),
       gold,
-      Math.min(38, W / 12),
+      Math.min(30, W / 14, H / 17),
     );
-  if (s.chain > 0 && s.combo >= 5 && (!boss || H > 500))
-    label(
-      "×" + s.combo + " COMBO",
-      W * 0.84,
-      Math.max(105, H * 0.17),
-      gold,
-      19,
-    );
+    g.globalAlpha = 1;
+  }
+  if (s.chain > 0 && s.combo >= 5 && H > 510)
+    label("×" + s.combo + " COMBO", W - 62, Math.max(92, H * 0.132), gold, 16);
   if (stick?.moved) {
     let b = stick,
       m = Math.min(1, 42 / (Math.hypot(b.x - b.ox, b.y - b.oy) || 1));
@@ -355,7 +411,11 @@ function frame(now) {
   if (mode === "play") {
     if (freeze > 0) freeze -= dt;
     else
-      for (let left = dt; left > 0 && mode === "play"; left -= 1 / 60)
+      for (
+        let left = dt * (shopOpen ? 0.18 : 1);
+        left > 0 && mode === "play";
+        left -= 1 / 60
+      )
         step(Math.min(left, 1 / 60));
     draw(dt);
   }

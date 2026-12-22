@@ -52,6 +52,7 @@ async function play(engine, device, width, height, branch) {
     await p.reload();
     await tap("continue");
     assert(await ev("s.focused&&s.moved"));
+    await tap("forge");
     await tap("multi");
     assert.equal(await ev("s.multi"), 100);
     await tap("multi");
@@ -73,7 +74,7 @@ async function play(engine, device, width, height, branch) {
   if(form&&i%30===0){
     let w=j=>price(j)[0]*(j===form?.42:j===0?.48:1)
     let j=[0,1,2,3,4].sort((a,b)=>w(a)-w(b))[0]
-    if(s.cash>=price(j)[0]){if(!first)first=s.t;$('mod'+j).click()}
+    if(s.cash>=price(j)[0]){if(!first)first=s.t;setShop(true);$('mod'+j).click();setShop(false)}
   }
  }
  draw(0);return {log,t:s.t,kills:s.kills,first,cores:save.cores}
@@ -88,6 +89,9 @@ async function play(engine, device, width, height, branch) {
     await snap("ascend");
     await ev("runUntil(s.t+18," + branch + ")");
     await snap("game");
+    await tap("forge");
+    await snap("shop");
+    await p.tap("#closeShop");
     await ev("runUntil(s.t+44," + branch + ")");
     await snap("horde");
     await ev("runUntil(s.t+43," + branch + ")");

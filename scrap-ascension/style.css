@@ -348,135 +348,6 @@ article button:disabled {
 #hud button {
   pointer-events: auto;
 }
-header,
-#tray {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(96%, 960px);
-}
-header {
-  top: max(12px, env(safe-area-inset-top));
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr auto;
-  align-items: center;
-  gap: 2%;
-  font-size: clamp(16px, 2vw, 22px);
-}
-#unit,
-#stage,
-#bank {
-  background: #071019df;
-  border: 1px solid #364755;
-  padding: 6px 10px;
-  clip-path: var(--cut);
-}
-#bank {
-  text-align: center;
-  color: var(--gold);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  font-size: 1.25em;
-  height: 100%;
-}
-meter {
-  display: block;
-  width: 100%;
-  height: 9px;
-  appearance: none;
-  -webkit-appearance: none;
-  background: #293440;
-  border: none;
-  margin-top: 4px;
-}
-meter::-webkit-meter-bar {
-  background: #293440;
-  border: none;
-  border-radius: 0;
-}
-meter::-webkit-meter-optimum-value {
-  background: var(--ice);
-}
-#stage meter::-webkit-meter-optimum-value {
-  background: var(--gold);
-}
-#tray {
-  bottom: max(10px, env(safe-area-inset-bottom));
-  width: min(97%, 720px);
-}
-#build {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
-  font-size: 16px;
-  padding-left: 8px;
-  background: #040c14b8;
-}
-#build button {
-  min-height: 36px;
-  font-size: 16px;
-  padding: 0 14px;
-}
-#shop {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
-}
-#shop button {
-  position: relative;
-  flex-direction: column;
-  font-size: 18px;
-  padding: 7px 0;
-  gap: 2px;
-  letter-spacing: 0.2px;
-}
-#shop svg {
-  color: #a3bcc8;
-  font-size: 22px;
-}
-#shop b {
-  color: #adbdc6;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-#shop b svg {
-  font-size: 13px;
-  color: inherit;
-}
-#shop .ready {
-  border-color: var(--gold);
-  background: linear-gradient(#443217, #171813);
-  box-shadow: inset 0 -3px var(--gold);
-}
-#shop .ready b,
-#shop .ready svg {
-  color: var(--gold);
-}
-#shop small {
-  position: absolute;
-  top: 5px;
-  right: 6px;
-  color: var(--ice);
-  letter-spacing: 0;
-}
-#tip {
-  position: absolute;
-  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 144px);
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  background: #06101ce6;
-  padding: 6px 12px;
-  color: #fff;
-  font-size: 16px;
-}
-#tip:empty {
-  display: none;
-}
 @media (max-aspect-ratio: 1/1) {
   #home {
     background:
@@ -516,31 +387,6 @@ meter::-webkit-meter-optimum-value {
   }
 }
 @media (max-width: 650px) {
-  header {
-    gap: 4px;
-    grid-template-columns: 1.1fr 1.15fr 0.83fr auto;
-    font-size: 14px;
-  }
-  #unit,
-  #stage {
-    padding: 7px 5px;
-  }
-  #bank {
-    padding: 4px;
-  }
-  #shop {
-    gap: 3px;
-  }
-  #shop button {
-    font-size: 15px;
-  }
-  #shop small {
-    right: 3px;
-    font-size: 10px;
-  }
-  #shop svg {
-    font-size: 18px;
-  }
   #build,
   #tip {
     font-size: 14px;
@@ -585,33 +431,6 @@ meter::-webkit-meter-optimum-value {
   }
   footer small {
     font-size: 10px;
-  }
-  header {
-    width: 84%;
-    font-size: 14px;
-    top: 5px;
-  }
-  #tray {
-    width: 72%;
-    bottom: 3px;
-  }
-  #shop button {
-    font-size: 14px;
-    gap: 0;
-    padding: 2px;
-  }
-  #shop button > svg {
-    display: none;
-  }
-  #build {
-    margin: 0;
-    font-size: 13px;
-  }
-  #build button {
-    min-height: 28px;
-  }
-  #tip {
-    bottom: 80px;
   }
 }
 @media (max-aspect-ratio: 1/1) {
@@ -681,31 +500,252 @@ meter::-webkit-meter-optimum-value {
     background: linear-gradient(#01070f 12%, transparent 27%);
   }
 }
-@media (max-height: 510px) and (orientation: landscape) {
+/* Combat stays edge-to-edge. The center and the entire left thumb zone stay live. */
+#hud {
+  --side: max(14px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --base: max(14px, env(safe-area-inset-bottom));
+  background: linear-gradient(
+    #01080ede,
+    transparent calc(76px + env(safe-area-inset-top))
+  );
+}
+header {
+  position: absolute;
+  top: max(4px, env(safe-area-inset-top));
+  left: var(--side);
+  right: var(--side);
+  display: grid;
+  grid-template-columns: 1fr minmax(90px, 25%) 1fr;
+  align-items: center;
+  font-size: clamp(16px, 2.25vw, 21px);
+  letter-spacing: 0.4px;
+}
+#unit,
+#stage {
+  width: 100%;
+  max-width: 170px;
+}
+#unit {
+  max-width: min(26vw, 156px);
+  color: var(--ice);
+}
+#stage {
+  justify-self: center;
+  text-align: center;
+}
+#bank {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 4px;
+  color: var(--gold);
+  margin-right: 49px;
+  font-size: 1.18em;
+}
+#bank svg {
+  width: 1em;
+}
+#pause {
+  position: absolute;
+  right: -5px;
+  top: 0;
+  background: transparent;
+  border: none;
+}
+header {
+  height: 46px;
+}
+#unit svg {
+  width: 1em;
+  vertical-align: -0.3em;
+  margin-right: 5px;
+}
+#unit span {
+  color: white;
+}
+#stage.danger {
+  color: #ff8970;
+}
+.track {
+  height: 5px;
+  margin-top: 4px;
+  display: block;
+  transform: skew(-15deg);
+  background: #52637480;
+}
+.track i {
+  display: block;
+  height: 100%;
+  background: var(--ice);
+  transition: width 0.14s;
+}
+#stage .track i {
+  background: var(--gold);
+}
+#stage.danger .track i,
+#unit.danger .track i {
+  background: #ff5141;
+}
+#forge {
+  position: absolute;
+  bottom: var(--base);
+  right: var(--side);
+  padding: 0 14px;
+  background: #081723e8;
+  border: 1px solid #7a929e;
+  height: 50px;
+  min-width: 115px;
+  font-size: 17px;
+  gap: 6px;
+  clip-path: var(--cut);
+}
+#forge.ready {
+  color: #100e06;
+  background: linear-gradient(110deg, #ffcf52, #ffa31a);
+  border-color: #ffdd7e;
+}
+#forge b {
+  background: #10181d;
+  color: var(--gold);
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+#forge.running {
+  color: var(--ice);
+  background: #0b1d27dd;
+  border-color: var(--ice);
+}
+#tray {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(99%, 560px);
+  bottom: var(--base);
+  background: linear-gradient(160deg, #142631f5, #020b12f5);
+  padding: 6px;
+  border: 1px solid #446270;
+  border-radius: 10px;
+  pointer-events: auto;
+}
+#toolsRow {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+#toolsRow button {
+  font-size: 16px;
+  min-width: 58px;
+}
+#autoBuy {
+  flex: 1;
+}
+#autoBuy.running {
+  color: var(--ice);
+  border-color: var(--ice);
+}
+#closeShop {
+  color: #041014;
+  background: var(--ice);
+  width: 22%;
+}
+#shop {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+#shop button {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  gap: 3px;
+  font-size: clamp(14px, 3.9vw, 18px);
+  letter-spacing: 0;
+  padding: 7px 0;
+  color: #bbced5;
+}
+#shop button > svg {
+  font-size: 19px;
+}
+#shop small {
+  position: absolute;
+  top: 5px;
+  right: 3px;
+  color: var(--ice);
+  font-size: 11px;
+  letter-spacing: 0;
+}
+#shop b {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 400;
+}
+#shop b svg {
+  font-size: 11px;
+}
+#shop .ready {
+  border-color: var(--gold);
+  color: white;
+  background: linear-gradient(#483418, #15140f);
+}
+#shop .ready b,
+#shop .ready svg {
+  color: var(--gold);
+}
+#build {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 4px 1px;
+  font-size: 15px;
+}
+#tip {
+  position: absolute;
+  bottom: calc(var(--base) + 61px);
+  right: var(--side);
+  color: #e1f5ff;
+  font-size: 16px;
+  text-shadow: 1px 1px 3px black;
+}
+#hud.open #tip {
+  bottom: calc(var(--base) + 186px);
+  right: 50%;
+  transform: translateX(50%);
+  white-space: nowrap;
+}
+@media (max-height: 510px) {
+  #shop button {
+    padding: 3px;
+    font-size: 15px;
+  }
+  #shop button > svg {
+    display: none;
+  }
+  #hud.open #tip {
+    bottom: calc(var(--base) + 138px);
+  }
   #tray {
-    bottom: max(4px, env(safe-area-inset-bottom));
+    width: min(80%, 490px);
   }
   #tip {
-    bottom: calc(78px + env(safe-area-inset-bottom));
+    bottom: calc(var(--base) + 52px);
   }
-  #build button {
-    min-width: 56px;
-    min-height: 32px;
+  #forge {
+    height: 45px;
   }
 }
-@media (min-width: 651px) and (min-height: 650px) {
-  #shop button {
-    font-size: 21px;
+@media (max-width: 365px) {
+  #hud {
+    --side: 8px;
   }
-  #build,
-  #build button,
-  #tip {
-    font-size: 19px;
+  #bank {
+    font-size: 16px;
+    margin-right: 38px;
   }
-  #build button {
-    min-height: 44px;
+  #shop small {
+    font-size: 9px;
   }
-  #tip {
-    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 159px);
+  #shop button > svg {
+    font-size: 15px;
   }
 }

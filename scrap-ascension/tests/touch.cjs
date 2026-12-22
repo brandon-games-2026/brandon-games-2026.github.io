@@ -31,7 +31,9 @@ const { chromium } = require("playwright"),
     assert(await p.evaluate(() => s.moving && s.focused && s.x > 5));
     await touch("touchEnd");
     await p.waitForFunction(() => s.cash >= price(0)[0]);
+    await p.tap("#forge");
     await p.tap("#mod0");
+    await p.tap("#closeShop");
     await p.waitForTimeout(100);
     assert(await p.evaluate(() => s.lv[0] === 2));
     await p.waitForFunction(() => s.crate);
