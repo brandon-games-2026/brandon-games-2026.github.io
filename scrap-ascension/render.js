@@ -81,27 +81,7 @@ function sprite(k, x, y, r, dir, bob, flash) {
   }
   g.restore();
 }
-// Pre-render repeating pickups once. Hundreds can arrive on a single boss kill.
-const scrapTile = document.createElement("canvas");
-scrapTile.width = scrapTile.height = 64;
-{
-  const brush = scrapTile.getContext("2d");
-  brush.translate(32, 32);
-  const aura = brush.createRadialGradient(0, 0, 0, 0, 0, 32);
-  aura.addColorStop(0, gold);
-  aura.addColorStop(1, "#ff9d1400");
-  brush.fillStyle = aura;
-  brush.fillRect(-32, -32, 64, 64);
-  brush.beginPath();
-  brush.arc(0, 0, 12, 0, TAU);
-  brush.fillStyle = "#773500";
-  brush.fill();
-  brush.lineWidth = 5;
-  brush.strokeStyle = gold;
-  brush.stroke();
-  brush.fillStyle = "#fff3a6";
-  brush.fillRect(-6, -3, 12, 6);
-}
+
 const labelCells = new Set();
 function draw(dt) {
   let x = s.x,
@@ -181,11 +161,31 @@ function draw(dt) {
     g.fillRect(X - 3, Y - 10, 6, 20);
     label("OVERDRIVE", X, Y - 32, cyan, 15);
   }
-  for (let b of s.loot) {
-    if (Math.abs(b.x - x) > w || Math.abs(b.y - y) > h) continue;
-    let l = b.x,
-      m = b.y + Math.sin(t * 6 + b.x) * 2;
-    g.drawImage(scrapTile, l - 16, m - 16, 32, 32);
+  for (let p of s.strikes) {
+    circle(p.x, p.y, p.r, "#ff311644");
+    circle(p.x, p.y, p.r, "#ff6555", 2);
+    circle(p.x, p.y, (p.r * p.t) / p.life, "#ffb177", 3);
+    for (let i = 0; i < 4; i++) {
+      let a = (i * TAU) / 4;
+      line(
+        p.x + Math.cos(a) * (p.r + 6),
+        p.y + Math.sin(a) * (p.r + 6),
+        p.x + Math.cos(a) * (p.r - 12),
+        p.y + Math.sin(a) * (p.r - 12),
+        red,
+        5,
+      );
+    }
+  }
+  for (let m of s.mines) {
+    circle(m.x, m.y, 18, violet, 2);
+    circle(m.x, m.y, 11, "#221638");
+    glow(m.x, m.y, 10 + Math.sin(t * 7) * 3, violet);
+  }
+  for (let m of s.missiles) {
+    glow(m.x, m.y, 16, gold);
+    line(m.x, m.y, m.x - m.vx * 26, m.y - m.vy * 26, gold, 3);
+    circle(m.x, m.y, 4, "#fffad5");
   }
   for (let e of s.enemy) {
     if (Math.abs(x - e.x) > w + 60 || Math.abs(y - e.y) > h) continue;
@@ -198,9 +198,26 @@ function draw(dt) {
         "#ff4f4666",
         12,
       );
+    if (e.queen) {
+      glow(e.x, e.y, 118, violet);
+      circle(e.x, e.y, e.r * 1.44, violet, 2);
+      for (let i = 0; i < 4; i++) {
+        let a = (e.theta || 0) + (TAU * i) / 4;
+        sprite(
+          5,
+          e.x + Math.cos(a) * 80,
+          e.y + Math.sin(a) * 80,
+          22,
+          e.x > x ? 1 : -1,
+          0,
+          0,
+        );
+      }
+    }
+    if (e.frozen > t) circle(e.x, e.y, e.r + 6, cyan, 3);
     if (e.elite) circle(e.x, e.y, e.r + 4, gold, 2);
     sprite(
-      e.k,
+      e.queen ? 6 : e.k,
       e.x,
       e.y,
       e.r * 1.67,
@@ -272,6 +289,22 @@ function draw(dt) {
     }
   sprite(s.form, x, y, r, s.face, bob, s.hurt - 0.44);
   if (!s.form && t > 0.23) glow(x + s.face * (-0.09 * r), y + bob, 12, cyan);
+  if (s.lv[4] >= 5 && t >= (s.shield || 0)) circle(x, y, r + 12, cyan, 2);
+  for (let p of blades()) {
+    g.save();
+    g.translate(p.x, p.y);
+    g.rotate(t * 11 + p.a);
+    glow(0, 0, 26, cyan);
+    for (let j = 0; j < 7; j++) {
+      g.rotate(TAU / 7);
+      g.fillStyle = "#e0faff";
+      g.fillRect(-2, -15, 6, 10);
+    }
+    circle(0, 0, 10, "#204661");
+    circle(0, 0, 7, cyan, 2);
+    circle(0, 0, 3, gold);
+    g.restore();
+  }
   for (let i = 0; i < fleet(); i++) {
     let p = drone(i);
     glow(p.x, p.y, 16, cyan);
@@ -411,11 +444,7 @@ function frame(now) {
   if (mode === "play") {
     if (freeze > 0) freeze -= dt;
     else
-      for (
-        let left = dt * (shopOpen ? 0.18 : 1);
-        left > 0 && mode === "play";
-        left -= 1 / 60
-      )
+      for (let left = dt; left > 0 && mode === "play"; left -= 1 / 60)
         step(Math.min(left, 1 / 60));
     draw(dt);
   }

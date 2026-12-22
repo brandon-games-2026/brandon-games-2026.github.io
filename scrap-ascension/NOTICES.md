@@ -1,4 +1,4 @@
-# Scrap Ascension 1.0.0
+# Scrap Ascension 1.2.0
 
 Game, procedural music and sound, interface icons and effects created for this release. Foundry, floor and mech artwork generated for the game with OpenAI image generation and packaged as WebP. No game code, audio, characters or art from the reference games are included.
 

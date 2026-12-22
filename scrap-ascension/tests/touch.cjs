@@ -30,15 +30,21 @@ const { chromium } = require("playwright"),
     console.log(await p.evaluate(() => [s.x, s.y, s.focused, s.moving]));
     assert(await p.evaluate(() => s.moving && s.focused && s.x > 5));
     await touch("touchEnd");
-    await p.waitForFunction(() => s.cash >= price(0)[0]);
-    await p.tap("#forge");
-    await p.tap("#mod0");
-    await p.tap("#closeShop");
-    await p.waitForTimeout(100);
-    assert(await p.evaluate(() => s.lv[0] === 2));
-    await p.waitForFunction(() => s.crate);
-    if (await p.evaluate(() => s.crate === null))
-      throw Error("crate despawned");
+    await p.waitForFunction(() => s.choice?.type === "upgrade");
+    assert(await p.evaluate(() => s.level === 3));
+    const t = await p.evaluate(() => s.t);
+    await p.waitForTimeout(180);
+    assert.equal(await p.evaluate(() => s.t), t);
+    await p.tap(".reward:first-of-type");
+    assert(
+      await p.evaluate(
+        () => mode === "play" && s.lv.reduce((a, b) => a + b, 0) === 2,
+      ),
+    );
+    await p.waitForFunction(() => !!s.crate || !!s.choice);
+    if (await p.evaluate(() => !!s.choice))
+      await p.tap(".reward:first-of-type");
+    await p.waitForFunction(() => !!s.crate);
     let f = await p.evaluate(() =>
       Math.atan2(s.crate.y - s.y, s.crate.x - s.x),
     );

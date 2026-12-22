@@ -4,15 +4,17 @@ Use a recent Node.js and a POSIX shell. From this directory, run `sh build.sh` t
 
 ## Controls
 
-Drag with one thumb to steer and use a second finger to tap an enemy for enhanced fire. Collect cyan crosses to repair, pull scrap and trigger overdrive. Tap Upgrade to slow combat to 18% speed and open the module tray. Tap Done or touch the field to return to full speed. Optional Auto-buy installs the cheapest level while the tray is closed. It spends current-run scrap only. MAX buys as many levels as the displayed total covers. All modules evolve at level 5. Use pause to see the current build, return to the menu with progress intact or salvage early.
+Drag with one thumb to steer. Tap an enemy with another finger for focused fire. Marked kills explode, award bonus XP and build triple charge. The gold ring triggers a chassis attack and clears nearby projectiles. Dodge red charge lanes, lead pursuers into timed impact circles, and steer onto cyan crosses for repair and overdrive.
 
-Marked kills explode, give 50% extra scrap rounded up and earn triple charge. Fill the gold ring around the mech to clear nearby projectiles and fire a chassis attack. The Mite sends a shockwave, Titan launches shrapnel, Wraith cuts three piercing lines and Hive deploys electric blasts. The attack recharges in combat and has a 3.8-second cooldown.
+XP is credited on kills. Choose one of three modules every third level. Rank 5 evolves a module. Level 9 offers Titan, Wraith or Hive, followed by plating milestones at levels 21 and 36. A module improves independently of the others.
 
-Stage 2 offers a salvaged part. Stage 3 unlocks the chassis, with further ascensions at 8 and 14. A boss must die every fourth stage. Data cores are credited when a run ends. Permanent Tech Lab purchases apply to new runs. Progress is per browser and origin, including active-run checkpoints. Use one tab at a time. Clearing website data removes the save.
+Waves last 22 seconds. Every third wave sends a Drill Lord or Kiln Queen and cannot end until the boss falls. Boss kills repair the hull, grant a choice of remaining rare parts and add three permanent cores at run end. After collecting all six rare parts, choose a double module upgrade instead.
+
+The Tech Lab still upgrades future runs. Progress is local to the browser and site. Loading a 1.1 checkpoint keeps installed gear, pending choices and permanent tech. Elapsed time determines the new wave, kills and chassis determine starting level, and remaining scrap converts to XP up to the next level. Reclaimer boosts XP.
 
 ## Development
 
-- game.js controls state, balance, enemy waves and weapon interactions. Tune price, power, quota, spawn and wave there.
+- game.js controls state, balance, enemy waves and weapon interactions. Tune power, nextLevel, spawn and wave there.
 - render.js owns canvas projection, feedback and timing. ui.js owns panels and pointer handling. audio.js synthesizes the score and cues.
 - Storage uses the dedicated scrap-ascension:v1 key. Completion writes the core balance and clears the active run together. Preserve that contract and migrate before changing the schema.
 - For tests install Playwright and its Chromium and WebKit browsers. Set SHOTS to an existing output directory, then run `node tests/play.cjs` and `node tests/touch.cjs` against the server above. WK and CHROME can optionally specify browser executables. Set URL to override the test address.

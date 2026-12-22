@@ -7,8 +7,26 @@ const cyan = "#54f4ff",
   red = "#ff4e48",
   violet = "#cd87ff";
 const forms = ["Mite", "Titan", "Wraith", "Hive"],
-  names = ["Blaster", "Arc", "Pulse", "Drones", "Hull"];
-const evolved = ["Splitter", "Storm", "Quake", "Swarm", "Magnet"];
+  names = [
+    "Blaster",
+    "Arc",
+    "Pulse",
+    "Drones",
+    "Hull",
+    "Saw ring",
+    "Rockets",
+    "Mines",
+  ];
+const evolved = [
+  "Splitter",
+  "Storm",
+  "Quake",
+  "Swarm",
+  "Aegis",
+  "Twin orbit",
+  "Starburst",
+  "Permafrost",
+];
 const parts = [
   "Blast cells",
   "Flux coils",
@@ -19,8 +37,8 @@ const parts = [
 ];
 const perks = [
   "Kills explode for 55% damage",
-  "Scrap powers extra shockwaves",
-  "Restore 2 HP per 8 kills",
+  "Every 10 kills triggers a shockwave",
+  "Restore 2 HP per 20 kills",
   "+35% to all damage",
   "Shockwaves fire six shards",
   "Slow all hostiles by 20%",
@@ -35,7 +53,7 @@ const tech = [
 const details = [
   "+35% base damage",
   "+35 starting HP",
-  "+25% scrap per drop",
+  "+10% XP from every kill",
   "Start with a drone",
   "Start with chain lightning",
 ];
@@ -95,8 +113,12 @@ function start() {
     max: hp,
     t: 0,
     kills: 0,
-    total: 0,
-    cash: 0,
+    level: 1,
+    xp: 0,
+    bosses: 0,
+    stageTime: 0,
+    nextRush: 6,
+
     stage: 1,
     count: 0,
     boss: false,
@@ -105,18 +127,18 @@ function start() {
     form: 0,
     rank: 0,
     enemy: [],
-    loot: [],
+
     bullets: [],
     spawn: 0.6,
     shot: 0.45,
     pulse: 1,
     orb: 0.6,
     hurt: 0,
-    auto: false,
+
     energy: 0,
     mark: 0,
     id: 0,
-    multi: 1,
+
     combo: 0,
     chain: 0,
     choice: null,
@@ -128,7 +150,7 @@ function start() {
     charge: 0,
     lock: 0,
   };
-  for (let i = 0; i < 6; i++) spawn(4, 164 + i * 32, i * 2.4);
+  for (let i = 0; i < 26; i++) spawn(4, 137 + i * 10, i * 2.4);
   resume();
   chord();
   persist();
@@ -143,13 +165,13 @@ function resume() {
   uiTime = lastSave = 0;
   $("home").hidden = $("overlay").hidden = true;
   $("hud").hidden = false;
-  setShop(false);
+  prepareRun();
+  updateUI();
   if (s.choice) choose();
 }
 function die() {
   if (!save.run) return;
-  let reward =
-    Number(s.kills >= 5) + Math.floor(s.kills / 100) + Math.floor(s.stage / 4);
+  let reward = Number(s.kills >= 5) + Math.floor(s.kills / 250) + 3 * s.bosses;
   save.cores += reward;
   save.runs++;
   save.best = Math.max(save.best, s.stage);
@@ -160,107 +182,142 @@ function die() {
   show(
     "Core recovered",
     "+" + reward + " data cores",
-    "<p>1 at 5 kills · +1 per 100 kills · +1 per 4 stages</p>" +
+    "<p>1 at 5 kills · +1 per 250 kills · +3 per boss</p>" +
       stats() +
       btn("lab", "Tech lab", "primary") +
       btn("new", "Rebuild Mite") +
       btn("home", "Main menu"),
   );
 }
-const quota = () => 17 + 12 * s.stage,
-  has = (i) => s.parts.includes(i);
+const has = (i) => s.parts.includes(i);
+const stageDuration = 22;
+const bosses = ["Drill Lord", "Kiln Queen"];
+const bossName = () =>
+  bosses[Math.max(0, Math.floor(s.stage / 3) - 1) % bosses.length];
+const nextLevel = () =>
+  Math.ceil(6 + 1.6 * s.level + 0.083 * s.level * s.level);
 function power() {
   return (
-    (10 + 6 * s.lv[0]) *
+    (11 + 5 * s.lv[0]) *
+    (1 + 0.055 * (s.level - 1)) *
     (1 + save.tech[0] * 0.35) *
     (has(3) ? 1.35 : 1) *
-    (1 + s.rank * 0.42) *
+    (1 + s.rank * 0.36) *
     (s.boost > 0 ? 1.65 : 1)
   );
 }
-function price(i, bulk = s.multi > 1) {
-  let l = s.lv[i],
-    cost = 0,
-    n = 0;
-  do {
-    let p = Math.ceil([7, 22, 24, 32, 14][i] * 1.49 ** (l + n));
-    if (n && cost + p > s.cash) break;
-    cost += p;
-    n++;
-  } while (bulk && n < 100);
-  return [cost, n];
-}
-function buy(i, automatic = false) {
-  let [cost, n] = price(i, !automatic && s.multi > 1);
-  if (cost > s.cash) {
-    hint(
-      names[i] +
-        " · " +
-        [
-          "More damage & fire rate",
-          "Chain to nearby targets",
-          "Radial blast",
-          "Orbiting auto-turrets",
-          "Repair, speed & pickup range",
-        ][i],
-    );
-    tone(130, 70);
-    return;
+function prepareRun() {
+  if (!s.level) {
+    // Keep old equipment and unsettled choices. Roll any unspent balance into experience.
+    s.level = Math.max(1, Math.floor(Math.sqrt(s.kills)) + 1, s.rank * 9);
+    s.xp = Math.min(nextLevel() - 1, Math.floor((s.cash || 0) / 2));
+    s.bosses = 0;
+    s.stageTime = 0;
+    s.stage = 1 + Math.floor(s.t / stageDuration);
+    s.boss = s.enemy.some((e) => e.k === 8);
+    s.nextRush = s.t + 3;
+    delete s.loot;
+    delete s.auto;
+    delete s.cash;
+    delete s.total;
   }
-  let l = s.lv[i];
-  s.lv[i] += n;
-  s.cash -= cost;
+  while (s.lv.length < names.length) s.lv.push(0);
+  s.strikes ??= [];
+  s.nextStrike ??= s.t + 14;
+  s.mines ??= [];
+  s.missiles ??= [];
+  s.mine ??= 0;
+  s.rocket ??= 0;
+  s.spin ??= 0;
+}
+function install(i) {
+  s.lv[i]++;
   if (i === 4) {
-    s.max += 18 * n;
-    s.hp = Math.min(s.max, s.hp + 45 * n);
+    s.max += 35;
+    s.hp = Math.min(s.max, s.hp + 72);
   }
   if (i === 2) s.pulse = 0;
-  let up = l < 5 && s.lv[i] >= 5;
-  if (up || !automatic) chord(up);
-  else tone(470, 720, 0.11, 0.05);
-  if (up) {
+  if (i === 3) s.orb = 0;
+  if (i === 6) s.rocket = 0;
+  if (i === 7) s.mine = 0;
+  s.shot = 0;
+  if (s.lv[i] === 5) {
     s.banner = evolved[i] + " online";
-    s.bannerT = 1.35;
-    s.shot = s.pulse = s.orb = 0;
-    for (let b of s.loot) b.pull = true;
+    s.bannerT = 1.65;
+    ring(s, 240, gold);
   }
-  ring(s, up ? 220 : 95, up ? gold : cyan);
-  if (up || !automatic)
-    hint(
-      up
-        ? evolved[i] +
-            " evolved! · " +
-            [
-              "Triple shot",
-              "Lightning forks",
-              "Double ring",
-              "Double fleet",
-              "Global pickup",
-            ][i]
-        : names[i] + " +" + n + " installed",
-    );
+}
+function sample(pool, n = 3) {
+  const out = [];
+  while (out.length < n && pool.length)
+    out.push(pool.splice(Math.floor(R() * pool.length), 1)[0]);
+  return out;
+}
+function offer(choice) {
+  s.choice = choice;
   updateUI();
+  choose();
   persist();
 }
-function spawn(k, r = 410, a = R() * TAU, elite = false) {
+function advance() {
+  // Resolve boss spoils before any queued level-ups. Every third level grants a draft.
+  if (s.prize) {
+    let eligible = parts.map((_, i) => i).filter((i) => !has(i));
+    let rewards = sample(eligible);
+    if (!rewards.length) rewards = sample(names.map((_, i) => i));
+    offer({ type: eligible.length ? "relic" : "bonus", options: rewards });
+    return;
+  }
+  if (s.t < (s.draftAfter || 0)) return;
+  while (s.xp >= nextLevel()) {
+    s.xp -= nextLevel();
+    s.level++;
+    s.hp = Math.min(s.max, s.hp + 2);
+    tone(420, 840, 0.22, 0.115, "triangle");
+    if (s.level % 3 !== 0) continue;
+    chord();
+    if (s.rank < 3 && s.level >= [9, 21, 36][s.rank]) {
+      offer("form");
+      return;
+    }
+    let pool = names.map((_, i) => i);
+    if (s.level === 3) pool = [1, 2, 3, 5, 6, 7];
+    pool = pool.filter((i) => s.lv[i] < 8);
+    if (pool.length < 3) pool = [0, 1, 4];
+    let owned = pool.filter((i) => s.lv[i] > 0 && s.lv[i] < 5);
+    const first = sample(owned, 1);
+    let cards = first.concat(
+      sample(
+        pool.filter((i) => !first.includes(i)),
+        3 - first.length,
+      ),
+    );
+    if (s.hp < s.max * 0.35 && !cards.includes(4)) cards[2] = 4;
+    offer({ type: "upgrade", options: cards });
+    return;
+  }
+}
+function spawn(k, r = 430, a = R() * TAU, elite = false) {
+  let tier = s.stage - 1;
   let hp =
-    [20, 14, 32, 76, 870][k - 4] *
-    (1 +
-      0.32 * (s.stage - 1) +
-      0.098 * (s.stage - 1) ** 2 +
-      0.19 * Math.max(0, s.stage - 6) ** 3) *
-    (elite ? 3 : 1);
+    (k === 8
+      ? 1800 * (1 + 0.7 * (s.stage - 3) + 0.25 * (s.stage - 3) ** 2)
+      : [14, 11, 24, 52][k - 4] *
+        (1 +
+          0.5 * tier +
+          0.092 * tier ** 2 +
+          0.13 * Math.max(0, tier - 5) ** 3)) * (elite ? 3.5 : 1);
   let e = {
     x: s.x + Math.cos(a) * r,
-    y: s.y + Math.sin(a) * r * 0.83,
+    y: s.y + Math.sin(a) * r * 0.92,
     k,
     id: ++s.id,
     hp,
     max: hp,
-    r: [15, 13, 19, 25, 48][k - 4] * (elite ? 1.35 : 1),
+    r: [13, 12, 17, 24, 52][k - 4] * (elite ? 1.4 : 1),
     speed:
-      [43, 104, 47, 44, 73][k - 4] *
-      (1 + Math.min(2, s.stage * 0.045)) *
+      [35, 87, 36, 43, 57][k - 4] *
+      (1 + Math.min(1.85, tier * 0.085)) *
       (0.8 + R() * 0.4),
     cd: 1 + R(),
     flash: 0,
@@ -270,76 +327,60 @@ function spawn(k, r = 410, a = R() * TAU, elite = false) {
   return e;
 }
 function wave() {
-  let st = s.stage;
   if (
-    s.count >= quota() &&
-    (s.stage % 4 !== 0 ||
-      (s.boss && !s.enemy.some((e) => e.k === 8 && e.hp > 0)))
+    s.stageTime >= stageDuration &&
+    !s.enemy.some((e) => e.k === 8 && e.hp > 0)
   ) {
+    s.stageTime = 0;
     s.stage++;
-    s.count = 0;
     s.boss = false;
-    s.hp = Math.min(s.max, s.hp + 14);
-    s.banner = "Stage " + s.stage;
-    s.bannerT = 1.4;
-    chord();
-    for (let d of s.loot) d.pull = true;
-    if ([3, 8, 14].includes(s.stage)) s.choice = "form";
-    else if (
-      (s.stage === 2 || s.stage % 4 === 1) &&
-      s.parts.length < parts.length
-    ) {
-      let pool = parts.map((_, i) => i).filter((i) => !has(i));
-      s.choice = [];
-      while (pool.length && s.choice.length < 3)
-        s.choice.push(pool.splice(Math.floor(R() * pool.length), 1)[0]);
-    }
-    if (s.choice) {
-      updateUI();
-      choose();
-      persist();
-    }
-    return;
+    s.count = 0;
+    s.banner = "Wave " + s.stage;
+    s.bannerT = 1.15;
+    s.hp = Math.min(s.max, s.hp + 9);
+    tone(165, 330, 0.35, 0.13, "triangle");
   }
-  if (st % 4 === 0 && !s.boss) {
-    spawn(8, 285, -0.95);
+  const st = s.stage;
+  if (st % 3 === 0 && !s.boss) {
+    let e = spawn(8, 305, -1.17);
+    e.queen = st % 6 === 0;
     s.boss = true;
-    s.banner = "Drill lord";
+    s.banner = bossName();
     s.bannerT = 1.6;
-    tone(125, 40, 1, 0.4, "triangle");
+    tone(140, 28, 1, 0.52, "triangle");
+  }
+  if (s.enemy.length >= 300) return;
+  if (s.t >= s.nextRush) {
+    s.nextRush = s.t + 6 + R() * 3;
+    let a = R() * TAU;
+    const n = Math.min(48, 14 + st * 3);
+    // Alternating broken encirclements and tight moving wedges.
+    let wall = (s.rushIndex = (s.rushIndex || 0) + 1) % 2;
+    for (let j = 0; j < n; j++) {
+      let e = spawn(
+        wall || st < 2 ? 4 : 5,
+        wall ? 340 : 390 + (j % 4) * 24,
+        a + (j / n) * (wall ? 5.1 : 1.1),
+      );
+      e.speed *= wall ? 1.87 : 1.35;
+    }
   }
   if (s.spawn > 0) return;
-  let surge = st === 1 && s.enemy.length < 9 && power() >= 20;
-  s.spawn += Math.max(
-    0.14,
-    (st === 1 ? (surge ? (save.tech[0] ? 0.28 : 0.41) : 0.61) : 0.46) /
-      (1 + 0.125 * st),
-  );
-  if (s.enemy.length >= 310) return;
-  if (st >= 2 && s.t > (s.rush || 0)) {
-    s.rush = s.t + 6 + R() * 2;
-    let side = R() < 0.5 ? 1 : -1;
-    for (let i = 0; i < Math.min(30, 5 + st); i++) {
-      let e = spawn(i % 5 === 0 ? 5 : 4, 370, side * 1.57 + (R() - 0.5) * 1.2);
-      e.speed *= 1.45;
-    }
-  }
-  let a = R() * TAU;
-  for (
-    let i = 0;
-    i < Math.min(6, 1 + Math.floor(st / 5) + (R() < 0.16 && st > 1 ? 2 : 0));
-    i++
-  ) {
-    let u = R(),
+  const pressure = Math.min(38, 5 + st * 2.13);
+  const count = st < 3 ? 2 : 4;
+  s.spawn += count / pressure;
+  const base = R() * TAU;
+  for (let j = 0; j < count; j++) {
+    const u = R(),
       k =
-        u < 0.13 && st >= 3
+        st >= 2 && u < 0.055
           ? 7
-          : u < 0.23 && st >= 2
+          : st >= 2 && u < 0.11
             ? 6
-            : u < 0.48 && st >= 2
+            : s.t > 10 && u < 0.25
               ? 5
               : 4;
-    spawn(k, 315 + 100 * R(), a + i * 0.22, st >= 3 && R() < 0.045);
+    spawn(k, 335 + R() * 110, base + j * 2.4, st > 1 && R() < 0.025);
   }
 }
 function effect(kind, p, c, life, data = {}) {
@@ -381,6 +422,9 @@ let explosions = [];
 function hit(e, d, c = cyan) {
   if (e.hp <= 0) return;
   let crit = e.id === s.mark;
+  // Extended boss fights expose the reactor. They cannot stall a low single-target build.
+  if (e.k === 8 && s.stageTime > 15)
+    d *= 1 + Math.min(4, (s.stageTime - 15) * 0.15);
   d = Math.ceil(d * (crit ? 2.4 : 1));
   s.damage += d;
   e.hp -= d;
@@ -405,6 +449,8 @@ function hit(e, d, c = cyan) {
     return;
   }
   s.kills++;
+  s.xp += (e.elite ? 5 : 1) * (crit ? 1.5 : 1) * (1 + save.tech[2] * 0.1);
+  if (has(1) && s.kills % 10 === 0) s.charge = 14;
   s.energy = Math.min(
     1,
     (s.energy || 0) + (crit ? 3 : 1) / (10 + Math.min(38, s.stage * 2)),
@@ -418,7 +464,7 @@ function hit(e, d, c = cyan) {
   s.count++;
   s.combo = s.chain > 0 ? s.combo + 1 : 1;
   s.chain = 1.5;
-  if (has(2) && s.kills % 8 === 0) s.hp = Math.min(s.max, s.hp + 2);
+  if (has(2) && s.kills % 20 === 0) s.hp = Math.min(s.max, s.hp + 2);
   let big = e.k === 8 || e.elite;
   if (big) {
     shake = 9;
@@ -427,11 +473,15 @@ function hit(e, d, c = cyan) {
     if (e.k === 8) {
       chord(true);
       s.bullets = s.bullets.filter((b) => b.ally);
-      for (let b of s.loot) b.pull = true;
-      s.banner = "Drill lord down";
+      s.strikes = [];
+      s.bosses++;
+      s.prize = e.queen ? "Kiln Queen" : "Drill Lord";
+      s.hp = s.max;
+      s.hurt = 1.4;
+      s.banner = s.prize + " down";
       s.bannerT = 1.2;
     }
-    s.hp = Math.min(s.max, s.hp + 18);
+    if (e.elite) s.hp = Math.min(s.max, s.hp + 3);
   }
   if (big || s.t > (s.boom || 0)) {
     tone(big ? 115 : 175, 39, big ? 0.54 : 0.19, big ? 0.5 : 0.18);
@@ -451,18 +501,6 @@ function hit(e, d, c = cyan) {
   sparks(e, gold, big ? 27 : 8);
   effect("blast", e, gold, 0.26, { r: e.r * 2 });
   if (crit || (has(0) && explosions.length < 36)) explosions.push(e);
-  let value = Math.round(
-    (e.k === 8 ? 65 : e.elite ? 20 : e.k === 7 ? 6 : 2) *
-      (1 + 0.16 * s.stage) *
-      (1 + save.tech[2] * 0.25),
-  );
-  s.loot.push({
-    x: e.x,
-    y: e.y,
-    value: crit ? Math.ceil(value * 1.5) : value,
-    t: 0,
-    pull: big || crit,
-  });
 }
 function area(p, r, d, c) {
   ring(p, r, c);
@@ -617,13 +655,129 @@ function discharge() {
     s.orb = 0;
   } else area(s, 248, d * 1.55, gold);
 }
+// Independent weapons keep firing while the main gun is locked on a boss.
+function arsenal(dt) {
+  const [, , , , , saws, rockets, mines] = s.lv;
+  const d = power();
+  if (saws) {
+    s.spin += dt * (2.55 + saws * 0.36);
+    for (let p of blades()) {
+      for (let e of s.enemy) {
+        if (e.hp <= 0 || s.t < (e.cut || 0) || dist(p, e) > e.r + 16) continue;
+        e.cut = s.t + 0.22;
+        hit(e, d * (1.05 + 0.36 * saws), cyan);
+      }
+    }
+  }
+  if (rockets && s.rocket <= 0) {
+    let seen = new Set();
+    for (let i = 0; i < Math.min(7, rockets + 1); i++) {
+      let e = nearest(s, 385, seen);
+      if (!e) break;
+      seen.add(e.id);
+      s.missiles.push({ x: s.x, y: s.y, id: e.id, tx: e.x, ty: e.y, t: 0.95 });
+    }
+    if (seen.size) {
+      s.rocket = Math.max(0.89, 2.45 - rockets * 0.23);
+      tone(260, 820, 0.21, 0.06, "triangle");
+    }
+  }
+  for (let m of s.missiles) {
+    let target = s.enemy.find((e) => e.id === m.id && e.hp > 0);
+    if (target) {
+      m.tx = target.x;
+      m.ty = target.y;
+    }
+    let dx = m.tx - m.x,
+      dy = m.ty - m.y,
+      range = Math.hypot(dx, dy) || 1;
+    m.t -= dt;
+    if (range < 12 || m.t <= 0) {
+      m.t = 0;
+      area(m, rockets >= 5 ? 109 : 67, d * (1.6 + 0.38 * rockets), gold);
+      sparks(m, gold, 9);
+      if (rockets >= 5)
+        for (let i = 0; i < 5; i++) bullet(m, (i * TAU) / 5, 310, true);
+    } else {
+      m.vx = dx / range;
+      m.vy = dy / range;
+      m.x += m.vx * dt * 465;
+      m.y += m.vy * dt * 465;
+    }
+  }
+  s.missiles = s.missiles.filter((m) => m.t > 0);
+  if (mines && s.mine <= 0) {
+    s.mine = Math.max(0.45, 1.4 - mines * 0.15);
+    s.mines.push({ x: s.x, y: s.y, t: 5 });
+  }
+  for (let m of s.mines) {
+    m.t -= dt;
+    if (m.t <= 0 || (m.t < 4.75 && nearest(m, 64))) {
+      m.t = 0;
+      area(m, 117 + 6 * mines, d * (2.2 + mines * 0.55), violet);
+      tone(130, 34, 0.32, 0.14);
+      if (mines >= 5)
+        for (let e of s.enemy) if (dist(m, e) < 180) e.frozen = s.t + 1.2;
+    }
+  }
+  s.mines = s.mines.filter((m) => m.t > 0);
+}
+function blades() {
+  const n = s.lv[5];
+  if (!n) return [];
+  return Array.from({ length: Math.min(8, n + 1) }, (_, i) => {
+    const a = s.spin + (i * TAU) / Math.min(n + 1, 8),
+      r = n >= 5 && i % 2 ? 155 : 91;
+    return { x: s.x + Math.cos(a) * r, y: s.y + Math.sin(a) * r * 0.88, a };
+  });
+}
+
 function hurt(n) {
   if (s.hurt > 0) return;
+  if (s.lv[4] >= 5 && s.t >= (s.shield || 0)) {
+    s.shield = s.t + 6;
+    ring(s, 95, cyan);
+    return;
+  }
   s.hurt = 0.55;
   s.hp -= Math.ceil(n * (1 + s.stage * 0.12) * (s.form === 1 ? 0.63 : 1));
   shake = 6;
   tone(165, 44, 0.32, 0.3, "triangle");
   sparks(s, red, 9);
+}
+// Foundry barrages follow the player at first, then leave a gap to dodge through.
+function bombard(dt) {
+  if (s.t >= s.nextStrike) {
+    const boss = s.enemy.find((e) => e.k === 8 && e.hp > 0);
+    const a = R() * TAU;
+    let n = boss ? 5 : Math.min(5, 1 + Math.floor(s.stage / 3));
+    for (let i = 0; i < n; i++) {
+      const l = i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 132;
+      const t = 1.45 + i * 0.125;
+      s.strikes.push({
+        x: s.x + l * Math.cos(a),
+        y: s.y + l * Math.sin(a),
+        r: boss ? 82 : 66,
+        t,
+        life: t,
+      });
+    }
+    tone(330, 135, 0.45, 0.14, "triangle");
+    s.nextStrike = s.t + (boss ? 3.8 : Math.max(4.2, 9 - s.stage * 0.6));
+  }
+  for (let p of s.strikes) {
+    p.t -= dt;
+    if (p.t <= 0) {
+      ring(p, p.r, red);
+      sparks(p, gold, 13);
+      tone(90, 32, 0.31, 0.19);
+      if (dist(p, s) < p.r) hurt(23);
+      // Bait a strike into a crowd to turn the foundry against it.
+      for (let e of s.enemy)
+        if (e.k !== 8 && dist(e, p) < p.r + e.r) hit(e, power() * 3, gold);
+    }
+  }
+  s.strikes = s.strikes.filter((p) => p.t > 0);
 }
 function enemies(dt) {
   // Grid for local separation. Projectiles and attack queries only scan on fire.
@@ -637,14 +791,18 @@ function enemies(dt) {
       d = Math.hypot(dx, dy) || 1,
       a = Math.atan2(dy, dx);
     if (d > 650) {
-      e.x = s.x - (370 * dx) / d;
-      e.y = s.y - (370 * dy) / d;
+      const angle = Math.atan2(dy, dx) + (R() - 0.5) * 1.8;
+      e.x = s.x + 435 * Math.cos(angle);
+      e.y = s.y + 435 * Math.sin(angle);
       continue;
     }
     if (e.k === 5) a += 0.58 * Math.sin(s.t * 6 + e.id);
     let v = e.speed * (has(5) ? 0.8 : 1) * dt;
     if (e.k === 6 && d < 195) v *= d < 137 ? -0.6 : 0;
-    if (e.k === 7 || e.k === 8) {
+    if (e.k === 8 && e.queen) {
+      a += d > 240 ? 0.5 : 1.64;
+    }
+    if (e.k === 7 || (e.k === 8 && !e.queen)) {
       if (e.cd < 0.65 && e.aim == null && d < 340) {
         e.aim = a;
         e.cd = 0.65;
@@ -665,9 +823,16 @@ function enemies(dt) {
       e.cd = 2.6;
     }
     if (e.k === 8 && (e.volley = (e.volley || 0) - dt) <= 0) {
-      for (let j = 0; j < 12; j++) bullet(e, a + (j * TAU) / 12, 115);
-      e.volley = 2.1;
+      if (e.queen) {
+        e.theta = (e.theta || 0) + 0.45;
+        for (let j = 0; j < 4; j++) bullet(e, e.theta + (j * TAU) / 4, 125);
+        e.volley = 0.43;
+      } else {
+        for (let j = 0; j < 12; j++) bullet(e, a + (j * TAU) / 12, 115);
+        e.volley = 2.1;
+      }
     }
+    if (s.t < e.frozen && e.k !== 8) v = 0;
     e.x += Math.cos(a) * v;
     e.y += Math.sin(a) * v;
     let cell = Math.floor(e.x / 54) + Math.floor(e.y / 54) * 65536;
@@ -717,6 +882,9 @@ function enemies(dt) {
 }
 function step(dt) {
   s.t += dt;
+  s.stageTime += dt;
+  s.rocket -= dt;
+  s.mine -= dt;
   s.sec += dt;
   for (let k of [
     "spawn",
@@ -744,7 +912,7 @@ function step(dt) {
     y = (stick.y - stick.oy) / 36;
   }
   let v =
-    (dt * (164 + Math.min(75, s.lv[4] * 10)) * (s.form === 2 ? 1.45 : 1)) /
+    (dt * (145 + Math.min(60, s.lv[4] * 12)) * (s.form === 2 ? 1.45 : 1)) /
     Math.max(1, Math.hypot(x, y));
   s.x += x * v;
   s.y += y * v;
@@ -755,35 +923,15 @@ function step(dt) {
     s.cooldown = s.t + 3.8;
     s.bullets = s.bullets.filter((b) => b.ally || dist(s, b) > 280);
     discharge();
-    for (let b of s.loot) b.pull = true;
+
     tone(320, 45, 0.42, 0.29);
     tone(165, 650, 0.25, 0.12, "triangle");
     shake = Math.max(4, shake);
   }
+  bombard(dt);
+  arsenal(dt);
   weapons();
   enemies(dt);
-  for (let b of s.loot) {
-    b.t += dt;
-    let d = dist(b, s) || 0.1;
-    if (d < 225 + s.lv[4] * 35 || s.lv[4] >= 5 || b.t > 2.6) b.pull = true;
-    if (b.pull && b.t > 0.18) {
-      let f = Math.min(1, (dt * (370 + d * 2.4)) / d);
-      b.x += (s.x - b.x) * f;
-      b.y += (s.y - b.y) * f;
-      if (d < 24) {
-        s.cash += b.value;
-        s.total += b.value;
-        b.gone = true;
-        if (has(1)) s.charge++;
-        if (s.t > (s.ping || 0)) {
-          tone(600 + (s.kills % 5) * 75, 1100, 0.11, 0.074);
-          s.ping = s.t + 0.19;
-          effect("number", s, gold, 0.48, { n: "+" + b.value, dx: 26 });
-        }
-      }
-    }
-  }
-  s.loot = s.loot.filter((b) => !b.gone);
   if (s.hp <= 0) {
     die();
     return;
@@ -797,19 +945,13 @@ function step(dt) {
     s.nextCrate = s.t + 14;
     s.boost = 6;
     s.hp = Math.min(s.max, s.hp + 24);
-    for (let b of s.loot) b.pull = true;
+
     area(s, 230, power() * 2, cyan);
     chord(true);
     hint("Overdrive · +65% damage & repair");
   }
-  if (s.auto && !shopOpen && s.t >= (s.autoTime || 0)) {
-    let best = 0;
-    for (let i = 1; i < 5; i++)
-      if (price(i, false)[0] < price(best, false)[0]) best = i;
-    if (s.cash >= price(best, false)[0]) buy(best, true);
-    s.autoTime = s.t + 0.28;
-  }
-  wave();
+  if (!s.prize) wave();
+  advance();
   if (s.t - lastSave >= 2) {
     persist();
     lastSave = s.t;

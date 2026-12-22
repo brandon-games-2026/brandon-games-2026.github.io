@@ -1,3 +1,18 @@
+# 1.2 release checks
+
+Scripted Playwright runs on the production folder, with Linux WebKit and Chromium in touch emulation. These runs used deterministic spawns, a 60 Hz simulation clock, touch selections and active game seconds. The Titan stayed in place. Hive and Wraith moved in a circle for the first 100 seconds. No physical iOS hardware was used.
+
+| Build and viewport | First draft | Chassis | First boss kill | End | Bosses defeated |
+|---|---:|---:|---:|---:|---:|
+| Titan · WebKit 390 × 844 | 4.5 s | 15.9 s | 47.1 s | 181 s | 2 |
+| Hive · WebKit 820 × 1180 | 5.6 s | 19.3 s | 62.0 s | 119 s | 1 |
+| Wraith · Chromium 375 × 667 | 5.6 s | 16.3 s | 71.9 s | 182 s | 2 |
+
+- Verified removal of the combat store and pickup currency, three distinct choices, multiple-of-three draft levels, level 9 forms, boss-only caches and restored HP. Reloaded during both the first draft and a boss reward to check persistence.
+- Verified reward settlement against actual kills and bosses destroyed, duplicate settlement prevention, a permanent purchase and a new run.
+- Real-time Chromium touch emulation checked simultaneous steering and targeting, pause on upgrade, selection and an overdrive pickup.
+- Transferred a live 1.1 checkpoint with a purchased Blaster to the new build. Verified retained weapon rank and conversion to XP progression. Checked portrait and landscape draft buttons on phone and tablet viewports.
+
 # 1.1 release checks
 
 Compared a live 1.0 session with the production 1.1 folder in touch-enabled WebKit emulation. Measured vertical clearance on the center line from the bottom of the stage indicator to the top of the shop or the bottom edge with the shop closed. Temporary banners are excluded. The new Upgrade button occupies the right corner.

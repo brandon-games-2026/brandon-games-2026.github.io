@@ -586,166 +586,109 @@ header {
 #unit.danger .track i {
   background: #ff5141;
 }
-#forge {
-  position: absolute;
-  bottom: var(--base);
-  right: var(--side);
-  padding: 0 14px;
-  background: #081723e8;
-  border: 1px solid #7a929e;
-  height: 50px;
-  min-width: 115px;
-  font-size: 17px;
-  gap: 6px;
-  clip-path: var(--cut);
+
+#bank {
+  display: block;
+  text-align: center;
+  width: min(14vw, 100px);
+  font-size: inherit;
 }
-#forge.ready {
-  color: #100e06;
-  background: linear-gradient(110deg, #ffcf52, #ffa31a);
-  border-color: #ffdd7e;
+#bank .track i {
+  background: var(--gold);
 }
-#forge b {
-  background: #10181d;
-  color: var(--gold);
-  padding: 1px 6px;
-  border-radius: 3px;
+#stage .track i {
+  background: #c0cfd9;
 }
-#forge.running {
-  color: var(--ice);
-  background: #0b1d27dd;
-  border-color: var(--ice);
+#stage.danger .track i {
+  background: #fc5e48;
 }
-#tray {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(99%, 560px);
-  bottom: var(--base);
-  background: linear-gradient(160deg, #142631f5, #020b12f5);
-  padding: 6px;
-  border: 1px solid #446270;
-  border-radius: 10px;
-  pointer-events: auto;
-}
-#toolsRow {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 6px;
-}
-#toolsRow button {
-  font-size: 16px;
-  min-width: 58px;
-}
-#autoBuy {
-  flex: 1;
-}
-#autoBuy.running {
-  color: var(--ice);
-  border-color: var(--ice);
-}
-#closeShop {
-  color: #041014;
-  background: var(--ice);
-  width: 22%;
-}
-#shop {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 4px;
-}
-#shop button {
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  gap: 3px;
-  font-size: clamp(14px, 3.9vw, 18px);
-  letter-spacing: 0;
-  padding: 7px 0;
-  color: #bbced5;
-}
-#shop button > svg {
-  font-size: 19px;
-}
-#shop small {
-  position: absolute;
-  top: 5px;
-  right: 3px;
-  color: var(--ice);
-  font-size: 11px;
-  letter-spacing: 0;
-}
-#shop b {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  font-weight: 400;
-}
-#shop b svg {
-  font-size: 11px;
-}
-#shop .ready {
-  border-color: var(--gold);
-  color: white;
-  background: linear-gradient(#483418, #15140f);
-}
-#shop .ready b,
-#shop .ready svg {
-  color: var(--gold);
-}
-#build {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 7px 4px 1px;
-  font-size: 15px;
+#stage.danger {
+  font-size: clamp(14px, 2vw, 18px);
 }
 #tip {
   position: absolute;
-  bottom: calc(var(--base) + 61px);
-  right: var(--side);
-  color: #e1f5ff;
+  bottom: max(40px, 12vh);
+  text-align: center;
+  width: 100%;
   font-size: 16px;
-  text-shadow: 1px 1px 3px black;
+  color: #fff;
 }
-#hud.open #tip {
-  bottom: calc(var(--base) + 186px);
-  right: 50%;
-  transform: translateX(50%);
-  white-space: nowrap;
+.reward {
+  min-height: 86px;
+  gap: 14px;
+  background: linear-gradient(105deg, #173344, #0a161e);
 }
-@media (max-height: 510px) {
-  #shop button {
-    padding: 3px;
-    font-size: 15px;
-  }
-  #shop button > svg {
-    display: none;
-  }
-  #hud.open #tip {
-    bottom: calc(var(--base) + 138px);
-  }
-  #tray {
-    width: min(80%, 490px);
-  }
-  #tip {
-    bottom: calc(var(--base) + 52px);
-  }
-  #forge {
-    height: 45px;
-  }
+.reward svg {
+  font-size: 28px;
+  color: var(--ice);
+  padding: 4px;
+  filter: drop-shadow(0 0 6px #27d6ff70);
+}
+.reward b {
+  font-size: 14px;
+}
+.reward.apex {
+  border-color: var(--gold);
+  background: linear-gradient(110deg, #4a300e, #17222c);
+}
+.reward.apex svg {
+  color: var(--gold);
+}
+.reward span {
+  font-size: 21px;
 }
 @media (max-width: 365px) {
   #hud {
     --side: 8px;
   }
   #bank {
-    font-size: 16px;
     margin-right: 38px;
   }
-  #shop small {
-    font-size: 9px;
+  .reward span {
+    font-size: 17px;
   }
-  #shop button > svg {
-    font-size: 15px;
+  article .row {
+    padding: 6px;
+  }
+  .reward {
+    gap: 6px;
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  article:has(.reward),
+  article:has(img) {
+    width: min(760px, 100%);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 10px;
+    gap: 7px;
+  }
+  article :is(.tag, h2, p) {
+    grid-column: 1/-1;
+  }
+  article:has(.reward) h2,
+  article:has(img) h2 {
+    font-size: 27px;
+    margin: 0;
+  }
+  article:has(.reward) p {
+    margin: 0;
+  }
+  article .reward,
+  article button:has(img) {
+    flex-direction: column;
+    text-align: center;
+    gap: 3px;
+    padding: 6px;
+  }
+  article img {
+    height: 60px;
+    width: 70px;
+  }
+  article .reward span {
+    font-size: 17px;
+  }
+  article small {
+    font-size: 13px;
   }
 }

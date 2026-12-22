@@ -1,4 +1,8 @@
 const paths = {
+  5: "M12 3l3 3 5-1-1 5 3 3-5 2-1 5-5-2-4 3-1-5-4-2 3-4-1-5 5 1zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  6: "M6 14Q11 3 21 3q0 10-11 15zM8 11H4l-2 4 5-1M13 17v4l-4 1 1-5M6 18l-3 3M15 9h1",
+  7: "M5 12a7 7 0 1 0 14 0 7 7 0 1 0-14 0M2 12h6m8 0h6M12 2v6m0 8v6",
+
   upgrade: "M4 12l8-7 8 7M4 19l8-7 8 7",
   play: "M5 2L22 12 5 22Z",
   pause: "M6 4h4v16H6zM15 4h4v16h-4z",
@@ -95,12 +99,12 @@ function stats() {
     "</span><span>" +
     s.kills +
     " kills</span>" +
-    s.total +
-    " scrap</div><p>" +
+    s.bosses +
+    " bosses</div><p>" +
     chassis() +
     " · " +
     s.lv
-      .map((l, i) => (l ? names[i] + " " + l : ""))
+      .map((l, i) => (l ? (l >= 5 ? evolved[i] : names[i]) + " " + l : ""))
       .filter(Boolean)
       .join(" / ") +
     "<br>" +
@@ -153,7 +157,7 @@ function help() {
   show(
     "Field manual",
     "How to play",
-    "<p>Drag anywhere or use WASD / arrows to move. Fire is automatic. Tap to mark for 2.4× damage. Marked kills explode and drop bonus scrap. Fill the gold ring with kills for a blast that clears enemy fire. Dodge red charge lanes and plasma. Move onto a cyan cross for repairs and six seconds of overdrive.</p><p>Tap Upgrade to slow time and install parts. Auto-buy takes the cheapest level first. Switch +1 to MAX to buy in bulk. Every module evolves at level 5.</p><p>Salvage a part at stage 2. Choose your chassis at stage 3. Kill the Drill Lord every fourth stage to advance. Spend recovered cores in the Tech Lab after destruction.</p>" +
+    "<p>Drag to dodge. Lead crowds into red strike zones and get out before impact. Fire is automatic. Tap a machine to mark it for 2.4× damage. Marked kills explode, give 50% more XP and charge the gold ring faster.</p><p>Kills level you up automatically. Choose one upgrade every three levels. Your chassis changes at level 9. A weapon evolves at rank 5.</p><p>Survive 22-second waves. Every third wave brings a boss. Destroy it for a full repair, a choice of rare parts and three extra data cores at run end.</p>" +
       btn("home", "Got it", "primary"),
   );
 }
@@ -179,23 +183,96 @@ function pause() {
   if (!save.run || s.choice) return;
   persist();
   show(
-    "Stage " + s.stage + " · " + Math.floor(s.t) + "s",
+    "Wave " + s.stage + " · " + Math.floor(s.t) + "s",
     "Paused",
     stats() +
       "<p>" +
       s.dps +
       " DPS · " +
-      s.count +
-      " / " +
-      quota() +
-      " stage kills</p><p>Blaster boosts all damage. Arc chains hits. Pulse knocks out groups. Drones fire independently. Hull restores HP and boosts speed and pickup range.</p>" +
+      "Level " +
+      s.level +
+      " · next choice at " +
+      3 * (Math.floor(s.level / 3) + 1) +
+      "</p><p>Collect the cyan cross for repair and overdrive. A full gold ring triggers a blast that clears nearby enemy fire.</p>" +
       btn("continue", "Resume", "primary") +
       btn("settings", "Settings") +
       btn("home", "Save & exit") +
       btn("end", "Salvage run"),
   );
 }
+const descriptions = [
+  "Raise all weapon damage and fire your main gun faster.",
+  "Chain lightning from your blaster to nearby machines.",
+  "Release a circular shockwave that clears close threats.",
+  "Deploy autonomous turrets that orbit and fire.",
+  "Repair 72 HP. Gain 35 max HP and faster movement.",
+  "Cut a path with spinning blades that orbit your hull.",
+  "Launch volleys of homing missiles with explosive warheads.",
+  "Leave proximity bombs behind you. Lure a pack across them.",
+];
+const evolutions = [
+  "Fire three shots at once.",
+  "Fork lightning into longer chains.",
+  "Add a second, wider shockwave.",
+  "Double your drone fleet.",
+  "Ignore one hit every six seconds.",
+  "Spin two rings of blades.",
+  "Scatter extra shards from explosions.",
+  "Freeze nearby machines when a mine detonates.",
+];
+function describe(i, rank) {
+  if (!s.lv[i]) return descriptions[i];
+  return [
+    "Boost all damage and shorten the delay between shots.",
+    "Chain to another target and increase lightning damage.",
+    "A larger, faster shockwave with more damage.",
+    "Increase drone damage and attack speed.",
+    descriptions[4],
+    "Add a blade and raise the damage of each hit.",
+    "Launch stronger rockets more frequently.",
+    "Drop bombs faster with a larger blast radius.",
+  ][i];
+}
 function choose() {
+  const c = s.choice;
+  if (c.type) {
+    const boss = c.type !== "upgrade",
+      relic = c.type === "relic";
+    const rows = c.options
+      .map((i) => {
+        let rank = s.lv[i] + (boss ? 2 : 1),
+          evolve = !relic && s.lv[i] < 5 && rank >= 5;
+        let type = relic
+          ? "RARE"
+          : evolve
+            ? "EVOLVE"
+            : s.lv[i]
+              ? "RANK " + rank
+              : "NEW";
+        let title = relic ? parts[i] : rank >= 5 ? evolved[i] : names[i];
+        return btn(
+          "pick" + i,
+          icon(relic ? [0, 1, 4, 2, 3, "core"][i] : i) +
+            "<span>" +
+            title +
+            "<small>" +
+            (relic ? perks[i] : evolve ? evolutions[i] : describe(i, rank)) +
+            "</small></span><b>" +
+            type +
+            "</b>",
+          "row reward" + (evolve ? " apex" : ""),
+        );
+      })
+      .join("");
+    show(
+      boss ? s.prize + " destroyed" : "Level " + s.level + " · choose one",
+      boss ? "Boss cache" : "Upgrade",
+      (boss ? '<p class="gold">Hull restored · +3 cores at run end</p>' : "") +
+        rows,
+    );
+    return;
+  }
+
   if (s.choice === "form") {
     let desc = [
       "",
@@ -204,7 +281,7 @@ function choose() {
       "Five strike drones. Charge a swarm of electric blasts.",
     ];
     show(
-      "Stage " + s.stage + " · chassis evolution",
+      "Level " + s.level + " · chassis evolution",
       s.form ? "Ascend again" : "Choose a chassis",
       (s.form ? [s.form] : [1, 2, 3])
         .map((i) =>
@@ -216,7 +293,7 @@ function choose() {
               forms[i] +
               (s.form ? " MK " + (s.rank + 1) : "") +
               "<small>" +
-              (s.form ? "New plating, +60 hull and +42% base power" : desc[i]) +
+              (s.form ? "New plating, +60 hull and +36% base power" : desc[i]) +
               "</small></span>",
             "row",
           ),
@@ -225,7 +302,7 @@ function choose() {
     );
   } else
     show(
-      "Stage " + s.stage + " · rare salvage",
+      "Wave " + s.stage + " · rare salvage",
       "Install one part",
       s.choice
         .map((i) =>
@@ -246,7 +323,20 @@ function choose() {
 function pick(id) {
   let i = +id.slice(-1);
   if (!s.choice) return;
-  if (id.startsWith("form")) {
+  if (id.startsWith("pick")) {
+    const c = s.choice;
+    if (!c.options?.includes(i)) return;
+    if (c.type === "relic") {
+      s.parts.push(i);
+      hint(parts[i] + " installed");
+    } else {
+      install(i);
+      if (c.type === "bonus") install(i);
+      hint((s.lv[i] >= 5 ? evolved[i] : names[i]) + " · rank " + s.lv[i]);
+    }
+    if (c.type !== "upgrade") s.prize = null;
+    ring(s, 110, cyan);
+  } else if (id.startsWith("form")) {
     s.form = i;
     s.rank++;
     s.max += 60;
@@ -265,6 +355,8 @@ function pick(id) {
     ring(s, 120, cyan);
   }
   s.choice = null;
+  s.draftAfter = s.t + 4;
+  s.hurt = Math.max(0.65, s.hurt);
   chord(true);
   resume();
   persist();
@@ -273,7 +365,7 @@ function action(id) {
   if (stale) return;
   wake();
   tone(420, 270, 0.07, 0.08, "triangle");
-  if (id.startsWith("buy") && mode === "play") return buy(+id.slice(-1));
+  if (id.startsWith("pick")) return pick(id);
   if (id.startsWith("form") || id.startsWith("part")) return pick(id);
   if (id.startsWith("tech")) {
     let i = +id.slice(-1),
@@ -318,17 +410,6 @@ function action(id) {
         btn("die", "Salvage & rebuild", "primary") + btn("continue", "Resume"),
       ),
     die,
-    forge: () => setShop(!shopOpen),
-    auto: () => {
-      s.auto = !s.auto;
-      setShop(!s.auto);
-      hint(s.auto ? "Auto-buy · lowest cost first" : "Manual upgrades");
-      persist();
-    },
-    multi: () => {
-      s.multi = s.multi === 1 ? 100 : 1;
-      updateUI();
-    },
   };
   actions[id]?.();
 }
@@ -345,15 +426,6 @@ function html(id, str) {
     e.innerHTML = str;
   }
 }
-let shopOpen = false;
-function setShop(open) {
-  shopOpen = open;
-  $("tray").hidden = !open;
-  $("forge").hidden = open;
-  $("forge").setAttribute("aria-expanded", String(open));
-  $("hud").classList.toggle("open", open);
-  updateUI();
-}
 function updateUI() {
   const bar = (value, max) =>
     '<div class="track"><i style="width:' +
@@ -369,87 +441,36 @@ function updateUI() {
   html(
     "stage",
     boss
-      ? "BOSS " + s.stage + bar(boss.hp, boss.max)
-      : "STAGE " + s.stage + bar(s.count, quota()),
+      ? (s.stageTime > 15
+          ? "EXPOSED"
+          : boss.queen
+            ? "KILN QUEEN"
+            : "DRILL LORD") + bar(boss.hp, boss.max)
+      : Math.floor(s.t / 60) +
+          ":" +
+          String(Math.floor(s.t % 60)).padStart(2, "0") +
+          " · W" +
+          s.stage +
+          bar(s.stageTime, stageDuration),
   );
-  html("bank", icon("coin") + num(s.cash));
-  let ready = names.filter((_, i) => price(i)[0] <= s.cash).length;
-  $("forge").className = s.auto ? "running" : ready ? "ready" : "";
-  html(
-    "forge",
-    icon("upgrade") +
-      (s.auto ? "Auto on" : "Upgrade") +
-      (ready && !s.auto ? "<b>" + ready + "</b>" : ""),
-  );
-  let tip =
+  html("bank", "LV " + s.level + bar(s.xp, nextLevel()));
+  $("tip").textContent =
     s.t < until
       ? note
-      : shopOpen
-        ? ""
-        : !s.moved && s.t < 4
-          ? "Drag to move"
-          : !s.focused && s.t < 7
-            ? "Tap foes for explosive kills"
-            : s.crate && s.t < 11
-              ? "Collect + for overdrive"
-              : "";
-  $("tip").textContent = tip;
-  if (!shopOpen) return;
-  html("multi", s.multi === 1 ? "+1" : "MAX");
-  html("autoBuy", "Auto-buy · " + (s.auto ? "On" : "Off"));
-  $("autoBuy").classList.toggle("running", !!s.auto);
-  let goal =
-    s.stage < 3
-      ? "EVOLVE AT 3"
-      : boss
-        ? "DRILL LORD"
-        : "BOSS AT " + 4 * (Math.floor(s.stage / 4) + 1);
-  html(
-    "build",
-    "<span>" +
-      num(s.dps) +
-      " DPS · " +
-      s.kills +
-      " KILLS</span><span class='ice'>" +
-      goal +
-      "</span><span>" +
-      Math.min(s.count, quota()) +
-      " / " +
-      quota() +
-      "</span>",
-  );
-  s.lv.forEach((l, i) => {
-    let [cost, n] = price(i),
-      b = $("mod" + i);
-    b.className = cost <= s.cash ? "ready" : "";
-    html(
-      b.id,
-      icon(i) +
-        "<small>" +
-        (l || "") +
-        "</small>" +
-        (l >= 5 ? evolved[i] : names[i]) +
-        "<b>" +
-        (n > 1 ? "×" + n : icon("coin")) +
-        " " +
-        num(cost) +
-        "</b>",
-    );
-  });
+      : !s.moved && s.t < 3
+        ? "Drag to move"
+        : !s.focused && s.t < 5
+          ? "Tap to mark a target"
+          : "";
 }
 $("pause").innerHTML = icon("pause");
-$("shop").innerHTML = names
-  .map(
-    (_, i) => '<button id="mod' + i + '" data-action="buy' + i + '"></button>',
-  )
-  .join("");
 document.addEventListener("click", (e) => {
   let b = e.target.closest("button");
   if (b && !b.disabled) action(b.dataset.action);
 });
 canvas.onpointerdown = (e) => {
   if (mode !== "play") return;
-  if (shopOpen) setShop(false);
+
   let x = e.clientX,
     y = e.clientY;
   canvas.setPointerCapture(e.pointerId);
@@ -483,7 +504,8 @@ document.onkeydown = (e) => {
   let k = e.key.toLowerCase();
   keys[k] = true;
   if (k === "escape" && !e.repeat && mode === "play") pause();
-  if (mode === "play" && /^[1-5]$/.test(k)) buy(+k - 1);
+  if (s?.choice?.type && /^[1-3]$/.test(k) && !e.repeat)
+    document.querySelectorAll(".reward")[+k - 1]?.click();
 };
 document.onkeyup = (e) => (keys[e.key.toLowerCase()] = false);
 window.onblur = () => {
