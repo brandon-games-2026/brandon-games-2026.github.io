@@ -55,7 +55,7 @@ After the car fails, the neighborhood reacts to pauses and changes in where you 
 
 ### The walk to the main road
 
-After the car stalls, look at a surface and tap CHALK or press C. Draw across the view with a finger or mouse. Lift between strokes, then tap DONE or press C to keep the drawing. Cancel or Escape discards it. Move closer if your target is more than about 12 metres away. Try the pavement, lawn, fences, front doors and interior walls. The last 24 drawings stay in place. Drawings stay in memory on your device until the next morning. Chalk is optional.
+After the car stalls, look at a surface and tap CHALK or press C. Draw across the view with a finger or mouse. Lift between strokes, then tap DONE or press C to keep the drawing. Cancel or Escape discards it. Move closer if your target is more than about 12 metres away. Try the pavement, lawn, fences, front doors and interior walls. The last 24 drawings stay in place. Your first drawing can follow you beyond the bus stop. Starting a new game clears the drawings. Chalk is optional.
 
 You can experience the whole street sequence without going indoors. Watch the street signs and listen for the bike bell. If you hear it again, try looking back. Stop walking for a few seconds and listen for the last step.
 
@@ -163,7 +163,7 @@ The hallway is drawn through the opening in the door using the player's position
 
 ### The bus stop
 
-Slide down on the bench to sit. You can look around while you wait. When the alarm rings again, silence it and take a moment to look around the room. Hold the photograph to lift it and let go to put it back. Slide down on the clock again to close your eyes and finish.
+Slide down on the bench to sit. You can look around while you wait. When the alarm rings again, silence it and take a moment to look around the room. Hold the photograph to lift it and let go to put it back. Push up on the stick or walk with WASD to get out of bed. Go to the front door.
 
 <details>
 <summary>The last service (spoilers)</summary>
@@ -175,6 +175,24 @@ The bus pulls up empty. Its doors stay shut. During a dip in the lights, Evie’
 The photograph starts with your own view from the bench. Hold it until the shutter clicks. The next exposure includes the hand holding that very photograph.
 
 `terminus.js` controls the encounter. `echoes.js` takes two extra in-game stills. `night-window.js` reuses the existing bus and caches the empty street once the bus leaves.
+
+</details>
+
+### Visiting Hours
+
+Your second morning begins in the same bedroom. Look around before getting up. You can go straight to the front door without fetching keys.
+
+Use the arrows to work your arms loose, then look for the gap in the door. At the junction you can walk down either hall and turn back to inspect the other. **Opening either door commits you to that route for the rest of the game.** Pausing keeps the choice. To choose again you have to start a new game from the first morning.
+
+<details>
+<summary>Finding Evie and the two endings (spoilers)</summary>
+
+The padded walls borrow your first chalk mark and the address on the transfer. Evie leaves a heart if you never drew anything. The corridor repeats once. The clock at the junction reads 3:15.
+
+- **Exit** takes you back to the stop at 3:15. The bag is gone. Lift the note on the red seat.
+- **Visiting Hours** leads into a waiting room. Look down at the red seat next to Evie’s bag and lift the punched transfer. The door at the far end leads to a street of identical porches. Answer the three knocks at the last door, one at a time. At the stop, watch the ground as you walk. Check the time and lift the note.
+
+Hold to close your eyes after reading the note. Both endings lead to the title. There is no checkpoint or chapter selector.
 
 </details>
 
@@ -194,7 +212,7 @@ Other references include [The Exit 8](https://store.steampowered.com/app/2653790
 
 ### Audio credits
 
-`dialogue.mp3` contains 25 synthetic lines recorded offline with the Aiden preset from [Qwen3-TTS CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice) using the [ONNX community export](https://huggingface.co/onnx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice) (Apache 2.0). Each line has its own acting direction. Only the finished recording ships with the game. `voice.js` lists the timing, levels and captions, and chooses reactions based on the player's experiences.
+`dialogue.mp3` contains 25 synthetic lines recorded offline with the Aiden preset from [Qwen3-TTS CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice) using the [ONNX community export](https://huggingface.co/onnx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice) (Apache 2.0). The second morning loads six more Aiden lines from `visiting.mp3`, recorded with the same model. Each line has its own acting direction. Only the finished recording ships with the game. `voice.js` lists the timing, levels and captions, and chooses reactions based on the player's experiences.
 
 [footfalls.mp3](footfalls.mp3) is an adapted sound bank distributed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The following recordings were retrieved from the [Minetest Game default sounds](https://github.com/luanti-org/minetest_game/tree/master/mods/default/sounds) and [doors sounds](https://github.com/luanti-org/minetest_game/tree/master/mods/doors/sounds), then trimmed, mixed, filtered, pitch-adjusted and encoded as MP3.
 

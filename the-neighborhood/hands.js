@@ -337,10 +337,11 @@ export async function makeHands(world) {
     wheel = 0;
     left.group.visible = right.group.visible = false;
   }
-  function update(camera, dt, onWheel, steering, homeYaw) {
+  function update(camera, dt, onWheel, steering, homeYaw, reading = false) {
     positionForTask(camera, dt);
     // Apply the same street curvature as the static scenery.
     const bend = (p) => {
+      if (right.group.parent !== world) return p;
       const { x, z } = p;
       p.x += 3.45 * (Math.sin(z * 0.045) - Math.sin(camera.position.z * 0.045));
       p.z += 3.45 * (Math.sin(x * 0.045) - Math.sin(camera.position.x * 0.045));
@@ -368,6 +369,24 @@ export async function makeHands(world) {
       );
     }
     right.group.visible = false;
+    if (reading) {
+      const grip = camera.quaternion
+        .clone()
+        .multiply(
+          new T.Quaternion().setFromEuler(
+            new T.Euler(-0.18, 0.84, -0.66, "YXZ"),
+          ),
+        );
+      right.show(
+        rel(0.192, -0.089, -0.524),
+        rel(0.38, -0.47, -0.08),
+        grip,
+        "pinch",
+        1,
+        1.04,
+      );
+      return;
+    }
     if (!active) return;
     const a = active,
       { g, kind } = a,
@@ -423,7 +442,12 @@ export async function makeHands(world) {
         : 1 - swing;
       camera.position.addScaledVector(axis.normalize(), amount * lean * settle);
       camera.position.y -= amount * (keys ? 0.205 : 0.041) * settle;
-    } else if (!g.step && name !== "Photo" && name !== "Chalk")
+    } else if (
+      !g.step &&
+      name !== "Photo" &&
+      name !== "Leave" &&
+      name !== "Chalk"
+    )
       camera.position.addScaledVector(
         initial.normalize(),
         Math.min(0.4, Math.max(0, distance - 0.8)) * amount,
@@ -439,7 +463,7 @@ export async function makeHands(world) {
     const normal = gazePoint.sub(camera.position).normalize();
     const gaze = V(0, 0, -1).applyQuaternion(camera.quaternion);
     let follow = keys ? 0.32 : door ? 0.13 : g.insertKey ? 0.15 : 0.25;
-    if (name === "Photo" || name === "Chalk") follow = 0;
+    if (name === "Photo" || name === "Leave" || name === "Chalk") follow = 0;
     if (g.step) follow = g.step.near ? 0.16 : 0.255;
     const focus =
       follow *
@@ -573,7 +597,7 @@ export async function makeHands(world) {
       angle = 0.89;
       scale = 1.11;
     }
-    if (name === "Photo") {
+    if (name === "Photo" || name === "Leave") {
       scale = 1.035;
       angle = 0.86;
       roll = -0.66;
@@ -607,6 +631,14 @@ export async function makeHands(world) {
       target.addScaledVector(direction.clone().normalize(), -0.03);
       scale = 1.18;
     }
+    if (name === "Knock") {
+      // Draw back, then let the knuckles meet the door just as the knock sounds.
+      target.z += 0.045 + 0.114 * Math.sin(Math.PI * progress);
+      roll = -1.36;
+      tilt = 0.58;
+      angle = 0.21;
+      scale = 1.03;
+    }
     if (kind === "handle") {
       tilt = pitch * 0.31;
       roll = -0.21 - 0.22 * smooth(g.value / 0.22);
@@ -616,7 +648,9 @@ export async function makeHands(world) {
     const q = new T.Quaternion().setFromEuler(
       new T.Euler(tilt, turn + angle, roll, "YXZ"),
     );
-    const reach = amount * (door ? 1 - smooth((g.value - 0.43) / 0.34) : 1);
+    const reach =
+      amount *
+      (door && name !== "Knock" ? 1 - smooth((g.value - 0.43) / 0.34) : 1);
     if (reach <= 0.001) return;
     if (!g.insertKey) target.lerp(rel(0.23, -0.62, -0.28), 1 - reach);
     const arc = g.insertKey ? 0 : Math.sin(reach * Math.PI);
@@ -644,6 +678,10 @@ export async function makeHands(world) {
     release,
     update,
     reset,
+    attach(scene) {
+      reset();
+      (scene || world).add(left.group, right.group);
+    },
     dress(on) {
       left.dress(on);
       right.dress(on);

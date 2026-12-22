@@ -1,4 +1,6 @@
-import { dialogue } from "./voice.js?v=40";
+import { visitingHours, wardActions } from "./ward.js?v=41";
+import { houseNumber } from "./lost.js?v=31";
+import { dialogue } from "./voice.js?v=41";
 import { streetChalk } from "./chalk.js?v=37";
 import { privacyFence } from "./boundary.js?v=34";
 import { gardens } from "./yards.js?v=34";
@@ -49,7 +51,7 @@ import {
 } from "./interior.js?v=24";
 import * as T from "./three.js";
 import { morningRoutine } from "./morning.js?v=24";
-import { makeHands } from "./hands.js?v=35";
+import { makeHands } from "./hands.js?v=41";
 const $ = (id) => document.getElementById(id),
   pi = Math.PI,
   dist = Math.hypot;
@@ -2267,6 +2269,73 @@ const lastStop = terminus({
 });
 let ignition, driverDoor, dash, insideMirror, busThought, hall;
 let returnThought = -1;
+let ward = null,
+  memory = null,
+  lateWalk = 0;
+function getUp() {
+  return mode === "up" || (mode === "wake" && lastStop.canClose);
+}
+function mobile() {
+  return mode === "room" || mode === "walk" || (mode === "ward" && ward.mobile);
+}
+function canSprint() {
+  return mode === "walk" || (mode === "ward" && ward.mobile);
+}
+function enterWard() {
+  reset();
+  releaseRoom();
+  lastStop.reset();
+  mode = "ward";
+  stride = travel = 0;
+  message("");
+  voice.clear();
+  ward = visitingHours({
+    memory,
+    place,
+    tone,
+    noise,
+    shoes,
+    say: (line) => voice.say(line),
+    attach: (scene) => hands.attach?.(scene),
+    close() {
+      voice.clear();
+      ward.dispose();
+      ward = null;
+      memory = null;
+      late = false;
+      walkStory.school.blink.value = 0;
+      daylight(false);
+      mode = "title";
+      pause();
+    },
+  });
+}
+function wardFrame(dt, t) {
+  if (active) {
+    walk(dt);
+    transitions(dt);
+    if (!ward) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    ward.tick(dt, x, z, yaw, pitch, grab);
+  }
+  walkStory.school.blink.value = ward.blink;
+  finish.uniforms.mood.value = 0;
+  bend.value = 0;
+  camera.position.set(
+    x,
+    height + 0.015 * Math.sin(stride * pi) + 0.004 * Math.sin(t * 0.002),
+    z,
+  );
+  camera.rotation.set(pitch, yaw, 0, "YXZ");
+  ward.cameraPose(camera, grab);
+  hands.update(camera, active ? dt : 0, false, wheelPoint, 0, ward.reading);
+  camera.updateMatrixWorld();
+  if (active) ui();
+  render();
+  requestAnimationFrame(frame);
+}
 const mirror = new T.WebGLRenderTarget(384, 96);
 mirror.texture.wrapS = T.RepeatWrapping;
 mirror.texture.repeat.x = -1;
@@ -2372,6 +2441,7 @@ function stand() {
     () => {
       mode = "room";
       thump();
+      if (late) return;
       if (!$("note").textContent)
         message(
           coarse
@@ -2410,6 +2480,15 @@ function ending() {
   );
 }
 function wake(loop = false) {
+  lateWalk = 0;
+  if (loop) {
+    voice.secondMorning();
+    memory = {
+      address: houseNumber(visited.at(-1) ?? 0),
+      signature: chalk.signature,
+      ticket: mats.transfer.map,
+    };
+  }
   if (loop) voice.clear();
   else voice.reset();
   returnThought = -1;
@@ -2448,6 +2527,57 @@ function wake(loop = false) {
     dawn.open.value = 1;
     signedNote(tex, chalk.signature);
     lastStop.bedroom(room);
+    // From this side the front door opens onto tile-white light, even
+    // while the handle is only half turned. The keys are already gone.
+    props.keys.visible = false;
+    keys = true;
+    prop(
+      0,
+      0,
+      5.13,
+      () => {
+        part(0, 1.41, 0.12, 3.6, 3, 0.04, 0xe7f7f1, "lit");
+        part(0, 0.039, -0.33, 1.48, 0.012, 0.76, 0xfff2b5, "lit");
+        for (let i = 0; i < 4; i++)
+          for (const s of [-1, 1])
+            part(
+              s * 0.282,
+              0.046,
+              -1.02 - i * 0.32,
+              0.09,
+              0.013,
+              0.206,
+              0x90382b,
+              "lit",
+              "box",
+              0,
+              s * 0.19,
+            );
+      },
+      room,
+    );
+    prop(
+      0,
+      0,
+      0,
+      () => {
+        for (let j = 0; j < 9; j++)
+          part(
+            -1.68 + 0.211 * j,
+            0.051,
+            0.48 + j * 0.41,
+            0.136,
+            0.011,
+            0.244,
+            0x923b2c,
+            "lit",
+            "box",
+            0,
+            -0.37,
+          );
+      },
+      room,
+    );
   }
   tapes.reset();
   mode = loop ? "wake" : "bed";
@@ -2478,6 +2608,16 @@ const hands = await makeHands(outside).catch((error) => {
 const wheelPoint = dash.hand;
 function reach(g) {
   const o = g.target.o;
+  if (o.ward) {
+    if (!o.fixed)
+      hands.start(
+        g,
+        o.point || (() => new T.Vector3(o.a, o.y, o.b)),
+        o.kind ||
+          (o.label === "Take" || o.label === "Leave" ? "pinch" : "handle"),
+      );
+    return;
+  }
   if (g.step) {
     hands.start(g, g.step.point, g.step.grip);
     return;
@@ -2493,7 +2633,6 @@ function reach(g) {
       follow(lastStop.photo, 0.139, -0.052, 0.006, "pinch");
       break;
     case "Alarm":
-    case "Return":
       follow(props.alarm, 0, 0.011, 0, "point");
       break;
     case "Take keys":
@@ -2537,6 +2676,7 @@ function reach(g) {
   }
 }
 const actions = {
+  ...wardActions,
   Bell: ["down", "Ring bell", 0.25],
   Alarm: ["down", "Silence", 0.28],
   "Take keys": ["up", "Pick up", 0.36],
@@ -2546,19 +2686,22 @@ const actions = {
   Ignition: ["hold", "Turn & hold", 1.82],
   "Sit and wait": ["down", "Sit", 0.56],
   Photo: ["hold", "inspect", 0.53],
-  Return: ["down", "Close eyes", 0.34],
 };
 function contacts() {
+  if (mode === "ward") return ward.contacts(x, z);
   if (mode === "wake" && lastStop.stopped && !lastStop.canClose) return [];
   if (mode === "bed" || mode === "wake") {
-    const byBed = [
-      {
-        a: home.a - 3.101,
-        b: home.b - 9.001,
-        y: 1.132,
-        label: mode === "bed" || !lastStop.stopped ? "Alarm" : "Return",
-      },
-    ];
+    const byBed =
+      mode === "wake" && lastStop.stopped
+        ? []
+        : [
+            {
+              a: home.a - 3.101,
+              b: home.b - 9.001,
+              y: 1.132,
+              label: "Alarm",
+            },
+          ];
     if (mode === "wake" && lastStop.photo)
       byBed.push({
         a: home.a - 2.48,
@@ -2583,6 +2726,7 @@ function contacts() {
   const bell = mode === "walk" && bicycle.contact(x, z);
   if (bell) list.push(bell);
   for (let o of items) {
+    if (late && !(o.label === "Front door" && o.id === 0)) continue;
     if (morning.has(o.label) || (keys && o.label === "Take keys")) continue;
     if (mode === "room" && routine[o.label]) {
       // Avoid reaching through the bedroom partition.
@@ -2623,12 +2767,15 @@ function contacts() {
   return list;
 }
 function project(o) {
+  if (o.fixed) return { o, u: o.u * innerWidth, v: o.v * innerHeight, d: 0 };
   // Mirror the curved street projection used by the vertex shader.
   const a =
     o.a + 3.45 * (Math.sin(o.b * 0.045) - Math.sin(camera.position.z * 0.045));
   const b =
     o.b + 3.45 * (Math.sin(o.a * 0.045) - Math.sin(camera.position.x * 0.045));
-  const p = new T.Vector3(a, o.y, b).project(camera);
+  const p = new T.Vector3(o.ward ? o.a : a, o.y, o.ward ? o.b : b).project(
+    camera,
+  );
   if (p.z > 1 || p.z < 0 || Math.abs(p.x) > 1.12 || Math.abs(p.y) > 1.14)
     return null;
   const k = 0.973 + 0.0125 * (p.x * p.x + p.y * p.y);
@@ -2664,10 +2811,10 @@ const marks = [];
 const sprintButton = $("sprint");
 let sprintOn = false;
 function sprinting() {
-  return mode === "walk" && (sprintOn || held.ShiftLeft || held.ShiftRight);
+  return canSprint() && (sprintOn || held.ShiftLeft || held.ShiftRight);
 }
 function toggleSprint() {
-  if (active && mode === "walk" && !motion && !grab) sprintOn = !sprintOn;
+  if (active && canSprint() && !motion && !grab) sprintOn = !sprintOn;
 }
 // A second thumb may not generate a click while the joystick is captured.
 sprintButton.onpointerdown = toggleSprint;
@@ -2742,8 +2889,8 @@ function ui() {
     return;
   }
   $("actions").hidden = false;
-  if (mode !== "walk") sprintOn = false;
-  const hideSprint = mode !== "walk" || !!motion || !!grab;
+  if (!canSprint()) sprintOn = false;
+  const hideSprint = !canSprint() || !!motion || !!grab;
   if (sprintButton.hidden !== hideSprint) sprintButton.hidden = hideSprint;
   const pressed = sprinting() ? "true" : "false";
   if (sprintButton.getAttribute("aria-pressed") !== pressed)
@@ -2787,7 +2934,7 @@ function ui() {
     el.firstChild.style.opacity = grab ? ".09" : "1";
     // Keep the touch target centered on the item. Lift the visible cue
     // just enough that it no longer covers the key fob or the alarm.
-    const bedside = o.label === "Alarm" || o.label === "Return";
+    const bedside = o.label === "Alarm";
     const lifted = bedside || o.label === "Take keys" || o.label === "Photo";
     el.classList.toggle("lifted", lifted);
     el.style.left = u + "px";
@@ -2799,9 +2946,7 @@ function ui() {
         : verbs[kind] + " · " + label;
     const title = coarse
       ? bedside
-        ? o.label === "Return"
-          ? "Slide down · Close eyes"
-          : "Slide down"
+        ? "Slide down"
         : o.label === "Take keys"
           ? "Slide up for keys"
           : text
@@ -2847,7 +2992,11 @@ function ui() {
     !grab.releasing &&
     (grab.want < 1 || grab.kind === "hold")
   ) {
-    const [kind, label] = grab.step?.control || ["hold", "Starting"];
+    const [kind, label] =
+      grab.step?.control ||
+      (grab.target.o.ward
+        ? actions[grab.target.o.label]
+        : ["hold", "Starting"]);
     line =
       kind === "scrub"
         ? "Keep rubbing side to side"
@@ -2856,12 +3005,12 @@ function ui() {
           : verbs[kind] + " · " + label;
   }
   if (!grab && !motion) {
-    if (mode === "up")
+    if (mode === "ward") line = ward.hint(x, z, targets.length);
+    else if (getUp())
       line = coarse ? "Push up to get out of bed" : "Move to get out of bed";
     else if (
       !targets.length &&
-      (mode === "bed" ||
-        (mode === "wake" && (!lastStop.stopped || lastStop.canClose)))
+      (mode === "bed" || (mode === "wake" && !lastStop.stopped))
     )
       line = "Look back at the alarm";
     else if (
@@ -2922,9 +3071,9 @@ function begin(target, id) {
     kind,
     duration,
     firstVisit,
-    pull: ["Front door", "Driver door", "Get out", "Take keys"].includes(
-      o.label,
-    ),
+    pull:
+      (o.ward && kind !== "hold") ||
+      ["Front door", "Driver door", "Get out", "Take keys"].includes(o.label),
     want: 0,
     value: 0,
     age: 0,
@@ -3010,7 +3159,11 @@ function displayAction(g, t) {
     g.step.pose(t);
     return;
   }
-  if (["Alarm", "Return"].includes(name)) {
+  if (g.target.o.ward) {
+    ward.action(g.target.o, t);
+    return;
+  }
+  if (name === "Alarm") {
     const reach = 0.055;
     height = g.from[4] - reach * t;
   }
@@ -3027,7 +3180,6 @@ function displayAction(g, t) {
       lastStop.inspect(t, g.from);
       break;
     case "Alarm":
-    case "Return":
       props.alarm.position.y = 0.178 - 0.008 * t;
       break;
     case "Take keys": {
@@ -3225,16 +3377,22 @@ function finishAction(g) {
   if (g.step) return finishStep(g, o);
   hands.release(
     g,
-    o.label === "Take keys"
-      ? 0.4
-      : o.label === "Alarm"
-        ? 0.07
-        : o.label === "Ignition"
-          ? 0.11
-          : 0,
+    o.label === "Leave"
+      ? 1.2
+      : o.label === "Take keys"
+        ? 0.4
+        : o.label === "Alarm"
+          ? 0.07
+          : o.label === "Ignition"
+            ? 0.11
+            : 0,
   );
   grab = null;
   jitter = 0;
+  if (o.ward) {
+    ward.complete(o, x, z, yaw, pitch);
+    return;
+  }
   const restore = (duration) =>
     animate(duration, (t) => displayAction(g, 1 - smooth(t)));
   switch (o.label) {
@@ -3255,16 +3413,6 @@ function finishAction(g) {
       noise(0.1, 0.17, 1630);
       voice.say("promise");
       restore(0.18);
-      return;
-    case "Return":
-      voice.clear();
-      silenceAlarm();
-      walkStory.school.blink.value = 0;
-      lastStop.reset();
-      releaseRoom();
-      daylight(false);
-      mode = "title";
-      pause();
       return;
     case "Take keys": {
       for (const [freq, delay] of [
@@ -3300,6 +3448,17 @@ function finishAction(g) {
       return;
     }
     case "Front door":
+      if (late) {
+        noise(0.55, 0.27, 620);
+        animate(
+          0.66,
+          (t) => {
+            walkStory.school.blink.value = smooth((t - 0.27) / 0.72);
+          },
+          enterWard,
+        );
+        return;
+      }
       passable = true;
 
       return;
@@ -3546,7 +3705,7 @@ addEventListener("keydown", (e) => {
   if (e.code === "Escape") pause();
   if (e.code === "KeyE" || e.code === "Space") {
     e.preventDefault();
-    if (mode === "up") stand();
+    if (getUp() && !grab && targets[0]?.o.label !== "Photo") stand();
     else begin(targets[0], "keyboard");
   }
 });
@@ -3578,11 +3737,11 @@ pad.onpointerdown = (e) => {
     targets.forEach((t, i) => {
       const d = dist(t.u - p.x, t.v - p.y);
       if (
-        (t.o.step ||
+        (t.o.ward ||
+          t.o.step ||
           [
             "Photo",
             "Alarm",
-            "Return",
             "Front door",
             "Driver door",
             "Get out",
@@ -3600,7 +3759,7 @@ pad.onpointerdown = (e) => {
     begin(targets[index], p.id);
     if (grab?.id === p.id) grab.start = p;
   } else if (
-    (mode === "up" || mode === "walk" || mode === "room" || motion?.exiting) &&
+    (getUp() || mobile() || motion?.exiting) &&
     ((e.pointerType !== "mouse" && p.x < innerWidth * 0.43) || onStick)
   )
     move = p;
@@ -3668,6 +3827,7 @@ pad.onpointerup =
     };
 
 function clear(a, b) {
+  if (mode === "ward") return ward.walkable(a, b);
   if (bicycle.beside(a, b)) return false;
   if (world === outside && (a < -35 || b < -35 || b > 467 || a > 494))
     return false;
@@ -3716,10 +3876,10 @@ function outdoorSurface(x, z) {
 function walk(dt) {
   if (grab || (motion && !motion.pocketing)) return;
   yaw += dt * 1.9 * ((held.ArrowLeft || 0) - (held.ArrowRight || 0));
-  let mobile = mode === "walk" || mode === "room";
-  $("stick").hidden = !mobile && mode !== "up";
+  const moving = mobile();
+  $("stick").hidden = !moving && !getUp();
   if (
-    mode === "up" &&
+    getUp() &&
     (dist(mx, mz) > 0.25 ||
       held.KeyW ||
       held.KeyS ||
@@ -3729,7 +3889,7 @@ function walk(dt) {
       held.ArrowDown)
   )
     stand();
-  if (!mobile) return;
+  if (!moving) return;
   let a = mx + (held.KeyD || 0) - (held.KeyA || 0),
     b =
       mz +
@@ -3738,7 +3898,7 @@ function walk(dt) {
   if (!a && !b) return;
   // Keep small thumb movements precise while allowing a brisk full stride.
   const input = dist(a, b);
-  const speed = sprinting() ? 6 : mode === "walk" ? 3.6 : 2.5;
+  const speed = sprinting() ? 6 : canSprint() ? 3.6 : 2.5;
   const pace = mix(1.85, speed, smooth((input - 0.2) / 0.8));
   let s = (dt * pace) / Math.max(1, input),
     u = x,
@@ -3784,7 +3944,8 @@ function walk(dt) {
   threshold();
   if (travel >= 1) {
     travel -= 1;
-    const surface = mode === "room" ? 8 : outdoorSurface(x, z);
+    const surface =
+      mode === "ward" ? ward.floor : mode === "room" ? 8 : outdoorSurface(x, z);
     const side = Math.floor(stride) % 2 ? 1 : -1;
     if (surface === 0 && failed) {
       airEffects.ripple(
@@ -3956,6 +4117,13 @@ function render() {
     target.setSize(width, height);
     finish.uniforms.px.value.set(1 / width, 1 / height);
   }
+  if (ward) {
+    renderer.setRenderTarget(target);
+    renderer.render(ward.scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.render(screen, flat);
+    return;
+  }
   if (
     (mode === "car" ||
       (mode === "walk" && dist(x - home.a + 4.3, z - home.b - 5.05) < 9)) &&
@@ -4060,6 +4228,7 @@ function frame(t) {
   }
   if (mode === "title") place(9, 4.35, -pi / 2 + 0.105, 0.1, 1.63);
   if (active) voice.tick();
+  if (ward) return wardFrame(dt, t);
   if (drawing) chalk.advance(dt);
   if (active && !drawing) {
     const startX = x,
@@ -4067,6 +4236,7 @@ function frame(t) {
     walk(dt);
     const travelled = dist(x - startX, z - startZ);
     transitions(dt);
+    if (ward) return wardFrame(0, t);
     doorsAndLights(dt);
     addresses.tick(
       dt,
@@ -4103,8 +4273,6 @@ function frame(t) {
     if (room && !houseId)
       dawn.tick(dt, props.spray.visible, mode === "bed" && !grab, failed);
     if (mode === "wake") {
-      if (grab?.target.o.label === "Return")
-        dawn.open.value = 1 - smooth(grab.value);
       elapsed += dt;
       lastStop.wake(dt, elapsed, yaw, pitch, shoes);
       if (
@@ -4113,6 +4281,16 @@ function frame(t) {
         Math.cos(yaw + 0.888) * Math.cos(pitch) > 0.8
       )
         voice.say("wake");
+    }
+    if (late && mode === "room" && !motion) {
+      const before = lateWalk;
+      lateWalk += dt;
+      if (before < 0.59 && lateWalk >= 0.59) voice.say("call");
+      if (before < 2.1 && lateWalk >= 2.1) {
+        const out = evening.source(home.a, home.b);
+        for (const d of [0, 0.35, 1.17])
+          shoes.play(12, 0.51, 0.87, out, d, 1040);
+      }
     }
     if (mode === "walk")
       lastStop.approach(
@@ -4305,8 +4483,7 @@ function frame(t) {
     outside.fog.density = mix(outside.fog.density, room.userData.mist, amount);
   }
   finish.uniforms.mood.value = dusk.value * (1 - amount);
-  daylightThroughBlinds.value =
-    mode === "wake" ? 1 - lastStop.dim : 1 - immersion.value;
+  daylightThroughBlinds.value = late ? 1 - lastStop.dim : 1 - immersion.value;
   bend.value = 3.45;
   const enclosed = indoor && !passable && grab?.target.o.label !== "Front door";
   // When all windows look into the hall the street batches cannot

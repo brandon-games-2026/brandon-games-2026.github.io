@@ -32,6 +32,15 @@ const takes = {
   bags: [61.131, 1.14, "That’s Evie’s…", 0.96],
   bikeBell: [62.526, 1.54, "I just had my hand on that.", 0.96],
 };
+const visiting = {
+  call: [0.2, 2.1, "Evie? Are you there?", 0.92],
+  strap: [2.555, 2.18, "Get it off. Get it off.", 0.92],
+  marks: [4.99, 1.38, "That’s my handwriting.", 0.92],
+  behind: [6.625, 1.14, "She was just here.", 0.92],
+  listen: [8.02, 2.02, "Wait. That’s her.", 0.92],
+  answer: [10.295, 1.46, "I’m here, sweetheart.", 0.92],
+};
+Object.assign(takes, visiting);
 export function dialogue($) {
   const button = $("captions"),
     caption = $("subtitle");
@@ -41,6 +50,8 @@ export function dialogue($) {
   let audio,
     master,
     buffer,
+    chapter,
+    loading,
     current,
     muted = false,
     cc = false;
@@ -157,12 +168,24 @@ export function dialogue($) {
     bus: 0.32,
     again: 0.11,
   };
+  function secondMorning() {
+    loading ??= fetch(new URL("./visiting.mp3?v=41", import.meta.url))
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((data) => data && audio.decodeAudioData(data))
+      .then((bank) => {
+        chapter = bank;
+        if (current && !current.started && audio.currentTime <= current.start)
+          playTake();
+      })
+      .catch(() => {});
+  }
   function playTake() {
-    if (!buffer || current.source) return;
+    const audioBank = visiting[current.take] ? chapter : buffer;
+    if (!audioBank || current.source) return;
     const [offset, length, , level = 1] = takes[current.take];
     const source = audio.createBufferSource(),
       gain = audio.createGain();
-    source.buffer = buffer;
+    source.buffer = audioBank;
     gain.gain.value = 0.91 * level;
     source.connect(gain).connect(master);
     source.start(current.start, offset - 0.062, length + 0.166);
@@ -206,6 +229,7 @@ export function dialogue($) {
   }
   return {
     connect,
+    secondMorning,
     witness,
     inside,
     wrongExit,
