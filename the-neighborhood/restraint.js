@@ -1,5 +1,5 @@
 import * as T from "./three.js";
-import { fabric, PI } from "./ward-art.js";
+import { fabric, PI } from "./ward-art.js?v=43";
 
 // Both sleeves end in sewn mitts. Their straps stay over the opposite
 // elbow until the player has actually worked the corresponding arm loose.
@@ -9,6 +9,7 @@ export function restraint(scene) {
     right = new T.Group(),
     band = new T.Group();
   rig.add(left, right, band);
+  rig.visible = false;
   scene.add(rig);
   const cloth = fabric(),
     leather = fabric();
@@ -165,7 +166,11 @@ export function restraint(scene) {
     rig.position.copy(camera.position);
     rig.quaternion.copy(camera.quaternion);
     rig.translateY(
-      -0.094 + 0.022 * Math.sin(t * 2.7) + 0.032 * rock - fall * 0.74,
+      -0.22 * (1 - T.MathUtils.smoothstep(t, 0, 0.56)) -
+        0.094 +
+        0.022 * Math.sin(t * 2.7) +
+        0.032 * rock -
+        fall * 0.74,
     );
     rig.rotateZ(rock * 0.087);
     rig.rotateX(0.05 + fall * 0.82);

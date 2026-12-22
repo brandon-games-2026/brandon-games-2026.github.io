@@ -1,10 +1,12 @@
-import { visitingHours, wardActions } from "./ward.js?v=41";
+import { prepareDrawings } from "./ward-art.js?v=43";
+import { doorwayView } from "./crossing-view.js?v=43";
+import { visitingHours, wardActions } from "./ward.js?v=43";
 import { houseNumber } from "./lost.js?v=31";
 import { dialogue } from "./voice.js?v=41";
 import { streetChalk } from "./chalk.js?v=37";
 import { privacyFence } from "./boundary.js?v=34";
 import { gardens } from "./yards.js?v=34";
-import { terminus, busStop, stopSign } from "./terminus.js?v=35";
+import { terminus, busStop, stopSign } from "./terminus.js?v=43";
 import { lost } from "./lost.js?v=31";
 import { curbside } from "./curbside.js?v=30";
 import { pursuer, shadeShader, lookBackShader } from "./pursuer.js?v=40";
@@ -2281,24 +2283,30 @@ function mobile() {
 function canSprint() {
   return mode === "walk" || (mode === "ward" && ward.mobile);
 }
-function enterWard() {
-  reset();
-  releaseRoom();
-  lastStop.reset();
-  mode = "ward";
-  stride = travel = 0;
-  message("");
-  voice.clear();
-  ward = visitingHours({
+let beyondHome, frontView, collectDrawings;
+function prepareWard() {
+  memory.sheets = collectDrawings?.();
+  collectDrawings = null;
+  beyondHome = visitingHours({
+    switchTo(next) {
+      ward = next;
+      hands.attach?.(next.scene);
+    },
     memory,
     place,
     tone,
     noise,
     shoes,
     say: (line) => voice.say(line),
-    attach: (scene) => hands.attach?.(scene),
+    remember(renderer, frame) {
+      // Borrow a free slot in the local replay. No readback or device camera.
+      tapes.remember(14);
+      tapes.record(renderer, frame, "room", false, false);
+      return tapes.photo(14);
+    },
     close() {
       voice.clear();
+      hands.attach?.(null);
       ward.dispose();
       ward = null;
       memory = null;
@@ -2309,6 +2317,28 @@ function enterWard() {
       pause();
     },
   });
+  // The front door is a real opening onto the observation room.
+  frontView = doorwayView(outside, beyondHome.scene, {
+    x: home.a,
+    z: home.b + 0.11,
+    ry: pi,
+    width: 1.055,
+  });
+}
+function enterWard() {
+  reset();
+  frontView.dispose();
+  frontView = null;
+  releaseRoom();
+  lastStop.reset();
+  mode = "ward";
+  stride = travel = 0;
+  message("");
+  voice.clear();
+  ward = beyondHome;
+  beyondHome = null;
+  hands.attach?.(ward.scene);
+  place(0, 3.01, 0, -0.116, 1.66);
 }
 function wardFrame(dt, t) {
   if (active) {
@@ -2320,7 +2350,7 @@ function wardFrame(dt, t) {
     }
     ward.tick(dt, x, z, yaw, pitch, grab);
   }
-  walkStory.school.blink.value = ward.blink;
+  walkStory.school.blink.value = 0;
   finish.uniforms.mood.value = 0;
   bend.value = 0;
   camera.position.set(
@@ -2441,7 +2471,10 @@ function stand() {
     () => {
       mode = "room";
       thump();
-      if (late) return;
+      if (late) {
+        prepareWard();
+        return;
+      }
       if (!$("note").textContent)
         message(
           coarse
@@ -2473,6 +2506,11 @@ function ending() {
     () => {
       thump();
       mode = "sit";
+      collectDrawings = prepareDrawings(
+        houseNumber(visited.at(-1) ?? 0),
+        chalk.signature,
+        renderer,
+      );
       voice.clear();
       message("");
       elapsed = 0;
@@ -2482,11 +2520,16 @@ function ending() {
 function wake(loop = false) {
   lateWalk = 0;
   if (loop) {
+    carryBusView();
     voice.secondMorning();
     memory = {
       address: houseNumber(visited.at(-1) ?? 0),
       signature: chalk.signature,
       ticket: mats.transfer.map,
+      bus: tapes.has(15) ? tapes.photo(15) : null,
+      morning: [9, 10, 11]
+        .filter((i) => tapes.has(i))
+        .map((i) => tapes.photo(i)),
     };
   }
   if (loop) voice.clear();
@@ -2527,8 +2570,7 @@ function wake(loop = false) {
     dawn.open.value = 1;
     signedNote(tex, chalk.signature);
     lastStop.bedroom(room);
-    // From this side the front door opens onto tile-white light, even
-    // while the handle is only half turned. The keys are already gone.
+    // The keys are already gone.
     props.keys.visible = false;
     keys = true;
     prop(
@@ -2930,7 +2972,11 @@ function ui() {
     if (!target) continue;
     const { o, u, v } = target,
       [kind, label] = o.step?.control || actions[o.label];
-    el.style.opacity = grab?.reach ? "0" : "1";
+    el.style.opacity = grab?.reach
+      ? "0"
+      : mode === "wake"
+        ? String(smooth((elapsed - 0.48) / 0.28))
+        : "1";
     el.firstChild.style.opacity = grab ? ".09" : "1";
     // Keep the touch target centered on the item. Lift the visible cue
     // just enough that it no longer covers the key fob or the alarm.
@@ -3051,6 +3097,7 @@ function ui() {
 function begin(target, id) {
   if (!target || grab || motion) return;
   const o = target.o;
+  if (o.ward) ward.prepare(o);
   const firstVisit =
     o.id && doors[o.id]?.pivot && failed && !visited.includes(o.id);
   if (o.label === "Front door") {
@@ -3450,10 +3497,17 @@ function finishAction(g) {
     case "Front door":
       if (late) {
         noise(0.55, 0.27, 620);
+        const start = pose();
+        const end = [home.a, home.b - 0.02, pi, -0.116, 1.84];
         animate(
-          0.66,
+          1.03,
           (t) => {
-            walkStory.school.blink.value = smooth((t - 0.27) / 0.72);
+            const p = between(start, end, smooth(t));
+            p[0] = mix(start[0], end[0], smooth(t / 0.77));
+            p[2] = start[2] + shortest(end[2] - start[2]) * smooth(t / 0.7);
+            p[3] = mix(start[3], end[3], smooth(t / 0.78));
+            p[4] -= 0.034 * Math.sin(2 * pi * t) ** 2;
+            place(...p);
           },
           enterWard,
         );
@@ -3687,8 +3741,19 @@ function beginPlay() {
       place(473, 422, pi / 2, -0.67, 1.64);
       // The bench plays positional audio before the first street update.
       evening.update({
-        dt: 0, x, z, yaw, pitch, mode, failed, travelled: 0,
-        shoes, busy: true, blackoutActive: false, audio, master,
+        dt: 0,
+        x,
+        z,
+        yaw,
+        pitch,
+        mode,
+        failed,
+        travelled: 0,
+        shoes,
+        busy: true,
+        blackoutActive: false,
+        audio,
+        master,
       });
     }
   }
@@ -3976,7 +4041,19 @@ function walk(dt) {
 }
 let prev = 0;
 // A single depth-aware finishing pass for contact shading, highlights and grain.
-const target = new T.WebGLRenderTarget(1, 1, {
+// Keep the very last view from the bench (including where the player
+// looked), then let the bedroom develop through it as the alarm rings.
+let lastBus;
+function carryBusView() {
+  lastBus = target;
+  target = new T.WebGLRenderTarget(lastBus.width, lastBus.height, {
+    depthTexture: new T.DepthTexture(lastBus.width, lastBus.height),
+  });
+  finish.uniforms.departure.value = lastBus.texture;
+  finish.uniforms.colorMap.value = target.texture;
+  finish.uniforms.depthMap.value = target.depthTexture;
+}
+let target = new T.WebGLRenderTarget(1, 1, {
   depthTexture: new T.DepthTexture(1, 1),
 });
 const screen = new T.Scene(),
@@ -3998,13 +4075,15 @@ const finish = new T.ShaderMaterial({
     rush: tail.rush,
     eye: { value: camera.position },
     rays: { value: new T.Matrix4() },
+    departure: { value: null },
+    overlap: { value: 0 },
     colorMap: { value: target.texture },
     depthMap: { value: target.depthTexture },
     px: { value: new T.Vector2() },
   },
   vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
   fragmentShader: `varying vec2 v;
- uniform sampler2D colorMap,depthMap;
+ uniform sampler2D colorMap,depthMap,departure;uniform float overlap;
  uniform vec2 px;
  uniform float mood,waking,blink,missing;
  uniform vec4 dread;
@@ -4121,6 +4200,12 @@ const finish = new T.ShaderMaterial({
     c=mix(c,night,dread.x)*(1.-.94*dread.w);
  }
  if(breathAge>0.)c=fogGlass(c,uv,px,grain);
+ if(overlap>0.){
+   // The fluorescent highlights cling to the edges for an extra beat.
+   vec3 last=texture2D(departure,.5+(uv-.5)*(.945+.055*overlap)).rgb;
+   float linger=.2*length(q)+.18*smoothstep(.16,.79,max(last.g,last.r));
+   c=mix(c,last,smoothstep(.28-linger,.98-linger,overlap));
+ }
  c*=1.-max(blink,missing);
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
@@ -4134,9 +4219,20 @@ function render() {
     target.setSize(width, height);
     finish.uniforms.px.value.set(1 / width, 1 / height);
   }
+  if (lastBus) {
+    finish.uniforms.overlap.value =
+      mode === "wake" ? 1 - smooth(elapsed / 1.18) : 0;
+    if (!finish.uniforms.overlap.value) {
+      finish.uniforms.departure.value = null;
+      lastBus.dispose();
+      lastBus = null;
+    }
+  }
   if (ward) {
+    ward.view(renderer, camera, target);
     renderer.setRenderTarget(target);
     renderer.render(ward.scene, camera);
+    ward.capture(renderer, target);
     renderer.setRenderTarget(null);
     renderer.render(screen, flat);
     return;
@@ -4194,6 +4290,11 @@ function render() {
     tracesOfHome.draw(renderer, camera);
   if (mode === "room" && !houseId && room)
     dawn.draw(renderer, world, camera, room);
+  if (frontView) {
+    if (home.pivot.rotation.y - home.angle > 0.035)
+      frontView.draw(renderer, camera, target);
+    else frontView.hide();
+  }
   renderer.setRenderTarget(target);
   renderer.render(world, camera);
   hall.glass.visible = false;
@@ -4204,6 +4305,7 @@ function render() {
     mode === "room" &&
     !houseId &&
     !failed &&
+    !late &&
     grab &&
     !grab.locked &&
     !grab.releasing &&

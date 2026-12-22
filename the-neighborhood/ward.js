@@ -1,6 +1,7 @@
+import { doorwayView } from "./crossing-view.js?v=43";
 import * as T from "./three.js";
-import { studio, drawing, heart, rand, PI, half } from "./ward-art.js?v=41";
-import { restraint } from "./restraint.js?v=41";
+import { studio, drawing, heart, rand, PI, half } from "./ward-art.js?v=43";
+import { restraint } from "./restraint.js?v=43";
 
 const { abs, hypot, cos, sin, min, max } = Math,
   S = T.MathUtils.smoothstep;
@@ -21,29 +22,62 @@ export const wardActions = {
   Leave: ["hold", "lift the note", 0.88],
   End: ["hold", "close eyes", 0.55],
 };
-export function visitingHours({
-  memory,
-  place,
-  tone,
-  noise,
-  shoes,
-  say,
-  attach,
-  close,
-}) {
+export function visitingHours(options, stage = 0, wrong = false) {
+  const { memory, place, tone, noise, shoes, say, remember, close, switchTo } =
+    options;
+  let pending = null;
+  let evidence,
+    copies,
+    answerWindows = [],
+    responseAt = 0,
+    lastZ,
+    nextStep = 0,
+    drift = 0,
+    fading = 0;
+  const records = [],
+    knockTimes = [];
+  // Each observation slot holds a different moment of this playthrough.
+  function capture(renderer, frame) {
+    if (stage !== 0 || memory.cell || time < 0.49) return;
+    memory.cell = remember(renderer, frame);
+    const photos = [...memory.morning, memory.bus, memory.cell].filter(Boolean);
+    records.forEach(({ image }, i) => {
+      image.material.map = photos[i % photos.length];
+      image.material.needsUpdate = true;
+    });
+  }
+  function prepare(o) {
+    const door =
+      o.label === "Pass" ? o.item : o.label === "Knock" ? gate : null;
+    if (!door || pending?.door === door) return;
+    releasePreview();
+    const exit = door.go === 0;
+    const nextStage = exit || (door === gate && stage === 2) ? 3 : door.go;
+    const next = visitingHours(options, nextStage, exit);
+    pending = { next, door, portal: doorwayView(scene, next.scene, door) };
+  }
+  function releasePreview() {
+    if (!pending) return;
+    pending.portal.dispose();
+    pending.next.dispose();
+    pending = null;
+  }
+  function view(renderer, camera, target) {
+    if (!pending) return;
+    if (leaving || pending.door.pivot.rotation.y > 0.02)
+      pending.portal.draw(renderer, camera, target);
+    else pending.portal.hide();
+  }
   let scene,
     art,
     jacket,
-    stage = 0,
-    pulls = 0,
-    released = -1,
+    pulls = stage ? 3 : 0,
+    released = stage ? -10 : -1,
     time = 0,
     slit = 0,
     entrance,
-    leaving = null,
-    blink = 0;
+    leaving = null;
   let loop = 0,
-    wrong = 0,
     taken = false,
     gate,
     card,
@@ -83,13 +117,7 @@ export function visitingHours({
       !solid.some(([u, v, w, h]) => abs(x - u) < w && abs(z - v) < h)
     );
   }
-  function resetStage(n) {
-    if (scene) {
-      attach(null);
-      jacket?.dispose();
-      art.dispose();
-    }
-    stage = n;
+  function build(n) {
     scene = new T.Scene();
     bounds = [];
     solid = [];
@@ -97,12 +125,12 @@ export function visitingHours({
     lamps = [];
     drawings = [];
     scene.background = new T.Color([0x596561, 0x43534f, 0x202b32, 0xffdaa0][n]);
-    if (n === 3 && wrong) scene.background.setHex(0x858d86);
+    if (n === 3 && wrong) scene.background.setHex(0x737e80);
     scene.fog = new T.FogExp2(
       scene.background,
       [0.023, 0.027, 0.039, wrong ? 0.076 : 0.021][n],
     );
-    art = studio(scene);
+    art = studio(scene, stage);
     art.zone.value = n;
     // Only the player's skin and clothes use the dynamic lights.
     const fill = new T.HemisphereLight(0xfff9ef, 0xc0c8b7, 1.1);
@@ -122,7 +150,6 @@ export function visitingHours({
     if (n === 2) street();
     if (n === 3) road();
     art.flush();
-    attach(scene);
   }
   function group(x, y, z, ry = 0) {
     const g = new T.Group();
@@ -331,7 +358,7 @@ export function visitingHours({
           const [a, d] = at(x, z, ry, u - 5.5, 0);
           stamp(pad, material(fabricMap), a, j + 0.5, d, 1, 1, 1, 0xffffff, ry);
         }
-      const map = drawing(signature, address, side);
+      const map = memory.sheets?.[side] ?? drawing(signature, address, side);
       art.own.add(map);
       if (!side) {
         // Split at the doorway, so pencil never floats over the opening.
@@ -425,6 +452,23 @@ export function visitingHours({
     plane(0, 0, 0, 2.8, 4, spill, 0, "halo", wedge, -half);
     wedge.scale.x = 0.001;
     entrance.userData = { wedge, leak };
+    // The same note was on the room side when you arrived.
+    const other = group(0, 0, -6.05, PI);
+    plane(
+      0.22,
+      1.45,
+      0,
+      0.582,
+      0.405,
+      note(["You left me", "in here."]),
+      0,
+      "glow",
+      other,
+      0,
+      0.041,
+    );
+    other.visible = false;
+    evidence = other;
     shadows();
     function shadows() {
       for (const s of [-1, 1]) {
@@ -432,6 +476,7 @@ export function visitingHours({
         shadow(0, s * 5.87, 20, 1.44, 0.044);
       }
     }
+    memory.sheets = null;
     corridor();
   }
   function corridor() {
@@ -465,6 +510,23 @@ export function visitingHours({
         p.box(u, 1.18, 0.156, 1.24, 2.36, 0.048, 0x876b4e);
         p.box(u, 1.712, 0.19, 0.622, 0.438, 0.026, 0x354038);
         p.box(u, 1.712, 0.21, 0.55, 0.361, 0.015, 0x141e1d);
+        if (j > 0) {
+          const [a, b] = at(2 * s, -18, -s * half, u, 0.222);
+          const slot = group(a, 1.712, b, -s * half);
+          const image = plane(
+            0,
+            0,
+            0,
+            0.544,
+            0.347,
+            memory.bus || placards[0],
+            0,
+            "glow",
+            slot,
+          );
+          const blind = box(0, 0, 0.008, 0.55, 0.352, 0.008, black, 0, slot);
+          records.push({ x: a, z: b, image, blind, stare: 0, slide: 0 });
+        }
         p.box(u + 0.473, 1.071, 0.224, 0.14, 0.38, 0.061, metal);
         p.box(u + 0.397, 1.073, 0.287, 0.23, 0.058, 0.071, 0xc6c6ae);
         p.print(u - 0.871, 1.66, 0.035, 0.293, 0.197, placards[j % 3]);
@@ -600,6 +662,18 @@ export function visitingHours({
           b.print(d * 6 * j, 1.91, 0.183, 1.24, 0.304, closed, "normal");
       }
     }
+    // The rear-facing seats stay empty until you remove the transfer.
+    art.flush();
+    copies = group(0, 0, 0, PI);
+    for (const s of [-1, 1])
+      for (let row = 0; row < 4; row++)
+        for (let i = 0; i < 3; i++) {
+          const a = 3.61 + i * 6;
+          for (const k of [-1, 1])
+            art.bags(a * s + 0.695 * k, 0.58, 3.19 + row * 6);
+        }
+    art.flush(copies);
+    copies.visible = false;
     const seatNumber = sign("315", 192);
     const clockPanel = art.label(
       ["NEXT SERVICE", "3:15   MAIN ROAD"],
@@ -721,7 +795,7 @@ export function visitingHours({
           metal,
         );
     }
-    // The first five rows of departures light up from the far end, one at a time.
+    // The departure boards change from the far end, one at a time.
     for (let j = 0; j < 6; j++) {
       const g = group(0, 0, -6 - j * 6);
       for (const s of [-1, 1]) {
@@ -732,7 +806,11 @@ export function visitingHours({
           3.72,
           0.982,
           art.label(
-            ["LAST SERVICE", "315   HOME"],
+            j === 5
+              ? ["EVIE  •  PICKED UP", "8:00 AM"]
+              : j === 4
+                ? ["COLLECTED BY", "DAD"]
+                : ["LAST SERVICE", "315   HOME"],
             "#100d08",
             "#ffae55",
             false,
@@ -876,6 +954,14 @@ export function visitingHours({
     for (const d of [-1, 1]) {
       finish.box(2.55 * d, 1.676, 0.067, 1.42, 2.013, 0.11, bone);
       finish.print(2.55 * d, 1.676, 0.13, 1.27, 1.88, pane, "glow");
+      // The two front windows open onto where we just were.
+      const past = d < 0 ? memory.bus : memory.cell;
+      if (past) {
+        const g = group(2.55 * d, 1.676, -65.857);
+        plane(0, 0, 0, 1.27, 1.88, past, 0, "glow", g);
+        const blind = plane(0, 0, 0.006, 1.27, 1.88, pane, 0, "glow", g);
+        answerWindows.push({ blind, d });
+      }
       finish.box(2.55 * d, 1.676, 0.165, 0.059, 1.87, 0.052, white);
       finish.box(2.55 * d, 1.676, 0.165, 1.27, 0.062, 0.067, white);
     }
@@ -903,13 +989,14 @@ export function visitingHours({
   function road() {
     const { box, plane, shadow } = art;
     // Daylight through a missing fourth wall. The room is the bus shelter.
-    bounds.push([-6.95, 6.95, -23, 5.5]);
+    bounds.push([-6.95, 6.95, -23, 5.01]);
     const sky = art.texture(128, 512, (c, w, h) => {
       const gradient = c.createLinearGradient(0, 0, 0, h);
       for (const [at, col] of [
-        [0, "#477996"],
-        [0.55, "#94b6b8"],
-        [0.88, "#fee4b1"],
+        [0, "#355475"],
+        [0.41, "#7a9598"],
+        [0.49, "#f7daa4"],
+        [0.55, "#ffbb7b"],
         [1, "#f6bb7c"],
       ])
         gradient.addColorStop(at, col);
@@ -920,8 +1007,38 @@ export function visitingHours({
       new T.SphereGeometry(90, 42, 28),
       new T.MeshBasicMaterial({ side: T.BackSide, map: sky, fog: false }),
     );
-    if (wrong) dome.material.color.setHex(0x545868);
-    dome.position.y = 34;
+    if (wrong) dome.material.color.setHex(0x516172);
+    dome.position.y = 1;
+    art.outage.value = wrong ? 1 : 0;
+    if (!wrong) {
+      const sun = art.texture(256, 256, (c) => {
+        const g = c.createRadialGradient(128, 128, 0, 128, 128, 127);
+        for (const [a, col] of [
+          [0, "#ffffff"],
+          [0.069, "#ffffff"],
+          [0.072, "#ffe6b397"],
+          [0.44, "#ffb85838"],
+          [1, "#ffac4300"],
+        ])
+          g.addColorStop(a, col);
+        c.fillStyle = g;
+        c.fillRect(0, 0, 256, 256);
+      });
+      const glow = new T.Mesh(
+        new T.PlaneGeometry(38, 38),
+        new T.MeshBasicMaterial({
+          map: sun,
+          transparent: true,
+          fog: false,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+        }),
+      );
+      glow.position.set(24, 9.8, -74);
+      scene.add(glow);
+      art.own.add(glow.geometry);
+      art.own.add(glow.material);
+    }
     scene.add(dome);
     art.own.add(dome.geometry);
     art.own.add(dome.material);
@@ -932,35 +1049,99 @@ export function visitingHours({
       box(0, 0.04, z, 14.67, 0.006, 0.026, 0x706549);
     for (let i = -20; i <= 20; i++)
       box(i * 3.2, 0.006, -33, 1.828, 0.014, 0.088, bone);
-    const pole = new T.CylinderGeometry(0.143, 0.202, 1, 7),
-      leaf = new T.IcosahedronGeometry(1, 0);
-    art.own.add(pole);
-    art.own.add(leaf);
+    // Branches share three cutout textures. Layers across the road dissolve
+    // in the mist but leave the bench readable from the doorway.
+    const cluster = document.createElement("canvas");
+    cluster.width = cluster.height = 54;
+    const brush = cluster.getContext("2d");
+    for (let j = 0; j < 24; j++) {
+      const f = random() * PI * 2,
+        r = random() * 22;
+      brush.fillStyle = random() > 0.5 ? "#343f30" : "#475334";
+      brush.beginPath();
+      brush.ellipse(27 + sin(f) * r, 27 + cos(f) * r, 4, 1.9, f, 0, 2 * PI);
+      brush.fill();
+    }
+    const trees = Array.from({ length: 3 }, (_, i) =>
+      art.texture(512, 768, (c) => {
+        const seed = rand(308 + i);
+        c.lineCap = "round";
+        function fork(x, y, a, length, radius, depth) {
+          const u = x + sin(a) * length,
+            v = y - cos(a) * length;
+          c.strokeStyle = depth > 3 ? "#302b25" : "#40392e";
+          c.lineWidth = radius;
+          c.beginPath();
+          c.moveTo(x, y);
+          c.quadraticCurveTo(
+            (x + u) / 2 + length * (seed() - 0.5) * 0.14,
+            (y + v) / 2,
+            u,
+            v,
+          );
+          c.stroke();
+          if (depth < 3) c.drawImage(cluster, u - 27, v - 27);
+          if (!depth) return;
+          for (const d of [-1, 1])
+            fork(
+              u,
+              v,
+              a * 0.86 + d * (0.21 + seed() * 0.66),
+              length * (0.64 + seed() * 0.17),
+              radius * 0.68,
+              depth - 1,
+            );
+        }
+        c.fillStyle = "#332c28";
+        c.beginPath();
+        c.moveTo(238, 768);
+        c.lineTo(249, 322);
+        c.lineTo(264, 322);
+        c.lineTo(275, 768);
+        c.fill();
+        for (let k = 0; k < 8; k++)
+          fork(
+            256,
+            520 - k * 26,
+            (k % 2 ? 1 : -1) * (0.35 + seed() * 0.82),
+            95 - k * 2,
+            12 - k * 0.65,
+            6,
+          );
+        fork(256, 330, 0.08, 91, 13, 7);
+      }),
+    );
     for (let i = 0; i < 146; i++) {
-      let x = random() * 120 - 60,
-        z = random() * 87 - 67;
-      if (z > -40 && z < -26) continue;
-      if (z > -26 && abs(x) < 9) continue;
-      let h = 5 + random() * 10;
-      box(x, h / 2, z, 1.67, h, 1.7, 0x514734, 0, null, "normal", pole);
+      const x = random() * 116 - 58,
+        z = random() * 89 - 69;
+      if ((z > -40 && z < -26) || (z > -26 && abs(x) < 10)) continue;
+      const h = 7 + random() * 10;
+      plane(
+        x,
+        h * 0.49,
+        z,
+        0.71 * h,
+        h,
+        trees[i % 3],
+        Math.atan2(-x, -z - 9),
+        "tree",
+      );
+      if (z > -26) shadow(x, z, 8, 8, -0.022);
+    }
+    for (const s of [-1, 1])
       for (let j = 0; j < 6; j++) {
-        const a = random() * PI * 2,
-          r = j === 0 ? 0 : random() * 1.89 + 0.34;
-        box(
-          x + r * sin(a),
-          h + 0.7 - r * 1.42,
-          z + r * cos(a),
-          1.05 + random(),
-          h * 0.19 + random(),
-          1.76,
-          random() > 0.5 ? 0x536040 : 0x273f35,
-          a,
-          null,
-          "normal",
-          leaf,
+        const h = 9 + random() * 6;
+        plane(
+          s * (11 + random() * 4),
+          h * 0.49,
+          3 - j * 5,
+          0.73 * h,
+          h,
+          trees[j % 3],
+          -s * half,
+          "tree",
         );
       }
-    }
     for (let i = -3; i <= 3; i++)
       for (let s of [-1, 1]) {
         box(i * 2.17, 0.457, -23.8, 0.218, 0.895, 0.238, green);
@@ -970,7 +1151,15 @@ export function visitingHours({
     box(0, 0.554, -23.78, 14.73, 0.136, 0.18, green);
     for (const s of [-1, 1])
       box(s * 7.29, 0.55, -10, 0.155, 0.124, 28.2, green);
-    box(0, 1.8, 5.89, 15, 3.6, 0.33, 0x99765a);
+    // Just a door and its frame remain if you look back.
+    for (const s of [-1, 1]) {
+      box(s * 0.846, 1.39, 5.61, 0.119, 2.78, 0.349, bone);
+      box(s * 4.06, 0.57, 5.69, 6.35, 0.13, 0.13, green);
+      for (let i = 0; i < 4; i++)
+        box(s * (1.12 + 1.97 * i), 0.45, 5.69, 0.18, 0.9, 0.18, green);
+    }
+    box(0, 2.69, 5.63, 1.85, 0.08, 0.37, bone);
+    shadow(0, 5.32, 4, 2, 0.052);
     seal(0, 5.631, PI, "315", null, "house");
     for (const s of [-1, 1]) {
       box(s * 2.57, 1.692, -18, 0.119, 3.38, 0.119, green);
@@ -998,6 +1187,35 @@ export function visitingHours({
     );
     bench(0, -19.72, 5, 0, 2);
     shadow(0, -19, 9, 4, 0.06);
+    if (wrong) {
+      // Small damp soles lead away from the shelter, back to a locked door.
+      const print = art.texture(96, 192, (c) => {
+        c.fillStyle = "#3a2b239d";
+        for (const [y, w, h] of [
+          [56, 36, 55],
+          [145, 26, 34],
+        ]) {
+          c.beginPath();
+          c.ellipse(48, y, w, h, 0, 0, 2 * PI);
+          c.fill();
+        }
+        c.globalCompositeOperation = "destination-out";
+        for (let y = 0; y < 192; y += 12) c.fillRect(0, y, 96, 3);
+      });
+      for (let i = 0; i < 43; i++)
+        plane(
+          2.04 * sin((PI * (i + 4)) / 47) + (i % 2 ? -0.081 : 0.081),
+          0.054,
+          -18.7 + i * 0.555,
+          0.137,
+          0.233,
+          print,
+          PI,
+          "ink",
+          null,
+          -half,
+        );
+    }
     const bag = group(0.69, 0.581, -19.64);
     if (!wrong) art.bags(0, 0, 0, bag);
     card = group(0, 0.62, -19.58);
@@ -1060,7 +1278,7 @@ export function visitingHours({
     if (o.label === "Push") {
       setSlit(t);
     } else if (o.label === "Pass")
-      o.item.pivot.rotation.y = 1.36 * S(t, 0.18, 1);
+      o.item.pivot.rotation.y = 0.16 * S(t, 0.26, 1);
     else if (o.label === "Take" || o.label === "Leave") {
       card.position.y = 0.61 + 0.71 * S(t, 0, 1);
       card.rotation.x = S(t, 0, 1) * 1.24;
@@ -1105,25 +1323,21 @@ export function visitingHours({
         tap(0.67, 0.48);
         break;
       case "Pass":
-        // Both doors commit before the blink. Nothing on the far side can undo a crossing.
-        if (stage === 0) wrong = o.item.go === 0;
-        leaving = {
-          next: wrong ? 3 : o.item.go,
-          t: 0,
-          x,
-          z,
-          yaw,
-          pitch,
-          item: o.item,
-        };
+        // Once the handle reaches its stop the crossing cannot be canceled.
+        leaving = { t: 0, x, z, yaw, pitch, item: o.item };
         shoes.play(11, 0.37, 0.58);
         break;
       case "Knock":
+        knockTimes.push(time);
         knocks++;
         shoes.play(12, 0.63, 0.92, undefined, 0, 1350);
         if (knocks === 3) {
           push = time;
-          tap(0.55, 0.53);
+          const gap = (i) => min(1.38, knockTimes[i] - knockTimes[i - 1]);
+          // Whoever is inside answers in the player's own rhythm.
+          responseAt = 0.56 + gap(1) + gap(2);
+          for (const delay of [0.56, 0.56 + gap(1), responseAt])
+            shoes.play(12, 0.52, 0.78, undefined, delay, 946);
           objects = [];
         }
         break;
@@ -1141,30 +1355,53 @@ export function visitingHours({
   function tick(dt, x, z, yaw, pitch, grab) {
     time += dt;
     breath += dt;
-    blink = 1 - S(time, 0, 0.59);
     if (leaving) {
-      const q = leaving;
+      const q = leaving,
+        door = q.item,
+        face = door.ry;
       q.t += dt;
-      const u = S(q.t, 0, 0.63);
-      blink = S(q.t, 0.09, 0.48);
-      const face = q.item.ry;
-      place(
-        q.x - 0.34 * sin(face) * u,
-        q.z - 0.34 * cos(face) * u,
-        q.yaw,
-        q.pitch,
-        1.66 - 0.05 * sin(u * PI),
+      const open = stage === 2 ? 1.5 : 0.16 + 1.41 * S(q.t, 0, 0.57);
+      // Let the door carry on swinging out of peripheral vision.
+      door.pivot.rotation.y = open + (3.05 - open) * S(q.t, 0.56, 1.13);
+      const step = S(q.t, 0.18, 1.16),
+        align = S(q.t, 0, 0.83);
+      const across = (q.x - door.x) * cos(face) - (q.z - door.z) * sin(face);
+      const distance = (q.x - door.x) * sin(face) + (q.z - door.z) * cos(face);
+      const [a, b] = at(
+        door.x,
+        door.z,
+        face,
+        across * (1 - align),
+        distance + (0.32 - distance) * step,
       );
-      if (q.t > 0.64) {
-        leaving = null;
-        released = -10;
-        push = null;
-        resetStage(q.next);
-        place(0, 1.74, 0, -0.068, 1.66);
-        blink = 1;
+      place(
+        a,
+        b,
+        q.yaw + Math.atan2(sin(face - q.yaw), cos(face - q.yaw)) * align,
+        q.pitch + (-0.068 - q.pitch) * align,
+        1.66 - 0.027 * sin(step * PI * 2) ** 2,
+      );
+      if (q.t >= 1.16) {
+        const next = pending.next;
+        pending.portal.dispose();
+        pending = null;
+        dispose();
+        switchTo(next);
+        place(0, 1.862, 0, -0.068, 1.66);
         shoes.play(10, 0.61, 0.77, undefined, 0.28, 1250);
       }
       return;
+    }
+    // Build the next room on approach. A fast swipe can still request it
+    // directly, and backing away never decides the route.
+    if (!pending || stage === 0) {
+      if (stage === 2 && z < -56) prepare({ label: "Knock" });
+      if (stage === 0 || (stage === 1 && taken)) {
+        const near = objects.find(
+          (o) => o.label === "Pass" && hypot(x - o.a, z - o.b) < 5.3,
+        );
+        if (near) prepare(near);
+      }
     }
     if (stage === 0) {
       if (pulls < 3 && grab?.target.o.fixed) {
@@ -1182,6 +1419,7 @@ export function visitingHours({
       }
       if (z < -9.8 && slit === 1) {
         slit = 2;
+        evidence.visible = true;
         entrance.rotation.y = 0;
         entrance.position.set(0, 0, -6);
         bounds = bounds.filter((b) => b[3] !== -5.31);
@@ -1190,18 +1428,46 @@ export function visitingHours({
           tone(69, 0.61, 0.125);
         });
       }
-      if (z < -21.99 && !loop) {
-        // Both sides repeat on a twelve-metre period. Preserve stride and gaze.
+      if (z < -15.6 && !loop) {
         loop++;
-        place(x, z + 12, yaw, pitch, 1.66);
         tone(93, 0.48, 0.044);
         art.outage.value = 1;
         breath = 0;
         tap(0.24, 0.41);
       }
       if (loop) {
+        // The junction retreats for two seconds, even when you stand still.
+        art.stretch.value =
+          1.62 *
+          S(breath, 0, 2.05) *
+          (1 - S(breath, 2.1, 4.7)) *
+          (1 - S(-z, 21, 28));
         art.band.value = -6 - breath * 13;
         if (breath > 2.8) art.outage.value = 0;
+      }
+      // A blind snaps open at the last door you passed. Looking directly
+      // into a lit slot pulls the shutter down over the photograph.
+      for (const r of records) {
+        const dx = r.x - x,
+          dz = r.z - z,
+          d = hypot(dx, dz);
+        const aim =
+          ((-sin(yaw) * dx - cos(yaw) * dz) / max(d, 0.01)) * cos(pitch);
+        if (z < r.z - 0.53 && !r.opened) {
+          r.opened = true;
+          if (r.x > 0) shoes.play(10, 0.21, 1.41, undefined, 0, 2860);
+        }
+        if (!r.opened) continue;
+        if (aim > 0.95 && d < 2.65) r.stare += dt;
+        r.slide +=
+          ((r.stare < 1.36 ? 1 : 0) - r.slide) *
+          (1 - Math.exp(-dt * (r.stare < 1.36 ? 5 : 28)));
+        r.blind.scale.y = 0.352 * max(0.001, 1 - r.slide);
+        r.blind.position.y = 0.176 * r.slide;
+        if (r.stare >= 1.36 && !r.snapped) {
+          r.snapped = true;
+          shoes.play(11, 0.43, 1.24);
+        }
       }
       if (z < -27)
         once("direction", () =>
@@ -1221,21 +1487,35 @@ export function visitingHours({
         if (breath > 3.41) art.outage.value = 0;
       }
       if (taken) {
+        if (
+          !copies.visible &&
+          time - push > 0.23 &&
+          (cos(yaw) > 0.4 || z < -29)
+        ) {
+          copies.visible = true;
+          noise(0.49, 0.09, 2260);
+          shoes.play(10, 0.19, 0.81, undefined, 0.21, 920);
+        }
         lamps.forEach((g, i) => (g.visible = time - push > 0.24 * (5 - i)));
         if (time - push > 1.61 && time - push < 1.71)
           once("gate", () => noise(0.38, 0.33, 682));
       }
     }
     if (stage === 2) {
-      // When the address repeats, the ceiling darkens in the direction you came from.
+      // The ceiling darkens in the direction you came from.
       if (z < -25 && !seen.has("return")) {
         once("return", () => {
-          place(x, z + 15, yaw, pitch, 1.66);
+          // The asphalt stretches. The player never moves backward.
           breath = 0;
           tap(0.24, 0.41);
         });
       }
       if (seen.has("return")) {
+        art.stretch.value =
+          1.22 *
+          S(breath, 0, 2.6) *
+          (1 - S(breath, 3.6, 7)) *
+          (1 - S(-z, 46, 58));
         art.band.value = 6 - breath * 13;
         art.outage.value = 1;
         for (let i = 0; i < lamps.length; i++) {
@@ -1245,13 +1525,39 @@ export function visitingHours({
         }
         for (const m of drawings) if (m.position.z > z + 2.2) m.visible = true;
       }
+      // A second set of lighter steps imitates your pace, overruns your
+      // stops, then falls silent when you turn to check behind you.
+      const distance = lastZ === undefined ? 0 : abs(z - lastZ);
+      lastZ = z;
+      if (z < -8 && z > -57 && cos(yaw) > 0.25) {
+        if (distance > 0.003) {
+          drift += distance;
+          fading = time + 0.81;
+        } else if (time < fading) drift += dt * 2.59;
+        if (drift > 0.96 && time > nextStep) {
+          shoes.step(8, 0, -1, undefined, 0.12 + 0.1 * S(-z, 13, 45));
+          nextStep = time + 0.17;
+          drift = 0;
+        }
+      } else fading = 0;
       if (z < -46) once("hear", () => tap(0.07, 0.48));
       if (z < -50) once("know", () => say("listen"));
       if (z < -61) once("reply", () => tap(0.24, 0.5));
+      for (const { blind, d } of answerWindows) {
+        const when = knockTimes[d < 0 ? 0 : 1];
+        if (when === undefined) continue;
+        const lift =
+          S(time - when, 0.14, 0.9) *
+          (1 -
+            (knocks === 3 ? S(time - push, responseAt, responseAt + 0.18) : 0));
+        blind.position.y = 0.94 * lift;
+        blind.scale.y = max(0.002, 1.88 * (1 - lift));
+      }
       if (knocks === 3) {
         const t = time - push;
-        gate.pivot.rotation.y = S(t, 1.89, 2.81) * 1.5;
-        if (t > 2.25) leaving = { next: 3, t: 0, x, z, yaw, pitch, item: gate };
+        gate.pivot.rotation.y = S(t - responseAt, 0.18, 1.07) * 1.5;
+        if (t > responseAt + 1.07)
+          leaving = { t: 0, x, z, yaw, pitch, item: gate };
       }
     }
     if (stage === 3) {
@@ -1323,13 +1629,15 @@ export function visitingHours({
     return "";
   }
   function dispose() {
-    attach(null);
+    releasePreview();
     jacket?.dispose();
     art.dispose();
   }
-  resetStage(0);
-  place(0, 2.88, 0, -0.116, 1.66);
+  build(stage);
   return {
+    capture,
+    prepare,
+    view,
     contacts,
     action,
     complete,
@@ -1344,9 +1652,7 @@ export function visitingHours({
     get scene() {
       return scene;
     },
-    get blink() {
-      return blink;
-    },
+
     get mobile() {
       return (
         pulls === 3 && !leaving && answered < 0 && (knocks !== 3 || stage === 3)

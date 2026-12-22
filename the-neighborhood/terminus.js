@@ -432,7 +432,7 @@ export function terminus({
       shot = true;
       tapes.remember(15);
     }
-    school.blink.value = Math.max(dip, S(t, 8.14, 8.72));
+    school.blink.value = dip;
     time = t;
     return t > 8.9;
   }
@@ -523,7 +523,7 @@ export function terminus({
     // The first moment is indistinguishable from waking for work.
     mats.late.map = tex.time;
     mats.homeNote.map = tex.pickup;
-    school.blink.value = 1;
+    school.blink.value = 0;
   }
   let evidence;
   function silence() {
@@ -537,7 +537,7 @@ export function terminus({
     const before = quiet;
     if (quiet >= 0) quiet += dt;
     const crossed = (k) => quiet >= k && before < k;
-    school.blink.value = 1 - S(t, 0.09, 0.56);
+
     if (quiet < 0) return;
     // The same three taps, now on the bedroom side of the glass.
     for (const beat of [0.31, 0.66, 1.48])

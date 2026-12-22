@@ -8,8 +8,66 @@ export function rand(seed) {
   return () =>
     (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
 }
+const sheet = () =>
+  typeof document === "undefined"
+    ? new OffscreenCanvas(1, 1)
+    : document.createElement("canvas");
+
+// OffscreenCanvas is optional. Any missing sheets are made synchronously
+// from the same signature and address before the front door opens.
+export function prepareDrawings(address, signature, renderer) {
+  const maps = [];
+  let worker,
+    stopped = false;
+  function stop() {
+    stopped = true;
+    worker?.terminate();
+    worker = null;
+  }
+  async function start() {
+    if (typeof OffscreenCanvas === "undefined" || typeof Worker === "undefined")
+      return;
+    try {
+      const stamp = signature ? await createImageBitmap(signature) : null;
+      if (stopped) {
+        stamp?.close();
+        return;
+      }
+      worker = new Worker(new URL("./ward-drawings.js?v=43", import.meta.url), {
+        type: "module",
+      });
+      worker.onerror = (e) => {
+        e.preventDefault();
+        stop();
+      };
+      worker.onmessage = ({ data: { side, bitmap, fallback } }) => {
+        if (stopped || fallback) {
+          bitmap?.close();
+          stop();
+          return;
+        }
+        // Copy to a canvas to preserve consistent WebGL Y orientation on Safari.
+        const map = paint(bitmap.width, bitmap.height, (c) =>
+          c.drawImage(bitmap, 0, 0),
+        );
+        bitmap.close();
+        maps[side] = map;
+        renderer.initTexture(map);
+        if (side === 3) stop();
+      };
+      worker.postMessage({ address, signature: stamp }, stamp ? [stamp] : []);
+    } catch {
+      stop();
+    }
+  }
+  start();
+  return () => {
+    stop();
+    return maps;
+  };
+}
 export function paint(w, h, draw) {
-  const c = document.createElement("canvas");
+  const c = sheet();
   c.width = w;
   c.height = h;
   draw(c.getContext("2d"), w, h);
@@ -19,17 +77,32 @@ export function paint(w, h, draw) {
   t.wrapS = t.wrapT = T.RepeatWrapping;
   return t;
 }
-function patina(c, w, h, r, d = 15) {
-  const pixels = c.getImageData(0, 0, w, h),
-    a = pixels.data;
-  for (let i = 0; i < a.length; i += 4) {
-    const v = (r() - 0.5) * d;
-    for (let j = 0; j < 3; j++) a[i + j] += v;
+// Reuse a small grain tile. Reading all four wall canvases back from
+// the GPU at a doorway used to stall the very frame that opened it.
+let grainTile;
+function patina(c, w, h, strength = 0.095, mask = false) {
+  if (!grainTile) {
+    grainTile = sheet();
+    grainTile.width = grainTile.height = 128;
+    const g = grainTile.getContext("2d"),
+      data = g.createImageData(128, 128),
+      r = rand(57);
+    for (let i = 0; i < data.data.length; i += 4) {
+      const v = r() * 255;
+      data.data[i] = data.data[i + 1] = data.data[i + 2] = v;
+      data.data[i + 3] = v;
+    }
+    g.putImageData(data, 0, 0);
   }
-  c.putImageData(pixels, 0, 0);
+  c.save();
+  c.globalAlpha = strength;
+  c.globalCompositeOperation = mask ? "destination-out" : "source-atop";
+  c.fillStyle = c.createPattern(grainTile, "repeat");
+  c.fillRect(0, 0, w, h);
+  c.restore();
 }
 function wash(c, w, h, r) {
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 120; i++) {
     const x = r() * w,
       y = r() * h;
     const g = c.createRadialGradient(x, y, 0, x, y, r() * w * 0.13 + 1);
@@ -38,7 +111,7 @@ function wash(c, w, h, r) {
     c.fillStyle = g;
     c.fillRect(x - w * 0.14, y - w * 0.14, w * 0.28, w * 0.28);
   }
-  patina(c, w, h, r);
+  patina(c, w, h, 0.061);
 }
 export function fabric() {
   return paint(256, 256, (c, w, h) => {
@@ -50,7 +123,7 @@ export function fabric() {
       c.fillStyle = "#fff9ce65";
       c.fillRect(i, 0, 1, h);
     }
-    patina(c, w, h, rand(32), 39);
+    patina(c, w, h, 0.16);
   });
 }
 function cushion() {
@@ -127,7 +200,7 @@ function tile(ceiling) {
       }
     c.fillStyle = "#3b393627";
     if (ceiling) {
-      for (let i = 0; i < 17000; i++)
+      for (let i = 0; i < 5200; i++)
         c.fillRect(r() * w, r() * h, 1 + r() * 3, 1);
     } else {
       for (let j = 0; j < 1500; j++) {
@@ -289,7 +362,7 @@ export function drawing(signature, id, side) {
       [1744, 226, 31],
     ]) {
       if (signature) {
-        const m = document.createElement("canvas");
+        const m = sheet();
         m.width = m.height = 180;
         const b = m.getContext("2d");
         b.drawImage(signature, 0, 0, 180, 180);
@@ -299,10 +372,7 @@ export function drawing(signature, id, side) {
         c.drawImage(m, x - s, y - s, 2 * s, 2 * s);
       } else heart(c, x, y, s);
     }
-    const pixels = c.getImageData(0, 0, w, h);
-    for (let i = 3; i < pixels.data.length; i += 4)
-      if (pixels.data[i]) pixels.data[i] *= 0.6 + 0.4 * r();
-    c.putImageData(pixels, 0, 0);
+    patina(c, w, h, 0.4, true);
   });
 }
 function padGeometry() {
@@ -317,14 +387,15 @@ function padGeometry() {
   return g;
 }
 // Static batches share geometry, including the raised pads and chair shells.
-export function studio(scene) {
+let tiles;
+export function studio(scene, stage) {
   const basic = new T.BoxGeometry(),
     panel = new T.PlaneGeometry(),
     pad = padGeometry(),
     round = new RoundedBoxGeometry(1, 1, 1, 1, 0.17);
-  const fabricMap = cushion(),
-    floorMap = tile(false),
-    ceilingMap = tile(true);
+  tiles ??= [tile(false), tile(true)];
+  const fabricMap = stage === 0 ? cushion() : null;
+  const [floorMap, ceilingMap] = tiles;
   const speckle = paint(256, 256, (c, w, h) => {
     c.fillStyle = "#f6f5ee";
     c.fillRect(0, 0, w, h);
@@ -335,15 +406,14 @@ export function studio(scene) {
     matrices = new T.Object3D();
   const band = { value: -100 },
     outage = { value: 0 },
+    stretch = { value: 0 },
     zone = { value: 0 };
   const own = new Set([
     basic,
     panel,
     pad,
     round,
-    fabricMap,
-    floorMap,
-    ceilingMap,
+    ...(fabricMap ? [fabricMap] : []),
     speckle,
   ]);
   function material(map = null, kind = "normal") {
@@ -355,12 +425,16 @@ export function studio(scene) {
       depthWrite: kind !== "ink" && kind !== "halo",
       side: kind === "ink" ? T.DoubleSide : T.FrontSide,
     });
+    if (kind === "tree") {
+      mat.alphaTest = 0.4;
+      mat.side = T.DoubleSide;
+    }
     if (kind === "lamp" || kind === "halo") mat.color.multiplyScalar(1.8);
     if (kind === "halo") mat.blending = T.AdditiveBlending;
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { band, outage, zone });
+      Object.assign(s.uniforms, { band, outage, zone, stretch });
       s.vertexShader =
-        "varying vec3 surface;\n" +
+        "varying vec3 surface;uniform float stretch;\n" +
         s.vertexShader.replace(
           "#include <project_vertex>",
           `
@@ -369,7 +443,12 @@ export function studio(scene) {
          wp=instanceMatrix*wp;
         #endif
         surface=(modelMatrix*wp).xyz;
-        #include <project_vertex>
+        // Keep geometry within reach fixed, including every hit target.
+        // Only the far end of the passage can recede as you walk.
+        vec3 projected=surface;
+        projected.z-=stretch*max(0.,cameraPosition.z-surface.z-3.);
+        vec4 mvPosition=viewMatrix*vec4(projected,1.);
+        gl_Position=projectionMatrix*mvPosition;
       `,
         );
       s.fragmentShader =
@@ -396,8 +475,20 @@ export function studio(scene) {
           float windows=exp(-.24*pow(abs(abs(p.x)-4.8),2.))*exp(-.24*pick.y*pick.y);
           light=vec3(.108,.151,.187)+vec3(1.,.49,.18)*windows+vec3(.19,.28,.29)*pool;
         }
-        if(zone>2.5)light=vec3(.85,.63,.39)+vec3(.35,.48,.61)*edge;
-        if(p.y<.08){
+        if(zone>2.5){
+          light=mix(vec3(.85,.63,.39)+vec3(.35,.48,.61)*edge,vec3(.44,.57,.65),outage);
+          // Long bands cast by the shelter, railings and trees.
+          if(p.y<.044){
+            float rail=smoothstep(.03,.17,abs(p.z+24.-p.x*.004-2.7));
+            float post=smoothstep(.021,.146,abs(mod(p.x+.34*(p.z+23.8)+1.085,2.17)-1.085));
+            float shade=1.-smoothstep(.76,1.,abs(p.z+21.9)/2.);
+            float roof=(1.-smoothstep(2.83,3.,abs(p.x+3.83)))*(1.-smoothstep(1.31,1.47,abs(p.z+8.1)));
+            float slant=p.x+.35*p.z;
+            float trees=smoothstep(4.5,9.,abs(p.x))*(.42+.22*sin(slant*1.54)+.15*sin(slant*7.1));
+            light*=1.-(.52*(1.-min(post,rail))*shade+.34*roof+.58*trees)*(1.-.59*outage);
+          }
+        }
+        if(p.y<.08&&zone<2.5){
           float glint=exp(-abs(pick.x)*2.-abs(pick.y)*.41);
           light+=vec3(.14,.19,.18)*glint;
         }
@@ -552,7 +643,6 @@ export function studio(scene) {
           : "bold " + size * 0.62 + "px sans-serif";
         c.fillText(txt, w / 2, (j + 0.53) * size, w * 0.92);
       });
-      patina(c, w, h, rand(57), 16);
     });
   }
   const lum = texture(256, 96, (c, w, h) => {
@@ -608,8 +698,9 @@ export function studio(scene) {
   function shadow(x, z, w, d, y = 0.012) {
     plane(x, y, z, w, d, shadowMap, 0, "ink", null, -half);
   }
+  let patch;
   function bags(x, y, z, parent) {
-    const patch = label(["EVIE"], "#d3bd8d", "#4f3624", true, 180, 85);
+    patch ??= label(["EVIE"], "#d3bd8d", "#4f3624", true, 180, 85);
     schoolBag((u, v, t, w, h, d, col, type, shape, rx = 0, ry = 0, rz = 0) => {
       const a = x - (t - 2.47),
         b = y + v - 0.54,
@@ -620,14 +711,14 @@ export function studio(scene) {
         box(a, b, f, w, h, d, col, ry - half, parent, "normal", round, rx, rz);
     });
   }
-  function flush() {
+  function flush(parent = scene) {
     for (const { geom, mat, rows } of batch.values()) {
       const mesh = new T.InstancedMesh(geom, mat, rows.length);
       rows.forEach(([m, c], i) => {
         mesh.setMatrixAt(i, m);
         mesh.setColorAt(i, c);
       });
-      scene.add(mesh);
+      parent.add(mesh);
       own.add(mesh);
     }
     batch.clear();
@@ -656,6 +747,7 @@ export function studio(scene) {
     dispose,
     band,
     outage,
+    stretch,
     zone,
   };
 }

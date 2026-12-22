@@ -187,14 +187,22 @@ Use the arrows to work your arms loose, then look for the gap in the door. At th
 <details>
 <summary>Finding Evie and the two endings (spoilers)</summary>
 
-The padded walls borrow your first chalk mark and the address on the transfer. Evie leaves a heart if you never drew anything. The corridor repeats once. The clock at the junction reads 3:15.
+The padded walls borrow your first chalk mark and the address on the transfer. Evie leaves a heart if you never drew anything. Walk toward the junction and watch the far wall. Look back at a door you just passed. The observation windows reuse views from your own game, including the last minutes of the morning and the padded room. The clock at the junction reads 3:15.
 
-- **Exit** takes you back to the stop at 3:15. The bag is gone. Lift the note on the red seat.
-- **Visiting Hours** leads into a waiting room. Look down at the red seat next to Evie’s bag and lift the punched transfer. The door at the far end leads to a street of identical porches. Answer the three knocks at the last door, one at a time. At the stop, watch the ground as you walk. Check the time and lift the note.
+- **Exit** takes you back to the stop at 3:15. The bag is gone. Trace the small prints on the pavement and lift the note on the red seat.
+- **Visiting Hours** leads into a waiting room. Look down at the red seat next to Evie’s bag and lift the punched transfer. Check the seats behind you, then read the two boards above the aisle. The door at the far end leads to a street of identical porches. Stop walking and listen. Try spacing your three knocks unevenly at the last door and watch its windows. At the stop, watch the ground as you walk. Check the time and lift the note.
 
 Hold to close your eyes after reading the note. Both endings lead to the title. There is no checkpoint or chapter selector.
 
 </details>
+
+### Scene transitions
+
+The alarm carries the last view from the bus stop into the bedroom. The game holds that frame in GPU memory for the dissolve and releases it afterward. The observation windows use small in-game snapshots that stay on the device.
+
+`crossing-view.js` projects a second 3D view into the door frame while the door opens. The two cameras share the same lens. The second view follows the first until it fills the screen, then the game releases the previous room. The corridor and indoor street change apparent depth beyond arm’s reach. Walking and collision checks stay in the same coordinates.
+
+`ward-drawings.js` prepares the wall textures during the bus ride on browsers with worker canvas support. Other browsers draw the same markings when the room is built.
 
 Other references include [The Exit 8](https://store.steampowered.com/app/2653790/) for the importance of small changes on a familiar route, [I’m on Observation Duty](https://store.steampowered.com/app/1046820/) for surveillance and visual memory, and [Visage](https://store.steampowered.com/app/594330/) for pacing environmental scares.
 
