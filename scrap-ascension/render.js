@@ -15,19 +15,26 @@ const equipment = Array.from({ length: 9 }, (_, i) => {
   im.src = "assets/gear" + i + ".webp";
   return im;
 });
-let W, H, Z, D, cx, cy;
+let W, H, Z, D, cx, cy, offsetX, offsetY;
 // Keep the DOM HUD at native resolution. Only lower the battlefield resolution
 // after sustained slow frames, and restore with hysteresis between crowds.
 let resolutionLimit = 1.75,
   slow = 0,
   fast = 0;
 const units = new Map();
+let floorTile;
+const damageText = new Map();
 function adapt(dt) {
   if (dt <= 0 || dt > 0.15) return;
   slow = dt > 0.029 ? slow + 1 : Math.max(0, slow - 2);
   fast = dt < 0.021 && s.enemy.length < 145 ? fast + 1 : 0;
-  if (slow >= 14 && D > 1.28) {
-    resolutionLimit = 1.25;
+  if (slow >= 12 && (D > 1.03 || (D > 0.9 && W * H > 750000))) {
+    resolutionLimit =
+      D > 1.28
+        ? Math.max(1, Math.min(1.25, Math.sqrt(940000 / W / H)))
+        : W * H > 750000
+          ? 0.88
+          : 1;
     slow = 0;
     size();
   } else if (fast > 160 && resolutionLimit < 1.75) {
@@ -41,6 +48,8 @@ function size() {
   H = innerHeight;
   D = Math.min(devicePixelRatio, resolutionLimit, Math.sqrt(2600000 / W / H));
   units.clear();
+  floorTile = null;
+  damageText.clear();
   canvas.width = W * D;
   canvas.height = H * D;
   Z = Math.max(0.42, Math.min(W / 642, H / 712, 1.55));
@@ -78,6 +87,36 @@ function label(str, x, y, color, n) {
   g.fillStyle = color;
   g.fillText(str, x, y);
 }
+// Cache repeated damage values. Discard the least recent batch rather than
+// retaining a growing texture collection across an endless run.
+function damageLabel(str, x, y, color, n) {
+  const key = str + color + n,
+    px = D * Z;
+  let entry = damageText.get(key);
+  if (!entry) {
+    entry = document.createElement("canvas");
+    const c = entry.getContext("2d");
+    c.font = n + "px Barlow";
+    entry.width = Math.ceil((c.measureText(str).width + 8) * px);
+    entry.height = Math.ceil((n + 10) * px);
+    c.scale(px, px);
+    c.font = n + "px Barlow";
+    c.lineWidth = 3;
+    c.strokeStyle = "#07111c";
+    c.strokeText(str, 4, n + 2);
+    c.fillStyle = color;
+    c.fillText(str, 4, n + 2);
+    if (damageText.size >= 80) damageText.clear();
+    damageText.set(key, entry);
+  }
+  g.drawImage(
+    entry,
+    x - entry.width / (px * 2),
+    y - n - 2,
+    entry.width / px,
+    entry.height / px,
+  );
+}
 const halos = {};
 function glow(x, y, r, c) {
   if (!halos[c]) {
@@ -96,8 +135,9 @@ function sprite(k, x, y, r, dir, bob, flash) {
   let im = sprites[k];
   if (!im.naturalWidth) return;
   // Bake the mirrored sprite and ground shadow once per enemy type and size.
-  if (k >= 4 && k <= 7 && r < 63 && flash <= 0) {
-    const id = (k * 1000 + Math.round(r)) * dir;
+  if (k >= 4 && k <= 7 && r < 63) {
+    const lit = flash > 0 && !save.reduced;
+    const id = (k * 1000 + Math.round(r) + (lit ? 10000 : 0)) * dir;
     let sheet = units.get(id);
     if (!sheet) {
       sheet = document.createElement("canvas");
@@ -112,9 +152,23 @@ function sprite(k, x, y, r, dir, bob, flash) {
       c.fill();
       const h = (2 * r * im.height) / im.width;
       c.drawImage(im, -r, -h * 0.53, 2 * r, h);
+      if (lit) {
+        c.globalCompositeOperation = "lighter";
+        c.globalAlpha = 0.43;
+        c.drawImage(im, -r, -h * 0.53, 2 * r, h);
+      }
       units.set(id, sheet);
     }
-    g.drawImage(sheet, x - r * 1.2, y + bob - r * 1.2, r * 2.4, r * 2.4);
+    // Snap the pre-sized sprite to the backing pixels. No per-unit resampling.
+    const px = D * Z,
+      half = sheet.width * 0.5;
+    g.drawImage(
+      sheet,
+      (Math.round(x * px + offsetX - half) - offsetX) / px,
+      (Math.round((y + bob) * px + offsetY - half) - offsetY) / px,
+      sheet.width / px,
+      sheet.height / px,
+    );
     return;
   }
   g.save();
@@ -142,10 +196,9 @@ function draw(dt) {
     t = s.t,
     q = save.reduced ? 0 : shake;
   shake = Math.max(0, shake - dt * 32);
-  g.setTransform(D, 0, 0, D, 0, 0);
-  g.translate(cx + (R() - 0.5) * q, cy + (R() - 0.5) * q);
-  g.scale(Z, Z);
-  g.translate(-x, -y);
+  offsetX = (cx + (R() - 0.5) * q - x * Z) * D;
+  offsetY = (cy + (R() - 0.5) * q - y * Z) * D;
+  g.setTransform(D * Z, 0, 0, D * Z, offsetX, offsetY);
   let w = W / Z / 2 + 35,
     h = H / Z / 2 + 105;
   // Mirrored terrain and drifting particles keep the deck continuous while kiting.
@@ -156,22 +209,46 @@ function draw(dt) {
     let deck = grounds[k];
     if (!deck.naturalWidth) deck = sprites[9];
     if (!deck.naturalWidth) return;
-    for (
-      let i = Math.floor((x - w + 291) / tile);
-      i <= (x + w + 291) / tile;
-      i++
-    )
+    // Pre-scale and shade a single tile at backing resolution. During a
+    // district crossfade draw the outgoing tile directly to avoid thrashing.
+    const px = D * Z,
+      tw = Math.round(tile * px),
+      height = Math.round(th * px);
+    if (k === zoneId) {
+      if (floorTile?.source !== deck) {
+        floorTile = document.createElement("canvas");
+        floorTile.source = deck;
+        floorTile.width = tw;
+        floorTile.height = height;
+        const ctx = floorTile.getContext("2d", { alpha: false });
+        ctx.drawImage(deck, 0, 0, tw, height);
+        ctx.fillStyle = ["#020d1e3a", "#1908034a", "#0b042640", "#06122365"][k];
+        ctx.fillRect(0, 0, tw, height);
+      }
+      deck = floorTile;
+    }
+    const ox = Math.round(offsetX - 291 * px),
+      oy = Math.round(offsetY - 242 * px);
+    for (let i = Math.floor(-ox / tw); i * tw + ox < canvas.width; i++) {
       for (
-        let j = Math.floor((y - h + 242) / th);
-        j <= (y + h + 242) / th;
+        let j = Math.floor(-oy / height);
+        j * height + oy < canvas.height;
         j++
       ) {
-        g.save();
-        g.translate((i + 0.5) * tile - 291, (j + 0.5) * th - 242);
-        g.scale(i % 2 ? -1 : 1, j % 2 ? -1 : 1);
-        g.drawImage(deck, -tile / 2, -th / 2, tile + 1, th + 1);
-        g.restore();
+        const sx = i % 2 ? -1 : 1,
+          sy = j % 2 ? -1 : 1;
+        g.setTransform(
+          sx,
+          0,
+          0,
+          sy,
+          ox + tw * (i + (sx < 0)),
+          oy + height * (j + (sy < 0)),
+        );
+        g.drawImage(deck, 0, 0, tw, height);
       }
+    }
+    g.setTransform(px, 0, 0, px, offsetX, offsetY);
   }
   const fade = save.reduced ? 1 : Math.min(1, (t - s.arrival) / 2);
   if (fade < 1 && s.stage > 1) {
@@ -180,11 +257,9 @@ function draw(dt) {
   }
   terrain(zoneId);
   g.globalAlpha = 1;
-  g.fillStyle = ["#020d1e3a", "#1908034a", "#0b042640", "#06122365"][zoneId];
-  g.fillRect(x - w, y - h, 2 * w, 2 * h);
   if (!save.reduced) {
     let ink = ["#72f9c5", "#ff873b", "#cf9bff", "#cdf3ff"][zoneId];
-    for (let i = 0; i < 56; i++) {
+    for (let i = 0; i < (s.enemy.length > 180 ? 20 : 56); i++) {
       let u = ((i % 4) + 2) * 0.24,
         v = (zoneId === 3 ? 47 : zoneId === 1 ? -59 : -11) * u;
       let a = (cx / Z) * 2 + 90,
@@ -262,63 +337,73 @@ function draw(dt) {
     line(4, 0, 10, 0, red, 5);
     g.restore();
   }
-  for (let e of s.enemy) {
-    if (Math.abs(x - e.x) > w + 60 || Math.abs(y - e.y) > h) continue;
-    if (e.aim != null && e.cd > 0)
-      line(
+  // Keep larger threats and charge lanes legible over the small crawlers.
+  for (let layer = 0; layer < 2; layer++) {
+    for (let e of s.enemy) {
+      const simple = e.k === 4 && !e.elite && s.mark !== e.id;
+      if ((layer === 0) !== simple) continue;
+      if (
+        e.aim == null &&
+        (Math.abs(x - e.x) > cx / Z + e.r * 2.4 ||
+          Math.abs(y - e.y) > cy / Z + e.r * 2.4)
+      )
+        continue;
+      if (e.aim != null && e.cd > 0)
+        line(
+          e.x,
+          e.y,
+          e.x + Math.cos(e.aim) * 211,
+          e.y + Math.sin(e.aim) * 211,
+          "#ff4f4666",
+          12,
+        );
+      if (e.queen) {
+        glow(e.x, e.y, 118, violet);
+        circle(e.x, e.y, e.r * 1.44, violet, 2);
+        for (let i = 0; i < 4; i++) {
+          let a = (e.theta || 0) + (TAU * i) / 4;
+          sprite(
+            5,
+            e.x + Math.cos(a) * 80,
+            e.y + Math.sin(a) * 80,
+            22,
+            e.x > x ? 1 : -1,
+            0,
+            0,
+          );
+        }
+      }
+      if (e.frozen > t) circle(e.x, e.y, e.r + 6, cyan, 3);
+      if (e.elite) circle(e.x, e.y, e.r + 4, gold, 2);
+      sprite(
+        e.queen ? 6 : e.k,
         e.x,
         e.y,
-        e.x + Math.cos(e.aim) * 211,
-        e.y + Math.sin(e.aim) * 211,
-        "#ff4f4666",
-        12,
+        e.r * 1.67,
+        e.x > x ? 1 : -1,
+        Math.sin(t * 9 + e.id) * (e.k === 6 ? 5 : 2),
+        e.flash,
       );
-    if (e.queen) {
-      glow(e.x, e.y, 118, violet);
-      circle(e.x, e.y, e.r * 1.44, violet, 2);
-      for (let i = 0; i < 4; i++) {
-        let a = (e.theta || 0) + (TAU * i) / 4;
-        sprite(
-          5,
-          e.x + Math.cos(a) * 80,
-          e.y + Math.sin(a) * 80,
-          22,
-          e.x > x ? 1 : -1,
-          0,
-          0,
-        );
+      if ((e.elite && e.hp < e.max) || e.k === 8) {
+        g.fillStyle = "#220709";
+        g.fillRect(e.x - e.r, e.y - e.r * 1.55, 2 * e.r, 4);
+        g.fillStyle = red;
+        g.fillRect(e.x - e.r, e.y - e.r * 1.55, (2 * e.r * e.hp) / e.max, 4);
       }
-    }
-    if (e.frozen > t) circle(e.x, e.y, e.r + 6, cyan, 3);
-    if (e.elite) circle(e.x, e.y, e.r + 4, gold, 2);
-    sprite(
-      e.queen ? 6 : e.k,
-      e.x,
-      e.y,
-      e.r * 1.67,
-      e.x > x ? 1 : -1,
-      Math.sin(t * 9 + e.id) * (e.k === 6 ? 5 : 2),
-      e.flash,
-    );
-    if ((e.elite && e.hp < e.max) || e.k === 8) {
-      g.fillStyle = "#220709";
-      g.fillRect(e.x - e.r, e.y - e.r * 1.55, 2 * e.r, 4);
-      g.fillStyle = red;
-      g.fillRect(e.x - e.r, e.y - e.r * 1.55, (2 * e.r * e.hp) / e.max, 4);
-    }
-    if (s.mark === e.id) {
-      let r = e.r + 14 + Math.sin(t * 8) * 2;
-      circle(e.x, e.y, r, gold, 2);
-      for (let i = 0; i < 4; i++) {
-        let a = (i * TAU) / 4 + t;
-        line(
-          e.x + Math.cos(a) * (r - 6),
-          e.y + Math.sin(a) * (r - 6),
-          e.x + Math.cos(a) * (r + 8),
-          e.y + Math.sin(a) * (r + 8),
-          gold,
-          4,
-        );
+      if (s.mark === e.id) {
+        let r = e.r + 14 + Math.sin(t * 8) * 2;
+        circle(e.x, e.y, r, gold, 2);
+        for (let i = 0; i < 4; i++) {
+          let a = (i * TAU) / 4 + t;
+          line(
+            e.x + Math.cos(a) * (r - 6),
+            e.y + Math.sin(a) * (r - 6),
+            e.x + Math.cos(a) * (r + 8),
+            e.y + Math.sin(a) * (r + 8),
+            gold,
+            4,
+          );
+        }
       }
     }
   }
@@ -501,30 +586,25 @@ function draw(dt) {
       )
         continue;
       labelCells.add(cell);
-      label(f.n, f.x + f.dx, f.y - 22 - u * 42, f.c, f.crit ? 27 : 19);
+      damageLabel(f.n, f.x + f.dx, f.y - 22 - u * 42, f.c, f.crit ? 27 : 19);
     }
   }
   g.globalAlpha = 1;
   fx = fx.filter((f) => f.t > 0);
   for (let b of s.bullets) {
+    if (Math.abs(x - b.x) > w + 20 || Math.abs(y - b.y) > h) continue;
     let c = b.ally ? gold : "#ff2357";
     glow(b.x, b.y, 20, c);
     line(b.x, b.y, b.x - b.vx * 0.08, b.y - b.vy * 0.08, c, 6);
     circle(b.x, b.y, 4, "#fffbdf");
   }
   g.setTransform(D, 0, 0, D, 0, 0);
-  let v = g.createRadialGradient(
-    cx,
-    cy,
-    H * 0.16,
-    cx,
-    cy,
-    Math.hypot(cx, H - cy),
-  );
-  v.addColorStop(0, "#01081200");
-  v.addColorStop(1, s.hurt > 0.29 && !save.reduced ? "#de251bbb" : "#000510db");
-  g.fillStyle = v;
-  g.fillRect(0, 0, W, H);
+  // The edge shading is a static CSS layer. Update only on damage.
+  const hurt = s.hurt > 0.29 && !save.reduced;
+  if (hurt !== wasHurt) {
+    $("hud").classList.toggle("damaged", hurt);
+    wasHurt = hurt;
+  }
   if (s.bannerT > 0 && s.banner !== "Drill lord") {
     g.globalAlpha = Math.min(1, s.bannerT * 2);
     label(
@@ -546,15 +626,19 @@ function draw(dt) {
     circle(b.ox + (b.x - b.ox) * m, b.oy + (b.y - b.oy) * m, 19, "#96efffa6");
   }
 }
-let last = 0;
+let last = 0,
+  wasHurt = false;
 function frame(now) {
   let dt = Math.min(0.08, (now - last) / 1000);
   last = now;
   if (mode === "play") {
     if (freeze > 0) freeze -= dt;
-    else
-      for (let left = dt; left > 0 && mode === "play"; left -= 1 / 60)
-        step(Math.min(left, 1 / 60));
+    else {
+      // Split long frames evenly. Avoid a second full collision pass for
+      // the tiny remainder of a 16.7 ms frame.
+      const ticks = Math.max(1, Math.ceil(dt / 0.017));
+      for (let i = 0; i < ticks && mode === "play"; i++) step(dt / ticks);
+    }
     adapt(dt);
     draw(dt);
   }

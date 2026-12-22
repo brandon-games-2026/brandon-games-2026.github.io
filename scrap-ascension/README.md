@@ -25,3 +25,9 @@ The Tech Lab upgrades future runs. Loading a 1.2 run preserves its choices, wave
 - render.js owns canvas projection, feedback and timing. ui.js owns panels and pointer handling. audio.js synthesizes the score and cues.
 - Storage uses the dedicated scrap-ascension:v1 key. Completion writes the core balance and clears the active run together. Preserve that contract and migrate before changing the schema.
 - For tests install Playwright and its Chromium and WebKit browsers. Set SHOTS to an existing output directory, then run `node tests/play.cjs` and `node tests/touch.cjs` against the server above. Run `node tests/arsenal.cjs` for weapon and combination checks. Use `node tests/density.cjs` to measure a synthetic late-game load and check smaller layouts. WK and CHROME can optionally specify browser executables. Set URL to override the test address.
+
+## Horde tuning in 1.4
+
+Light crawlers arrive in rotating arcs. They deal 3 base contact damage, have 55% of a normal crawler's HP and give 20% XP. Every kill still contributes to combos, relic triggers and permanent core milestones. The regular crowd budget in game.js is 580, with the last 52 places reserved for regular waves and special attacks. Bosses can always enter. Tune swarmer and reinforce for pack size and timing.
+
+Run `node tests/horde.cjs` with the same environment variables as the other tests. Set COUNTS to a comma-separated list. Zero runs a one-minute route and checks the saved pack state. Positive values run real-time stress samples. The default is 0,300,500.

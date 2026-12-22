@@ -562,7 +562,10 @@ canvas.onpointerdown = (e) => {
     y = e.clientY;
   canvas.setPointerCapture(e.pointerId);
   let p = { x: s.x + (x - cx) / Z, y: s.y + (y - cy) / Z },
-    target = nearest(p, Math.max(34, 28 / Z));
+    target =
+      s.enemy.find(
+        (b) => b.k === 8 && b.hp > 0 && squared(p, b) < (b.r * 1.3) ** 2,
+      ) || nearest(p, Math.max(34, 28 / Z));
   if (!target) target = s.enemy.find((b) => dist(p, b) < b.r * 1.5);
   if (target) focus(target);
   if (!stick) stick = { id: e.pointerId, x, y, ox: x, oy: y };

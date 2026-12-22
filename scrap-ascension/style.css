@@ -504,10 +504,13 @@ article button:disabled {
 #hud {
   --side: max(14px, env(safe-area-inset-left), env(safe-area-inset-right));
   --base: max(14px, env(safe-area-inset-bottom));
-  background: linear-gradient(
-    #01080ede,
-    transparent calc(76px + env(safe-area-inset-top))
-  );
+  --rim: #000510bc;
+  background:
+    radial-gradient(circle farthest-corner, transparent 24%, var(--rim) 100%),
+    linear-gradient(
+      #01080ede,
+      transparent calc(76px + env(safe-area-inset-top))
+    );
 }
 header {
   position: absolute;
@@ -777,4 +780,8 @@ article .reward.apex {
     height: 24px;
     width: 24px;
   }
+}
+
+#hud.damaged {
+  --rim: #de251bbb;
 }

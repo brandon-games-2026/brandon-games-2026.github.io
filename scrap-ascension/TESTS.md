@@ -1,3 +1,36 @@
+# 1.4 release checks
+
+## How much bigger is the horde?
+
+The same seeded route ran on the 1.3 and 1.4 production folders. The test steers in circles, uses the same preference order for upgrades, and samples enemies with their center inside the viewport once per second for the first minute. Actual drafts can differ. The count excludes offscreen enemies. All crawlers are active combatants.
+
+| WebKit viewport | 1.3 mean visible | 1.4 mean visible | 1.3 peak visible | 1.4 peak visible | 1.4 peak active |
+|---|---:|---:|---:|---:|---:|
+| 390 × 844 | 47 | 167 | 75 | 364 | 502 |
+| 820 × 1180 | 41 | 143 | 87 | 296 | 524 |
+
+## Frame times under sustained load
+
+Synthetic late-game Hive with seven weapons. After each frame the test adds standard crawlers near the player to maintain the target. The table shows median / 95th percentile intervals in milliseconds over 120 frames after 40 warmup frames. Lower is better. Audio was muted, device scale was 2, and automatic rendering resolution was enabled. These are Linux headless browser results. They do not measure hardware Safari, thermal throttling or battery use.
+
+| Engine and viewport | 1.3 at 300 | 1.4 at 300 | 1.4 at 500 |
+|---|---:|---:|---:|
+| WebKit 390 × 844 | 33 / 47 | 24 / 40 | 29 / 44 |
+| WebKit 820 × 1180 | 59 / 81 | 42 / 68 | 51 / 71 |
+| Chromium 390 × 844 | 16.7 / 16.8 | 16.7 / 16.7 | 16.7 / 16.7 |
+
+The tablet stress test still stuttered, particularly during large bursts. To protect input and simulation time, the battlefield can reduce its pixel density while the HUD stays at native resolution. The WebKit 500-enemy samples ended at 1 backing pixel per CSS pixel on the phone and 0.88 on the tablet. Chromium stayed at 1.75.
+
+## Gameplay regression checks
+
+Seeded 60 Hz simulation with touch selections and automatic menu pauses. Titan stayed still. Hive and Wraith circled for 100 seconds and then stopped. All three cleared the first boss. Verified upgrade and boss cache persistence, settlement, permanent upgrades, rebuilds, four weapon combinations, simultaneous steering and marking, and overdrive. A live 1.3 save retained the installed module. Checkpoints at 60 seconds restored the enemy count, kills, next pack timestamp and approach angle on both WebKit viewports and Chromium.
+
+| Chassis | First choice | Chassis choice | First boss kill | Run end |
+|---|---:|---:|---:|---:|
+| Titan | 5.4 s | 20.4 s | 68.3 s | 320 s test limit |
+| Hive | 7.8 s | 22.2 s | 72.0 s | 152 s |
+| Wraith | 7.8 s | 20.3 s | 82.8 s | 170 s |
+
 # 1.3 release checks
 
 Scripted production runs used Playwright with mobile viewports, simulated touch and 60 Hz gameplay steps on Linux. Times exclude menus. WebKit and Chromium emulation cannot establish performance on physical iPhones or iPads.

@@ -1,7 +1,8 @@
 const $ = (id) => document.getElementById(id),
   TAU = 2 * Math.PI,
   R = Math.random,
-  dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  squared = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2,
+  dist = (a, b) => Math.sqrt(squared(a, b));
 const cyan = "#54f4ff",
   gold = "#ffb421",
   red = "#ff4e48",
@@ -151,6 +152,9 @@ function start() {
     lock: 0,
   };
   for (let i = 0; i < 18; i++) spawn(4, 101 + i * 16, i * 2.4);
+  // A loose outer cordon is already closing when the Mite boots.
+  for (let i = 0; i < 64; i++) swarmer(232 + (i % 5) * 42, i * 2.4);
+  s.packAt = 0.5;
   resume();
   chord();
   persist();
@@ -374,6 +378,36 @@ function phase() {
   if (s.stage % 3 === 0 && s.enemy.some((e) => e.k === 8)) return 3;
   return t < 6 ? 0 : t < 15 ? 1 : t < 19 ? 0 : t < 29 ? 2 : 0;
 }
+// Light crawlers fill the space between specialist attacks. They count for
+// combos and cores, but carry less XP to keep drafts from interrupting a surge.
+const hordeLimit = 580;
+function swarmer(radius, angle) {
+  const e = spawn(4, radius, angle);
+  e.light = true;
+  e.hp = e.max = Math.ceil(e.hp * 0.55);
+  e.r = 9.5;
+  e.speed *= 0.94;
+  return e;
+}
+function reinforce(st, pace) {
+  if (s.t < (s.packAt || 0)) return;
+  const surge = pace === 2;
+  const interval = pace === 0 ? 2.4 : surge ? 1.45 : 1.95;
+  s.packAt = s.t + interval;
+  // Rotate pressure around the player. Each group occupies an arc with a
+  // clear escape lane instead of being scattered over the entire perimeter.
+  const a = (s.packAngle =
+    ((s.packAngle ?? R() * TAU) + 2.38 + R() * 0.55) % TAU);
+  const columns = Math.min(24, 10 + st * 2 + (surge ? 5 : 0));
+  const rows = pace === 0 ? 2 : surge ? 4 : 3;
+  const room = hordeLimit - 52 - s.enemy.length;
+  for (let j = 0; j < Math.min(room, rows * columns); j++) {
+    const row = Math.floor(j / columns);
+    const angle = a + ((j % columns) - columns * 0.5 + (row % 2) * 0.5) * 0.063;
+    const e = swarmer(360 + row * 22 + R() * 10, angle);
+    if (surge) e.speed *= 1.23;
+  }
+}
 function wave() {
   if (
     s.stageTime >= stageDuration &&
@@ -400,12 +434,17 @@ function wave() {
     s.bannerT = 1.8;
     tone(110, 28, 1, 0.44, "triangle");
   }
-  if (s.enemy.length >= 345) return;
+  const pace = phase();
+  reinforce(st, pace);
+  if (s.enemy.length >= hordeLimit) {
+    s.spawn = Math.max(0, s.spawn);
+    return;
+  }
   if (s.t >= s.nextRush) {
     s.nextRush = s.t + 9 + R() * 4;
     let a = R() * TAU,
       kind = (s.rushIndex = (s.rushIndex || 0) + 1) % 3;
-    let n = Math.min(65, 17 + st * 4);
+    let n = Math.min(hordeLimit - s.enemy.length, 65, 17 + st * 4);
     for (let j = 0; j < n; j++) {
       if (kind === 1) {
         const e = spawn(4, 375 + (j % 3) * 27, a + (j / n) * 5.05);
@@ -430,10 +469,9 @@ function wave() {
       }
     }
   }
-  if (s.spawn > 0) return;
-  const pace = phase();
+  if (s.spawn > 0 || s.enemy.length >= hordeLimit) return;
   let rate = Math.min(35, 4.5 + st * 1.85) * [0.56, 1.2, 1.85, 0.98][pace];
-  let count = st <= 2 ? 2 : 4;
+  let count = Math.min(hordeLimit - s.enemy.length, st <= 2 ? 2 : 4);
   s.spawn += count / rate;
   let base = R() * TAU;
   for (let j = 0; j < count; j++) {
@@ -459,7 +497,7 @@ function wave() {
   }
 }
 function effect(kind, p, c, life, data = {}) {
-  if (kind === "spark" && fx.length > 190) return;
+  if (kind === "spark" && fx.length > 160) return;
   if (kind === "number" && !data.crit && fx.length > 265) return;
   if (fx.length < 360)
     fx.push({ kind, x: p.x, y: p.y, c, t: life, life, ...data });
@@ -468,6 +506,8 @@ function ring(p, r, c) {
   effect("ring", p, c, 0.38, { r });
 }
 function sparks(p, c, n) {
+  if (fx.length > 160) return;
+  if (p.light) n = 2;
   for (let i = 0; i < (save.reduced ? 2 : n); i++) {
     let a = R() * TAU,
       v = 50 + R() * 210;
@@ -526,11 +566,15 @@ function hit(e, d, c = cyan) {
   s.kills++;
   if (!save.reduced && fx.length < 115)
     effect("echo", e, "#91fff6", 0.78, { bend: ((e.id % 7) - 3) * 15 });
-  s.xp += (e.elite ? 5 : 1) * (crit ? 1.5 : 1) * (1 + save.tech[2] * 0.1);
+  s.xp +=
+    (e.elite ? 5 : e.light ? 0.2 : 1) *
+    (crit ? 1.5 : 1) *
+    (1 + save.tech[2] * 0.1);
   if (has(1) && s.kills % 10 === 0) s.charge = 14;
   s.energy = Math.min(
     1,
-    (s.energy || 0) + (crit ? 3 : 1) / (28 + Math.min(65, s.stage * 6)),
+    (s.energy || 0) +
+      (crit ? 3 : e.light ? 0.35 : 1) / (28 + Math.min(65, s.stage * 6)),
   );
   if (crit) {
     s.mark = 0;
@@ -565,7 +609,7 @@ function hit(e, d, c = cyan) {
     tone(950 + R() * 500, 20, 0.24, 0.15, "noise");
     s.boom = s.t + 0.065;
   }
-  if (!save.reduced && fx.length < 150)
+  if (!save.reduced && fx.length < 150 && !e.light)
     for (let i = 0; i < (big ? 5 : 2); i++) {
       let a = TAU * R();
       effect("wreck", e, gold, 0.42, {
@@ -581,7 +625,8 @@ function hit(e, d, c = cyan) {
 }
 function area(p, r, d, c) {
   ring(p, r, c);
-  for (let e of s.enemy) if (e.hp > 0 && dist(p, e) < r + e.r) hit(e, d, c);
+  for (let e of s.enemy)
+    if (e.hp > 0 && squared(p, e) < (r + e.r) ** 2) hit(e, d, c);
 }
 function focus(e) {
   if (!e || mode !== "play") return;
@@ -850,7 +895,7 @@ function specials(dt) {
       if (
         e.hp > 0 &&
         Math.abs(e.x - w.x) < e.r + 14 &&
-        dist(e, w) < e.r + 14 &&
+        squared(e, w) < (e.r + 14) ** 2 &&
         !w.cuts.includes(leg * e.id)
       ) {
         if (s.lv[3] >= 3) e.sting = s.t + 1.4;
@@ -892,7 +937,8 @@ function arsenal(dt) {
     s.spin += dt * (2.55 + saws * 0.36);
     for (let p of blades()) {
       for (let e of s.enemy) {
-        if (e.hp <= 0 || s.t < (e.cut || 0) || dist(p, e) > e.r + 16) continue;
+        if (e.hp <= 0 || s.t < (e.cut || 0) || squared(p, e) > (e.r + 16) ** 2)
+          continue;
         e.cut = s.t + 0.22;
         hit(e, d * (1 + 0.37 * saws), cyan);
         if (s.lv[1] && s.t >= (s.linked || 0)) {
@@ -1052,30 +1098,60 @@ function bombard(dt) {
   }
   s.strikes = s.strikes.filter((p) => p.t > 0);
 }
+// A reusable 64 x 64 grid with linked indices. Coordinates wrap but
+// candidate hits always check world distance, even on long kiting runs.
+const heads = new Int32Array(4096);
+let links = new Int32Array(1024);
+const cellIndex = (x, y) => (x & 63) | ((y & 63) << 6);
+function projectileTarget(p) {
+  let best = 24 * 24,
+    target;
+  const xEnd = Math.floor((p.x + 26) / 48),
+    yEnd = Math.floor((p.y + 26) / 48);
+  for (let y = Math.floor((p.y - 26) / 48); y <= yEnd; y++)
+    for (let x = Math.floor((p.x - 26) / 48); x <= xEnd; x++) {
+      for (let i = heads[cellIndex(x, y)]; i >= 0; i = links[i]) {
+        const e = s.enemy[i],
+          d = squared(e, p);
+        if (e.hp > 0 && d < best) {
+          best = d;
+          target = e;
+        }
+      }
+    }
+  return target;
+}
 function enemies(dt) {
-  // Grid for local separation. Projectiles and attack queries only scan on fire.
-  let cells = new Map();
-  for (let e of s.enemy) {
+  if (links.length < s.enemy.length) links = new Int32Array(s.enemy.length * 2);
+  heads.fill(-1);
+  const speedScale = dt * (has(5) ? 0.8 : 1);
+  for (let index = 0; index < s.enemy.length; index++) {
+    const e = s.enemy[index];
     if (e.hp <= 0) continue;
     e.flash -= dt;
     e.cd -= dt;
     let dx = s.x - e.x,
       dy = s.y - e.y,
-      d = Math.hypot(dx, dy) || 1,
-      a = Math.atan2(dy, dx);
+      d = Math.sqrt(dx * dx + dy * dy) || 1,
+      a = e.k === 4 ? 0 : Math.atan2(dy, dx);
     if (e.raid != null) {
       if (s.t > e.exit) {
         e.hp = 0;
         continue;
       }
       a = e.raid;
-    } else if (d > 650 + (e.entry || 0)) {
+    } else if (
+      d > 650 + (e.entry || 0) &&
+      (typeof Z !== "number" ||
+        Math.abs(dx) > cx / Z + 45 ||
+        Math.abs(dy) > cy / Z + 45)
+    ) {
       const angle = Math.atan2(dy, dx) + (R() - 0.5) * 1.8;
       approach(e, 435, angle);
       continue;
     }
     if (e.k === 5 && e.raid == null) a += 0.58 * Math.sin(s.t * 6 + e.id);
-    let v = e.speed * (has(5) ? 0.8 : 1) * dt;
+    let v = e.speed * speedScale;
     if (e.entry > 0) {
       if (d < 335) e.entry = 0;
       else {
@@ -1125,41 +1201,49 @@ function enemies(dt) {
       if (e.hp <= 0) continue;
     }
     if (s.t < e.frozen && e.k !== 8) v = 0;
-    e.x += Math.cos(a) * v;
-    e.y += Math.sin(a) * v;
-    let cell = Math.floor(e.x / 54) + Math.floor(e.y / 54) * 65536;
-    for (let i = -1; i <= 1; i++)
-      for (let j = -1; j <= 1; j++) {
-        let list = cells.get(cell + i + j * 65536);
-        if (list)
-          for (let b of list) {
-            let x = e.x - b.x,
-              y = e.y - b.y,
-              r = (e.r + b.r) * 0.85,
-              q = x * x + y * y;
-            if (q < r * r && q) {
-              let m = (r / Math.sqrt(q) - 1) * 0.35;
-              e.x += x * m;
-              e.y += y * m;
-              b.x -= x * m;
-              b.y -= y * m;
-            }
+    if (e.k === 4) {
+      e.x += (dx * v) / d;
+      e.y += (dy * v) / d;
+    } else {
+      e.x += Math.cos(a) * v;
+      e.y += Math.sin(a) * v;
+    }
+    const gx = Math.floor(e.x / 48),
+      gy = Math.floor(e.y / 48);
+    for (let i = gx - 1; i <= gx + 1; i++)
+      for (let j = gy - 1; j <= gy + 1; j++) {
+        for (let c = heads[cellIndex(i, j)]; c >= 0; c = links[c]) {
+          const b = s.enemy[c],
+            x = e.x - b.x,
+            y = e.y - b.y,
+            r = (e.r + b.r) * 0.85,
+            q = x * x + y * y;
+          if (q < r * r && q) {
+            const m = (r / Math.sqrt(q) - 1) * 0.35;
+            e.x += x * m;
+            e.y += y * m;
+            b.x -= x * m;
+            b.y -= y * m;
           }
+        }
       }
-    if (!cells.has(cell)) cells.set(cell, []);
-    cells.get(cell).push(e);
     if (d < e.r + 13) {
-      hurt(e.k >= 7 ? 16 : s.stage === 1 ? 5 : s.stage < 3 ? 6 : 8);
+      hurt(
+        e.light ? 3 : e.k >= 7 ? 16 : s.stage === 1 ? 5 : s.stage < 3 ? 6 : 8,
+      );
       e.x -= (dx / d) * 23;
       e.y -= (dy / d) * 23;
     }
+    const cell = cellIndex(Math.floor(e.x / 48), Math.floor(e.y / 48));
+    links[index] = heads[cell];
+    heads[cell] = index;
   }
   for (let b of s.bullets) {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.t -= dt;
     if (b.ally) {
-      let e = nearest(b, 24);
+      let e = projectileTarget(b);
       if (e) {
         hit(e, power(), gold);
         b.t = 0;
@@ -1170,7 +1254,10 @@ function enemies(dt) {
     }
   }
   s.bullets = s.bullets.filter((b) => b.t > 0);
-  s.enemy = s.enemy.filter((e) => e.hp > 0);
+  let live = 0;
+  for (let i = 0; i < s.enemy.length; i++)
+    if (s.enemy[i].hp > 0) s.enemy[live++] = s.enemy[i];
+  s.enemy.length = live;
 }
 function step(dt) {
   s.t += dt;
