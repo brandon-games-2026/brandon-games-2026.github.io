@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Nightglass • Vesper Quay | Brandon Games</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath stroke='%23ff4048' fill='none' stroke-width='3' d='M16 2 30 16 16 30 2 16Z'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-screen="loading">
+    <svg style="position: absolute; width: 0; height: 0" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="speaker" viewBox="0 0 24 24">
+        <path d="M4 9H2V15H6L11 19V5L6 9Z" />
+        <path class="waves" d="M15 8Q19 12 15 16M18 5Q25 12 18 19" />
+        <path class="off" d="M15 9L21 15M21 9L15 15" />
+      </symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path d="M7 5V19M16 5V19" stroke-width="4" /></symbol>
+      <symbol id="mouse" viewBox="0 0 18 24">
+        <rect x="2" y="1" width="14" height="22" rx="7" />
+        <path d="M9 1V10M2 10H16" />
+      </symbol>
+      <symbol id="wheel" viewBox="0 0 18 24">
+        <rect x="2" y="1" width="14" height="22" rx="7" />
+        <path stroke-width="3" d="M9 5V11" />
+      </symbol>
+      <symbol id="diamond" viewBox="0 0 24 24">
+        <path d="M2 12L12 2 22 12 12 22Z" />
+        <circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none" />
+      </symbol>
+    </svg>
+    <main>
+      <canvas
+        id="view"
+        aria-label="Nightglass. Aim with the mouse. Wheel to zoom. Left click to fire at the marked character."
+      ></canvas>
+      <div id="hud">
+        <section id="dossier">
+          <div class="photo"><img src="vale.webp" alt="Silas Vale" /></div>
+          <div>
+            <strong
+              ><svg><use href="#diamond" /></svg>Eliminate</strong
+            >
+            <h1>Silas Vale</h1>
+            <div class="detail">Silver hair<span> / </span>Red scarf</div>
+          </div>
+        </section>
+        <div id="top">
+          <div class="place">
+            <b>Vesper Quay</b>
+            <div><i></i> <span id="clock">21:07:14</span></div>
+          </div>
+          <button id="sound" title="Sound (M)" aria-label="Toggle sound">
+            <svg><use href="#speaker" /></svg></button
+          ><button id="menu" title="Pause (Esc)" aria-label="Pause">
+            <svg><use href="#pause" /></svg>
+          </button>
+        </div>
+        <section id="loadout">
+          <div>
+            <svg id="rifle" viewBox="0 0 206 45" aria-label="Kestrel M17">
+              <path
+                fill="currentColor"
+                d="M1 18h4l1 2h7l3-4h24l3-2h13v-3h2v3h17v-3h3v4h25l4 2h9v2h67v-2h20q3 0 3 3t-3 3h-20v-1h-67v3h-7v-1h-3v2H87l-2 3H74v10H61V29H51l-5 10-7-1 3-12H32l-9 6-17 2v3H1zM43 6l8 1h12V4h6v3h13l10-4h6v10h-6l-10-3H51l-8 1z"
+              />
+              <path stroke="currentColor" d="M53 27q0 11-6 4M105 25l11 14M105 25l-5 14" />
+              <path stroke="#232735" d="M88 20h15m-44 1h12m-60 5h13" />
+            </svg>
+            <div class="weapon">Kestrel M17</div>
+          </div>
+          <div class="ammo">
+            <div><b id="count">05</b> <span>/</span> <span id="reserve">15</span></div>
+            <div id="rounds"></div>
+          </div>
+        </section>
+        <div id="controls">
+          <label
+            ><svg><use href="#wheel" /></svg>Zoom</label
+          >
+          <label><kbd>Shift</kbd> Steady</label>
+          <label
+            ><svg viewBox="0 0 18 24">
+              <use href="#mouse" />
+              <path fill="currentColor" d="M2 10Q2 1 9 1V10Z" /></svg
+            >Fire</label
+          >
+          <label><kbd>R</kbd>Reload</label>
+        </div>
+        <div id="optic">
+          <div class="read"><b id="zoom">1.0</b>×</div>
+          <div class="ticks"><div id="needle"></div></div>
+        </div>
+        <div id="notice" aria-live="polite"></div>
+      </div>
+      <div id="film">
+        <div class="caption"><i></i> Impact replay</div>
+        <button id="skip">Skip <kbd>Space</kbd></button>
+      </div>
+      <div id="shade"></div>
+      <section class="panel" id="paused">
+        <strong>Nightglass &nbsp; / &nbsp; Vesper Quay</strong>
+        <h2>Paused</h2>
+        <p>Find Silas Vale in the plaza. Look for his red scarf and silver hair. Keep bystanders clear.</p>
+        <article>
+          <span>Mouse / WASD</span> Aim &amp; pan<br /><span>Wheel / + −</span> Zoom at aim<br /><span
+            >Left click / Space</span
+          >
+          Fire<br /><span>Hold Shift</span> Steady aim<br /><span>R / M / H</span> Reload / Sound / HUD
+        </article>
+        <button class="setting" id="cinema">Impact replay <em></em></button>
+        <button class="setting" id="reduce">Reduced effects <em></em></button>
+        <button class="setting" id="volume">Sound <em></em></button>
+        <div class="actions">
+          <button class="primary" id="resume">Resume</button><button id="again">Restart</button>
+        </div>
+      </section>
+      <section class="panel" id="results">
+        <strong>Nightglass &nbsp; / &nbsp; Contract 01</strong>
+        <h2 id="result"></h2>
+        <p id="cause"></p>
+        <article>
+          <div>Elapsed time <b id="elapsed"></b></div>
+          <div>Shots fired <b id="shots"></b></div>
+          <div>Accuracy <b id="accuracy"></b></div>
+          <div>Best time <b id="best"></b></div>
+        </article>
+        <div class="actions">
+          <button class="primary" id="restart">Restart</button><button id="replay">Watch replay</button>
+        </div>
+      </section>
+      <section class="panel" id="loading">
+        <strong>Brandon Games</strong>
+        <h2>Nightglass</h2>
+        <div id="line"></div>
+        <p id="status">Loading Vesper Quay…</p>
+      </section>
+    </main>
+    <script src="game.js" defer></script>
+  </body>
+</html>
