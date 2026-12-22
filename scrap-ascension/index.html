@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1,user-scalable=no"
+    />
+    <title>Scrap Ascension</title>
+    <link rel="icon" href="assets/0.webp" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <section id="home">
+      <div class="status"><i></i> SYSTEM ONLINE</div>
+      <div id="tools"></div>
+      <main>
+        <h1><span>SCRAP</span><b>ASCENSION</b></h1>
+        <div id="menu"></div>
+      </main>
+      <footer id="records"></footer>
+      <small class="ver">V1.0.0</small>
+    </section>
+    <section id="hud" hidden>
+      <header>
+        <div id="unit"></div>
+        <div id="stage"></div>
+        <div id="bank"></div>
+        <button aria-label="Pause" id="pause" data-action="pause"></button>
+      </header>
+      <div id="tip"></div>
+      <div id="tray">
+        <div id="build"></div>
+        <div id="shop"></div>
+      </div>
+    </section>
+    <div id="overlay" hidden></div>
+    <div id="warning" hidden>Storage unavailable · Progress is temporary</div>
+    <script src="audio.js"></script>
+    <script src="game.js"></script>
+    <script src="render.js"></script>
+    <script src="ui.js"></script>
+  </body>
+</html>
