@@ -123,10 +123,78 @@ body.quiet *{animation-duration:.001ms!important;transition-duration:.001ms!impo
  #menuPop{bottom:calc(var(--bot) + 58px)}
 }
 @media(max-width:740px) and (max-height:540px){#top .gr>div{flex-wrap:wrap;justify-content:flex-end}#crowd{font-size:10px}}
-.terrain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #c{transform:translateZ(0)}
 #gain{top:auto;bottom:-1px;left:0;transform-origin:left;padding:0 4px;white-space:nowrap}
 .gooRow{min-width:76px}
 #gain{bottom:-18px;left:29px}
 @media(max-height:540px){#gain{bottom:-16px}}
 .mod.reveal .rays{width:330px;height:330px;margin:-165px;opacity:.8}
+/* The evolution preview is also the shortest route into the collection. */
+#goal{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;position:relative;isolation:isolate;
+ border:1px solid #546a92;padding:0 6px 3px;background:linear-gradient(110deg,#10233a,#253759);height:47px;border-radius:17px;color:white;overflow:hidden}
+#goal .goalCopy{flex:1;min-width:0;text-align:center;line-height:1.1}
+#goalT,#stepTitle{display:block;position:static;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:1000}
+#goalT{font-size:clamp(12px,1.6vw,15px);padding:1px 0}
+#stepTitle{font-size:10px;color:#88fbd3;letter-spacing:1px}
+#goalF{height:4px;top:auto;background:linear-gradient(90deg,#13cdaf,#a5fc84);box-shadow:0 0 7px #56ffb885}
+#goalF.gold{background:#ffcd69}
+#goal canvas{width:42px;height:42px;flex:none}
+#goal.cascade{background:linear-gradient(115deg,#501957,#954164);border-color:#ffd582}
+#goal.cascade #goalF{background:#ffdf73;transition:width .1s linear}
+#goal.cascade #stepTitle{color:#fff294}
+@media(max-width:760px){
+ #goal{height:42px;border-radius:13px;padding-inline:3px}
+ #goal canvas{width:34px;height:34px}
+ #goalT{font-size:12px}#stepTitle{font-size:9px;letter-spacing:.6px}
+}
+@media(max-width:600px) and (max-height:540px){#goal canvas{display:none}}
+@media(max-width:370px){#goal canvas{width:25px;height:25px}}
+#albumBar{background:linear-gradient(112deg,#18485b,#303960);color:#fff;border-radius:16px;margin:3px 0 12px;padding:11px 14px;font-size:13px;font-weight:800;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px}
+#albumBar b{color:#9dfbdd}
+.albumTrack{display:flex;gap:3px;width:100%;margin-top:5px}
+.albumTrack i{flex:1;height:7px;border-radius:8px}
+#dexGrid .card{position:relative;padding-top:3px;isolation:isolate}
+#dexGrid .card:enabled{border:2px solid var(--hue);background:radial-gradient(circle at 50% 37%,#fff 14%,color-mix(in srgb,var(--hue) 26%,white) 85%);box-shadow:inset 0 0 0 2px #fff9,0 3px 0 #d6c8b4}
+#dexGrid .card:disabled{background:#eaeaf0;cursor:default;opacity:1}
+#dexGrid .card::before{content:attr(data-rank);font-size:10px;font-weight:1000;position:absolute;left:6px;top:6px;background:#192745;color:#fff4d3;padding:2px 6px;border-radius:10px}
+#dexGrid .card.new::after{content:'NEW';font-size:9px;position:absolute;right:4px;top:5px;border-radius:8px;background:#f3be48;color:#512938;padding:2px 4px;font-weight:1000}
+#dexGrid .card b{min-height:22px}
+.mod.reveal .mbox:has(.albumHero){width:min(680px,96vw);max-width:none;padding:14px 12px}
+.albumHero{display:flex;align-items:center;justify-content:center;gap:5%;color:white}
+.albumInfo{width:51%;min-width:0}
+.albumInfo strong{font-size:13px;letter-spacing:2px;color:#ffe08a;font-weight:1000}
+.mod.reveal .albumInfo h2{font-size:clamp(24px,4.2vw,36px);margin:4px 0;line-height:1.06}
+.mod.reveal .albumInfo p{font-size:15px;color:#f7f6ff;margin:6px auto}
+.albumInfo .power,.albumInfo .bonus{font-size:17px;font-weight:1000;margin-block:5px}
+.albumInfo .power{color:var(--mint)}
+.albumInfo .bonus{color:#ffdd75}
+.mod.reveal .albumInfo .nextHint{font-size:13px;color:#dbdef7}
+.albumInfo .mbtn{height:48px;font-size:17px;margin-top:8px}
+.foil{isolation:isolate;position:relative;flex:none;overflow:hidden;width:min(255px,37vw,57dvh);aspect-ratio:.81;border-radius:26px;transform:rotate(-4deg);display:grid;place-items:center;background:radial-gradient(circle at center,var(--species),transparent 73%),linear-gradient(150deg,#30395a,#1f1436);border:3px solid #fff1bb;box-shadow:0 6px #ab6c48,inset 0 0 0 3px #fff6,0 10px 28px #0c072874;animation:unbox .49s cubic-bezier(.15,1.4,.33,1)}
+@keyframes unbox{from{transform:scale(.5) rotate(18deg);opacity:.2}}
+.foil::after{content:'';position:absolute;inset:-30%;background:linear-gradient(120deg,transparent 37%,#fff6 49%,transparent 58%);transform:translateX(-100%);animation:gleam .82s .26s;pointer-events:none}
+@keyframes gleam{to{transform:translateX(100%)}}
+.foil .halo{position:absolute;inset:-30%;background:repeating-conic-gradient(#ffffff20 0deg 10deg,transparent 10deg 25deg);mask-image:radial-gradient(#000 0%,transparent 66%);animation:spin 24s linear infinite}
+.foil span,.foil small{position:absolute;font-weight:1000;letter-spacing:2px;font-size:13px;color:#fff0b4}
+.foil span{top:5%;background:#151331bf;padding:4px 14px;border-radius:24px}
+.foil small{bottom:5%}
+.mod.reveal .foil #nsc{position:relative;inset:auto;margin:0;width:96%;height:auto;cursor:pointer;touch-action:manipulation}
+@media(orientation:portrait){
+ .albumHero{flex-direction:column;gap:22px}
+ .foil{width:min(55vw,32dvh,290px)}
+ .albumInfo{width:min(98%,385px)}
+}
+@media(max-height:375px){.albumInfo .power,.albumInfo .bonus,.mod.reveal .albumInfo p{font-size:13px;margin:3px 0}.albumInfo .mbtn{height:41px}}
+#adoptArt{width:46px;height:46px;flex:none;pointer-events:none}
+#buy .bl{flex:1;min-width:0}
+#buyName,#buySub{max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#buy.off::after{content:'';position:absolute;left:3%;right:3%;bottom:0;height:3px;border-radius:8px;background:linear-gradient(to right,#98ffd1 var(--afford),transparent var(--afford));pointer-events:none}
+@media(max-height:540px){#adoptArt{width:38px;height:38px}}
+@media(max-width:720px){#buyName{font-size:16px}#adoptArt{width:30px;height:30px}}
+@media(max-width:595px){#adoptArt{display:none}}
+#goal.prestige{border-color:#e7b956;background:linear-gradient(95deg,#512949,#2e3455)}
+#goal.prestige canvas{display:none}
+#goal.prestige #stepTitle{color:#ffdc86}
+.foil.rare{border-color:#cbffed;box-shadow:0 6px #a67b48,inset 0 0 0 3px #fff6,0 0 24px #89ffe575}
+.foil.rare span{color:#faffb7;letter-spacing:.4px;font-size:12px;padding:3px 7px}
+@media(max-width:430px){#top{padding-inline:8px}#goalW{min-width:0}}
