@@ -135,7 +135,9 @@ function groundStrip(p,x,y,w,h,dx,dw,row){
 function drawGround(){
  const key=[W,H,cam.x,cam.y,cam.z,biome].join();
  if(key!==groundKey){
-  groundKey=key;ground.width=W;ground.height=H;let p=ground.getContext('2d');
+  groundKey=key;
+  if(ground.width!==W||ground.height!==H){ground.width=W;ground.height=H}
+  let p=ground.getContext('2d');
   p.fillStyle=['#475b36','#b89b77','#253d47','#68869a','#553438'][biome];p.fillRect(0,0,W,H);
   for(let y=0;y<H;y+=4){
    let [x1,y1]=project(0,y),[x2,y2]=project(W,y+4);

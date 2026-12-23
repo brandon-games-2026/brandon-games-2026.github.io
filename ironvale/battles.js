@@ -39,7 +39,7 @@ function muster(t,budget,roster,stance=0){
 function generator(){
  let choose=(id,list,index)=>'<select id="'+id+'">'+list.map((label,i)=>'<option value="'+i+'" '+(i===index?'selected':'')+'>'+label+'</option>').join('')+'</select>';
  let body='<div class="setup">'+['Tide','Ember'].map((name,t)=>'<label>'+name+choose('roster'+t,rosters.map(r=>r[0]),t)+choose('stance'+t,tactics,0)+'</label>').join('')+'</div>'+
- '<div class="setup"><label>Points each'+choose('budget',['36','72','120','180','240'],1)+'</label><label>Terrain'+choose('terrain',biomes,biome)+'</label></div><p>Counter waits for contact. Flank sends melee troops around the wings.</p>';
+ '<div class="setup"><label>Points each'+choose('budget',['36','72','120','180','240'],1)+'</label><label>Terrain'+choose('terrain',biomes,biome)+'</label></div><p>Counter waits for the enemy to approach. Flank sends melee troops around the sides.</p>';
  modal('MATCHED ARMIES',body,[['Back',()=>$('armies').click()],['Shuffle',generatorRandom],['Deploy',()=>{
   let points=Number($('budget').selectedOptions[0].textContent);
   loadPreset([0,1].flatMap(t=>muster(t,points,+$('roster'+t).value,+$('stance'+t).value)),+$('terrain').value)
@@ -53,8 +53,8 @@ function generator(){
 }
 // A separate survival run leaves the player's saved sandbox deployment intact.
 function survival(){
- modal('LAST BEACON','<p>Lead Tide through successive assaults. Your survivors keep their wounds between waves. Choose a recovery or fresh troops after each win.</p><p>Returning to Deploy ends the run and restores your sandbox.</p>',[['Back',()=>$('armies').click()],['Defend',()=>{
-  wave={number:1,saved:squads,map:biome};
+ modal('LAST BEACON','<p>Lead Tide against endless waves. After each win, rest to heal your survivors or recruit fresh troops.</p><p>Leaving the battle ends your run. Your sandbox stays as you left it.</p>',[['Back',demo?null:()=>$('armies').click()],['Start survival',()=>{
+  leaveTitle();wave={number:1,saved:squads,map:biome};
   terrain(2);nextWave([...host(0,0,95,1,6,0),...host(0,2,177,1,4,0)])
  }]])
 }
@@ -69,7 +69,7 @@ function waveResult(survivors){
   localStorage.setItem('beaconBest',best)
  }catch{}
  if(!survivors){
-  modal('BEACON LOST','<p>You held for '+(n-1)+' waves. Best on this device · '+best+'</p>',[['Deploy',deploy],['Retry',()=>{deploy();survival()}]]);return
+  modal('BEACON LOST','<p>You held for '+(n-1)+' waves. Best on this device · '+best+'</p>',[['Sandbox',deploy],['Retry',()=>{deploy();survival()}]]);return
  }
  const survivorsByType=Array.from({length:names.length},()=>[]);
  for(let u of units)if(!u.t&&u.hp>0)survivorsByType[u.k].push({hp:u.hp,maxHp:u.maxHp,shield:u.shield,outfit:u.outfit});
@@ -87,7 +87,7 @@ function waveResult(survivors){
   }
   wave.number++;nextWave(roster)
  }
- modal('WAVE '+n+' CLEARED','<p>'+survivors+' fighters remain. Rest restores 55 HP per survivor and repairs shields.</p>',[['Deploy',deploy],['Rest',()=>advance(false)],['+'+amount+' '+names[reinforcements],()=>advance(true)]])
+ modal('WAVE '+n+' CLEARED','<p>'+survivors+' fighters remain. Rest restores 55 HP per survivor and repairs shields.</p>',[['Sandbox',deploy],['Rest',()=>advance(false)],['+'+amount+' '+names[reinforcements],()=>advance(true)]])
 }
 function intel(u){
  let nearby=0;

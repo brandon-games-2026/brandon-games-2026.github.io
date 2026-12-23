@@ -2,7 +2,7 @@ const settings=Object.assign({morale:true,barricades:false,music:false,shake:tru
 let slots=readStore('iv.layouts',[null,null,null]),selectedLayout=null;
 function manageLayouts(){
  const html=slots.map((s,i)=>'<div class="saveRow"><span>'+(s?biomes[s.map]+' · '+s.list.reduce((n,q)=>n+q.n,0)+' units':'Slot '+(i+1)+' · Empty')+'</span><button data-save="'+i+'">Save</button><button data-load="'+i+'" '+(s?'':'disabled')+'>Load</button></div>').join('');
- modal('SAVED ARMIES',html+'<p>Saved on this device. Undo restores the previous formation after loading.</p>',[['Back',()=>$('armies').click()]]);
+ modal('SAVED ARMIES',html+'<p>Saved in this browser. After loading an army, tap Undo to bring back your previous setup.</p>',[['Back',()=>$('armies').click()]]);
  for(const b of $('copy').querySelectorAll('[data-save]'))b.onclick=()=>{
   let i=+b.dataset.save;
   function saveSlot(){slots[i]={list:JSON.parse(JSON.stringify(squads)),map:biome};if(putStore('iv.layouts',slots))manageLayouts();else modal('SAVE FAILED','<p>Browser storage is full or unavailable.</p>',[['Back',manageLayouts]])}
@@ -12,19 +12,30 @@ function manageLayouts(){
   let s=slots[b.dataset.load];$('veil').hidden=true;loadPreset(s.list.slice(),s.map)
  }
 }
-function optionsPanel(){
- const html=[['morale','Morale · sandbox'],['barricades','Cover walls · sandbox'],['chatter','Battle cries'],['shake','Impact shake'],['music','Battle music']].map(([id,label])=>'<button class="toggle" data-option="'+id+'">'+label+'<b>'+(settings[id]?'On':'Off')+'</b></button>').join('');
- modal('OPTIONS',html+'<p>Morale lets pressured fighters fall back. New walls appear on deployment. The speaker controls all sound.</p>',[['Back',guide]]);
+function optionsPanel(direct=false){
+ const options=[['morale','Morale','Troops under pressure may fall back.'],['barricades','Field cover','Start with barricades on both sides.'],['chatter','Battle cries','Show speech above fighters.'],['shake','Camera shake','Shake the view on heavy hits.'],['music','Music','Play music during battles.']];
+ const html=options.map(([id,label,help],i)=>(i===0?'<small>Sandbox rules</small>':i===2?'<small>Sound & display</small>':'')+'<button class="toggle" data-option="'+id+'" role="switch" aria-checked="'+!!settings[id]+'"><span>'+label+'<em>'+help+'</em></span><b>'+(settings[id]?'On':'Off')+'</b></button>').join('');
+ modal('Settings','<div id="preferences">'+html+'</div>',[['Back',direct?null:guide]]);
  for(let b of $('copy').querySelectorAll('[data-option]'))b.onclick=()=>{
   const id=b.dataset.option;settings[id]=!settings[id];putStore('iv.settings',settings);
   if(id==='barricades'&&!playing)initField();
   if(id==='music'&&settings.music){sound=true;putStore('iv.sound',sound);soundIcon()}
-  optionsPanel()
+  b.setAttribute('aria-checked',String(settings[id]));b.lastChild.textContent=settings[id]?'On':'Off'
  }
 }
-function guide(){
- const buttons=[['Done'],['Options',optionsPanel],['Troops',()=>codex(kind)]];
- modal('FIELD GUIDE','<p><b>Deploy</b> · Switch troop groups with the arrows, then tap left for Tide or right for Ember. Press and hold a deployed squad to move or remove it. Armies includes quick battles and three save slots.</p><p><b>Camera</b> · Drag to pan, pinch to zoom and tap the four corners to fit both sides. Follow tracks the fighting.</p><p><b>Command</b> · Select a soldier, then tap the ground to move. Cycle Squad, Solo and Army to change who obeys. Hold anchors units. Dig in takes a second and cuts incoming ranged damage for foot troops. Charge resumes pursuit. Hold spears against cavalry.</p><p><b>Control</b> · Move with the stick or WASD. Hold attack or Space. Tap a foe to lock on, or ground to clear. Guard reduces damage. The small buttons shove foes and activate skills. Tap Troops to see each skill. Some melee fighters pick up fallen guns.</p><p><b>Campaign</b> · Lead Tide through five battles. Three losses end the march. Troops keep injuries, weapons and kills. Spend supply in camp and set squad tactics. A saved march resumes from camp.</p>',buttons)
+const lessons=[
+ ['Start','swords','Choose a battle','Quick battle starts a new random fight. Join battle takes you into the fight on the main menu. Tap the die to change the matchup.','Drag to pan and pinch to zoom. Tap the frame icon to see both armies. Follow tracks the action.'],
+ ['Deploy','helm','Build two armies','Open Sandbox. Pick a troop, then tap the left side for Tide or the right for Ember. Use the arrows to browse troop types.','Press and hold a squad to move it, change its orders or remove it. Open Armies to save your setup.'],
+ ['Orders','banner','Command your troops','Tap a soldier, then tap the ground to move. Switch between Squad, Solo and Army to choose who follows the order.','Hold keeps troops in place. Dig in protects foot soldiers from ranged fire after a second. Charge sends them after the enemy.'],
+ ['Control','fire','Fight as a soldier','Tap a soldier twice or choose Control. Move with the stick or WASD. Hold the attack button or Space to strike. Tap a foe to aim, or the ground to clear your target.','Guard reduces damage. Use the smaller buttons to knock foes back or use a special skill. See Troops for each skill.'],
+ ['Campaign','map','March the Long Road','Win five battles with Tide. Choose a route at each fork. Survivors keep their weapons, wounds and kills. Three defeats end the campaign.','Spend supplies at camp to recruit, heal and train troops. Your progress saves in this browser between battles.']
+];
+function guide(page=0){
+ if(!Number.isInteger(page))page=0;
+ const [name,symbol,heading,first,second]=lessons[page];
+ const tabs=lessons.map(([label],i)=>'<button data-page="'+i+'" class="'+(page===i?'on':'')+'">'+label+'</button>').join('');
+ modal('Field guide','<div id="lessons"><div>'+tabs+'</div><h3>'+icon(symbol)+heading+'</h3><p>'+first+'</p><p>'+second+'</p></div>',[['Close'],['Settings',()=>optionsPanel()],['Troops',()=>codex(kind)]]);
+ for(let b of $('copy').querySelectorAll('[data-page]'))b.onclick=()=>guide(+b.dataset.page)
 }
 function skillHelp(k){
  if(k===24)return 'Rally nearby allies for 4s. They recover faster and stop retreating.';
@@ -39,14 +50,16 @@ function skillHelp(k){
 }
 function codex(k){
  const [hp,speed,reach,damage,cd]=stats[k];
- modal(names[k],'<div id="codex"><canvas width="165" height="133"></canvas><div><small>'+companies[k>>3]+' · '+costs[k]+' pts</small><p>'+roles[k]+'</p><b>Skill · '+abilityNames[k]+' · 8s</b><p>'+skillHelp(k)+'</p><p>'+hp+' HP · '+damage+' base hit<br>'+reach+' reach · '+speed+' speed<br>'+cd+'s recovery</p></div></div>',[['‹',()=>codex((k+31)%32)],['Guide',guide],['›',()=>codex((k+1)%32)]]);
+ modal(names[k],'<div id="codex"><canvas width="165" height="133"></canvas><div><small>'+companies[k>>3]+' · '+costs[k]+' pts</small><p>'+roles[k]+'</p><b>Skill · '+abilityNames[k]+' · 8s cooldown</b><p>'+skillHelp(k)+'</p><p>'+hp+' HP · '+damage+' base hit<br>'+reach+' reach · '+speed+' speed<br>'+cd+'s recovery</p></div></div>',[['‹',()=>codex((k+31)%32)],['Guide',guide],['›',()=>codex((k+1)%32)]]);
  const p=$('codex').firstChild.getContext('2d');p.imageSmoothingEnabled=false;
  const z=mount(k)?1.67:2.35;p.drawImage(sprite(k,0,-1,pose.rest),64-36*z,124-71*z,100*z,74*z)
 }
 function quickBattle(){
+ leaveTitle();exhibition={saved:squads,map:biome};
  let points=pick([48,72,96,136,180]);
  const left=pick(rosters.map((r,i)=>i)),right=pick(rosters.map((r,i)=>i).filter(i=>i!==left));
- loadPreset([...muster(0,points,left,pick([0,1,2])),...muster(1,points,right,pick([0,1,2]))],Math.floor(rand()*biomes.length));
+ squads=[...muster(0,points,left,pick([0,1,2])),...muster(1,points,right,pick([0,1,2]))];
+ const map=Math.floor(rand()*biomes.length);if(biome!==map)terrain(map);
  start();message(rosters[left][0]+' vs '+rosters[right][0]+' · '+points+' pts')
 }
 function editPosition(x,y){
@@ -60,7 +73,7 @@ function editPosition(x,y){
  const q=u.q;
  pointers.clear();
  modal(names[q.k]+' ×'+q.n,'<p>'+(q.t?'Ember':'Tide')+' · '+forms[q.s]+' · '+tactics[q.stance||0]+'</p>',[
-  ['Cancel'],['Move',()=>{selectedLayout=q;message('Tap the new position · Crossing the center changes sides')}],
+  ['Cancel'],['Move',()=>{selectedLayout=q;message('Tap the new position · Cross the center to switch sides')}],
   ['Tactic',()=>modal('SQUAD ORDERS','<p>Counter waits for contact. Flank sends melee troops around the wings.</p>',tactics.map((label,i)=>[label,()=>changeSquad(q,{...q,stance:i})]))],
   ['Remove',()=>changeSquad(q,null)]])
 }

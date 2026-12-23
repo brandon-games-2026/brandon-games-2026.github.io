@@ -17,7 +17,7 @@ const chapters=[
   waves:[[12,[1,6,6,360,-55],[1,6,6,360,55],[1,2,6,411,0]],[27,[1,18,10,310,0],[1,6,6,393,-28],[1,9,5,411,52]]]},
  {name:'Saltwind',label:'Assault',map:1,art:[10,3],sky:'#c89962',
   goal:'Silence both shore cannons within 42 seconds. The surf slows your landing party.',
-  hint:'Move a squad along the edge while the main force draws fire. The sea is slow going.',
+  hint:'Move a squad along the edge while the main force draws fire. Stay out of deep water.',
   start:[[0,10,4,-340,-46],[0,8,12,-292,40],[0,11,9,-391,38],[0,13,2,-371,-125],[0,14,3,-294,-108],
   [1,3,1,249,-87,1],[1,3,1,249,87,1],[1,4,10,139,-76,1],[1,0,8,80,70],[1,2,7,159,65,1]],
   waves:[[22,[1,6,5,382,-57],[1,8,8,360,97]]]},
@@ -35,7 +35,7 @@ const chapters=[
   waves:[[8,[1,22,2,376,91],[1,16,7,330,-120]]]},
  {name:'Fox Run',label:'Breakthrough',map:0,art:[26,25],sky:'#ce8c5e',
   goal:'Get four of your eight dragoons across the striped line within 32 seconds. Each rider counts once.',
-  hint:'The riders head east automatically. Tap a squad and send it around the halberds. Charge puts them back on course.',
+  hint:'The riders head right automatically. Tap a squad and send it around the halberds. Charge puts them back on course.',
   start:[[0,26,4,-330,-95],[0,26,4,-330,95],[0,6,4,-240,0],[0,24,2,-263,41],
    [1,25,4,31,-56,1],[1,25,4,31,56,1],[1,9,2,167,0,1],[1,28,2,244,-102,1],[1,8,5,78,27]],
   waves:[[5,[1,16,6,350,86]]]},
@@ -93,10 +93,12 @@ function paintCard(card,c,i){
 }
 function brief(id){
  const c=chapters[id];
- modal(c.name,'<p><b>'+c.label+' · You lead Tide</b></p><p>'+c.goal+'</p><p>'+c.hint+'</p>',[['Back',gallery],['To battle',()=>launch(id)]]);
+ modal(c.name,'<div id="briefing"><canvas width="178" height="67"></canvas><div><small>'+c.label+' · Play as Tide</small><p>'+c.goal+'</p></div></div><p class="hint"><b>Tip</b> &nbsp;'+c.hint+'</p>',[['Back',gallery],['To battle',()=>launch(id)]]);
+ paintCard($('briefing').firstChild,c,id);
  $('veil').firstElementChild.scrollTop=0
 }
 function launch(id){
+ leaveTitle();
  const c=chapters[id];
  mission={id,c,saved:squads,map:biome};
  squads=squadList(c.start);
@@ -208,7 +210,7 @@ function checkScenario(a,b){
  if(win&&!cleared.includes(id)){cleared.push(id);try{localStorage.setItem('ironvale-medals',JSON.stringify(cleared))}catch{}}
  let best=units.filter(u=>!u.t).sort((x,y)=>y.kills-x.kills)[0];
  const summary=()=>modal(win?'★ Victory':'Defeat','<p><b>'+c.name+'</b> · '+elapsed.toFixed(1)+'s</p><p>'+why+'</p><p>'+a+' Tide survivors · '+b+' Ember survivors</p><p>Top Tide fighter · '+names[best.k]+' #'+best.id+' · '+best.kills+' kills</p>',
- [['Deploy',deploy],['Report',()=>showReport(summary)],['Retry',start],[win&&id<chapters.length-1?'Next':'Scenarios',()=>{deploy();if(win&&id<chapters.length-1)brief(id+1);else gallery()}]]);summary()
+ [['Sandbox',deploy],['Report',()=>showReport(summary)],['Retry',start],[win&&id<chapters.length-1?'Next':'Scenarios',()=>{deploy();if(win&&id<chapters.length-1)brief(id+1);else gallery()}]]);summary()
 }
 function drawMission(time){
  const id=mission.id;

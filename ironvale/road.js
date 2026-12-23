@@ -1,28 +1,28 @@
 // A campaign checkpoint belongs to the camp, so a reload never destroys a sandbox.
 let expedition=null,run=readStore('iv.road',null),hall=readStore('iv.hall',[]);
 const paths=[
- [['Thornwood',0,0,0,3],['Frost gate',3,2,1,4]],
+ [['Thornwood',0,0,0,3],['Frost Gate',3,2,1,4]],
  [['Ballast Bay',1,1,1,5],['Ember Ridge',4,5,2,6]],
  [['Old Abbey',2,11,0,7],['Three Towers',0,10,2,8]],
  [['Mist Lake',3,8,2,9],['Red Foundry',4,7,1,10]],
  [['Crown of Dawn',0,12,0,12],['Crown of Dusk',2,9,2,12]]
 ];
 const origins=[
- ['Gold pennant',24,[0,25,2,24],'Shield line, halberds, bows and a captain.'],
- ['Smoke patrol',27,[11,27,8,13],'Rifles, fieldworks, duelists and a medic.'],
- ['Hollow moon',30,[17,30,16,28],'Risen, a gravebinder, wolves and firebows.']
+ ['Gold Pennant',24,[0,25,2,24],'Shield line, halberds, bows and a captain.'],
+ ['Smoke Patrol',27,[11,27,8,13],'Rifles, fieldworks, duelists and a medic.'],
+ ['Hollow Moon',30,[17,30,16,28],'Risen, a gravebinder, wolves and firebows.']
 ];
 const callNames=['Ada','Fen','Orin','Kit','Sable','Ota','Rue','Bram','Syl','Lark','Nyx','Wren','Pip','Etta','Rook','Rin','Ivo','Kato','Juno','Mira','Arlo','Ash','Vale','Sol','Pax','Lev'];
 function readStore(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
 function putStore(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}}
-function checkpoint(){if(!putStore('iv.road',run)&&run)run.unsaved=true}
+function checkpoint(){if(demo)campaignLabel();if(!putStore('iv.road',run)&&run)run.unsaved=true}
 function iconMarkup(k){return '<canvas data-troop="'+k+'" width="56" height="56"></canvas>'}
 function icons(){for(const c of $('copy').querySelectorAll('[data-troop]'))drawIcon(+c.dataset.troop,c)}
 function campModal(title,html,buttons){
  modal(title,'<div id="road">'+html+'</div>',buttons);icons()
 }
 function beginRoad(){
- const html='<p>Win five battles with one company. Survivors keep their wounds and weapons. Three defeats end the march.</p><div class="origins">'+origins.map(([label,k,,text],i)=>'<button data-origin="'+i+'">'+iconMarkup(k)+'<strong>'+label+'</strong><span>'+text+'</span></button>').join('')+'</div>';
+ const html='<p>Win five battles with one company. Survivors keep their weapons and wounds. Three losses end the campaign.</p><div class="origins">'+origins.map(([label,k,,text],i)=>'<button data-origin="'+i+'">'+iconMarkup(k)+'<strong>'+label+'</strong><span>'+text+'</span></button>').join('')+'</div>';
  campModal('CHOOSE YOUR COMPANY',html,[['Back'],['Hall of fame',honors]]);
  for(const b of $('copy').querySelectorAll('[data-origin]'))b.onclick=()=>newRoad(+b.dataset.origin)
 }
@@ -57,7 +57,7 @@ function bannerText(){
 function routePanel(){
  const stage=run.stage;
  const rows=paths[stage].map(([name,map,r,stance,pay],i)=>'<button class="roadChoice" data-fork="'+i+'"><canvas width="178" height="67"></canvas><span><strong>'+name+'</strong><small>'+rosters[r][0]+' · '+tactics[stance]+'</small><b>'+(stage===4?'Final battle':'Win +'+pay+' supply')+'</b></span></button>').join('');
- campModal('THE LONG ROAD  ·  '+(stage+1)+' / 5',bannerText()+'<canvas id="routeMap" width="610" height="95"></canvas><div class="forks">'+rows+'</div><div class="fine">'+(run.unsaved?'Saving unavailable in this browser.':'Choose a battlefield or visit camp. Progress saves on this device.')+'</div>',[['Close'],['Records',honors],['Camp',camp]]);
+ campModal('THE LONG ROAD  ·  '+(stage+1)+' / 5',bannerText()+'<canvas id="routeMap" width="610" height="95"></canvas><div class="forks">'+rows+'</div><div class="fine">'+(run.unsaved?'Saving unavailable in this browser.':'Choose your next battle or visit camp. Progress saves in this browser.')+'</div>',[['Close'],['Hall of fame',honors],['Camp',camp]]);
  drawRoad();
  for(const b of $('copy').querySelectorAll('[data-fork]')){
   const i=+b.dataset.fork;
@@ -99,7 +99,7 @@ function drawRoad(){
 function camp(){
  const rows=run.squads.map((q,i)=>'<button class="campSlot" data-squad="'+i+'">'+iconMarkup(q.k)+'<span>'+names[q.k]+'<small>'+q.members.length+'/'+q.n+' · '+tactics[q.stance]+'</small><i><em style="width:'+Math.round(q.members.reduce((s,m)=>s+m.hp/m.maxHp,0)*100/q.n)+'%"></em></i></span><b>'+'★'.repeat(q.rank)+'</b></button>');
  while(rows.length<6)rows.push('<button class="vacant" data-hire>+ Recruit</button>');
- campModal('CAMP',bannerText()+'<div class="campGrid">'+rows.join('')+'</div><div class="fine">Tap a squad to manage it. Stars add 12% damage each. Rest heals everyone by 35 HP.</div>',[['Road',routePanel],['Recruits',offers],['Rest · 2',()=>{if(run.supply>=2){run.supply-=2;for(const q of run.squads)heal(q,35);checkpoint()}camp()}]]);
+ campModal('CAMP',bannerText()+'<div class="campGrid">'+rows.join('')+'</div><div class="fine">Tap a squad to manage it. Stars add 12% damage each. Rest heals everyone by 35 HP.</div>',[['Map',routePanel],['Recruits',offers],['Rest · 2',()=>{if(run.supply>=2){run.supply-=2;for(const q of run.squads)heal(q,35);checkpoint()}camp()}]]);
  $('choices').lastChild.disabled=run.supply<2||run.squads.every(q=>q.members.every(m=>m.hp>=m.maxHp&&m.shield>=shieldHP(m.k)));
  for(const b of $('copy').querySelectorAll('[data-squad]'))b.onclick=()=>manage(+b.dataset.squad);
  for(const b of $('copy').querySelectorAll('[data-hire]'))b.onclick=offers
@@ -123,12 +123,13 @@ function manage(i){
 }
 function offers(){
  const cards=run.offers.map((o,i)=>'<div class="offer">'+iconMarkup(o.k)+'<strong>'+names[o.k]+' ×'+Math.max(1,Math.min(7,Math.round(16/costs[o.k])))+'</strong><span>'+roles[o.k]+'</span><div><button class="'+(o.pin?'on':'')+'" data-pin="'+i+'">'+(o.pin?'Held':'Hold')+'</button><button data-buy="'+i+'" '+(run.supply<o.cost||run.squads.length>=6?'disabled':'')+'>Hire · '+o.cost+'</button></div></div>').join('');
- campModal('RECRUITS',bannerText()+'<div class="origins">'+cards+'</div><div class="fine">'+(run.squads.length>=6?'Company full. Dismiss a squad in camp to make room.':'Hold keeps a recruit through rerolls and battles.')+'</div>',[['Camp',camp],['Reroll · 1',()=>{run.supply--;newOffers();checkpoint();offers()}]]);
+ campModal('RECRUITS',bannerText()+'<div class="origins">'+cards+'</div><div class="fine">'+(run.squads.length>=6?'Company full. Dismiss a squad in camp to make room.':'Tap Hold to keep a recruit available through rerolls and battles.')+'</div>',[['Camp',camp],['Reroll · 1',()=>{run.supply--;newOffers();checkpoint();offers()}]]);
  $('choices').lastChild.disabled=run.supply<1||run.offers.every(o=>o.pin);
  for(let b of $('copy').querySelectorAll('[data-pin]'))b.onclick=()=>{let o=run.offers[b.dataset.pin];o.pin=!o.pin;checkpoint();offers()};
  for(let b of $('copy').querySelectorAll('[data-buy]'))b.onclick=()=>{let [o]=run.offers.splice(+b.dataset.buy,1);run.supply-=o.cost;run.squads.push(companySquad(o.k));checkpoint();camp()}
 }
 function march(i){
+ leaveTitle();
  const [name,map,r,stance,pay]=paths[run.stage][i];
  expedition={saved:squads,map:biome,name,i,pay,stage:run.stage};
  const lanes=[0,-102,102];

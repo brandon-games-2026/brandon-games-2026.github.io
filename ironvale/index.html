@@ -76,15 +76,15 @@ main{flex-direction:column-reverse}aside{width:100%;border:0;border-top:2px soli
 #ctrl{right:10px}#stick{left:10px;width:95px;height:95px}
 }
 @media(max-height:355px) and (orientation:landscape){#units canvas{height:26px;width:26px}}
-</style><link rel="stylesheet" href="tweaks.css?v=5.1"></head>
-<body>
+</style><link rel="stylesheet" href="tweaks.css?v=6"><link rel="stylesheet" href="menu.css?v=6"></head>
+<body class="atHome">
 <section id="rotate" role="status" hidden>
  <div>IRONVALE</div>
  <canvas width="280" height="130" aria-hidden="true"></canvas>
  <h1>Rotate your phone</h1>
  <p id="rotateText">Turn sideways to play.</p>
 </section>
-<header><div id="brand" class="row"><svg viewBox="0 0 32 38"><path d="M1 1H31V25L16 37 1 25Z"/><path fill="#24322d" d="M4 4H28V23L16 33 4 23Z"/><path d="M9 11H14V8H18V11H23V8H26V15H23V24H18V20H14V24H9V15H6V8H9Z"/></svg>IRONVALE</div>
+<header><button id="brand" class="row" aria-label="Main menu" title="Main menu"><svg viewBox="0 0 32 38"><path d="M1 1H31V25L16 37 1 25Z"/><path fill="#24322d" d="M4 4H28V23L16 33 4 23Z"/><path d="M9 11H14V8H18V11H23V8H26V15H23V24H18V20H14V24H9V15H6V8H9Z"/></svg>Menu</button>
 <div id="score"><div class="row"><span>Tide <i id="left"></i></span><div id="clock">DEPLOY</div><span><i id="right"></i> Ember</span></div><div id="meter"><div id="balance"></div></div></div>
 <nav><button id="campaign">Campaign</button><button id="audio" aria-label="Toggle sound"></button><button id="help" aria-label="How to play">?</button></nav></header>
 <main><aside id="side">
@@ -95,9 +95,31 @@ main{flex-direction:column-reverse}aside{width:100%;border:0;border-top:2px soli
 <button id="start" class="action"><svg viewBox="0 0 24 24"><path d="M2 1L6 2L18 15L21 12L23 14L20 17L23 20L20 23L17 20L14 23L12 21L15 18L2 6ZM22 1L21 6L15 12L12 9L18 2ZM1 14L3 12L6 15L9 12L12 15L9 18L12 21L10 23L7 20L4 23L1 20L4 17Z"/></svg>Start battle</button></div></aside>
 <div id="field"><canvas id="world"></canvas>
 <div class="row" id="battlebar" hidden><button id="back">Deploy</button><button id="pause">Ⅱ</button><button id="speed">1×</button><button id="follow">Follow</button><button id="leave" hidden>Exit unit</button></div>
-<div id="tip"></div><div id="objective" hidden></div><div id="zoom"><button id="plus">+</button><button id="fit" aria-label="Fit armies"><svg viewBox="0 0 24 24"><path d="M2 9V2H9V5H5V9ZM15 2H22V9H19V5H15ZM2 15H5V19H9V22H2ZM19 15H22V22H15V19H19Z"/></svg></button><button id="minus">−</button></div>
-<div class="panel row" id="cmd" hidden><span id="cmdTitle"></span><button id="possess" class="on">Control</button><button id="scope" aria-label="Toggle squad or solo orders">Squad</button><button id="hold">Hold</button><button id="dig">Dig in</button><button id="charge">Charge</button><button id="deselect">×</button></div>
+<div id="tip"></div><div id="objective" hidden></div><div id="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="fit" aria-label="Fit armies"><svg viewBox="0 0 24 24"><path d="M2 9V2H9V5H5V9ZM15 2H22V9H19V5H15ZM2 15H5V19H9V22H2ZM19 15H22V22H15V19H19Z"/></svg></button><button id="minus" aria-label="Zoom out">−</button></div>
+<div class="panel row" id="cmd" hidden><span id="cmdTitle"></span><button id="possess" class="on">Control</button><button id="scope" aria-label="Switch between squad, solo and army orders">Squad</button><button id="hold">Hold</button><button id="dig">Dig in</button><button id="charge">Charge</button><button id="deselect" aria-label="Deselect">×</button></div>
 <div id="stick" hidden><div id="nub"></div></div><div class="row" id="ctrl" hidden><button id="skill">Skill</button><button id="special">Bash</button><button id="block">Block</button><button id="attack" class="action">Strike</button></div><div id="msg" hidden></div>
 </div></main>
+<section id="home" aria-label="Main menu">
+  <div id="front">
+    <h1 aria-label="Ironvale"><canvas id="wordmark" width="230" height="68" aria-hidden="true"></canvas></h1>
+    <div id="modes">
+      <button id="instant" class="primary" data-icon="swords">Quick battle</button>
+      <button id="sandbox" data-icon="helm">Sandbox</button>
+      <button id="journey" data-icon="banner"><span>Campaign</span></button>
+      <button id="stories" data-icon="map">Scenarios</button>
+      <button id="endless" data-icon="fire">Survival</button>
+    </div>
+    <div id="tools"><button id="manual" data-icon="book">Field guide</button><button id="prefs" data-icon="gear">Settings</button></div>
+  </div>
+  <div id="movie">
+    <button id="shuffle" data-icon="dice" title="New matchup" aria-label="New matchup"></button>
+    <button id="freeze" title="Pause preview" aria-label="Pause preview"></button>
+    <button id="volume" title="Toggle sound" aria-label="Toggle sound"></button>
+  </div>
+  <div id="match">
+    <div id="pair"><div><span id="teamA"></span><i data-icon="swords"></i><span id="teamB"></span></div><div id="split"><div></div></div></div>
+    <button id="join">Join battle</button>
+  </div>
+</section>
 <div id="veil" hidden><article class="panel"><h2 id="title"></h2><div id="copy"></div><div class="row flex" id="choices"></div></article></div>
-<script src="troops.js?v=5.1"></script><script src="field.js?v=5.1"></script><script src="battles.js?v=5.1"></script><script src="companies.js?v=5.1"></script><script src="combat.js?v=5.1"></script><script src="scenarios.js?v=5.1"></script><script src="road.js?v=5.1"></script><script src="fieldbook.js?v=5.1"></script><script src="tactics.js?v=5.1"></script><script src="game.js?v=5.1"></script></body></html>
+<script src="troops.js?v=6"></script><script src="field.js?v=6"></script><script src="battles.js?v=6"></script><script src="companies.js?v=6"></script><script src="combat.js?v=6"></script><script src="scenarios.js?v=6"></script><script src="road.js?v=6"></script><script src="fieldbook.js?v=6"></script><script src="tactics.js?v=6"></script><script src="menu.js?v=6"></script><script src="game.js?v=6"></script></body></html>
