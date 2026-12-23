@@ -218,8 +218,9 @@ textarea#sv{width:100%;height:90px;border-radius:14px;border:2px solid #e4dcf7;f
 #nextPal:active{transform:scale(.94)}
 .mod .foil small{letter-spacing:.6px;text-shadow:0 1px 2px #130a27}
 </style>
-<link rel="preload" href="sanctuary.webp" as="image"><link rel="stylesheet" href="farm.css?v=jelly4"></head>
+<link rel="preload" href="sanctuary.webp" as="image"><link rel="stylesheet" href="farm.css?v=album7"></head>
 <body>
+<div id="lookToast" role="status" hidden><canvas id="findPortrait" width="128" height="118"></canvas><div><b id="findTitle"></b><span id="findName"></span></div></div>
 <div id="top"><div id="brand"><canvas id="mascot" width="104" height="92" style="width:52px;height:46px"></canvas><span><em>Slime</em> Farm</span></div>
   <div>
     <div class="gooRow"><span class="drop"></span><span id="goo">0</span><span id="gain"></span></div>
@@ -250,7 +251,24 @@ textarea#sv{width:100%;height:90px;border-radius:14px;border:2px solid #e4dcf7;f
 
 <div class="sheet" id="shShop"><div class="panel"><div class="ph"><span>Shop</span><button class="x" data-close>✕</button></div><div class="pb"><div class="tabs"><button class="tab on" id="tabU">🛒 Upgrades</button><button class="tab" id="tabC">👑 Crown Shop</button></div><div id="shopList"></div></div></div></div>
 <div class="sheet" id="shRace"><div class="panel"><div class="ph"><span>🏁 Slime Races<span class="streak" id="rStreak" style="display:none"></span></span><button class="x" data-close>✕</button></div><div class="pb" id="raceBody"><canvas id="track"></canvas><div class="rstat" id="rStat"></div><div id="racers"></div><div id="betUI"></div></div></div></div>
-<div class="sheet" id="shDex"><div class="panel"><div class="ph"><span>Slimedex<small id="dexCount"></small></span><button class="x" data-close>✕</button></div><div class="pb"><div id="albumBar"></div><div class="grid" id="dexGrid"></div><div id="dexMut"></div><div id="dexGacha"></div></div></div></div>
+<div class="sheet" id="shDex"><div class="panel">
+  <div class="ph"><span>Slimedex</span>
+    <div id="dexTabs"><button id="speciesTab" aria-pressed="true">Species <b id="dexCount"></b></button><button id="looksTab" aria-pressed="false">Looks <b id="lookCount"></b></button></div>
+    <button class="x" data-close aria-label="Close Slimedex">✕</button>
+  </div>
+  <div class="pb" id="dexScroll">
+    <div id="speciesPanel"><div id="albumBar"></div><div class="grid" id="dexGrid"></div><div id="dexMut"></div><div id="dexGacha"></div></div>
+    <div id="lookPanel" hidden>
+      <div id="lookControls"><select id="lookScope" aria-label="Species checklist"></select>
+        <div class="lookMeter"><i id="scopeFill"></i></div><b id="scopeTotal"></b>
+        <button id="missingLooks" aria-pressed="false">Missing only</button>
+      </div>
+      <div id="lookGrid"></div>
+      <div id="lookSummary"></div>
+      <p class="lookHelp">Each group has eight equally likely looks. Tap a card for its odds. Your starter pair is fixed. Named slimes keep their look when they evolve. Your collection survives merges, Ascensions and Rebirths.</p>
+    </div>
+  </div>
+</div></div>
 <div class="sheet" id="shSet"><div class="panel"><div class="ph"><span>Settings</span><button class="x" data-close>✕</button></div><div class="pb" id="setList"></div></div></div>
 <div class="sheet" id="shFarm"><div class="panel"><div class="ph"><span>🏡 My Farm</span><button class="x" data-close>✕</button></div><div class="pb"><div class="ftabs"><button class="tab on" id="fT">📋 Today</button><button class="tab" id="fS">🐾 Slimes</button><button class="tab" id="fD">👄 Dark</button><button class="tab" id="fM">🪦 Memorial</button></div><div id="farmList"></div></div></div></div>
 <div class="sheet" id="shProf"><div class="panel"><div class="ph"><span>Slime profile</span><button class="x" data-close>✕</button></div><div class="pb" id="profBody"></div></div></div>
@@ -332,7 +350,7 @@ function fresh(){return{v:VER,goo:0,total:0,run:0,rj:0,asc:0,ascC:0,rjCycle:0,sd
  up:{sq:0,mult:0,pen:0,spawn:0,auto:0,hat:0,am:0},cr:{start:0,keep:0,amf:0,luck:0,jelly:0,estate:0,dream:0,hatch:0,jar:0},
  bought:0,sl:[[0,0],[0,0]],disc:[true],seen:[true],maxRun:0,tut:0,sound:true,vib:true,last:Date.now(),squishes:0,merges:0,best:0,
  shinies:0,goldens:0,playT:0,race:{streak:0,lastDay:'',wins:0,races:0,won:0,lost:0,best:0,entries:0,champ:0},raceNext:0,firstSeen:{},
- uid:1,story:{},dv:{mass:0,stage:0,hunger:80,tr:{nib:0,glut:0,cos:0,glit:0},eaten:0},alt:{mood:0,bl:{},cand:[1,1,1,1,1],offers:0},bm:2700,bms:0,
+ uid:1,looks:TIERS.map(()=>[]),newLooks:[],story:{},dv:{mass:0,stage:0,hunger:80,tr:{nib:0,glut:0,cos:0,glit:0},eaten:0},alt:{mood:0,bl:{},cand:[1,1,1,1,1],offers:0},bm:2700,bms:0,
  feat:{},quest:{day:'',list:[]},cal:{day:0,last:'',claimed:true},mem:[],opt:{nf:0,rfx:false,vol:0.8,amb:0.6,a2hs:false},ab:{adopt:false,up:false},buyN:1,sec:{},fixes:0,lastRace:null,wn:0,named:0};}
 var S=fresh(),SL=[],nid=1;
 
@@ -476,13 +494,19 @@ function randPos(t,pn){var r=rad(t),R=PR[pn||0];if(R&&R.w){return{x:R.x+r+4+Math
   var y0=Math.min(H-8,40+r*1.7);return{x:r+8+Math.random()*Math.max(1,W-2*r-16),y:y0+Math.random()*Math.max(1,H-8-y0)};}
 function shinyMul(pn){return (blessOn('fortune')?2:1)*devShiny()*(pn===3&&penOpen(3)?2:1);}
 function rollShiny(k){return Math.random()<shinyP()*(k||1)*shinyMul(-1);}
-function spawnSlime(t,sky,sh,pref,how){
+function spawnSlime(t,sky,sh,pref,how,origin){
   var pn=freePen(pref===undefined?0:pref);if(pn<0)return null;
   t=Math.min(t,cycleCap());
   var p=randPos(t,pn),s=mk(t,p.x,p.y,sky?H*0.7+Math.random()*80:0);s.pn=pn;s.uid=newUid();s.born=Date.now();
   s.age=sky?5:0;s.sh=(sh===undefined?rollShiny():sh)?1:0;SL.push(s);
   story(s,how||'Arrived in the '+PENS[pn].n+' as a '+TIERS[t].n);
   if(s.sh)gotShiny(s);
+  if(!SIM){
+    if(origin?.keeper)s.coat=coatOf(origin.keeper);
+    else if(s.uid>2)s.coat=rollCoat();
+    s.sp=origin?.keeper?.sp||origin?.sp||0;
+    collectLook(s,s.uid<=2||!!origin?.keeper);
+  }
   discover(t);return s;
 }
 function gotShiny(s){S.shinies++;if(SIM)return;sShiny();addText(s.x,s.y-rad(s.tier)*2.2,'✨ SHINY! ×5',1.6,'#c18a06',19);burst(s.x,s.y-rad(s.tier),'#fff6b0',14,300);story(s,'Sparkled into a ✨ shiny');}
@@ -538,6 +562,7 @@ function doMerge(a,b){
     for(var q=0;q<SL.length;q++){var o=SL[q];if(o.bud===keep.uid)o.bud=n.uid;else if(o.bud===other.uid)o.bud=0;}}
   var shChance=(a.sh||b.sh)?0.5:shinyP()*shinyMul(n.pn);
   n.sh=Math.random()<shChance?1:0;var mr=mutMerge(a,b);n.mu=mr.mu;SL.push(n);S.merges++;
+  if(!SIM){n.coat=keep.nm?coatOf(keep):rollCoat();collectLook(n);}
   if(n.sh&&!(a.sh&&b.sh))gotShiny(n);if(mr.fresh)gotMutant(n,mr.up?'up':'merge');else if(n.mu)keptMutant(n);
   if(!SIM){
     var r=rad(n.tier),cy=n.y-r*0.9;
@@ -606,7 +631,7 @@ function resetRun(){if(!SIM){clearTaps();guide.bond=guide.last=null;passive=0;ro
   S.up={sq:0,mult:0,pen:kp?o.pen:0,pS:kp?o.pS||0:0,pF:kp?o.pF||0:0,pT:kp?o.pT||0:0,pA:kp?o.pA||0:0,spawn:Math.min(breedMax(),cl('start')),auto:k>=2?o.auto:0,hat:k>=3?o.hat:0,am:k>=1?o.am:0};
   S.goo=0;S.run=0;S.bought=0;S.maxRun=0;S.tut=3;frenzyT=0;
   SL=[];var st=lvl('spawn');
-  keepers.slice(0,Math.max(0,penMax()-2)).forEach(function(o2){var n=spawnSlime(st,true,0,0);if(!n)return;delete S.story[n.uid];n.uid=o2.uid;n.nm=o2.nm;n.ps=o2.ps;n.bd=o2.bd;n.pin=o2.pin;n.lk=o2.lk;n.born=o2.born;n.sp=o2.sp;n.sh=o2.sh;n.mu=o2.mu||0;
+  keepers.slice(0,Math.max(0,penMax()-2)).forEach(function(o2){var n=spawnSlime(st,true,0,0,null,{keeper:o2});if(!n)return;delete S.story[n.uid];n.uid=o2.uid;n.nm=o2.nm;n.ps=o2.ps;n.bd=o2.bd;n.pin=o2.pin;n.lk=o2.lk;n.born=o2.born;n.sp=o2.sp;n.sh=o2.sh;n.mu=o2.mu||0;
     story(n,'Reborn as a '+TIERS[st].n+(n.mu?' (still '+MUT[n.mu].n+'!)':'')+' after the farm reset, and still remembers you');}); // named & secret slimes come along (as starting slimes)
   spawnSlime(st,true,0);spawnSlime(st,true,0);
   if(typeof drops!=='undefined')drops.length=0;autoAcc=amAcc=hatAcc=0;
@@ -664,11 +689,76 @@ function bodyPath(g,R,t,ph,ghost,tier){
 }
 function star4(g,x,y,r){g.beginPath();g.moveTo(x,y-r);g.quadraticCurveTo(x,y,x+r,y);g.quadraticCurveTo(x,y,x,y+r);g.quadraticCurveTo(x,y,x-r,y);g.quadraticCurveTo(x,y,x,y-r);g.fill();}
 function srand(seed){return function(){seed=(seed*16807)%2147483647;return (seed-1)/2147483646;};}
-// Each saved uid has a permanent appearance. No new rolls, save fields or stats.
-// The first pair is always a little sprout and a kitten. Later groups shuffle.
+// Resident artwork
 const CRESTS=['Sprout','Tabby','Bunny','Axolotl','Blossom','Fawn','Cub','Fin'];
 const GLAZES=['Dew','Peach','Lagoon','Lilac'];
-function coatOf(s){
+// Coat ids 1–32 index eight shapes in each glaze. The original uid calculation
+// remains the fallback for pre-album saves, including the two starter slimes.
+const LOOK_RANKS=['Common','Uncommon','Rare','Legendary'];
+const LOOK_ODDS=[60,28,10,2];
+const lookRank=k=>(k-1)>>3;
+const isCoat=k=>Number.isInteger(k)&&k>=1&&k<=32;
+function rollCoat(){
+  // Isolate cosmetic draws from the gameplay RNG, including shinies and mutations.
+  let roll=window.crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*100;
+  for(let r=0;r<LOOK_ODDS.length;r++){
+    if(roll<LOOK_ODDS[r])return 1+8*r+Math.floor(8*roll/LOOK_ODDS[r]);
+    roll-=LOOK_ODDS[r];
+  }
+}
+function coatOf(s){return isCoat(s?.coat)?s.coat:legacyCoat(s);}
+function speciesOf(s){return s.sp?NT+s.sp-1:s.tier;}
+function validLooks(a){return Array.isArray(a)?[...new Set(a.filter(isCoat))]:[];}
+function allLooks(){return new Set(S.looks.flat());}
+function knowSpecies(t){
+  return S.disc[t]||S.looks[t].length>0||(t===NT&&S.sec.bone)||(t===NT+1&&S.sec.shadow);
+}
+let pendingLook=null,lookTimer=0,lookDirty=false;
+function restoreLooks(){
+  S.looks=TIERS.map((_,i)=>validLooks(S.looks?.[i]));
+  const found=allLooks();
+  S.newLooks=validLooks(S.newLooks).filter(k=>found.has(k));
+  pendingLook=null;lookDirty=false;$('lookToast').hidden=true;
+}
+function collectLook(s,quiet=false){
+  if(SIM)return;
+  const k=coatOf(s),t=speciesOf(s),list=S.looks[t];
+  if(!list||!isCoat(k)||list.includes(k))return;
+  const freshLook=!S.looks.some(row=>row.includes(k));
+  list.push(k);
+  lookDirty=true;save();
+  if(quiet)return;
+  if(freshLook)S.newLooks.push(k);
+  if(!freshLook&&list.length<32)return;
+  const found=allLooks(),r=lookRank(k);
+  let count=0;
+  for(const id of found)if(lookRank(id)===r)count++;
+  const milestone=freshLook&&found.size===32?'All 32 looks collected!':
+    list.length===32?TIERS[t].n+' set complete':freshLook&&count===8?GLAZES[r]+' set complete':'';
+  // Combine rapid hatches. Prioritize a completed set or the rarest new find.
+  const priority=(freshLook&&found.size===32?8:milestone?4:0)+r;
+  if(!pendingLook||priority>=pendingLook.priority)pendingLook={k,t,priority,milestone,at:T+.4};
+}
+function showLookToast(){
+  if(!pendingLook||T<pendingLook.at||mOpen||openSheet||!receipt.hidden)return;
+  const {k,t,milestone}=pendingLook;
+  pendingLook=null;
+  const r=lookRank(k),big=!!milestone||r===3,el=$('lookToast');
+  el.dataset.rank=r;
+  $('findTitle').textContent=milestone||'New look · '+LOOK_RANKS[r];
+  $('findName').textContent=coatName(k)+'  ·  '+allLooks().size+'/32';
+  const g=$('findPortrait').getContext('2d');
+  g.clearRect(0,0,128,118);
+  drawSlime(g,64,109,38,t,{t:1.3,coat:k,joy:true});
+  el.hidden=false;
+  if(!S.opt.rfx)el.animate([{scale:'.78',opacity:0},{scale:'1.06',offset:.68},{scale:'1',opacity:1}],{duration:235});
+  const notes=big?[523,659,784,1047,1319]:r===2?[659,880,1319]:[784,988];
+  notes.forEach((f,i)=>tone(f,f,.18,'sine',.074,i*.068));
+  if(big){buzz([10,36,13]);fxConfetti(22,innerWidth/2,70);}
+  clearTimeout(lookTimer);
+  lookTimer=setTimeout(()=>el.hidden=true,big?2450:1650);
+}
+function legacyCoat(s){
   if(!s?.uid)return 0;
   const i=(s.uid-1)>>>0, group=i>>>3;
   const seed=Math.imul(group,0x9e3779b1)>>>0;
@@ -1755,6 +1845,7 @@ function flyGoo(x,y,value,big=false,quiet=false,hand=false){
 }
 let pulse,amountAnim;
 function updateFeedback(dt){
+  showLookToast();
   // Ease only the display. Purchases and prestige always snap to the new balance.
   if(rolling===null||rolling>S.goo)rolling=S.goo;
   rolling+=(S.goo-rolling)*(1-Math.exp(-dt*19));
@@ -2059,7 +2150,7 @@ function sacrifice(s,mode,force){ // mode: 'bless' | 'gamble'
     banner(msg,res.moon?'#8a1020':'#6a4a00',4.5);fxConfetti(S.opt.rfx?10:40,fxW/2,fxH*0.45);}
   if(res.bone||res.shadow)setTimeout(function(){queueModal(function(){var t=res.bone?TIERS[NT]:TIERS[NT+1];showModal('<div class="rays"></div><div class="rel"><span class="newtag">SECRET SLIME!</span><canvas id="nsc" width="460" height="460"></canvas><h2>'+t.n+'</h2><p>'+t.t+'</p><p>Makes <b>×'+(res.bone?3:4)+'</b> the goo of its tier. It cannot merge, and it stays with you through resets.</p><button class="mbtn" id="mOk">Eerie!</button></div>',{mOk:null},'reveal');modalSlime=res.bone?NT:NT+1;modalCoat=coatOf(res.bone?n:sd);nsCtx=$('nsc').getContext('2d');flash();});},1200);
   return res;}
-function spawnAt(t,pn,sp){var n=spawnSlime(t,false,0,pn,'Appeared at the Altar');if(!n)n=spawnSlime(t,false,0,0,'Appeared at the Altar');if(n){n.sp=sp;n.x=ALT.x+(Math.random()-0.5)*30;n.y=ALT.y+16;n.lk=true;}return n;}
+function spawnAt(t,pn,sp){var n=spawnSlime(t,false,0,pn,'Appeared at the Altar',{sp});if(!n)n=spawnSlime(t,false,0,0,'Appeared at the Altar',{sp});if(n){n.sp=sp;n.x=ALT.x+(Math.random()-0.5)*30;n.y=ALT.y+16;n.lk=true;}return n;}
 function candleTick(dt){if(!altOn()||SIM)return;var a=S.alt;
   for(var i=0;i<a.cand.length;i++)if(a.cand[i]&&Math.random()<dt/90)a.cand[i]=0;
   var out=0;for(i=0;i<a.cand.length;i++)if(!a.cand[i])out++;
@@ -2296,7 +2387,7 @@ function slimeBetP(g){return 0.95/Math.pow(2,g);}                               
 function slimeBetReady(){return casNow()>=casS().scd;}
 function slimeBet(s,g,force){var C=casS();if(slimeBetOk(s)||g<1||g>slimeGapMax(s))return null;if(!force&&!slimeBetReady())return null;
   var p=slimeBetP(g),win=Math.random()<p,t=s.tier;if(!force)C.scd=casNow()+SLB_CD*1000;
-  if(win){s.tier=t+g;s.bd=(s.bd||0)+2;if(!SIM){addStory(s,'Won a bet at the Slime Casino and grew into a '+TIERS[s.tier].n);discover(s.tier);}C.slimeW++;}
+  if(win){s.tier=t+g;s.bd=(s.bd||0)+2;if(!SIM){addStory(s,'Won a bet at the Slime Casino and grew into a '+TIERS[s.tier].n);collectLook(s);discover(s.tier);}C.slimeW++;}
   else{if(s.nm)achInc('heart');removeSlime(s);if(!SIM)memorial(s,'wandered off after a bet at the Casino');C.slimeL++;}
   return{win:win,p:p,from:t,to:t+g,s:s};}
 function addStory(s,txt){try{if(!S.story[s.uid])S.story[s.uid]=[];S.story[s.uid].push([Date.now(),txt]);}catch(e){}}
@@ -2787,8 +2878,8 @@ function drawBurpMeter(g){if(!dvOn())return;var R=PIT,d=S.dv,f=Math.min(1,(d.bur
   if(burpSlow>0){var a=Math.min(1,burpSlow);g.font='900 '+Math.round((24+(1.6-burpSlow)*12)/Math.sqrt(cam.z))+'px Nunito,ui-rounded,system-ui';g.globalAlpha=a;g.lineWidth=6;g.strokeStyle='#2a0a3a';g.fillStyle='#ffd23f';g.strokeText('BURRRP!',R.x+R.w/2,R.y-10);g.fillText('BURRRP!',R.x+R.w/2,R.y-10);g.globalAlpha=1;}}
 // ---------- REGURGITATION: a fed slime is very rarely spat back out as a mutant ----------
 var REG_P=0.01;
-function regurg(s){var d=S.dv;d.reg=(d.reg||0)+1;var o={tier:s.tier,nm:s.nm,uid:s.uid,born:s.born,ps:s.ps,bd:s.bd,sh:s.sh,pin:s.pin,lk:s.lk};
-  function spit(){var pn=freePen(0);if(pn<0)return;var n=mk(o.tier,SIM?0:PIT.x+PIT.w/2,SIM?0:PIT.y+PIT.h*0.3,SIM?0:40);n.pn=pn;n.sh=o.sh;n.uid=o.uid||newUid();n.nm=o.nm||'';n.born=o.born||Date.now();n.ps=o.ps||0;n.bd=o.bd||0;n.pin=!!o.pin;n.lk=!!o.lk;n.mu=mutRoll(2);n.trav=true;SL.push(n);
+function regurg(s){var d=S.dv;d.reg=(d.reg||0)+1;var o={tier:s.tier,nm:s.nm,uid:s.uid,coat:coatOf(s),born:s.born,ps:s.ps,bd:s.bd,sh:s.sh,pin:s.pin,lk:s.lk};
+  function spit(){var pn=freePen(0);if(pn<0)return;var n=mk(o.tier,SIM?0:PIT.x+PIT.w/2,SIM?0:PIT.y+PIT.h*0.3,SIM?0:40);n.pn=pn;n.sh=o.sh;n.uid=o.uid||newUid();n.nm=o.nm||'';n.born=o.born||Date.now();n.ps=o.ps||0;n.bd=o.bd||0;n.pin=!!o.pin;n.lk=!!o.lk;n.mu=mutRoll(2);n.trav=true;n.coat=o.coat;SL.push(n);collectLook(n);
     if(!SIM){sRegurg();if(!S.opt.rfx)shake=10;burst(n.x,n.y-20,'#c07aff',20,320);banner('🤮 BLEH! The Devourer spat '+(o.nm||'it')+' back out… as a mutant!','#5a2a8a',3.5);}gotMutant(n,'spit');}
   if(SIM)spit();else setTimeout(spit,1400);}
 // ---------- first-time tips (once each, queued with the other little pills) ----------
@@ -2806,7 +2897,7 @@ var CLS={};function setC(id,c,on){var k=id+'.'+c;if(CLS[k]!==on){CLS[k]=on;$(id)
 function esc(t){return String(t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 var openSheet=null,shopTab='u',shopSig='',rSel=-1,farmTab='q',farmSig='',profS=null;
 var SHEETS=['shShop','shDex','shSet','shRace','shFarm','shProf','shCasino','shAch'];
-function open(id){closeAll();openSheet=id;$(id).classList.add('open');if(id==='shShop')buildShop();if(id==='shDex')buildDex();if(id==='shSet')buildSet();if(id==='shRace')buildRace();if(id==='shFarm')buildFarm();if(id==='shCasino'){S.tips=S.tips||{};S.tips.cas=(S.tips.cas||0)+1;buildCasino();}if(id==='shAch')buildAch();}
+function open(id){closeAll();openSheet=id;$(id).classList.add('open');if(id==='shShop')buildShop();if(id==='shDex'){lookScope=-1;missingOnly=false;dexTab(false);}if(id==='shSet')buildSet();if(id==='shRace')buildRace();if(id==='shFarm')buildFarm();if(id==='shCasino'){S.tips=S.tips||{};S.tips.cas=(S.tips.cas||0)+1;buildCasino();}if(id==='shAch')buildAch();}
 function closeAll(){SHEETS.forEach(function(i){$(i).classList.remove('open');});openSheet=null;profS=null;}
 document.querySelectorAll('[data-close]').forEach(function(b){b.addEventListener('click',closeAll);});
 document.querySelectorAll('.sheet').forEach(function(sh){sh.addEventListener('click',function(e){if(e.target===sh)closeAll();});});
@@ -2904,21 +2995,140 @@ var rToast='',rToastT=0;function toastR(m){rToast=m;rToastT=T+2.2;setT('rStat',m
 function updRace(){if(RC&&RC.state==='open'&&T<rToastT){setT('rStat',rToast);return;}if(!RC)return;var st=S.race.streak&&S.race.lastDay===dayStr()?'🔥 '+S.race.streak+'-day streak':'';setT('rStreak',st);setD('rStreak',st?'inline-block':'none');
   var txt=RC.state==='open'?'Next race in '+fmtTime(Math.max(0,(RC.start-Date.now())/1000))+(RC.bet||RC.entry?' · you\'re in!':''):rCall;setT('rStat',txt);}
 // dex
+// The farm-wide collection is the union of the 27 species checklists.
+let lookScope=-1,missingOnly=false;
+const looksPanel=$('lookPanel'),speciesPanel=$('speciesPanel');
+function dexTab(looks){
+  speciesPanel.hidden=looks;looksPanel.hidden=!looks;
+  $('speciesTab').setAttribute('aria-pressed',String(!looks));
+  $('looksTab').setAttribute('aria-pressed',String(looks));
+  if(looks)refreshLooks();
+  else buildDex();
+  $('dexScroll').scrollTop=0;
+}
+$('speciesTab').onclick=()=>dexTab(false);
+$('looksTab').onclick=()=>dexTab(true);
+$('lookScope').onchange=e=>{lookScope=Number(e.target.value);refreshLooks();};
+$('missingLooks').onclick=()=>{missingOnly=!missingOnly;refreshLooks();};
+function lookTotals(){
+  const total=allLooks().size;
+  $('lookCount').textContent=total+' / 32';
+  $('looksTab').classList.toggle('hasNew',S.newLooks.length>0);
+}
+function refreshLooks(){
+  lookDirty=false;
+  if(looksPanel.hidden){
+    lookTotals();
+    for(let i=0;i<TIERS.length;i++){
+      const label=$('lookN'+i);
+      if(!label&&knowSpecies(i)){buildDex();return;}
+      if(label)label.textContent=S.looks[i].length+'/32 looks';
+    }
+    return;
+  }
+  const found=lookScope<0?allLooks():new Set(S.looks[lookScope]);
+  const options=['<option value="-1">All species</option>'];
+  TIERS.forEach((info,t)=>{
+    if(knowSpecies(t))options.push('<option value="'+t+'">'+info.n+'</option>');
+  });
+  $('lookScope').innerHTML=options.join('');$('lookScope').value=lookScope;
+  $('missingLooks').setAttribute('aria-pressed',String(missingOnly));
+  $('scopeTotal').textContent=found.size+' / 32';
+  $('scopeFill').style.width=100*found.size/32+'%';
+  const pairs=S.looks.reduce((total,row)=>total+row.length,0);
+  $('lookSummary').textContent='Species and look combinations  ·  '+pairs+' / '+TIERS.length*32;
+  let html='';
+  for(let rank=0;rank<4;rank++){
+    const start=rank*8+1;
+    let cards='',n=0;
+    for(let k=start;k<start+8;k++){
+      const d=found.has(k);
+      if(d){n++;if(missingOnly)continue;}
+      const label=coatName(k)+(d?', collected':', missing');
+      const stamp=d?(S.newLooks.includes(k)?'NEW':'✓'):'?';
+      cards+='<button class="lookTile '+(d?'owned':'missing')+'" aria-label="'+label+'" data-look="'+k+'">'+
+        '<canvas width="144" height="126"></canvas><i>'+stamp+'</i><span>'+CRESTS[k-start]+'</span></button>';
+    }
+    if(!cards)continue;
+    html+='<section class="lookSet" data-rank="'+rank+'"><div class="setTitle"><i></i><b>'+GLAZES[rank]+
+      '</b><span>'+LOOK_RANKS[rank]+' · '+LOOK_ODDS[rank]+'%</span><strong>'+(n===8?'✓ Complete':n+' / 8')+'</strong></div>'+
+      '<div class="lookRow">'+cards+'</div></section>';
+  }
+  const complete=found.size===32;
+  $('lookGrid').innerHTML=(complete?'<div class="fullSet">✦ All 32 looks collected'+(lookScope>=0?' for '+TIERS[lookScope].n:'')+'! ✦</div>':'')+html;
+  $('lookGrid').querySelectorAll('button').forEach(button=>{
+    const k=Number(button.dataset.look);
+    const t=lookScope<0?Math.max(0,S.looks.findIndex(row=>row.includes(k))):lookScope;
+    const g=button.firstElementChild.getContext('2d');
+    drawSlime(g,72,116,41,t,{t:1.3,coat:k});
+    if(!found.has(k)){
+      g.globalCompositeOperation='source-in';g.fillStyle='#82899e';g.fillRect(0,0,144,126);
+    }
+  });
+  if(!missingOnly&&S.newLooks.length){
+    S.newLooks=S.newLooks.filter(k=>!found.has(k));save();
+  }
+  lookTotals();
+}
+function showLookCard(k,scope){
+  const rank=lookRank(k),matches=[];
+  S.looks.forEach((row,t)=>{if(row.includes(k))matches.push(t);});
+  const known=scope<0?matches.length>0:matches.includes(scope);
+  const odds=LOOK_ODDS[rank]/8;
+  let index=Math.max(0,matches.indexOf(scope));
+  const browse=known&&matches.length>1;
+  const t=known?matches[index]:Math.max(0,scope);
+  const note=scope>=NT?'Each new '+TIERS[scope].n+' from the Altar gets a random look.':
+    known?'Name a slime to keep its look when it evolves.':'Adopt, hatch or merge two unnamed slimes to find new looks.';
+  const footer=browse?'<button id="nextPal" aria-label="View next collected species"></button>':'<small id="lookSpecies">'+(known?TIERS[t].n:'Still missing')+'</small>';
+  const heading=known?'COLLECTED':scope<0?'UNDISCOVERED':'MISSING ON '+TIERS[scope].n.toUpperCase();
+  showModal('<div class="albumHero" data-rank="'+rank+'"><div class="foil lookFoil"><div class="halo"></div><span>'+LOOK_RANKS[rank]+'</span>'+
+    '<canvas id="nsc" width="460" height="460" aria-label="'+coatName(k)+'"></canvas>'+footer+'</div>'+
+    '<div class="albumInfo"><strong>'+heading+'</strong><h2>'+coatName(k)+'</h2>'+
+    '<div class="power">Chance per roll · '+odds+'%</div><p>'+note+'</p>'+
+    '<div class="bonus">Found on '+matches.length+' / '+TIERS.length+' species</div>'+
+    '<button id="mOk" class="mbtn">Back to looks</button></div></div>',{mOk:null},'reveal');
+  nsCtx=$('nsc').getContext('2d');modalMu=0;modalCoat=k;portraitTap=-10;
+  function featureLook(t){
+    $('modal').style.setProperty('--species',TIERS[t].c);
+    if(known){
+      modalSlime=t;
+      if(browse)$('nextPal').textContent=TIERS[t].n+'  ›';
+    }else{
+      modalSlime=-1;
+      drawSlime(nsCtx,230,390,124,t,{t:1.3,coat:k});
+      nsCtx.globalCompositeOperation='source-in';nsCtx.fillStyle='#283050';nsCtx.fillRect(0,0,460,460);
+      nsCtx.globalCompositeOperation='source-over';nsCtx.fillStyle='#fff';nsCtx.font='1000 104px Nunito';nsCtx.textAlign='center';nsCtx.fillText('?',230,325);
+    }
+  }
+  featureLook(t);
+  if(known)$('nsc').onpointerdown=()=>{ac();portraitTap=T;sPop(modalSlime,1);buzz(5);};
+  if(browse)$('nextPal').onclick=()=>{
+    index=(index+1)%matches.length;featureLook(matches[index]);portraitTap=T;sPop(modalSlime,.8);
+  };
+}
+$('lookGrid').onclick=e=>{
+  const tile=e.target.closest('button[data-look]');
+  if(!tile)return;
+  const k=Number(tile.dataset.look),scope=lookScope;
+  queueModal(()=>showLookCard(k,scope));
+};
 function buildDex(){
+  lookDirty=false;lookTotals();
   collectionHeader();var h='',n=0,cap=cycleCap();
   TIERS.forEach(function(t,i){
-    const d=!!S.disc[i],rank=i<NT?i+1:'✦';
+    const d=!!knowSpecies(i),rank=i<NT?i+1:'✦';
     if(d)n++;
     const detail=i>=NT?d?'Secret · ×'+SPX[i-NT+1]:'Secret · Altar':d?fmt(tierGps(i))+' goo/s':i>cap?'Rebirth '+Math.ceil((i-14)/5):'Tier '+(i+1);
-    h+='<button data-rank="'+rank+'" data-species="'+i+'" style="--hue:'+t.c+'" class="card'+(d&&!S.seen[i]?' new':'')+'" '+(d?'':'disabled')+'><canvas id="dx'+i+'" width="168" height="168"></canvas><b>'+(d?t.n:'???')+'</b><small>'+detail+'</small></button>';
+    h+='<button data-rank="'+rank+'" data-species="'+i+'" style="--hue:'+t.c+'" class="card'+(d&&!S.seen[i]?' new':'')+'" '+(d?'':'disabled')+'><canvas id="dx'+i+'" width="168" height="168"></canvas><b>'+(d?t.n:'???')+'</b><small>'+detail+'</small>'+(d?'<small class="lookN" id="lookN'+i+'">'+S.looks[i].length+'/32 looks</small>':'')+'</button>';
   });
   $('dexGrid').innerHTML=h;var dmu=$('dexMut');if(dmu)dmu.innerHTML=mutColHTML();var dg=$('dexGacha');if(dg){dg.innerHTML=S.feat.casino?gachaDexHTML():'';if(S.feat.casino)drawGachaDex();}$('dexCount').textContent=n+' / '+TIERS.length;
   TIERS.forEach(function(t,i){var c=$('dx'+i),g=c.getContext('2d');g.scale(2,2);drawSlime(g,42,76,22,i,{t:1.3});
-    if(!S.disc[i]){
+    if(!knowSpecies(i)){
       g.globalCompositeOperation='source-in';g.fillStyle='#403852';g.fillRect(0,0,84,84);g.globalCompositeOperation='source-over';
       g.fillStyle='white';g.font='1000 21px Nunito,system-ui';g.textAlign='center';g.fillText('?',42,65);
     }
-    S.seen[i]=S.seen[i]||!!S.disc[i];});
+    S.seen[i]=S.seen[i]||!!knowSpecies(i);});
 }
 // modal queue
 var mq=[],mOpen=false,modalSlime=-1,nsCtx=null;
@@ -2938,9 +3148,9 @@ function albumCard(t,bonus){
   const current=SL.filter(s=>(s.sp?NT+s.sp-1:s.tier)===t);
   // Feature a real variant if one of this species lives on the farm.
   const resident=current.find(s=>s.sh&&s.mu)||current.find(s=>s.sh)||current.find(s=>s.mu)||current[0];
-  const rarity=s=>[s?.sh?'Shiny':'',s?.mu?MUT[s.mu].n:''].filter(Boolean).join(' · ');
+  const rarity=s=>[s?LOOK_RANKS[lookRank(coatOf(s))]:'',s?.sh?'Shiny':'',s?.mu?MUT[s.mu].n:''].filter(Boolean).join(' · ');
   const variant=rarity(resident);
-  const unlocked=TIERS.filter((_,i)=>S.disc[i]).length;
+  const unlocked=TIERS.filter((_,i)=>knowSpecies(i)).length;
   const stage=secret?'SECRET':t===MAXT?'PRIMORDIAL':t>=15?'BEYOND':'TIER '+(t+1);
   const stat=secret?'×'+SPX[t-NT+1]+' source production':fmt(tierGps(t))+' base goo/s';
   const next=t+1;
@@ -2948,23 +3158,26 @@ function albumCard(t,bonus){
   const title=discovery?'✦  NEW SPECIES  ✦':'SLIMEDEX  ·  '+unlocked+' / '+TIERS.length;
   const reward=discovery?'+'+fmt(bonus)+' discovery bonus':current.length+' on the farm';
   const browse=!discovery&&current.length>1;
+  const actions=discovery?'<button class="mbtn" id="mOk">Back to the farm</button>':
+    '<div class="albumActions"><button class="mbtn" id="mOk">Back</button><button class="mbtn" id="viewLooks">Looks · '+S.looks[t].length+'/32</button></div>';
   const footer=browse?'<button id="nextPal" aria-label="Show next slime on the farm"></button>':
     '<small>'+(resident?coatName(coatOf(resident)):'✦  '+(secret?'SECRET':String(t+1).padStart(2,'0')+' / '+NT)+'  ✦')+'</small>';
-  showModal('<div class="albumHero"><div class="foil'+(variant?' rare':'')+'"><div class="halo"></div><span>'+(variant||stage)+
+  showModal('<div class="albumHero"><div class="foil'+(resident&&(resident.sh||resident.mu||lookRank(coatOf(resident))>=2)?' rare':'')+'"><div class="halo"></div><span>'+(variant||stage)+
     '</span><canvas id="nsc" width="460" height="460" aria-label="Squish '+info.n+'"></canvas>'+footer+'</div>'+
     '<div class="albumInfo"><strong>'+title+'</strong><h2>'+info.n+'</h2><p>'+info.t+'</p><div class="power">'+stat+'</div>'+
     '<div class="bonus">'+reward+'</div><p class="nextHint">'+hint+'</p>'+
-    '<button class="mbtn" id="mOk">'+(discovery?'Back to the farm':'Back to Slimedex')+'</button></div></div>',{mOk:null},'reveal');
+    actions+'</div></div>',{mOk:null,viewLooks:()=>{lookScope=t;missingOnly=false;dexTab(true);}},'reveal');
   $('modal').style.setProperty('--species',tint);
   portraitTap=-10;modalSlime=t;nsCtx=$('nsc').getContext('2d');
   let pos=current.indexOf(resident);
   function feature(s){
     modalCoat=coatOf(s);modalMu=s?.mu||0;
     nsCtx.canvas.classList.toggle('shiny',!!s?.sh);
-    if(!browse)return;
     const foil=nsCtx.canvas.parentElement;
+    if(s)foil.dataset.rank=lookRank(modalCoat);
+    if(!browse)return;
     foil.querySelector('span').textContent=rarity(s)||stage;
-    foil.classList.toggle('rare',!!rarity(s));
+    foil.classList.toggle('rare',!!(s.sh||s.mu||lookRank(modalCoat)>=2));
     $('nextPal').textContent=coatName(modalCoat)+'   ›';
     document.querySelector('.albumInfo .bonus').textContent=(s.nm||'On the farm')+' · '+(pos+1)+' / '+current.length;
   }
@@ -2994,7 +3207,7 @@ $('dexGrid').addEventListener('click',e=>{
   const card=e.target.closest('button[data-species]');
   if(!card)return;
   const tier=Number(card.dataset.species);
-  if(S.disc[tier])queueModal(()=>albumCard(tier));
+  if(knowSpecies(tier))queueModal(()=>albumCard(tier));
 });
 
 function drawModalSlime(){if(modalSlime<0||!nsCtx)return;var g=nsCtx;g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,230,230);var b=S.opt.rfx ? .25 : Math.abs(Math.sin(T*3));g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.ellipse(115,205,60*(1-b*0.3),12,0,0,7);g.fill();if(modalMu){g.globalAlpha=0.55+0.2*Math.sin(T*3);g.drawImage(auraImg(modalMu),115-110,205-b*26-50-110,220,220);g.globalAlpha=1;}var sqm=b<0.2?0.2-b:-(b-0.2)*0.08;const tap=T-portraitTap;
@@ -3049,7 +3262,7 @@ function refreshFarm(){if(openSheet!=='shFarm')return;if(farmSignature()!==farmS
 function openProfile(s){if(!s||SL.indexOf(s)<0)return;closeAll();profS=s;openSheet='shProf';$('shProf').classList.add('open');buildProf();sPoke();if(!S.feat.name){S.feat.name=1;}}
 function buildProf(){var s=profS;if(!s)return;var P=PERS[s.ps],h=hearts(s),nb=10*Math.pow(h+1,2),pb=10*h*h,bud=null;for(var i=0;i<SL.length;i++)if(SL[i].uid===s.bud)bud=SL[i];
   var st=(S.story[s.uid]||[]).slice().reverse(),tier=s.sp?NT+s.sp-1:s.tier,prod=TG[s.tier]*slimeMult(s)*mutM(s)*globalMult();
-  var x='<div class="pf"><canvas id="pfc" width="240" height="240"></canvas><div class="pfi"><div class="pnm">'+(s.nm?esc(s.nm):'<i>unnamed</i>')+'</div><small>'+coatName(coatOf(s))+' · '+TIERS[tier].n+(s.sh?' · ✨ shiny':'')+(s.sp?' · secret':'')+(s.mu?' · '+MUT[s.mu].i+' '+MUT[s.mu].n+' mutant':'')+'</small>'+
+  var x='<div class="pf"><canvas id="pfc" width="240" height="240"></canvas><div class="pfi"><div class="pnm">'+(s.nm?esc(s.nm):'<i>unnamed</i>')+'</div><small>'+coatName(coatOf(s))+' · '+TIERS[tier].n+' · '+LOOK_RANKS[lookRank(coatOf(s))]+(s.sh?' · ✨ shiny':'')+(s.sp?' · secret':'')+(s.mu?' · '+MUT[s.mu].i+' '+MUT[s.mu].n+' mutant':'')+'</small>'+
     '<div class="hearts">'+'♥'.repeat(h)+'<span>'+'♡'.repeat(5-h)+'</span></div>'+(h<5?'<div class="qb"><div style="width:'+Math.round(100*(s.bd-pb)/(nb-pb))+'%"></div></div><small>Tap, poke and cure it to grow your bond (+4% goo per ♥)</small>':'<small>Best friends forever</small>')+'</div></div>';
   x+='<div class="nmrow"><input id="nmI" maxlength="14" placeholder="Give it a name" value="'+(s.nm?esc(s.nm):'')+'" autocomplete="off"><button class="chip" id="nmR">🎲</button><button class="bb" id="nmOk">'+(s.nm?'Rename':'Name')+'</button></div>';
   x+='<div class="row sm">'+P.i+' <b>'+P.n+'</b><span class="pd2">'+P.d+'</span></div>';
@@ -3108,12 +3321,12 @@ function statsBreakdown(){var r=[['🐾 Slimes (base)',fmt(gpsBase())+'/s'],['�
   return t;}
 function a2hsTip(){var ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);S.opt.a2hs=true;save();
   queueModal(function(){showModal('<div style="font-size:54px">📲</div><h2>Play it like an app</h2>'+(ios?'<p>In Safari tap the <b>Share</b> button <span style="font-size:20px">⬆️</span>, then <b>Add to Home Screen</b>.</p>':'<p>Open your browser menu and choose <b>Add to Home screen</b> / <b>Install app</b>.</p>')+'<p>It opens full-screen and your save stays on this device.</p><button class="mbtn" id="mOk">Got it</button>',{mOk:null});});}
-function exportSave(){save();var raw='';try{raw=localStorage.getItem(KEY)||'';}catch(e){}var code='SF1:'+btoa(unescape(encodeURIComponent(raw)));
+function exportSave(){saveNow();var raw='';try{raw=localStorage.getItem(KEY)||'';}catch(e){}var code='SF1:'+btoa(unescape(encodeURIComponent(raw)));
   queueModal(function(){showModal('<div style="font-size:44px">📤</div><h2>Your save</h2><p>Copy this code and keep it somewhere safe.</p><textarea id="sv" readonly>'+code+'</textarea><button class="mbtn" id="mCp">Copy</button><button class="mbtn alt" id="mOk">Done</button>',{mCp:function(){var t=$('sv');t.focus();t.select();var ok=false;try{if(navigator.clipboard){navigator.clipboard.writeText(code);ok=true;}else ok=document.execCommand('copy');}catch(e){}$('mCp').textContent=ok?'Copied ✓':'Select & copy manually';return false;},mOk:null});});}
 function importSave(){queueModal(function(){showModal('<div style="font-size:44px">📥</div><h2>Import a save</h2><p>Paste a code from <b>Export save</b>. This replaces your current farm.</p><textarea id="sv" placeholder="SF1:..."></textarea><p id="ivMsg" style="color:#d6284a"></p><button class="mbtn red" id="mImp">Import</button><button class="mbtn alt" id="mNo">Cancel</button>',
   {mImp:function(){var v=$('sv').value.trim(),raw=null;try{if(v.indexOf('SF1:')===0)raw=decodeURIComponent(escape(atob(v.slice(4))));else if(v[0]==='{')raw=v;var d=JSON.parse(raw);if(!d||typeof d!=='object'||!('goo' in d))throw 0;}catch(e){$('ivMsg').textContent='That code does not look right.';return false;}
     try{localStorage.setItem(KEY,raw);}catch(e){}noSave=true;location.reload();return false;},mNo:null});});}
-function hardReset(){try{localStorage.removeItem(KEY);}catch(e){}S=fresh();SL=[];drops.length=0;RC=null;EV=null;bm=null;spawnSlime(0,true,0);spawnSlime(0,true,0);closeAll();save();updUI();}
+function hardReset(){try{localStorage.removeItem(KEY);}catch(e){}S=fresh();restoreLooks();SL=[];drops.length=0;RC=null;EV=null;bm=null;spawnSlime(0,true,0);spawnSlime(0,true,0);closeAll();save();updUI();}
 // ---------- What's New ----------
 function showWhatsNew(){queueModal(function(){showModal('<div class="rel"><span class="newtag">UPDATE 1</span><h2 style="margin-top:12px">Welcome back! 🌱</h2><div class="wn calm">'+
   '<p>Your farm is safe: every slime, upgrade and 👑 is still yours.</p>'+
@@ -3153,7 +3366,8 @@ function updUI(){
   setD('frz',bt?'block':'none');if(bt)setT('frz',bt);setC('frz','curse',(!frenzyT||bl[0]==='upset')&&(bl[0]==='curse'||bl[0]==='upset'));
   var any=UPS.some(function(u){var l=lvl(u.k);return featUp(u)&&l<u.mx()&&S.goo>=u.cost(l);})||canAscend()||canRebirth()||CR.some(function(u){var l=cl(u.k);return l<u.max&&S.rj>=u.cost(l);});
   setD('shopDot',any?'block':'none');
-  var unseen=0;for(var i=0;i<TIERS.length;i++)if(S.disc[i]&&!S.seen[i])unseen++;
+  if(lookDirty&&openSheet==='shDex'&&!mOpen)refreshLooks();
+  var unseen=S.newLooks.length;for(var i=0;i<TIERS.length;i++)if(knowSpecies(i)&&!S.seen[i])unseen++;
   setD('dexDot',unseen?'block':'none');setT('dexDot',String(unseen));
   var fd=0;if(S.feat.quests){if(calReady())fd++;if(S.quest.day===dayStr())S.quest.list.forEach(function(q){if(q.p>=q.goal&&!q.c)fd++;});}
   if(!S.feat.quests&&!S.feat.name)fd=0;setD('farmDot',fd?'block':'none');setT('farmDot',String(fd));setC('bFarm','lock',!S.feat.quests&&!S.feat.name);setC('bRace','lock',!S.feat.races);
@@ -3208,7 +3422,7 @@ $('bmNo').addEventListener('click',function(e){e.stopPropagation();if(declineBlo
 var noSave=false;
 var saveReq=false,lastSave=0;
 function save(){if(SIM||noSave)return;saveReq=true;} // coalesced: written at most every 2s by the frame loop (and immediately on hide)
-function saveNow(){if(SIM||noSave)return;saveReq=false;lastSave=Date.now();S.sl=SL.filter(function(s){return !s.eat;}).map(function(s){return[s.tier,s.sh,s.pn,s.uid,s.ps,Math.round((s.bd||0)*10)/10,s.nm||'',(s.pin?1:0)|(s.lk?2:0),s.sp||0,s.born||0,s.bud||0,s.mu||0];});S.last=Date.now();
+function saveNow(){if(SIM||noSave)return;saveReq=false;lastSave=Date.now();S.sl=SL.filter(function(s){return !s.eat;}).map(function(s){return[s.tier,s.sh,s.pn,s.uid,s.ps,Math.round((s.bd||0)*10)/10,s.nm||'',(s.pin?1:0)|(s.lk?2:0),s.sp||0,s.born||0,s.bud||0,s.mu||0,coatOf(s)];});S.last=Date.now();
   S.rc=RC&&RC.state!=='done'&&(RC.bet||RC.entry)?{seed:RC.seed,rs:RC.rs,start:RC.start,bet:RC.bet,entry:RC.entry,saved:RC.saved||null}:null;
   try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 function num(v,d){return (typeof v==='number'&&isFinite(v))?safe(v):d;}
@@ -3241,6 +3455,7 @@ function load(){
     if(!S.ach||typeof S.ach!=='object'||!S.ach.got)S.ach=null;else{S.ach.c=S.ach.c||{};S.ach.n=num(S.ach.n,0);}S.story=d.story||{};S.feat=d.feat||{};S.mem=Array.isArray(d.mem)?d.mem:[];S.sec=d.sec||{};
     ['goo','total','run','rj','rjCycle','sd','playT','bm'].forEach(function(k){S[k]=num(S[k],k==='bm'?2700:0);});
     while(S.disc.length<TIERS.length)S.disc.push(false);while(S.seen.length<TIERS.length)S.seen.push(false);
+    restoreLooks();
     var sl=Array.isArray(S.sl)?S.sl:[];
     if(old){wasV2=true;var oldPM=migratePens(Math.max(0,num((d.up||{}).pen,0)|0));
       sl=sl.map(function(e){var zn=e[2];return[e[0],e[1],zn>=0&&zn<3?zn+1:0];});
@@ -3249,14 +3464,14 @@ function load(){
     sl.forEach(function(e){var t=Math.min(cycleCap(),Math.max(0,e[0]|0)),pn=e[2]|0,sp=e[8]|0;if(sp)t=Math.max(0,e[0]|0);
       if(!(pn>=0&&pn<NP)||!penOpen(pn)||!penRoom(pn))pn=freePen(0);if(pn<0){if(old){addGoo(buyCost()*2);}return;} // (only if a slime truly cannot fit: refunded)
       var p=randPos(t,pn),s=mk(t,p.x,p.y,0);s.age=5;s.sh=e[1]?1:0;s.pn=pn;s.uid=e[3]||newUid();s.ps=e[4]>=0&&e[4]<5?e[4]:(Math.random()*5)|0;s.bd=num(e[5],0);s.nm=e[6]?String(e[6]).slice(0,14):'';
-      s.pin=!!((e[7]|0)&1);s.lk=!!((e[7]|0)&2);s.sp=sp>0&&sp<3?sp:0;s.born=e[9]||Date.now();s.bud=e[10]||0;var mu=e[11]|0;s.mu=mu>0&&mu<MUT.length?mu:0;SL.push(s);});
+      s.pin=!!((e[7]|0)&1);s.lk=!!((e[7]|0)&2);s.sp=sp>0&&sp<3?sp:0;s.born=e[9]||Date.now();s.bud=e[10]||0;var mu=e[11]|0;s.mu=mu>0&&mu<MUT.length?mu:0;s.coat=isCoat(e[12])?e[12]:legacyCoat(s);SL.push(s);collectLook(s,true);});
     S.uid=Math.max(S.uid||1,SL.reduce(function(m,s){return Math.max(m,s.uid+1);},1));
     if(old)SL.forEach(function(s){story(s,'Lived on the farm before Update 1');});
     if(!SL.length){spawnSlime(lvl('spawn'),false,0);spawnSlime(lvl('spawn'),false,0);}
     if(S.rc&&S.rc.rs&&S.rc.rs.length===4){RC={seed:S.rc.seed,rs:S.rc.rs,start:S.rc.start,bet:S.rc.bet,entry:S.rc.entry,saved:S.rc.saved,state:'open',p:[0,0,0,0],odds:[1,1,1,1]};raceOdds();}
     if(old){S.feat={};if(lvl('pS')>0)S.feat.spring=1;if(lvl('pF')>0)S.feat.flower=1;if(lvl('pT')>0)S.feat.star=1;if(S.race&&S.race.races>0||S.best>=4)S.feat.races=1;S.lad={on:1,el:0,mr:S.maxRun};S.tut=3;}
     return true;}
-  S=fresh();S.wn=3;SL=[];spawnSlime(0,false,0);spawnSlime(0,false,0);return false;
+  S=fresh();restoreLooks();S.wn=3;SL=[];spawnSlime(0,false,0);spawnSlime(0,false,0);return false;
 }
 const guide={last:null,heroKey:-1,bond:null,until:0};
 // A phrase is a visual and musical grouping of taps, never a payout multiplier.
@@ -3545,7 +3760,7 @@ document.addEventListener('pointerdown',e=>{
     ac();tone(425,323,.041,'sine',.056);buzz(4);
   }
 },true);
-var BUILD='20261223.pals6',updT=0;
+var BUILD='20261223.album7',updT=0;
 function checkUpdate(){if(SIM||!window.fetch||location.protocol==='file:'||Date.now()-updT<6e5)return;updT=Date.now();
   fetch(location.pathname+'?vc='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){var m=/var BUILD='([0-9a-z_.-]+)'/.exec(t||'');if(m&&m[1]!==BUILD)showUpd();}).catch(function(){});}
 function showUpd(){if($('updBar'))return;var b=document.createElement('button');b.id='updBar';b.textContent='✨ A new version of Slime Farm is ready · tap to update';b.addEventListener('click',function(){saveNow();noSave=true;location.reload();});document.body.appendChild(b);}
