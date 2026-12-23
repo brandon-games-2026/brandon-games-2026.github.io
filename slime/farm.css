@@ -129,7 +129,7 @@ body.quiet *{animation-duration:.001ms!important;transition-duration:.001ms!impo
 #gain{bottom:-18px;left:29px}
 @media(max-height:540px){#gain{bottom:-16px}}
 .mod.reveal .rays{width:330px;height:330px;margin:-165px;opacity:.8}
-/* The evolution preview is also the shortest route into the collection. */
+/* Collection progress and combo feedback */
 #goal{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;position:relative;isolation:isolate;
  border:1px solid #546a92;padding:0 6px 3px;background:linear-gradient(110deg,#10233a,#253759);height:47px;border-radius:17px;color:white;overflow:hidden}
 #goal .goalCopy{flex:1;min-width:0;text-align:center;line-height:1.1}
@@ -198,3 +198,9 @@ body.quiet *{animation-duration:.001ms!important;transition-duration:.001ms!impo
 .foil.rare{border-color:#cbffed;box-shadow:0 6px #a67b48,inset 0 0 0 3px #fff6,0 0 24px #89ffe575}
 .foil.rare span{color:#faffb7;letter-spacing:.4px;font-size:12px;padding:3px 7px}
 @media(max-width:430px){#top{padding-inline:8px}#goalW{min-width:0}}
+
+#goal .book{display:grid;place-items:center;width:42px;color:#bacff0}
+#goal .book svg{width:24px}
+#goal.prestige .book{display:none}
+@media(max-width:760px){#goal .book{width:34px}}
+@media(max-width:600px) and (max-height:540px){#goal .book{display:none}}
