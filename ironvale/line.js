@@ -214,7 +214,11 @@ function grandRanks(){
  const result=[];
  for(let t=0;t<2;t++)for(let row=0;row<5;row++)for(let i=0;i<5;i++){
   const k=(t?[19,7,1,0,2]:[0,0,25,1,2])[i];
-  result.push({t,k,n:20,x:(t?1:-1)*(125+i*121+Math.abs(row-2)*17),y:(row-2)*167,s:1})
+  // Offset the five columns so the middle commits before the wings.
+  // Leave space for archers inside the sandbox boundary at x = 790.
+  const lead=(t?[183,174,128,220,236]:[212,118,128,134,265])[row];
+  const setback=lead+i*(i===4?116:120);
+  result.push({t,k,n:20,x:(t?1:-1)*setback,y:(row-2)*167,s:1})
  }
  return result
 }
