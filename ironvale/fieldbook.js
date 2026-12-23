@@ -1,4 +1,4 @@
-const settings=Object.assign({morale:true,barricades:false,music:false,menuMusic:true,shake:true,chatter:true},readStore('iv.settings',{}));
+const settings=Object.assign({sky:true,morale:true,barricades:false,music:false,menuMusic:true,shake:true,chatter:true},readStore('iv.settings',{}));
 let slots=readStore('iv.layouts',[null,null,null]),selectedLayout=null;
 function manageLayouts(){
  const html=slots.map((s,i)=>'<div class="saveRow"><span>'+(s?biomes[s.map]+' · '+s.list.reduce((n,q)=>n+q.n,0)+' units':'Slot '+(i+1)+' · Empty')+'</span><button data-save="'+i+'">Save</button><button data-load="'+i+'" '+(s?'':'disabled')+'>Load</button></div>').join('');
@@ -13,8 +13,8 @@ function manageLayouts(){
  }
 }
 function optionsPanel(direct=false,page=0){
- const options=[['morale','Morale','Troops under pressure may fall back.'],['barricades','Field cover','Start with barricades on both sides.'],['chatter','Battle cries','Show what soldiers say.'],['shake','Camera shake','Shake the view on heavy hits.'],['menuMusic','Menu music','Play the main theme.'],['music','Battle music','Play music during battles.']];
- const html=options.map(([id,label,help],i)=>(i===0?'<small>Sandbox rules</small>':i===2?'<small>Sound & display</small>':'')+'<button class="toggle" data-option="'+id+'" role="switch" aria-checked="'+!!settings[id]+'"><span>'+label+'<em>'+help+'</em></span><b>'+(settings[id]?'On':'Off')+'</b></button>').join('');
+ const options=[['morale','Morale','Troops under pressure may fall back.'],['barricades','Field cover','Start with barricades on both sides.'],['sight','Directional vision','Look ahead and listen for threats nearby.'],['sky','Dusk','Daylight fades and storms cross the new maps.'],['chatter','Battle cries','Show what soldiers say.'],['shake','Camera shake','Shake the view on heavy hits.'],['menuMusic','Menu music','Play the main theme.'],['music','Battle music','Play music during battles.']];
+ const html=options.map(([id,label,help],i)=>(i===0?'<small>Sandbox rules</small>':i===4?'<small>Sound & display</small>':'')+'<button class="toggle" data-option="'+id+'" role="switch" aria-checked="'+!!settings[id]+'"><span>'+label+'<em>'+help+'</em></span><b>'+(settings[id]?'On':'Off')+'</b></button>').join('');
  modal('Settings','<div id="preferences">'+html+'</div>',[['Back',direct?null:()=>guide(page)]]);
  for(let b of $('copy').querySelectorAll('[data-option]'))b.onclick=()=>{
   const id=b.dataset.option;settings[id]=!settings[id];putStore('iv.settings',settings);
@@ -25,9 +25,10 @@ function optionsPanel(direct=false,page=0){
 }
 const lessons=[
  ['Start','swords','Choose a battle','Quick battle starts a random fight. To play the battle on the main menu, tap Join battle. Tap the dice icon to change armies.','Drag to pan and pinch to zoom. Follow tracks the action. Cinema hides most controls and slows down big hits at 1× speed.'],
- ['Deploy','helm','Build two armies','In Sandbox, tap the group name to browse all 48 troops. Select one, then tap the left side of the field for Tide or the right for Ember.','Tap the map name to change terrain. Press and hold a squad to move or edit it. Open Armies to save your setup.'],
+ ['Deploy','helm','Build two armies','In Sandbox, tap the group name to browse all 72 troops. Select one, then tap the left side of the field for Tide or the right for Ember.','Tap the map name to change terrain. Press and hold a squad to move or edit it. Open Armies to save your setup.'],
  ['Orders','banner','Command your troops','Tap a soldier. Tap ground to move or hold a finger on a foe to focus attacks. Repeat to clear. Switch between Squad, Solo and Army.','Hold keeps troops in place. Dig in protects infantry after a second. Charge sends them forward. Tap the minimap when zoomed in to move the camera.'],
  ['Control','fire','Fight as a soldier','Tap a soldier twice or choose Control. Move with the stick or WASD. Hold the attack button or Space to strike. Tap a foe to aim, or the ground to clear your target.','As melee infantry, hold Guard or Block until Strike turns gold. Release and tap Heavy within one second to knock the enemy back. The smaller buttons shove foes and trigger skills.'],
+ ['Gear','helm','Field equipment','When controlling a fighter, tap Gear to pause. Pick up nearby equipment or drop your primary weapon. Riflemen can go prone and riders can dismount.','Ammunition is limited. Shooters switch to a backup at zero. Stationary shooters take less damage when prone. Take shelter in buildings or shell craters.'],
  ['Campaign','map','March the Long Road','Win five battles with Tide. Choose a route at each fork. Survivors keep their weapons, wounds and kills. Three defeats end the campaign.','Spend supplies at camp to recruit, heal and train troops. Your progress saves in this browser between battles.']
 ];
 function guide(page=0){
@@ -38,6 +39,7 @@ function guide(page=0){
  for(let b of $('copy').querySelectorAll('[data-page]'))b.onclick=()=>guide(+b.dataset.page)
 }
 function skillHelp(k){
+ k=rigOf(k);
  if(k>=32)return hostSkills[k-32][1];
  if(k===24)return 'Rally nearby allies for 4s. They recover faster and stop retreating.';
  if(k===27)return 'Build a short wall in front of you to shelter allies from shots.';
@@ -93,7 +95,7 @@ function editPosition(x,y){
  pointers.clear();
  modal(names[q.k]+' ×'+q.n,'<p>'+(q.t?'Ember':'Tide')+' · '+forms[q.s]+' · '+tactics[q.stance||0]+'</p>',[
   ['Cancel'],['Move',()=>{selectedLayout=q;message('Tap the new position · Cross the center to switch sides')}],
-  ['Tactics',()=>modal('Squad orders','<p>Counter waits for the enemy. Flank sends melee troops around the sides.</p>',[...tactics.map((label,i)=>[label,()=>changeSquad(q,{...q,stance:i})]),['Cancel']])],
+  ['Tactics',()=>modal('Squad orders','<p>Counter waits for the enemy. Flank swings wide. Ambush conceals troops for up to 8 seconds.</p>',[...tactics.map((label,i)=>[label,()=>changeSquad(q,{...q,stance:i})]),['Cancel']])],
   ['Remove',()=>changeSquad(q,null)]])
 }
 function changeSquad(q,next){
@@ -103,7 +105,7 @@ function changeSquad(q,next){
 }
 function showReport(back){
  const table=units.slice().sort((a,b)=>b.kills-a.kills||b.damage-a.damage).slice(0,8);
- const row=u=>'<div class="scoreline"><span style="color:'+colors[u.t]+'">'+(u.callsign||names[u.k]+' #'+u.id)+'</span><span>'+u.kills+' KO</span><span>'+Math.round(u.damage)+' dmg</span><span>'+(u.hp>0?Math.ceil(u.hp)+' HP':'Fallen')+'</span></div>';
+ const row=u=>'<div class="scoreline"><span style="color:'+colors[u.t]+'">'+(u.callsign||titleOf(u)+' #'+u.id)+'</span><span>'+u.kills+' KO</span><span>'+Math.round(u.damage)+' dmg</span><span>'+(u.hp>0?Math.ceil(u.hp)+' HP':u.surrendered?'Yielded':'Fallen')+'</span></div>';
  const log=report.slice(-6).reverse().map(e=>'<div class="story" style="color:'+colors[e.t]+'">'+e.time+'s · '+e.title+'</div>').join('');
  modal('BATTLE REPORT','<div id="scores">'+table.map(row).join('')+'</div>'+log,[['Back',back]])
 }

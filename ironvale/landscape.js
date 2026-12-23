@@ -47,7 +47,7 @@ const ambient={3:'snow',4:'ash',7:'rain',9:'stars'};
 // A curtain wall between two cliff faces. Ranged defenders can fire over it.
 // Melee troops have to funnel through the central gate or take a flank.
 const gateX=-97;
-function wallBand(y){return Math.abs(y)>43&&Math.abs(y)<201}
+function wallBand(y){return !breaches.some(b=>b.hits>=2&&Math.abs(b.y-y)<33)&&Math.abs(y)>43&&Math.abs(y)<201}
 function wallBetween(a,b){
  if((a.x-gateX)*(b.x-gateX)>=0)return false;
  return wallBand(a.y+(b.y-a.y)*(gateX-a.x)/(b.x-a.x))
@@ -84,7 +84,7 @@ function siege(){
   ...host(1,0,208,2,12,129),...host(1,7,309,2,9,172),...host(1,9,387,1,10,0),...host(1,6,280,2,4,436)
  ],10)
 }
-const mapIcons=['oak','wreck','arch','peak','shell','stand','mill','barn','crypt','cap','tower','bluff'];
+const mapIcons=['oak','wreck','arch','peak','shell','stand','mill','barn','crypt','cap','tower','bluff','mill','bunker'];
 const fieldNotes=[
  'The crossroads climb over a low hill. Troops move faster downhill.',
  'The surf slows troops. Follow the dry sand past the wrecks.',
@@ -97,7 +97,9 @@ const fieldNotes=[
  'Low hills flank the graveyard road.',
  'A raised bank overlooks the glowing pools.',
  'Place Tide archers inside the left courtyard. They hold behind the walls. Use the gate or flank around the towers.',
- 'The western hill has the highest crest. Climbing slows troops. Charge downhill for extra speed.'
+ 'The western hill has the highest crest. Climbing slows troops. Charge downhill for extra speed.',
+ 'Three bridges offer fast crossings. Troops can wade slowly through the river.',
+ 'Use zigzag trenches and bunkers to survive the barrage. Shell craters provide cover.'
 ];
 function mapGallery(){
  const cards=biomes.map((name,i)=>'<button data-field="'+i+'" aria-pressed="'+(biome===i)+'"><canvas width="160" height="71"></canvas><span>'+name+'</span></button>').join('');
@@ -115,10 +117,10 @@ function mapGallery(){
  }
  $('advice').textContent=fieldNotes[selected]
 }
-const skyColors=['#ffdc95','#e5e4cb','#4777a1','#d7fbff','#f99150','#ffe49d','#fff093','#91aabf','#af96cb','#617dc1','#f4ce9c','#ff9668'];
+const skyColors=['#ffdc95','#e5e4cb','#4777a1','#d7fbff','#f99150','#ffe49d','#fff093','#91aabf','#af96cb','#617dc1','#f4ce9c','#ff9668','#f7b862','#bd997d'];
 function mapPortrait(canvas,i){
  const p=canvas.getContext('2d'),sky=skyColors[i];
- const base=['#627639','#4aa8b0','#1e3943','#9dc1da','#713b2b','#d4a96a','#cb9c43','#3d5754','#4e445d','#1d494f','#918146','#88814b'][i];
+ const base=['#627639','#4aa8b0','#1e3943','#9dc1da','#713b2b','#d4a96a','#cb9c43','#3d5754','#4e445d','#1d494f','#918146','#88814b','#40726b','#795c47'][i];
  let tone=p.createLinearGradient(0,0,0,70);
  tone.addColorStop(0,'#192436');tone.addColorStop(.61,sky);tone.addColorStop(.62,base);tone.addColorStop(1,'#19262b');
  p.fillStyle=tone;p.fillRect(0,0,160,71);
@@ -131,9 +133,9 @@ function mapPortrait(canvas,i){
  p.imageSmoothingEnabled=false;
  const icon=(k,x,y,h)=>p.drawImage(propSprite(k,1),x-h*.39,y-h*.95,h*.78,h);
  for(let x of [9,29,134,152]){
-  icon(['pine','stakes','rune','frost','char','stand','oak','pine','dead','cap','wall','oak'][i],x,48+x%9,29+x%16)
+  icon(['pine','stakes','rune','frost','char','stand','oak','pine','dead','cap','wall','oak','oak','stakes'][i],x,48+x%9,29+x%16)
  }
- icon(mapIcons[i],80,67,[73,100,73,78,79,96,76,83,80,73,73,89][i]);
+ icon(mapIcons[i],80,67,[73,100,73,78,79,96,76,83,80,73,73,89,81,100][i]);
  if(i===6)millWheel(p,80,67-76*97/144,.53,-.5);
  if(i===1||i===4)firelight(p,73,49,1,0,0)
 }
@@ -158,7 +160,7 @@ function dressField(id){
  const grove=(k,x,y,n,r=83,s=1)=>{
   for(let i=0;i<n;i++)add(k,x+(rng()-.5)*r*2,y+(rng()-.5)*r,s*(.5+R(.58)))
  };
- const litter=['#a6ad56','#bda480','#629195','#d6f2ff','#b38155','#95663e','#ffe08d','#729080','#9a9ab3','#82cdb3','#a1b74c','#c4be60'][id];
+ const litter=['#a6ad56','#bda480','#629195','#d6f2ff','#b38155','#95663e','#ffe08d','#729080','#9a9ab3','#82cdb3','#a1b74c','#c4be60','#adbb59','#c0ab82'][id];
  for(let j=0;j<14400;j++){
   const x=N(2100)-1050,y=N(1440)-720;
   if(id===1&&x<coast(y)){rect(x,y,2,5+N(18),'#c5ffff30');continue}
@@ -170,13 +172,13 @@ function dressField(id){
   if(grass&&N(14)===2)rect(x,y-h,3,2,id===9?'#b3fff3':j%2?'#edd687':'#c4acf0')
  }
  if(mission?.c.front)return frontierField(mission.c,{rect,oval,add,grove,R,N});
- if(mission?.c.historic)return dressHistory(mission.c,{rect,oval,add,grove,R,N});
+ if(mission?.c.historic&&mission.id<16)return dressHistory(mission.c,{rect,oval,add,grove,R,N});
  for(let i=0;i<185;i++){
   let x=R(1930)-965,y=R(1080)-540;
   if(id===5||id===1&&x<0||Math.abs(x)<292&&Math.abs(y)<155||id===10&&x<0)continue;
   add('stone',x,y,.19+R(.51))
  }
- const forest=['pine','stakes','dead','frost','char','stand','oak','pine','dead','cap','pine','oak'][id];
+ const forest=['pine','stakes','dead','frost','char','stand','oak','pine','dead','cap','pine','oak','oak','dead'][id];
  if(id!==5)for(let s of [-1,1]){
   for(let x=-948;x<1020;x+=148)if(id!==1||x>170)grove(forest,x,s*(513+R(64)),7,97,1.13);
   if(id!==1||s===1)for(let y=-464;y<=444;y+=140)grove(forest,s*932,y,7,98,1.36)
@@ -330,6 +332,7 @@ function dressField(id){
    }
   }
  }
+ if(id>=12)earthworks(id,{rect,oval,grove,add,N,R});
  if(id===8){
   for(let s of [-1,1]){
    for(let x=-740;x<776;x+=59)for(let j=0;j<3;j++){

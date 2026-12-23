@@ -471,3 +471,27 @@ small{font-size:11px;letter-spacing:1.15px;font-weight:720}
  #draft .hire b{padding:0}
 }
 #ctrl #attack.primed{background:linear-gradient(#ffe198,#ef9e3d);color:#281803;text-shadow:none;box-shadow:0 0 0 2px #ffdf84,0 0 16px #fbac4488}
+#catalog .tools{display:flex;overflow-x:auto;scrollbar-width:thin}
+#catalog .tools button{flex:1 0 auto;padding-inline:7px}
+#chapters.historical{grid-template-columns:repeat(4,minmax(0,1fr))}
+#chapters.historical button span{font-size:clamp(11px,1.58vw,14px)}
+@media(max-width:705px){#chapters.historical em{display:none}}
+#movie #warRoom{width:auto;aspect-ratio:auto;padding:0 11px;gap:7px;color:#ffe6a6;font:700 clamp(12px,3.8dvh,18px) var(--ui);height:clamp(38px,10.4dvh,50px)}
+#warRoom svg{width:19px;height:19px}
+#veil article:has(#council,#forge,.duelRow,.pairForm){width:min(660px,var(--panelW))}
+#council,.pairForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#council button{min-height:clamp(55px,16dvh,93px);justify-content:flex-start;gap:13px;text-align:left;font:700 clamp(14px,4dvh,20px) var(--ui);padding:7px 11px}
+#council small{display:block;font:450 clamp(11px,3.2dvh,15px) var(--ui);color:#ced4c9;letter-spacing:0;text-transform:none}
+#council svg{color:#ebc171;width:26px;height:26px;flex-shrink:0}
+#forge{display:grid;grid-template-columns:29% 1fr;gap:14px;align-items:center}
+#forge canvas{width:100%;image-rendering:pixelated;border:1px solid #5c634f;border-radius:6px}
+.pairForm label{display:grid;gap:3px;font:600 13px var(--ui);color:#ecd698}
+.pairForm select,.peerCode{font:500 14px var(--ui);color:#fff5de;background:#152524;border:1px solid #837453;border-radius:4px;min-height:36px;padding:4px 7px;width:100%}
+#craftNote{font:500 14px var(--ui);padding-top:7px;color:#f2d496}
+.duelRow{display:grid;grid-template-columns:56px 1fr 28px 56px 1fr;align-items:center;border-bottom:1px solid #526153;font:600 14px var(--ui)}
+.duelRow b{color:#82dccc}
+.duelRow canvas{image-rendering:pixelated;width:clamp(40px,13dvh,55px)}
+@media(max-height:360px){#movie #warRoom{padding-inline:6px}#warRoom svg{display:none}.pairForm select{min-height:31px}}
+.archiveRow{width:100%;margin-top:6px;text-align:left;gap:9px;font:600 14px var(--ui)}
+.archiveRow svg{width:20px;height:20px;color:#f8d67e}
+.peerCode{display:block;height:64px;margin-top:5px;resize:none;user-select:text;-webkit-user-select:text;touch-action:auto}

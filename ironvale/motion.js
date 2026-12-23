@@ -21,7 +21,7 @@ function lockStrike(u,v){
  u.strike={face,x:v.x,y:v.y,h:chest(v.k)*figureSize(v),size:figureSize(v),blocked:false,at:elapsed};
 }
 function strikePose(u,state){
- return (arms[u.k]||u.close)&&!u.dead&&!u.air&&!u.crossing&&(
+ return boundBlade(u)||(arms[u.k]||u.close)&&!u.dead&&!u.air&&!u.crossing&&(
   u.swing>0||u.attack>0||u.lunge)&&
   ![pose.flinch,pose.duck,pose.guard,pose.kick,pose.bash].includes(state)
 }
@@ -47,21 +47,30 @@ function swingWeapon(p,u,socket,point){
  const big=k===5||k===40||k===33;
  const two=big||pole||k===7||k===44;
  const bronze='#bc773c',steel='#a6baca',shine='#fff5d7',belt='#714332',tint=colors[team];
- const time=u.lunge?-.16:u.swing>0?-clamp(u.swing/(u.close?.16:windTime[k]),0,1):clamp(1-u.attack/returnTime[k],0,1);
+ const bind=boundBlade(u),lowCut=u.cut===2&&!thrust&&!big;
+ const time=bind?0:u.lunge?-.16:u.swing>0?-clamp(u.swing/(u.wind||(u.close?.16:windTime[k])),0,1):clamp(1-u.attack/returnTime[k],0,1);
  // Time zero is the same tick that resolves damage and any deflection.
  const wind=ease((time+1)/.46),drive=ease((time+(thrust?.45:.52))/(thrust?.45:.52));
  const follow=ease((time-.06)/.4),back=ease((time-.39)/.61);
  const d=Math.hypot(tx-sx,ty-sy)||1,theta=Math.atan2(ty-sy,Math.max(1,tx-sx));
  const aim=clamp(theta,-1.49,1.39);
  const rest=pole?k===6?-.15:-.78:type==='knife'?-.42:-1.05;
- const start=thrust?aim+(k===25&&u.style?-.39:.11):big?-2.48:k===37?-1.86:type==='twins'&&u.style?-1.72:-2.19;
- const angle=blend(blend(blend(rest,start,wind),aim,drive)+(stopped?-.53:thrust?.12:big?.87:.68)*follow,rest,back);
+ const start=lowCut?.94:u.cut===1&&!thrust?-2.78:thrust?aim+(k===25&&u.style?-.39:.11):big?-2.48:k===37?-1.86:type==='twins'&&u.style?-1.72:-2.19;
+ let angle=blend(blend(blend(rest,start,wind),aim,drive)+(stopped?(lowCut?.51:-.53):lowCut?-.92:thrust?.12:big?.87:.68)*follow,rest,back);
  const range=Math.min(len,Math.max(pole?5:len*.32,d-(pole?8:5)));
  const ext=clamp(d-range,0,big?19:16);
  const holdX=pole?7:two?10:9,holdY=sy+4;
  let gx=blend(blend(blend(holdX,thrust?sx-2:sx-5,wind),sx+ext*Math.cos(aim),drive)+(stopped?-5:thrust?-2:1)*follow,holdX,back);
- let gy=blend(blend(blend(holdY,thrust?sy+3:sy-10,wind),sy+ext*Math.sin(aim),drive)+(stopped?-4:thrust?2:7)*follow,holdY,back);
- const length=blend(len,range,drive*(1-back));
+ let gy=blend(blend(blend(holdY,thrust?sy+3:lowCut?sy+9:sy-10,wind),sy+ext*Math.sin(aim),drive)+(stopped?-4:lowCut?-8:thrust?2:7)*follow,holdY,back);
+ let length=blend(len,range,drive*(1-back));
+ if(bind){
+  const t=(elapsed-u.bind.at)/u.bind.duration,release=ease((t-.56)/.44);
+  angle=-.79+.072*Math.sin(t*15)+(u.bind.lead?.48:-.74)*release;
+  length=len;
+  const along=clamp((tx-5)/.7,5,len*.78);
+  gx=tx-Math.cos(angle)*along-5*release;
+  gy=ty-Math.sin(angle)*along-3*release
+ }
  // Keep the lowest edge of a heavy head just clear of the earth on the downswing.
  if(big)gy=Math.min(gy,-6-length*Math.max(0,Math.sin(angle)));
  const c=Math.cos(angle),s=Math.sin(angle);
@@ -89,10 +98,10 @@ function swingWeapon(p,u,socket,point){
   if(type==='twins')shaft(bx-11,by-9,bx-4,by-13,3,steel)
  }
  // A short edge highlight follows the actual arc instead of a generic ring.
- if(!thrust&&time>-.39&&time<.32){
+ if(!bind&&!thrust&&time>-.39&&time<.32){
   const r=length-1;
   p.save();p.translate(gx,gy);
-  const end=angle,trail=stopped&&time>.06?-.38:.64;
+  const end=angle,trail=(lowCut?-1:1)*(stopped&&time>.06?-.38:.78);
   p.globalAlpha*=.53*(1-Math.abs(time)*2.3);
   for(let j=0;j<4;j++){
    const a=end-trail*j/4,b=a-trail/4;
@@ -147,7 +156,8 @@ function swingWeapon(p,u,socket,point){
    if(i&&i<w-1)box(edge,Y-h*.5+1,1,h-2-cut,gold);
    if(i>1&&i<w-2)box(edge,Y-h*.5+2,1,h-4-cut,i<w*.5?dark[team]:cloth[team])
   }
-  box(X-1,Y-h*.5+3,2,h-7,gold);box(X-3,Y-2,6,2,tint);box(X-1,Y-2,2,2,shine)
+  box(X-1,Y-h*.5+3,2,h-7,gold);box(X-3,Y-2,6,2,tint);box(X-1,Y-2,2,2,shine);
+  if(u.pattern)crestShield(box,X,Y,u.pattern)
  }
  box(sx-3,sy-2,6,5,cloth[team]);box(sx-3,sy-2,6,1,big?shine:tint);
  p.restore()
@@ -162,6 +172,7 @@ function aimShot(k,x,y){
 // and exhaust leave the tip of the posed weapon.
 function shotOrigin(u,v,x,h){
  const k=u.k,s=figureSize(u),face=u.strike.face;
+ if(u.prone)return {x:u.x+face*31*s,h:10*s};
  if(!gunLengths[k]&&!handBow(k)&&k!==9)return {x,h};
  const dx=Math.abs(v.x-u.x)-3*figureSize(v);
  const dy=(v.y-heightAt(v.x,v.y)-u.y+heightAt(u.x,u.y))*depth()-u.strike.h;
@@ -252,7 +263,7 @@ function troopFrame(p,u,time,state,point,s){
  const rig=(melee||shoot)&&!!point;
  const legs=k===22&&!u.dead?Math.floor(time*.012+u.id)%8:u.walk&&!u.dead?Math.floor(u.step):-1;
  const idle=!u.walk&&!u.dead&&(k===32||k===47)?Math.floor(time*.009+u.id)%8:0;
- const img=sprite(k,u.t,legs,state,u.variant,!!shieldHP(k)&&!u.shield,u.outfit,u.style,rig?0:u.aim||0,idle,rig);
+ const img=sprite(k,u.t,legs,state,u.variant,!!shieldHP(k)&&!u.shield,u.outfit,u.style,rig?0:u.aim||0,idle,rig,false,u.pattern);
  p.drawImage(img,-36,-71);
  if(rig&&img.socket){
   if(melee)swingWeapon(p,u,img.socket,point);
@@ -279,9 +290,10 @@ function accents(p,u,time,state,s){
 // One short drill for the field guide, using the actual battle poses and timing.
 // It owns no units, targeting state or random numbers from the live battle.
 function drill(k,t,seconds,variant=0){
+ const outfit=k;k=rigOf(k);
  const pre=windTime[k],post=returnTime[k],period=2.16+pre+post;
  const beat=seconds%period,dt=beat-.84-pre;
- const u={k,t,id:k+1,variant,style:Math.floor(seconds/period)%2,shield:shieldHP(k),
+ const u={k,t,outfit,id:k+1,variant,style:Math.floor(seconds/period)%2,shield:shieldHP(k),
   step:beat*13%8,walk:beat<.62,swing:beat>=.84?Math.max(0,-dt):0,
   attack:dt>=0?Math.max(0,post-dt):0,cd:dt>=post?Math.max(0,post+1.12-dt):0,
   reload:1.12,action:0,brace:0,block:shieldHP(k)>0&&dt>post+.89,dead:0};

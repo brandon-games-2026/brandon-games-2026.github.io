@@ -10,6 +10,7 @@ function markTarget(x,y){
  if(!foe)return;
  dragged=true;
  const clear=chosen.priority===foe;
+ logInput('focus',selectedGroup().map(a=>a.id),clear?0:foe.id);
  for(const a of selectedGroup()){
   a.priority=clear?null:foe;
   if(!a.swing){a.target=null;a.scan=0}
@@ -36,27 +37,6 @@ function focusMark(){
   line(a,b,a-6*s,b,'#ffdc86',2);line(a,b,a,b-6*d,'#ffdc86',2)
  }
 }
-function looseWeapon(u){
- if(u.scanLoot>0||!drops.length||![0,1,7,8,18,25,31,33].includes(u.k))return false;
- u.scanLoot=.17;
- let best=22,gun=-1;
- for(let i=0;i<drops.length;i++){
-  const a=drops[i],d=Math.hypot(a.x-u.x,a.y-u.y);
-  if(d<best&&(biome!==10||!wallBetween(u,a))){gun=i;best=d}
- }
- if(gun<0)return false;
- const found=drops.splice(gun,1)[0];
- u.outfit=u.k;
- if(u.shield)fling(u,'shield');
- fling(u,braceWeapon(u.k)?'spear':'blade');
- u.shield=0;u.k=found.k;u.swing=u.attack=u.reload=u.burstLeft=0;
- u.lunge=null;u.close=false;u.strike=null;u.cd=.55;u.scan=0;
- u.pickup=elapsed+.39;u.actionKind=pose.duck;u.action=.39;
- u.say=1.1;u.line=({4:'Musket!',11:'Rifle!',12:'Machine gun!',14:'Long rifle!'})[u.k];
- logEvent(names[u.outfit]+' #'+u.id+' took a '+({4:'musket',11:'rifle',12:'machine gun',14:'long rifle'})[u.k],u.t);
- if(u===hero){$('attack').textContent='Fire';message(u.line)}
- return true
-}
 function weaponGlint(x,y,z){
  const t=(elapsed+x*.001+y*.002)%1.9;
  if(t<0||t>.36)return;
@@ -80,7 +60,7 @@ function shellDamage(x,y){
 function pressureHit(u,from){
  if(u.hp<=0||u===hero||u.command||u.q.stance===2||u.dug||u.inspired>elapsed||
     u.regroupUntil>elapsed||!coverable(u.k)||disciplined(u.k)||!ranged(u)||
-    (!mission&&!wave&&!expedition&&!settings.morale)||!works.length)return;
+    (!mission&&!wave&&!expedition&&!(rules||settings).morale)||!works.length)return;
  if(Math.abs(u.x-from.x)<110||behindCover(u,from))return;
  const cover=safeSpot(u,from);
  if(!cover)return;

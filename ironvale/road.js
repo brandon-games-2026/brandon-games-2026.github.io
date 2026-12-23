@@ -4,7 +4,7 @@ const paths=[
  [['Thornwood',0,0,0,3],['Frost Gate',3,2,1,4]],
  [['Ballast Bay',1,1,1,5],['Ember Ridge',4,5,2,6]],
  [['Old Abbey',8,11,0,7],['Three Towers',6,10,2,8]],
- [['Mist Lake',7,8,2,9],['Red Foundry',4,7,1,10]],
+ [['Ford patrol',12,20,2,9],['The Cut',13,26,1,10]],
  [['Crown of Dawn',5,12,0,12],['Crown of Dusk',9,9,2,12]]
 ];
 const origins=[
@@ -32,7 +32,7 @@ function companySquad(k,n=Math.max(1,Math.min(7,Math.round(16/costs[k])))){
  for(let i=0;i<n;i++){
   const id=run.next++;
   members.push({id,callsign:callNames[id%callNames.length]+(id>=callNames.length?' '+(1+Math.floor(id/callNames.length)):''),k,
-   variant:id%3,hp:stats[k][0],maxHp:stats[k][0],shield:shieldHP(k),score:0})
+   variant:id%3,hp:stats[k][0],maxHp:stats[k][0],shield:shieldHP(rigOf(k)),score:0})
  }
  return {k,members,rank:0,kills:0,stance:0,n}
 }
@@ -100,12 +100,12 @@ function camp(){
  const rows=run.squads.map((q,i)=>'<button class="campSlot" data-squad="'+i+'">'+iconMarkup(q.k)+'<span>'+names[q.k]+'<small>'+q.members.length+'/'+q.n+' · '+tactics[q.stance]+'</small><i><em style="width:'+Math.round(q.members.reduce((s,m)=>s+m.hp/m.maxHp,0)*100/q.n)+'%"></em></i></span><b>'+'★'.repeat(q.rank)+'</b></button>');
  while(rows.length<6)rows.push('<button class="vacant" data-hire>+ Recruit</button>');
  campModal('CAMP',bannerText()+'<div class="campGrid">'+rows.join('')+'</div><div class="fine">Tap a squad to manage it. Stars add 12% damage each. Rest heals everyone by 35 HP.</div>',[['Map',routePanel],['Recruits',offers],['Rest · 2',()=>{if(run.supply>=2){run.supply-=2;for(const q of run.squads)heal(q,35);checkpoint()}camp()}]]);
- $('choices').lastChild.disabled=run.supply<2||run.squads.every(q=>q.members.every(m=>m.hp>=m.maxHp&&m.shield>=shieldHP(m.k)));
+ $('choices').lastChild.disabled=run.supply<2||run.squads.every(q=>q.members.every(m=>m.hp>=m.maxHp&&m.shield>=shieldHP(rigOf(m.k))));
  for(const b of $('copy').querySelectorAll('[data-squad]'))b.onclick=()=>manage(+b.dataset.squad);
  for(const b of $('copy').querySelectorAll('[data-hire]'))b.onclick=offers
 }
 function heal(q,hp){
- for(const m of q.members){m.hp=Math.min(m.maxHp,m.hp+hp);m.shield=shieldHP(m.k)}
+ for(const m of q.members){m.hp=Math.min(m.maxHp,m.hp+hp);m.shield=shieldHP(rigOf(m.k))}
 }
 function manage(i){
  const q=run.squads[i];
@@ -113,7 +113,7 @@ function manage(i){
  const people=q.members.map(m=>'<div>'+m.callsign+' · '+names[m.k]+'<small>'+Math.ceil(m.hp)+' HP · '+m.score+' KO</small></div>').join('');
  campModal(names[q.k]+' · '+q.kills+' KO',bannerText()+'<div class="people">'+people+'</div><div class="fine">Treat wounds and repair shields, refill the squad or train it to earn a star.</div><div class="minirow"><button id="orders">Orders · '+tactics[q.stance]+'</button><button id="refill">'+(missing?'Refill +'+missing+' · '+price:'Full squad')+'</button><button id="disband">Dismiss</button></div>',
  [['Back',camp],['Treat · 1',()=>{run.supply--;heal(q,9999);checkpoint();manage(i)}],['Train · 2',()=>{run.supply-=2;q.rank++;checkpoint();manage(i)}]]);
- $('choices').children[1].disabled=run.supply<1||q.members.every(m=>m.hp>=m.maxHp&&m.shield>=shieldHP(m.k));
+ $('choices').children[1].disabled=run.supply<1||q.members.every(m=>m.hp>=m.maxHp&&m.shield>=shieldHP(rigOf(m.k)));
  $('choices').children[2].disabled=run.supply<2||q.rank>=3;
  $('orders').onclick=()=>{q.stance=(q.stance+1)%3;checkpoint();manage(i)};
  $('refill').disabled=!missing||run.supply<price;
@@ -150,7 +150,7 @@ function roadResult(win){
     m.score+=u.kills;q.kills+=u.kills;
     if(!run.legend||m.score>run.legend.score)run.legend={name:m.callsign,k:u.k,score:m.score};
     if(u.hp<=0){losses++;return false}
-    Object.assign(m,{hp:Math.min(u.maxHp,u.hp+18),maxHp:u.maxHp,k:u.k,outfit:u.outfit,shield:u.shield});
+    Object.assign(m,{hp:Math.min(u.maxHp,u.hp+18),maxHp:u.maxHp,k:u.k,regiment:u.regiment,outfit:u.outfit,practice:u.practice,professional:u.professional,shield:u.shield});
     return true
    })
   }
@@ -162,14 +162,14 @@ function roadResult(win){
  const finished=run.stage===5||!run.lives;
  let result=win?'Lost '+losses+' · '+kills+' KO · +'+exp.pay+' supply. Survivors recovered 18 HP.':'The company regrouped at the last camp with 2 extra supply. '+run.lives+' tries left.';
  if(finished){
-  hall.unshift({origin:run.origin,wins:run.stage,legend:run.legend,kills:run.kills,losses:run.losses});hall=hall.slice(0,12);putStore('iv.hall',hall);
+  hall.unshift({origin:run.origin,wins:run.stage,veterans:run.squads.flatMap(q=>q.members).map(m=>({name:m.callsign,k:m.k,score:m.score})).sort((a,b)=>b.score-a.score),legend:run.legend,kills:run.kills,losses:run.losses});hall=hall.slice(0,12);putStore('iv.hall',hall);
   result=origins[run.origin][0]+' · '+run.stage+' victories · '+run.kills+' KO · '+run.losses+' fallen.';run=null
  }
  checkpoint();
  const summary=()=>modal(finished?(win?'CROWN CLAIMED':'MARCH ENDED'):win?'ROAD SECURED':'RETREAT','<p><b>'+exp.name+'</b></p><p>'+result+'</p>',[['Sandbox',deploy],['Report',()=>showReport(summary)],[finished?'Hall of Fame':'Camp',()=>{deploy();finished?honors():camp()}]]);summary()
 }
 function honors(){
- const records=hall.map(h=>'<p><b>'+origins[h.origin][0]+' · '+h.wins+'/5</b> · '+h.kills+' KO · '+h.losses+' fallen<br>'+(h.legend?'Champion · '+h.legend.name+' the '+names[h.legend.k]+' · '+h.legend.score+' KO':'No survivors')+'</p>').join('');
+ const records=hall.map(h=>'<p><b>'+origins[h.origin][0]+' · '+h.wins+'/5</b> · '+h.kills+' KO · '+h.losses+' fallen<br>'+(h.legend?'Champion · '+h.legend.name+' the '+names[h.legend.k]+' · '+h.legend.score+' KO':'No survivors')+(h.veterans?.length?'<details><summary>'+h.veterans.length+' veterans</summary>'+h.veterans.map(v=>v.name+' · '+names[v.k]+' · '+v.score+' KO').join('<br>')+'</details>':'')+'</p>').join('');
  const buttons=[['Back',companyPanel]];
  if(run)buttons.push(['Retire',()=>modal('RETIRE COMPANY','<p>End this campaign and release the current company?</p>',[['Back',honors],['Retire',()=>{run=null;checkpoint();beginRoad()}]])]);
  modal('HALL OF FAME',records||'<p>Complete a march to record your champions here.</p>',buttons)

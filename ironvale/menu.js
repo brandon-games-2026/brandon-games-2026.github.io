@@ -217,7 +217,7 @@ function leaveTitle(join=false){
  resize();fit();release()
 }
 function installMenu(){
- wordmark();
+ wordmark();$('warRoom').onclick=warRoom;
  for(const el of document.querySelectorAll('#home [data-icon]'))el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon));
  $('sandbox').onclick=()=>leaveTitle();
  $('instant').onclick=quickBattle;
@@ -235,7 +235,9 @@ function installMenu(){
  };
  // A featured match is temporary. Returning to Sandbox restores the saved layout.
  const match=new URLSearchParams(location.search).get('battle');
- if(match==='bannerfall'||match==='shieldbreak'){
+ if(match==='thousand'){
+  document.body.classList.remove('atHome');campaignLabel();exhibition={saved:squads,map:mapId||0};squads=grandRanks();start();paused=true;updateUI();message('Thousand Spears · Tap Play')
+ }else if(match==='bannerfall'||match==='shieldbreak'){
   document.body.classList.remove('atHome');campaignLabel();
   exhibition={saved:squads,map:biomes[mapId]?mapId:0};
   const line=match==='shieldbreak';
@@ -243,7 +245,8 @@ function installMenu(){
   message((line?'Shieldbreak':'Bannerfall')+' · Tap Play')
  }else{
   titleScreen(biomes[mapId]?mapId:0);
-  if(match==='history')gallery(true);
+  if(match==='peer')openPeerLink();else if(match==='room')warRoom();
+  else if(match==='history')gallery(true);
   else if(match==='frontiers')gallery('fronts');
   else if(match==='draft')openDraft();
   else if(match){
@@ -261,9 +264,9 @@ function formationIcon(shape){
 }
 function armyMenu(){
  const modes=[['swords','Quick battle',quickBattle],['helm','Matched armies',generator],['book','Saved armies',manageLayouts],['fire','Survival',survival]];
- const art=[[0,1,19],[11,33,40],[11,6,1],[10,9,7],[0,0,0],[1,1,4],[2,5,1],[0,2,1],[0,0,2],[5,19,31]];
+ const art=[[0,1,19],[11,33,40],[11,6,1],[10,9,7],[0,0,0],[1,1,4],[2,5,1],[0,2,1],[0,0,2],[5,19,31],[0,0,19]];
  const tools=modes.map(([glyph,title],i)=>'<button data-mode="'+i+'">'+icon(glyph)+title+'</button>').join('');
- const cards=presets.map(([name],i)=>'<button data-preset="'+i+'"><canvas width="178" height="67"></canvas>'+(i===7?'<small>320 troops</small>':'')+'<span>'+name+'</span></button>').join('');
+ const cards=presets.map(([name],i)=>'<button data-preset="'+i+'"><canvas width="178" height="67"></canvas>'+(i===10?'<small>1,000 troops</small>':i===7?'<small>320 troops</small>':'')+'<span>'+name+'</span></button>').join('');
  modal('Armies','<div id="armyMenu"><div class="tools">'+tools+'</div><div class="subline"><small>Presets</small>Tap to deploy · Undo restores your setup</div><div id="presets">'+cards+'</div></div>',[['Back']]);
  for(const b of $('armyMenu').querySelectorAll('[data-mode]')){
   b.onclick=()=>{$('veil').hidden=true;modes[b.dataset.mode][2]()}
@@ -282,6 +285,8 @@ function troopPicker(group,deploying=false,page=0){
  }).join('');
  modal(deploying?'Choose a troop':'Troop guide','<div id="catalog"><div class="tools">'+tabs+'</div><div class="subline"><small>'+companies[group]+'</small>'+(deploying?'Select a troop to deploy':'Select a troop to see skills and stats')+'</div><div id="entries">'+troops+'</div></div>',[['Back',deploying?null:()=>guide(page)]]);
  icons();
+ const activeTab=$('catalog').querySelector('[aria-pressed=true]');
+ if(activeTab)activeTab.parentNode.scrollLeft=activeTab.offsetLeft-activeTab.parentNode.clientWidth/2;
  for(const b of $('catalog').querySelectorAll('[data-tab]'))b.onclick=()=>troopPicker(+b.dataset.tab,deploying,page);
  for(const b of $('entries').children)b.onclick=()=>{
   const k=+b.dataset.entry;

@@ -87,6 +87,8 @@ function historicalStep(m,dt){
 }
 function historicalText(m,remain){
  const c=m.c,sec=Math.floor(m.progress[0]);
+ if(c.defense)return 'Hold · '+remain(c.limit);
+ if(c.zone&&c.historic!=='waterloo'&&c.historic!=='gettysburg')return 'Capture '+sec+'/5s · '+remain(c.limit);
  switch(c.historic){
   case 'thermopylae':return 'Survive '+remain(c.limit);
   case 'agincourt':return 'Leave 6 or fewer · '+remain(c.limit);
@@ -97,6 +99,8 @@ function historicalText(m,remain){
 function historicalResult(m,a,b){
  const c=m.c,timeout=elapsed>=c.limit,clear=!b&&!c.waves[m.next];
  if(!a)return [false,'Your last fighter fell.'];
+ if(c.defense)return timeout||clear?[true,'Your line held.']:[];
+ if(c.zone&&!['gettysburg','waterloo'].includes(c.historic))return m.progress[0]>=5||clear?[true,'The position is yours.']:timeout?[false,'The defenders held.']:[];
  switch(c.historic){
   case 'thermopylae':
    if(timeout||clear)return [true,'The rearguard bought time for the retreat.'];

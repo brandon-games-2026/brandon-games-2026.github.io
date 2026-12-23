@@ -16,7 +16,7 @@ function stance(u,clock){
  if(u.block||u.brace>0&&u.swing<=0&&!(u.attack>returnTime[u.k]*.58))return u.shield?pose.guard:pose.duck;
  if(u.swing>0){
   if(u.close)return pose.pull;
-  let t=u.swing/windTime[u.k];
+  let t=u.swing/(u.wind||windTime[u.k]);
   return t>.77?pose.raise:t>.59?pose.coil:t>.30?pose.ready:t>.15?pose.drive:pose.swing
  }
  if(u.attack>0){
@@ -44,7 +44,8 @@ function stance(u,clock){
 }
 // Sprite cache uses one-pixel limbs and integer poses. Moving feet are tied to distance.
 const cache=new Map();
-function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,idle=0,rig=false){
+function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,idle=0,rig=false,bare=false,pattern=null){
+ k=rigOf(k);
  const rider=k===6||k===26||k===36||k===37,titan=k===5,axe=k===7,shield=k===0&&!broken;
  const attackPose=(state>=pose.raise&&state<=pose.swing)||state===pose.hit||(state>=pose.settle&&state<=pose.reset);
  if(!attackPose||![0,7,8,18,19,24,25,31].includes(k))style=0;
@@ -55,7 +56,7 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
  }
  if(rig){style=0;aim=0;idle=0}
  if(!attackPose)aim=0;
- const key=(idle+(rig?8:0))*1000000000+(((((((k+64*outfit)*2+t)*25+state)*10+frame+1)*3+variant)*2+Number(broken))*2+style)*5+aim+2;
+ const key=(pattern?1e14*(1+pattern.dye*5+pattern.sign+(pattern.temper===3?30:0)):0)+(outfit>=48?1e13:0)+(bare?1e12:0)+(idle+(rig?8:0))*1000000000+(((((((k+64*outfit)*2+t)*25+state)*10+frame+1)*3+variant)*2+Number(broken))*2+style)*5+aim+2;
  if(cache.has(key)){
   const hit=cache.get(key);
   if(cache.size>=760){cache.delete(key);cache.set(key,hit)}
@@ -69,7 +70,7 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
   for(let i=0;i<=n;i++)box(x+(X-x)*i/n-(w>>1),y+(Y-y)*i/n-(w>>1),w,w,col)
  }
  function limb(x,y,X,Y,w,col){stroke(x,y,X,Y,w+2,ink);stroke(x,y,X,Y,w,col)}
- const shirt=cloth[t],shade=dark[t],trim=colors[t],boot='#55382b',leather='#99582b',
+ const shirt=pattern?fabrics[pattern.dye]:cloth[t],shade=dark[t],trim=colors[t],boot='#55382b',leather='#99582b',
  skin=k===40?'#ab6d42':k===41?'#87ae4f':k===43?'#529579':k===46?'#7c9a9e':k===47?'#ebdaaf':k===42?'#89a05a':k===17?"#a7bc76":k===18?"#7fa054":['#ffca91','#dfa071','#ad7153'][variant],iron=titan?'#63758d':'#a5b6c1',light=titan?'#d8e0df':'#fff4d9',shadow='#475365';
  const phase=(frame<0?idle:frame)/8,cycle=phase*Math.PI*2;
  const hit=state===pose.hit,wind=state===pose.ready,low=state===pose.duck,block=state===pose.guard;
@@ -230,7 +231,7 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
   if(k===6)for(let j=0;j<4;j++)box(-12+j*3,base-7,2,6,j%2?iron:shadow);
   seat=base+7;p.translate(0,seat);bounce=0
  }
- if(rider)horse();
+ if(rider)horse();if(bare)return c;
  const hip=-17+(rising||low||fallen?0:bounce)+(fallen?5:low?7:rising?10:planted?5:block?4:keyframe(0,1,-1,0,2,3,0));
  const a=lean,b=hip-(titan?12:10);
  function leg(front){
@@ -569,6 +570,11 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
   stroke(x-4,y-2,x-1,y+1,1,shadow);box(x-6,y+4,3,5,shadow);
   box(x+2,y+5,4,2,iron);box(x-4,y+8,8,1,trim)
  }
+ if(houses[outfit-48])uniform(houses[outfit-48],box,x,y,a,b,trim);
+ if(pattern){
+  box(a-6,b+1,10,9,shirt);box(a-6,b+1,10,2,trim);
+  markCoat(box,a-1,b+3,gold,pattern.sign)
+ }
  if(rig){c.socket=[a,b+(rider?seat:0),titan?iron:skin];return c}
  function arm(ex,ey,dx,dy){
   let w=titan?5:3,col=steel?iron:shirt;
@@ -728,7 +734,8 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
    box(X1-4,Y1-4,9,9,ink);box(X1-3,Y1-3,7,7,iron);box(X1-1,Y1-3,2,6,gold);
    let hx=state===pose.bash?19:block?14:keyframe(11,12,13,9,3,6,10);
    arm(0,b+5,hx,b+7);
-   if(!broken){
+   if(!broken&&pattern)crestShield(box,hx,b+6,pattern);
+   else if(!broken){
     box(hx-8,b-5,16,25,ink);box(hx-7,b-4,14,23,gold);box(hx-6,b-3,12,21,shade);
     for(let i=-5;i<=5;i+=3)box(hx+i,b-2,2,19,shirt);
     box(hx-5,b+5,11,4,gold);box(hx-1,b-2,3,19,gold);box(hx-2,b+5,5,5,iron)
@@ -789,7 +796,8 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
   limb(dx-3*Y,dy+3*X,dx+3*Y,dy-3*X,1,gold);
   let sx=state===pose.bash?20:block?14:keyframe(10,11,12,7,2,5,9),sy=b-(block?7:wind?4:1);
   arm(a+1,b+6,sx,b+4);
-  if(shield){
+  if(shield&&pattern)crestShield(box,sx,sy+8,pattern);
+  else if(shield){
    for(let i=-6;i<=6;i++){
     let h=Math.round(Math.abs(i)*.74);
     box(sx+i,sy,1,20-h,ink);if(Math.abs(i)<6)box(sx+i,sy+1,1,17-h,gold);

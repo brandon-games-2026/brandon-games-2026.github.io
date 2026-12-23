@@ -15,7 +15,7 @@ const rosters=[
  ['Siege Train',[1,9,25,27,32,35,38,39]],
  ['Marsh Raiders',[41,42,43,43,44,46,47]]
 ];
-const tactics=['Advance','Counter','Flank'];
+const tactics=['Advance','Counter','Flank','Ambush'];
 let wave=null;
 function pick(list){return list[Math.floor(rand()*list.length)]}
 function muster(t,budget,roster,stance=0){
@@ -29,7 +29,7 @@ function muster(t,budget,roster,stance=0){
   budget-=costs[k];counts[k]++
  }
  let result=[],x=96;
- for(let k of [5,23,15,6,37,40,26,16,17,42,44,18,0,19,33,7,8,31,41,24,32,45,1,25,47,22,10,35,43,46,39,34,36,9,4,2,28,11,12,13,27,20,21,29,30,3,38,14]){
+ for(let k of [5,23,15,6,37,40,26,16,17,42,44,18,0,19,33,7,8,31,41,24,32,45,1,25,47,22,10,35,43,46,39,34,36,9,4,2,28,11,12,13,27,20,21,29,30,3,38,14,...houses.map((_,i)=>48+i)]){
   let n=counts[k];if(!n)continue;
   let cap=mount(k)?4:huge(k)?5:k===3||k===38?6:12,groups=Math.ceil(n/cap),rows=Math.min(groups,k===5?2:3);
   for(let i=0;i<groups;i++){
@@ -49,7 +49,7 @@ function muster(t,budget,roster,stance=0){
 function generator(){
  let choose=(id,list,index)=>'<select id="'+id+'" aria-label="'+({roster0:'Tide army',roster1:'Ember army',stance0:'Tide tactics',stance1:'Ember tactics',budget:'Points per army',terrain:'Terrain'})[id]+'">'+list.map((label,i)=>'<option value="'+i+'" '+(i===index?'selected':'')+'>'+label+'</option>').join('')+'</select>';
  let body='<div class="setup">'+['Tide','Ember'].map((name,t)=>'<div class="armySelectors"><label for="roster'+t+'">'+name+'</label>'+choose('roster'+t,rosters.map(r=>r[0]),t)+choose('stance'+t,tactics,0)+'</div>').join('')+'</div>'+
- '<div class="setup"><label>Points per army'+choose('budget',['36','72','120','180','240'],1)+'</label><label>Terrain'+choose('terrain',biomes,biome)+'</label></div><p>Counter holds until the enemy approaches. Flank sends melee troops around the sides.</p>';
+ '<div class="setup"><label>Points per army'+choose('budget',['36','72','120','180','240'],1)+'</label><label>Terrain'+choose('terrain',biomes,biome)+'</label></div><p>Counter holds until the enemy approaches. Flank swings wide. Ambush conceals troops until contact or 8 seconds.</p>';
  modal('MATCHED ARMIES',body,[['Back',()=>$('armies').click()],['Shuffle',generatorRandom],['Deploy',()=>{
   let points=Number($('budget').selectedOptions[0].textContent);
   loadPreset([0,1].flatMap(t=>muster(t,points,+$('roster'+t).value,+$('stance'+t).value)),+$('terrain').value)
@@ -104,7 +104,7 @@ function intel(u){
  let nearby=0;
  for(let a of units)if(a.hp>0&&a.t!==u.t&&Math.hypot(a.x-u.x,a.y-u.y)<135)nearby++;
  let target=u.target?.hp>0?u.target:null;
- let state=u.pickup>elapsed?'Rearming':u.dashUntil>elapsed&&u.walk?'Seeking cover':u.priority?.hp>0?'Focus #'+u.priority.id:u.crossing?u.k===44?'Tunneling':'Leaping':u.venomUntil>elapsed?'Poisoned':u.dug?'Dug in':u.command==='dig'?'Digging':u.shaken>elapsed?'Regrouping':u.inspired>elapsed?'Inspired':u.sheltered?'In cover':u.stun>0?'Staggered':u.swing>0?'Winding up':u.attack>0?'Attacking':u.command==='hold'?'Holding':u.command==='move'?'Moving':u.waiting?'Waiting':u.flanking?'Flanking':u.momentum>38?'Charging':u.retreat>0?'Falling back':u.walk?'Closing in':u.cd>0&&ranged(u)?'Reloading':'Ready';
+ let state=u.prone?'Prone':u.roof?'In shelter':boundBlade(u)?'Parrying':u.hiddenInBrush?'Ambushing':u.fallingBack>elapsed?'Seeking guard':u.lockedRow?'Shield wall':u.pickup>elapsed?'Rearming':u.dashUntil>elapsed&&u.walk?'Seeking cover':u.priority?.hp>0?'Focus #'+u.priority.id:u.crossing?u.k===44?'Tunneling':'Leaping':u.venomUntil>elapsed?'Poisoned':u.dug?'Dug in':u.command==='dig'?'Digging':u.shaken>elapsed?'Regrouping':u.inspired>elapsed?'Inspired':u.sheltered?'In cover':u.stun>0?'Staggered':u.swing>0?'Winding up':u.attack>0?'Attacking':u.command==='hold'?'Holding':u.command==='move'?'Moving':u.waiting?'Waiting':u.flanking?'Flanking':u.momentum>38?'Charging':u.retreat>0?'Falling back':u.walk?'Closing in':u.cd>0&&ranged(u)?'Reloading':'Ready';
  let shield=shieldHP(u.k)?' · Shield '+Math.ceil(u.shield):'';
- return (u.callsign?u.callsign+' · '+names[u.k]:names[u.k]+' #'+u.id)+' · '+Math.ceil(u.hp)+' HP'+shield+(u.kills?' · '+u.kills+' KO':'')+'\n'+state+(target?' → '+names[target.k]+' #'+target.id:'')+' · '+nearby+' nearby'
+ return (u.callsign?u.callsign+' · '+names[u.k]:titleOf(u)+' #'+u.id)+' · '+Math.ceil(u.hp)+' HP'+shield+(u.kills?' · '+u.kills+' KO':'')+'\n'+state+(target?' → '+names[target.k]+' #'+target.id:'')+' · '+nearby+' nearby'+(u.rounds!=null?' · '+u.rounds+' ammo':'')
 }

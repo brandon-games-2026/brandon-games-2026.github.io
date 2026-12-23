@@ -76,7 +76,7 @@ main{flex-direction:column-reverse}aside{width:100%;border:0;border-top:2px soli
 #ctrl{right:10px}#stick{left:10px;width:95px;height:95px}
 }
 @media(max-height:355px) and (orientation:landscape){#units canvas{height:26px;width:26px}}
-</style><link rel="stylesheet" href="tweaks.css?v=14"><link rel="stylesheet" href="menu.css?v=14"><style>
+</style><link rel="stylesheet" href="tweaks.css?v=15"><link rel="stylesheet" href="menu.css?v=15"><style>
 #watchTools{display:none}
 body.cinema #field>:not(canvas,#watchTools,#objective){display:none}
 body.cinema #watchTools{display:flex;position:absolute;left:9px;top:8px}
@@ -104,7 +104,7 @@ body.cinema #objective{left:auto;right:10px;top:10px;transform:none}
 <div id="footer"><div class="row flex modes"><button id="armies">Armies</button><button id="missions">Scenarios</button></div><div class="row flex"><button id="undo">Undo</button><button id="clear">Clear</button></div>
 <button id="start" class="action"><svg viewBox="0 0 24 24"><path d="M2 1L6 2L18 15L21 12L23 14L20 17L23 20L20 23L17 20L14 23L12 21L15 18L2 6ZM22 1L21 6L15 12L12 9L18 2ZM1 14L3 12L6 15L9 12L12 15L9 18L12 21L10 23L7 20L4 23L1 20L4 17Z"/></svg>Start battle</button></div></aside>
 <div id="field"><canvas id="world"></canvas>
-<div class="row" id="battlebar" hidden><button id="back">Deploy</button><button id="pause">Ⅱ</button><button id="speed">1×</button><button id="follow">Follow</button><button id="cinema" title="Watch in Cinema mode">Cinema</button><button id="leave" hidden>Exit unit</button></div>
+<div class="row" id="battlebar" hidden><button id="back">Deploy</button><button id="pause">Ⅱ</button><button id="speed">1×</button><button id="follow">Follow</button><button id="cinema" title="Watch in Cinema mode">Cinema</button><button id="gear" hidden>Gear</button><button id="leave" hidden>Exit unit</button></div>
 <div id="watchTools" class="row"><button id="movieExit">Exit cinema</button><button id="moviePause">Pause</button></div>
 <div id="tip"></div><div id="objective" hidden></div><div id="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="fit" aria-label="Fit armies"><svg viewBox="0 0 24 24"><path d="M2 9V2H9V5H5V9ZM15 2H22V9H19V5H15ZM2 15H5V19H9V22H2ZM19 15H22V22H15V19H19Z"/></svg></button><button id="minus" aria-label="Zoom out">−</button></div>
 <div class="panel row" id="cmd" hidden><span id="cmdTitle"></span><button id="possess" class="on">Control</button><button id="scope" aria-label="Switch between squad, solo and army orders">Squad</button><button id="hold">Hold</button><button id="dig">Dig in</button><button id="charge">Charge</button><button id="deselect" aria-label="Deselect">×</button></div>
@@ -122,7 +122,7 @@ body.cinema #objective{left:auto;right:10px;top:10px;transform:none}
     </div>
     <div id="tools"><button id="manual" data-icon="book">Field guide</button><button id="prefs" data-icon="gear">Settings</button></div>
   </div>
-  <div id="movie">
+  <div id="movie"><button id="warRoom" data-icon="helm">War room</button>
     <button id="shuffle" data-icon="dice" title="New matchup" aria-label="New matchup"></button>
     <button id="freeze" title="Pause preview" aria-label="Pause preview"></button>
     <button id="volume" title="Toggle sound" aria-label="Toggle sound"></button>
@@ -133,4 +133,4 @@ body.cinema #objective{left:auto;right:10px;top:10px;transform:none}
   </div>
 </section>
 <div id="veil" hidden><article class="panel" role="dialog" aria-modal="true" aria-labelledby="title"><h2 id="title"></h2><div id="copy"></div><div class="row flex" id="choices"></div></article></div>
-<script src="troops.js?v=14"></script><script src="field.js?v=14"></script><script src="landscape.js?v=14"></script><script src="battles.js?v=14"></script><script src="companies.js?v=14"></script><script src="combat.js?v=14"></script><script src="scenarios.js?v=14"></script><script src="road.js?v=14"></script><script src="fieldbook.js?v=14"></script><script src="tactics.js?v=14"></script><script src="menu.js?v=14"></script><script src="clash.js?v=14"></script><script src="hosts.js?v=14"></script><script src="motion.js?v=14"></script><script src="history.js?v=14"></script><script src="frontiers.js?v=14"></script><script src="draft.js?v=14"></script><script src="maneuvers.js?v=14"></script><script src="sound.js?v=14"></script><script src="game.js?v=14"></script></body></html>
+<script src="troops.js?v=15"></script><script src="field.js?v=15"></script><script src="landscape.js?v=15"></script><script src="battles.js?v=15"></script><script src="companies.js?v=15"></script><script src="combat.js?v=15"></script><script src="scenarios.js?v=15"></script><script src="road.js?v=15"></script><script src="fieldbook.js?v=15"></script><script src="tactics.js?v=15"></script><script src="menu.js?v=15"></script><script src="clash.js?v=15"></script><script src="hosts.js?v=15"></script><script src="motion.js?v=15"></script><script src="history.js?v=15"></script><script src="frontiers.js?v=15"></script><script src="draft.js?v=15"></script><script src="maneuvers.js?v=15"></script><script src="sound.js?v=15"></script><script src="line.js?v=15"></script><script src="gear.js?v=15"></script><script src="earth.js?v=15"></script><script src="houses.js?v=15"></script><script src="council.js?v=15"></script><script src="archive.js?v=15"></script><script src="peers.js?v=15"></script><script src="game.js?v=15"></script></body></html>

@@ -53,7 +53,7 @@ function draftCamp(){
   if(pin!=null)r.shop[pin].held=!r.shop[pin].held;
   if(buy!=null){
    const a=r.shop[buy],hp=stats[a.k][0]+a.rank*15;
-   r.party.push({...a,maxHp:hp,hp,shield:shieldHP(a.k),kills:0});
+   r.party.push({...a,maxHp:hp,hp,shield:shieldHP(rigOf(a.k)),kills:0});
    r.funds-=a.price;
    const group=r.pool<0?Math.floor(rand()*companies.length):r.pool;
    r.shop[buy]=offerCard(group*8+Math.floor(rand()*8))
@@ -66,9 +66,9 @@ function draftRules(){
 }
 function manageBlade(i){
  const a=reserve.party[i],refund=Math.floor(a.price/2);
- modal(names[a.k]+' · Rank '+a.rank,'<p>'+roles[a.k]+'</p><p>'+Math.ceil(a.hp)+' / '+a.maxHp+' HP · '+a.kills+' kills · '+reserve.funds+' silver</p><p>Heal restores health and shield. Each rank adds 12% base damage and 15 HP. Maximum rank 5.</p>',[['Back',draftCamp],['Release · +'+refund,()=>{reserve.party.splice(i,1);reserve.funds+=refund;draftCamp()}],['Heal · 1',()=>{a.hp=a.maxHp;a.shield=shieldHP(a.k);reserve.funds--;draftCamp()}],['Train · 3',()=>{a.rank++;a.maxHp+=15;a.hp+=15;reserve.funds-=3;draftCamp()}]]);
+ modal(names[a.k]+' · Rank '+a.rank,'<p>'+roles[a.k]+'</p><p>'+Math.ceil(a.hp)+' / '+a.maxHp+' HP · '+a.kills+' kills · '+reserve.funds+' silver</p><p>Heal restores health and shield. Each rank adds 12% base damage and 15 HP. Maximum rank 5.</p>',[['Back',draftCamp],['Release · +'+refund,()=>{reserve.party.splice(i,1);reserve.funds+=refund;draftCamp()}],['Heal · 1',()=>{a.hp=a.maxHp;a.shield=shieldHP(rigOf(a.k));reserve.funds--;draftCamp()}],['Train · 3',()=>{a.rank++;a.maxHp+=15;a.hp+=15;reserve.funds-=3;draftCamp()}]]);
  const btn=$('choices').children;
- btn[2].disabled=reserve.funds<1||a.hp>=a.maxHp&&a.shield>=shieldHP(a.k);
+ btn[2].disabled=reserve.funds<1||a.hp>=a.maxHp&&a.shield>=shieldHP(rigOf(a.k));
  btn[3].disabled=reserve.funds<3||a.rank>=5
 }
 function draftBattle(foe,map){
@@ -85,7 +85,7 @@ function draftResult(count){
   const team=[];
   for(const u of units)if(!u.t&&u.q.blade!=null&&u.hp>0){
    const a=r.party[u.q.blade];
-   team.push({...a,k:u.k,hp:u.hp,maxHp:u.maxHp,shield:u.shield,outfit:u.outfit,kills:a.kills+u.kills})
+   team.push({...a,k:u.regiment??u.k,regiment:u.regiment,carried:u.k,hp:u.hp,maxHp:u.maxHp,shield:u.shield,outfit:u.outfit,practice:u.practice,professional:u.professional,kills:a.kills+u.kills})
   }
   r.party=team;
   r.round++;r.funds+=reward;refillDraft()

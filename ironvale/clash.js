@@ -281,6 +281,7 @@ function shotCenter(){
   }
   x=blend(x,cx/total*sum,spread*.85);y=blend(y,cy/total*sum,spread*.85)
  }
+ if(!cinema)span=clamp(span*.71,128,244);
  view={x:x/sum,y:y/sum-heightAt(x/sum,y/sum)-22,z:clamp(Math.min(H/span,W/(span*1.55))/scale,.68,cinema?4.1:3.6),at:elapsed}
 }
 function followAction(dt){

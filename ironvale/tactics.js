@@ -7,6 +7,7 @@ const coverable=k=>!huge(k)&&!mount(k)&&k!==16;
 const abilityNames=['Rush','Thrust','Volley','Shell','Volley','Quake','Rush','Cleave','Lunge','Volley','Bomb','Frag','Barrage','Heal','Snipe','Shell','Leap','Frenzy','Rage','Rush','Freeze','Storm','Flare','Quake','Rally','Thrust','Burst','Build','Flare','Heal','Raise','Frenzy'];
 function initField(){
  works=[];fields=[];fallen=[];ordersAll=false;armySide=0;report=[];lastCall=-10;
+ if(mission?.c.historic==='nagashino')for(const y of [-97,0,97])works.push({x:-114,y,len:77,hp:150,field:true});
  if(mission?.c.front){
   for(const [x,y,len] of mission.c.walls)works.push({x,y,len,hp:120,field:true});
   for(const [x,y,k] of mission.c.cache||[])drops.push({x,y,k})
@@ -15,7 +16,7 @@ function initField(){
  if(mission?.c.historic==='thermopylae')works.push({x:-18,y:0,len:106});
  if(mission?.id===3)works.push({x:191,y:-66,len:106},{x:191,y:104,len:106});
  if(biome===7)for(let x of [-199,35])for(let y of [-65,91])works.push({x,y,len:100});
- if(expedition||(!mission&&!wave&&settings.barricades)){
+ if(expedition||(!mission&&!wave&&(rules||settings).barricades)){
   for(let sign of [-1,1]){
    works.push({x:sign*114,y:-99*sign,len:109},{x:sign*202,y:67*sign,len:106})
   }
@@ -27,6 +28,7 @@ function logEvent(title,t){
 }
 function behindCover(u,source){
  if(!coverable(u.k)||!source)return false;
+ if(terrainGuard(u))return true;
  if(biome===10&&u.x<gateX&&wallBetween(u,source))return true;
  if(u.dug&&u.goal&&Math.abs(u.x-u.goal.x)<11&&Math.abs(u.y-u.goal.y)<11)return true;
  for(const w of works){
@@ -53,19 +55,20 @@ function coverDamage(u,from,dmg){
   particles(u.x,u.y,10,3,'#c4ab76');dmg*=u.dug?.59:.52;
   if(u.say<-.5&&rand()<.2){u.say=.68;u.line='In cover!'}
  }
- if(u!==hero&&!disciplined(u.k)&&!u.dug&&(expedition||settings.morale)&&!mission&&!wave){
+ if(u!==hero&&!disciplined(u.k)&&!u.dug&&(expedition||(rules||settings).morale)&&!mission&&!wave){
   u.pressure=Math.min(110,u.pressure+dmg*.8+(from.k===12?17:4))
  }
  return dmg
 }
 function casualty(u,from){
+ gapLeft(u);
  if(!disciplined(u.k)&&!mount(u.k)&&u.k!==30&&!u.summoned&&fallen.length<96)fallen.push(u);
  if(huge(u.k)||u.k===15||u.k===24||from.kills===5||from===hero){
   logEvent(names[from.k]+' #'+from.id+' defeated '+names[u.k]+' #'+u.id,from.t)
  }
- if(mission||wave||(!expedition&&!settings.morale))return;
+ if(mission||wave||(!expedition&&!(rules||settings).morale))return;
  for(const other of units)if(other.hp>0&&other.t===u.t&&!disciplined(other.k)&&
-  (other.x-u.x)**2+(other.y-u.y)**2<82**2)other.pressure=Math.min(100,other.pressure+12)
+  (other.x-u.x)**2+(other.y-u.y)**2<82**2)other.pressure=Math.min(100,other.pressure+(u.k===24||u.k===32?48:12)/other.courage)
 }
 function rally(u){
  for(const a of units){
@@ -84,7 +87,7 @@ function makeWall(u){
  particles(x,y,4,9,'#c7a574');u.line='Wall up!';u.say=.7;return true
 }
 function resurrect(u){
- if(units.length>=320)return false;
+ if(units.length>=1000)return false;
  let d=158,idx=-1;
  for(let j=0;j<fallen.length;j++){
   const a=fallen[j],dist=Math.hypot(a.x-u.x,a.y-u.y);
@@ -112,7 +115,7 @@ function tacticalStep(u,dt){
  }else{u.dug=false;u.digTime=0}
  if(u.support<=elapsed&&(u.k===32||u.k===39||u.k===45||u.k===47))aidHost(u,false);
  if(u!==hero&&u.hp>0){
-  if(u.pressure>=68&&!(u.resolve>elapsed)&&!u.command&&u.target){
+  if(u.pressure>=68*u.courage&&!(u.resolve>elapsed)&&!u.command&&u.target){
    u.shaken=elapsed+1.38;u.resolve=elapsed+5;u.swing=0;u.pressure=38;
    u.shelter=safeSpot(u,u.target);u.line=u.shelter?'To cover!':'Fall back!';u.say=.9
   }
@@ -131,6 +134,7 @@ function tacticalStep(u,dt){
 }
 function burn(x,y,u){
  if(fields.length>80)return;
+ for(const b of shelters)if((x-b.x)**2+(y-b.y)**2<68**2)b.lit=elapsed+9;
  fields.push({x,y,u,r:36,color:'#ff9438',life:2.4,until:elapsed+2.4,tick:elapsed});
  burst(x,y,14,40,'#ff8939')
 }

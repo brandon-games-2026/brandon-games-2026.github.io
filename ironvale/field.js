@@ -1,5 +1,5 @@
 // A tilted ground plane with upright pixel figures. Hit testing inverts this projection.
-const biomes=['Pine Vale','Black Shore','Moon Ruins','Ice Pass','Cinders','Sun Arena','Mill Fields','Rain Farm','Thorn Graves','Glowfen','High Keep','Red Ridge'];
+const biomes=['Pine Vale','Black Shore','Moon Ruins','Ice Pass','Cinders','Sun Arena','Mill Fields','Rain Farm','Thorn Graves','Glowfen','High Keep','Red Ridge','Three Fords','The Cut'];
 const land=canvas(2304,1792),L=land.getContext('2d'),ground=canvas(1,1);
 let biome=0,groundKey='',props=[],marks=[],clouds=[],shake=0,tracking=false;
 let seed=23;
@@ -40,7 +40,7 @@ function terrain(id){
   [[31,28,55],[98,97,118],[85,78,94]],
   [[16,30,48],[58,122,115],[70,75,106]],
   [[56,66,46],[146,156,81],[149,114,76]],
-  [[64,66,45],[161,159,78],[161,102,66]]
+  [[64,66,45],[161,159,78],[161,102,66]],[[37,63,45],[146,158,83],[159,121,69]],[[49,44,34],[128,112,75],[112,85,55]]
  ][id];
  let [lo,hi,dirt]=mission?.c.palette||palette;
  let a=canvas(1152,896),p=a.getContext('2d'),im=p.createImageData(a.width,a.height),d=im.data;
@@ -150,7 +150,7 @@ function drawGround(){
   groundKey=key;
   if(ground.width!==W||ground.height!==H){ground.width=W;ground.height=H}
   let p=ground.getContext('2d');
-  p.fillStyle=['#475b36','#b89b77','#253d47','#68869a','#553438','#c19567','#877439','#384a51','#463955','#153242','#555635','#846443'][biome];p.fillRect(0,0,W,H);
+  p.fillStyle=['#475b36','#b89b77','#253d47','#68869a','#553438','#c19567','#877439','#384a51','#463955','#153242','#555635','#846443','#405236','#574b39'][biome];p.fillRect(0,0,W,H);
   for(let y=0;y<H;y+=4){
    let [x1,y1]=groundPoint(0,y),[x2,y2]=groundPoint(W,y+4);
    groundStrip(p,1152+x1,896+y1,x2-x1,y2-y1,0,W,y)
@@ -164,9 +164,11 @@ function glow(x,y,r,color){
  g.fillStyle=gradient;g.fillRect(x-r,y-r,r*2,r*2)
 }
 function drawProp(o,time){
+ if(o.life<=0||biome===10&&o.k==='rampart'&&o.x===gateX&&!wallBand(o.y))return;
+
  let [x,y,s]=toScreen(o.x,o.y);s*=o.size;
  if(s<=0||x<-79*s||x>W+79*s||y<-15*s||y>H+155*s)return;
- const opacity=g.globalAlpha;
+ const opacity=g.globalAlpha;if(o.occupant)g.globalAlpha=.26;
  if(!demo&&o.y>=0&&o.tall&&units.some(u=>u.hp>0&&Math.abs(o.x-u.x)<o.width*o.size+12&&o.y-u.y>-25&&o.y-u.y<o.tall*o.size))g.globalAlpha*=o.k==='tower'||o.k==='rampart'?.60:.23;
  let flame=o.k==='flame';
  ellipse(x+s*5,y,flame?9*s:(o.width||18)*s,6*s,'#14151a55');
