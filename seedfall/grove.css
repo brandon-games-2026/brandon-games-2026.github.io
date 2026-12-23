@@ -1,0 +1,120 @@
+@font-face{font-family:Baloo;src:url(baloo.woff);font-weight:600 1000;font-display:swap}
+body{font-family:Baloo,system-ui,sans-serif;background:#14244c url(grove.webp) center/cover no-repeat;color:#fff7da;line-height:1.18}
+button{color:inherit}
+.scr{background:#07133388;backdrop-filter:blur(5px)}
+.box,.panel,.toast{background:linear-gradient(#223d5cf7,#121c3dfc);border:2px solid #f3ba62;border-radius:26px;box-shadow:0 0 0 4px #362035,0 10px 22px #060a2677,inset 0 0 0 4px #feab4a29;padding:20px}
+.box{margin:auto}
+.btn,.btn.y,.btn.b,.btn.p,.btn.d,.hb,.tool,.nav button{
+ border:2px solid #ffe798;border-radius:20px;background:linear-gradient(#b7f958,#7ee037 48%,#51c31d 51%,#3aa91b);
+ color:white;text-shadow:0 2px 1px #174925,1px 0 2px #174925,-1px 0 2px #174925;
+ box-shadow:inset 0 3px 1px #fff7,inset 0 -3px 0 #0002,0 4px #774023,0 0 0 3px #422239,0 6px 0 2px #422239,0 12px 12px #0003;
+ margin:7px 0 13px;transition:filter .15s,transform .15s;line-height:1.1}
+.btn.y{background:linear-gradient(#ffe686,#ffbc31 48%,#ff9a15 51%,#f98318);text-shadow:0 2px 2px #923418,1px 0 2px #923418,-1px 0 2px #923418}
+.btn.d,.hb,.nav button{background:linear-gradient(#3c6593,#21395e);text-shadow:0 2px #0b1932;border-color:#ffdb83;box-shadow:inset 0 3px #ffffff21,0 4px #172644,0 0 0 3px #1a1832,0 6px 0 2px #171631}
+.btn.p,.tool{background:linear-gradient(#c782ff,#8543dd);text-shadow:0 2px #481966}
+.btn.b{background:linear-gradient(#50ceff,#147bd2)}
+.row{gap:14px}
+.btn small{margin-top:4px;opacity:1}
+.btn:active,.nav button:active,.hb:active,.tool:active{transform:translateY(3px) scale(.98)}
+@media(hover:hover){button:hover:not(:disabled){filter:brightness(1.13)}}
+#ov:has(.home){background:linear-gradient(#0915430a,#030e301a);backdrop-filter:none}
+.box:has(.home){background:none;border:0;box-shadow:none;padding:0;max-width:580px}
+.home{display:flex;flex-direction:column;align-items:center;gap:clamp(9px,1.9vh,20px);text-shadow:0 2px 4px #0a173c}
+.home h1{width:min(100%,72vh);filter:drop-shadow(0 7px 4px #10133677);margin:0 0 1vh;animation:bob 5s ease-in-out infinite}
+.home h1 img{display:block;width:100%}
+@keyframes bob{50%{transform:translateY(-6px) rotate(-1deg)}}
+.home .btn{width:min(84%,316px);margin:3px 0;padding:11px 8px;font-size:24px;border-radius:30px;letter-spacing:.3px}
+.home #bPlay{font-size:32px;padding:13px 8px}
+.home .btn.y{font-size:20px}
+.home .btn small{font-size:13px;letter-spacing:0}
+.home .nav{display:flex;justify-content:center;gap:clamp(8px,2.6vw,16px);margin-top:1vh;width:100%}
+.nav button{display:grid;place-items:center;gap:4px;font-size:13px;padding:8px 2px;width:min(16.5%,76px);border-radius:18px;margin:0}
+.nav i{font-size:26px;line-height:30px;font-style:normal}
+.ribbon{display:flex;gap:17px;background:#101c3ce8;border:1.5px solid #ffdf8f99;border-radius:30px;padding:7px 17px;margin-top:10px;font-size:15px}
+.home .wx{background:#101c3ce8;margin:0}
+.home a{color:#fff5cc;text-decoration:none;font-size:14px}
+.home .foot{display:flex;gap:20px;align-items:center;background:#101c3caa;border-radius:22px;padding:5px 16px}
+.foot button{background:none;font-size:14px;padding:4px}
+#hud{padding:0;inset:0;letter-spacing:.2px}
+.panel{position:absolute;width:clamp(205px,20vw,262px);top:50%;padding:20px 14px;text-align:center;transform:translateY(-50%)}
+#left{right:calc(50% + var(--edge))}
+#right{left:calc(50% + var(--edge))}
+.panel img{width:102%;margin:-42px -1% 10px}
+#bar{justify-content:center;gap:12px}
+.hb{width:44px;height:41px;border-radius:14px;margin:12px 0 2px;font-size:19px}
+#sc{font-size:38px;color:#ffdc64;letter-spacing:0;margin:12px 0}
+#scl,#sc small,.label{color:#ffdfa1;font-size:13px;letter-spacing:1.2px;text-transform:uppercase;opacity:1}
+#sc small{color:#c1e7ee}
+#sub{justify-content:center;font-size:15px;flex-wrap:wrap;margin:10px 0}
+#sub span{background:none;padding:0}
+#sub span:empty{display:none}
+#queue{display:flex;justify-content:space-around;align-items:center;background:#0c183580;border-radius:15px;padding:9px 2px}
+#queue b{font-size:24px;display:block;color:#fff}
+.face{display:inline-block;vertical-align:middle;width:42px;height:42px;background:url(friends.webp) 0 0/400% 300%;background-position:var(--pos);filter:drop-shadow(0 2px 1px #0d0e2d88)}
+#meter{margin:14px 0;font-size:16px;color:#ffde71}
+.track{background:#0c132d;height:17px;padding:3px;border-radius:15px;box-shadow:0 1px #fff4;margin-top:5px}
+#fill{height:100%;background:linear-gradient(#ffffa7,#ffab1b);border-radius:15px;transition:width .14s}
+#rush.hot{color:#fff;text-shadow:0 0 8px orange}
+#job{margin:12px 0;background:#0a17367a;padding:10px;border-radius:16px}
+#task{font-size:18px}
+#prize{display:block;color:#abf785;font-size:14px;margin-top:4px}
+#tools{display:flex;gap:12px;justify-content:center}
+.tool{font-size:16px;padding:10px 0;pointer-events:auto;flex:1;margin-bottom:8px}
+.tool:disabled{filter:saturate(.35);cursor:default}
+#swap{background:linear-gradient(#47d4ed,#1375b9);text-shadow:0 2px #124772}
+#ladder{display:grid;grid-template-columns:repeat(4,1fr);gap:7px 0;margin:12px 0;justify-items:center}
+#ladder .face{width:min(3.25vw,46px);height:min(3.25vw,46px)}
+.dim{opacity:.4;filter:saturate(.45)}
+#tip{font-size:14px;color:#c9e2ff;line-height:1.3;margin:14px 0 0}
+#hud.seeded #gardenTools{display:none}
+#hint{color:#fff7ca;background:#101837de;border:1px solid #ffdf8eaa;border-radius:22px;padding:8px 12px;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:90%;font-size:15px}
+#toasts{top:calc(10px + var(--st))}
+.toast{padding:8px 16px;font-size:15px}
+@media(max-width:940px) and (orientation:portrait),(max-aspect-ratio:11/10){
+ body{background-image:url(mobile.webp);background-size:cover}
+}
+.compact .panel{width:min(96%,480px);padding:7px 10px;border-radius:18px;background:#142344f5;box-shadow:0 0 0 2px #342035;left:50%;transform:translateX(-50%)}
+.compact #left{top:calc(var(--st) + 5px);display:grid;grid-template-columns:1fr 1.2fr auto;gap:2px 5px;align-items:center;height:87px}
+.compact #sc{font-size:23px;margin:0}
+.compact #left img,.compact #scl,.compact #best,.compact #tip,.compact #right>.label,.compact #ladder,.compact #bMute,.compact #bHarv{display:none}
+.compact #queue{padding:0;font-size:10px}
+.compact #queue b{font-size:17px}
+.compact #queue .face{width:32px;height:32px}
+.compact .label{font-size:10px}
+.compact .hb{margin:0 0 5px;width:37px;height:35px}
+.compact #meter{margin:0;grid-column:1/3;display:flex;align-items:center;gap:6px;font-size:13px}
+.compact .track{flex:1;margin:0;height:13px}
+.compact #sub{margin:0;font-size:12px;white-space:nowrap;flex-wrap:nowrap}
+.compact #right{left:50%;top:auto;bottom:calc(var(--sb) + 8px)}
+.compact #gardenTools{display:flex;align-items:center;justify-content:space-between}
+.compact #job{margin:0;padding:3px 5px;flex:1}
+.compact #task{font-size:14px}
+.compact #prize{font-size:12px}
+.compact #tools{margin-left:10px;gap:9px}
+.compact .tool{padding:10px 7px;white-space:nowrap;font-size:14px;margin:0 0 4px;border-radius:12px}
+.compact .seeded #right{display:none}
+.compact .seeded #meter{visibility:hidden}
+#hud.seeded #meter{visibility:hidden}
+#hud.seeded #sub{grid-column:1/4;grid-row:2}
+@media(max-width:360px){.compact #task,.compact .tool{font-size:12px}.nav button{font-size:11px}.compact .tool{padding:10px 4px}}
+@media(max-height:540px) and (orientation:landscape){
+ .panel{width:27vw;padding:8px;max-height:96vh}
+ .panel img,#ladder,#right>.label,#tip,#best{display:none}
+ #sc{font-size:24px}#meter,#job,#sub{margin:6px 0}
+ #queue{padding:2px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#bMenu:before{content:"";display:block;width:5px;height:17px;border-left:5px solid #fff5c8;border-right:5px solid #fff5c8}
+#bPlay:before{content:"";display:inline-block;border:10px solid transparent;border-left:16px solid #fffbe1;filter:drop-shadow(0 2px 1px #256217);margin-right:1px}
+#next{display:inline-block}
+#job{min-width:0}
+.face{flex:none}
+#scv{display:block}
+.pot .face{width:36px;height:36px}
+#rush.hot,.tool.ready{animation:shine .7s alternate infinite}
+@keyframes shine{to{filter:brightness(1.28);box-shadow:0 0 16px #ffd94a99}}
+@media(min-aspect-ratio:11/10){body:not(.compact) #toasts{left:auto;width:var(--toastWidth);right:1%;max-width:275px;top:2vh}}
+@media(max-width:730px) and (orientation:landscape){
+ #tools{gap:6px}.tool{font-size:12px}.hb{width:32px;height:32px}
+ #bar{gap:9px}#task,#prize{font-size:13px}
+}
