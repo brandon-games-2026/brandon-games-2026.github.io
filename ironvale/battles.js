@@ -1,0 +1,93 @@
+// Army generation uses points per fighter. Every roster includes a two-point unit.
+const costs=[2,2,2,6,3,30];
+const rosters=[
+ ['Vanguard',[0,0,0,1,1,2]],
+ ['Powder corps',[0,4,4,4,3]],
+ ['Highlanders',[1,1,2,2,0]],
+ ['Iron host',[5,0,1,4]],
+ ['Free company',[0,1,2,3,4,5]]
+];
+const tactics=['Advance','Counter','Flank'];
+let wave=null;
+function pick(list){return list[Math.floor(rand()*list.length)]}
+function muster(t,budget,roster,stance=0){
+ let choices=rosters[roster][1],counts=[0,0,0,0,0,0];
+ while(budget>0){
+  let k=roster===3&&!counts[5]&&budget>=32?5:pick(choices.filter(i=>costs[i]<=budget&&costs[i]!==budget-1));
+  budget-=costs[k];counts[k]++
+ }
+ let result=[],x=96;
+ for(let k of [5,0,1,4,2,3]){
+  let n=counts[k];if(!n)continue;
+  let cap=k===5?5:k===3?6:12,groups=Math.ceil(n/cap),rows=Math.min(groups,k===5?2:3);
+  for(let i=0;i<groups;i++){
+   let amount=Math.ceil(n/(groups-i)),row=i%rows;
+   let offset=row-(Math.min(rows,groups-i+row)-1)/2;
+   result.push({t,k,n:amount,x:(t?1:-1)*x,y:offset*137,s:1,stance});
+   n-=amount;if(row===rows-1||i===groups-1)x+=k===5?89:74
+  }
+ }
+ if(x>455)for(let q of result)q.x*=440/x;
+ return result
+}
+function generator(){
+ let choose=(id,list,index)=>'<select id="'+id+'">'+list.map((label,i)=>'<option value="'+i+'" '+(i===index?'selected':'')+'>'+label+'</option>').join('')+'</select>';
+ let body='<div class="setup">'+['Tide','Ember'].map((name,t)=>'<label>'+name+choose('roster'+t,rosters.map(r=>r[0]),t)+choose('stance'+t,tactics,0)+'</label>').join('')+'</div>'+
+ '<div class="setup"><label>Points each'+choose('budget',['36','72','120','180','240'],1)+'</label><label>Terrain'+choose('terrain',biomes,biome)+'</label></div><p>Counter waits for contact. Flank sends melee troops around the wings.</p>';
+ modal('MATCHED ARMIES',body,[['Back',()=>$('armies').click()],['Shuffle',generatorRandom],['Deploy',()=>{
+  let points=Number($('budget').selectedOptions[0].textContent);
+  loadPreset([0,1].flatMap(t=>muster(t,points,+$('roster'+t).value,+$('stance'+t).value)),+$('terrain').value)
+ }]]);
+ function generatorRandom(){
+  for(let id of ['roster0','roster1','stance0','stance1','terrain']){
+   const el=$(id);el.selectedIndex=Math.floor(rand()*el.length)
+  }
+  $('veil').hidden=false
+ }
+}
+// A separate survival run leaves the player's saved sandbox deployment intact.
+function survival(){
+ modal('LAST BEACON','<p>Lead Tide through successive assaults. Your survivors keep their wounds between waves. Choose a recovery or fresh troops after each win.</p><p>Returning to Deploy ends the run and restores your sandbox.</p>',[['Back',()=>$('armies').click()],['Defend',()=>{
+  wave={number:1,saved:squads,map:biome};
+  terrain(2);nextWave([...host(0,0,95,1,6,0),...host(0,2,177,1,4,0)])
+ }]])
+}
+function nextWave(friends){
+ squads=[...friends,...muster(1,Math.min(240,6+wave.number*6),pick([0,1,2,4]))];
+ start();message('Last Beacon · Wave '+wave.number)
+}
+function waveResult(survivors){
+ let n=wave.number,best=0;
+ try{
+  best=Math.max(Number(localStorage.getItem('beaconBest'))||0,survivors?n:n-1);
+  localStorage.setItem('beaconBest',best)
+ }catch{}
+ if(!survivors){
+  modal('BEACON LOST','<p>You held for '+(n-1)+' waves. Best on this device · '+best+'</p>',[['Deploy',deploy],['Retry',()=>{deploy();survival()}]]);return
+ }
+ const survivorsByType=Array.from({length:names.length},()=>[]);
+ for(let u of units)if(!u.t&&u.hp>0)survivorsByType[u.k].push({hp:u.hp,shield:u.shield});
+ let reinforcements=pick([0,1,2,4]),amount=reinforcements===4?3:5;
+ function advance(recruit){
+  if(recruit)for(let j=0;j<Math.min(amount,96-survivors);j++)survivorsByType[reinforcements].push({hp:stats[reinforcements][0],shield:reinforcements===0?58:0});
+  let roster=[],i=0;
+  for(let k of [0,1,4,2,3,5]){
+   let group=survivorsByType[k];
+   while(group.length){
+    let veterans=group.splice(0,10);
+    if(!recruit||survivors>=96)for(let v of veterans){v.hp=Math.min(stats[k][0],v.hp+55);if(k===0)v.shield=58}
+    roster.push({t:0,k,x:-96-Math.floor(i/3)*90,y:[0,-121,121][i%3],s:1,n:veterans.length,veterans});i++
+   }
+  }
+  wave.number++;nextWave(roster)
+ }
+ modal('WAVE '+n+' CLEARED','<p>'+survivors+' fighters remain. Rest restores 55 HP per survivor and repairs shields.</p>',[['Deploy',deploy],['Rest',()=>advance(false)],['+'+amount+' '+names[reinforcements],()=>advance(true)]])
+}
+function intel(u){
+ let nearby=0;
+ for(let a of units)if(a.hp>0&&a.t!==u.t&&Math.hypot(a.x-u.x,a.y-u.y)<135)nearby++;
+ let target=u.target?.hp>0?u.target:null;
+ let state=u.stun>0?'Staggered':u.swing>0?'Winding up':u.attack>0?'Attacking':u.q.order?.hold?'Holding':u.goal&&u.q.order?'Moving':u.waiting?'Waiting':u.flanking?'Flanking':u.walk?'Closing in':u.cd>0&&u.k>=2&&u.k<=4?'Reloading':'Ready';
+ let shield=u.k===0?' · Shield '+Math.ceil(u.shield):'';
+ return names[u.k]+' #'+u.id+' · '+Math.ceil(u.hp)+' HP'+shield+'\n'+state+(target?' → '+names[target.k]+' #'+target.id:'')+' · '+nearby+' nearby'
+}

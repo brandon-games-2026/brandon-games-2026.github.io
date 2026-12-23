@@ -37,3 +37,96 @@
 }
 #attack:active,#block:active{box-shadow:0 0 15px #ffdf87}
 #stick,#ctrl button,#battlebar button{-webkit-touch-callout:none}
+#map{color:var(--a)}
+#units{gap:5px}
+#build{gap:5px}
+#units canvas{width:44px;height:44px}
+aside *{touch-action:pan-y}
+#choices:has(button:nth-child(6)){grid-template-columns:1fr 1fr}
+#choices:has(button:nth-child(6)) button{padding:4px;font-size:14px}
+#choices:has(button:nth-child(6)) .action{min-height:40px}
+@media(orientation:landscape) and (max-height:825px){
+ aside{padding:8px;gap:7px}#units canvas{width:38px;height:38px}#units button{padding:2px}
+ #unitbar>small,#build small{display:none}#build{padding-top:5px}
+}
+@media(orientation:landscape) and (max-height:680px){
+ aside{width:190px}#units{grid-template-columns:1fr 1fr}
+ #units button{flex-direction:column;gap:0;font-size:14px}
+ #units small,#top{display:none}#footer .flex button{padding:3px}
+}
+@media(orientation:landscape) and (max-height:550px){
+ aside{padding:5px;width:184px;gap:5px}
+ #units{gap:3px}
+ #units canvas{width:32px;height:32px}
+ #units button{font-size:13px;padding:1px}
+ #build{display:grid;grid-template-columns:1fr 1fr;padding:0;gap:3px}
+ #build .qty{grid-column:1/-1;display:flex;justify-content:space-between;font-size:14px}
+ #build button{min-height:31px;padding:2px;font-size:12px}#map,#form{justify-content:center}
+ #footer{margin-top:0}#footer .action{min-height:39px}
+ #battlebar{gap:4px}#battlebar button{font-size:13px;padding:5px 8px}
+}
+@media(orientation:landscape) and (max-height:379px){
+ #units button{flex-direction:row;font-size:11px;justify-content:center}
+ #units canvas{height:28px;width:28px}
+}
+@media(orientation:landscape) and (max-height:330px){
+ #footer .action{min-height:34px}
+ #units button{min-height:32px}
+ #brand{font-size:16px}
+}
+@media(orientation:portrait){
+ #units{grid-template-columns:repeat(3,1fr);gap:4px}
+ #units button{flex-direction:row;justify-content:center;font-size:13px;gap:2px;padding:1px}
+ #units canvas{width:35px;height:35px}
+ #build{grid-template-columns:1fr 1fr 1.35fr;gap:4px}
+ #build button,#amount{font-size:13px;padding:3px;justify-content:center}
+ #build .qty{gap:2px}
+ #battlebar{gap:4px}
+ #choices:has(button:nth-child(6)) button{font-size:12px}
+}
+@media(orientation:portrait) and (max-width:360px){
+ #units button,#build button,#amount{font-size:11px}#units canvas{width:30px;height:30px}
+ #footer button{font-size:12px}#battlebar button{font-size:14px;padding:4px 6px}
+ article{padding:15px}
+}
+.setup{display:flex;gap:12px;margin-top:14px}
+.setup label{display:grid;gap:6px;flex:1;color:var(--gold);min-width:0}
+.setup select{background:#121815;color:var(--text);font:15px system-ui;padding:6px;border:1px solid var(--edge);border-radius:3px;width:100%;min-height:38px}
+#choices button{min-width:0}
+#choices button:last-child:nth-child(8){background:#303631;color:var(--text);box-shadow:inset 0 -2px #141715;border-color:var(--edge)}
+#cmd{flex-wrap:wrap;width:max-content;max-width:calc(100% - 66px)}
+#cmdTitle{width:100%;font: bold 12px/1.5 monospace;white-space:pre-line}
+#ctrl #special{position:absolute;bottom:80px;left:5px;font-size:15px;width:64px;height:64px;color:#ffda80}
+#special:disabled{opacity:.9;border-color:#b08f52}
+@media(orientation:portrait){
+ #ctrl #special{bottom:71px;left:0}
+ #choices button{padding:4px;font-size:14px}
+ #cmdTitle{font-size:11px;padding:0}
+}
+@media(max-width:360px) and (orientation:portrait){
+ #cmd{gap:2px;padding:5px}
+ #cmd button{padding:3px 5px}#cmdTitle{font-size:10px}
+}
+@media(orientation:landscape) and (max-height:410px){
+ article{padding:13px}article p{font-size:13px;margin:6px 0}
+ .setup{margin-top:7px}.setup select{min-height:32px;font-size:14px;padding:4px}
+ #choices:has(button:nth-child(8)) button{min-height:34px}
+}
+.results{margin-bottom:15px;font:14px/1.5 monospace;justify-content:space-between}
+#ctrl #special{font-size:14px}#cmdTitle{color:#ffdc86}
+#choices button{padding-inline:6px}
+@media(orientation:landscape){
+ #field:has(#stick:not([hidden])) #tip{max-width:45%;font-size:10px}
+}
+#cmd{width:332px}
+#cmdTitle{overflow-wrap:anywhere}
+#cmd:not([hidden])~#msg{bottom:auto;top:32%;font-size:11px}
+@media(orientation:landscape) and (max-height:550px){
+ #cmd{width:277px}#cmdTitle{font-size:11px}
+}
+@media(orientation:portrait) and (max-width:360px){
+ #choices:has(button:nth-child(8)){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #choices:has(button:nth-child(8)) button{font-size:11px}
+ #choices button{font-size:12px;padding:3px}
+ #cmd:not([hidden])~#msg{font-size:10px}
+}

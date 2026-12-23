@@ -76,7 +76,7 @@ main{flex-direction:column-reverse}aside{width:100%;border:0;border-top:2px soli
 #ctrl{right:10px}#stick{left:10px;width:95px;height:95px}
 }
 @media(max-height:355px) and (orientation:landscape){#units canvas{height:26px;width:26px}}
-</style><link rel="stylesheet" href="tweaks.css"></head>
+</style><link rel="stylesheet" href="tweaks.css?v=2"></head>
 <body>
 <header><div id="brand" class="row"><svg viewBox="0 0 32 38"><path d="M1 1H31V25L16 37 1 25Z"/><path fill="#24322d" d="M4 4H28V23L16 33 4 23Z"/><path d="M9 11H14V8H18V11H23V8H26V15H23V24H18V20H14V24H9V15H6V8H9Z"/></svg>IRONVALE</div>
 <div id="score"><div class="row"><span>Tide <i id="left"></i></span><div id="clock">DEPLOY</div><span><i id="right"></i> Ember</span></div><div id="meter"><div id="balance"></div></div></div>
@@ -84,14 +84,14 @@ main{flex-direction:column-reverse}aside{width:100%;border:0;border-top:2px soli
 <main><aside id="side">
 <div id="top"><h2>DEPLOY</h2><small id="total"></small></div>
 <div id="unitbar"><small>Choose a unit</small><div id="units"></div></div>
-<div id="build"><small>Formation</small><button id="form"></button><div class="row qty"><button id="less">−</button><span id="amount">8 units</span><button id="more">+</button></div></div>
+<div id="build"><small>Formation</small><button id="map"></button><button id="form"></button><div class="row qty"><button id="less">−</button><span id="amount">8 units</span><button id="more">+</button></div></div>
 <div id="footer"><button id="armies">Armies</button><div class="row flex"><button id="undo">Undo</button><button id="clear">Clear</button></div>
 <button id="start" class="action"><svg viewBox="0 0 24 24"><path d="M2 1L6 2L18 15L21 12L23 14L20 17L23 20L20 23L17 20L14 23L12 21L15 18L2 6ZM22 1L21 6L15 12L12 9L18 2ZM1 14L3 12L6 15L9 12L12 15L9 18L12 21L10 23L7 20L4 23L1 20L4 17Z"/></svg>Start battle</button></div></aside>
 <div id="field"><canvas id="world"></canvas>
-<div class="row" id="battlebar" hidden><button id="back">Deploy</button><button id="pause">Ⅱ</button><button id="speed">1×</button><button id="leave" hidden>Exit unit</button></div>
+<div class="row" id="battlebar" hidden><button id="back">Deploy</button><button id="pause">Ⅱ</button><button id="speed">1×</button><button id="follow">Follow</button><button id="leave" hidden>Exit unit</button></div>
 <div id="tip"></div><div id="zoom"><button id="plus">+</button><button id="fit" aria-label="Fit armies"><svg viewBox="0 0 24 24"><path d="M2 9V2H9V5H5V9ZM15 2H22V9H19V5H15ZM2 15H5V19H9V22H2ZM19 15H22V22H15V19H19Z"/></svg></button><button id="minus">−</button></div>
 <div class="panel row" id="cmd" hidden><span id="cmdTitle"></span><button id="possess" class="on">Control</button><button id="hold">Hold</button><button id="charge">Charge</button><button id="deselect">×</button></div>
-<div id="stick" hidden><div id="nub"></div></div><div class="row" id="ctrl" hidden><button id="block">Block</button><button id="attack" class="action">Strike</button></div><div id="msg" hidden></div>
+<div id="stick" hidden><div id="nub"></div></div><div class="row" id="ctrl" hidden><button id="special">Bash</button><button id="block">Block</button><button id="attack" class="action">Strike</button></div><div id="msg" hidden></div>
 </div></main>
 <div id="veil" hidden><article class="panel"><h2 id="title"></h2><div id="copy"></div><div class="row flex" id="choices"></div></article></div>
-<script src="game.js"></script></body></html>
+<script src="troops.js?v=2"></script><script src="field.js?v=2"></script><script src="battles.js?v=2"></script><script src="game.js?v=2"></script></body></html>
