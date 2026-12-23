@@ -1,5 +1,5 @@
 // A tilted ground plane with upright pixel figures. Hit testing inverts this projection.
-const biomes=['Pine vale','Black shore','Moon ruins','Ice pass','Cinders','Sun arena','Mill fields','Rain farm','Thorn graves','Glowfen','High keep','Red ridge'];
+const biomes=['Pine Vale','Black Shore','Moon Ruins','Ice Pass','Cinders','Sun Arena','Mill Fields','Rain Farm','Thorn Graves','Glowfen','High Keep','Red Ridge'];
 const land=canvas(2304,1792),L=land.getContext('2d'),ground=canvas(1,1);
 let biome=0,groundKey='',props=[],marks=[],clouds=[],shake=0,tracking=false;
 let seed=23;

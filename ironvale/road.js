@@ -8,8 +8,8 @@ const paths=[
  [['Crown of Dawn',5,12,0,12],['Crown of Dusk',9,9,2,12]]
 ];
 const origins=[
- ['Gold Pennant',24,[0,25,2,24],'Shield line, halberds, bows and a captain.'],
- ['Smoke Patrol',27,[11,27,8,13],'Rifles, fieldworks, duelists and a medic.'],
+ ['Gold Pennant',24,[0,25,2,24],'Guards, halberdiers, archers and a captain.'],
+ ['Smoke Patrol',27,[11,27,8,13],'Riflemen, engineers, duelists and a medic.'],
  ['Hollow Moon',30,[17,30,16,28],'Risen, a gravebinder, wolves and firebows.']
 ];
 const callNames=['Ada','Fen','Orin','Kit','Sable','Ota','Rue','Bram','Syl','Lark','Nyx','Wren','Pip','Etta','Rook','Rin','Ivo','Kato','Juno','Mira','Arlo','Ash','Vale','Sol','Pax','Lev'];
@@ -22,8 +22,8 @@ function campModal(title,html,buttons){
  modal(title,'<div id="road">'+html+'</div>',buttons);icons()
 }
 function beginRoad(){
- const html='<p>Win five battles with one company. Survivors keep their weapons and wounds. Three losses end the campaign.</p><div class="origins">'+origins.map(([label,k,,text],i)=>'<button data-origin="'+i+'">'+iconMarkup(k)+'<strong>'+label+'</strong><span>'+text+'</span></button>').join('')+'</div>';
- campModal('CHOOSE YOUR COMPANY',html,[['Back'],['Hall of fame',honors]]);
+ const html='<p>Win five battles before losing three. Survivors keep their weapons and wounds.</p><div class="origins">'+origins.map(([label,k,,text],i)=>'<button data-origin="'+i+'">'+iconMarkup(k)+'<strong>'+label+'</strong><span>'+text+'</span></button>').join('')+'</div>';
+ campModal('CHOOSE YOUR COMPANY',html,[['Back'],['Hall of Fame',honors]]);
  for(const b of $('copy').querySelectorAll('[data-origin]'))b.onclick=()=>newRoad(+b.dataset.origin)
 }
 function companyPanel(){run?routePanel():beginRoad()}
@@ -57,7 +57,7 @@ function bannerText(){
 function routePanel(){
  const stage=run.stage;
  const rows=paths[stage].map(([name,map,r,stance,pay],i)=>'<button class="roadChoice" data-fork="'+i+'"><canvas width="178" height="67"></canvas><span><strong>'+name+'</strong><small>'+rosters[r][0]+' · '+tactics[stance]+'</small><b>'+(stage===4?'Final battle':'Win +'+pay+' supply')+'</b></span></button>').join('');
- campModal('THE LONG ROAD  ·  '+(stage+1)+' / 5',bannerText()+'<canvas id="routeMap" width="610" height="95"></canvas><div class="forks">'+rows+'</div><div class="fine">'+(run.unsaved?'Saving unavailable in this browser.':'Choose your next battle or visit camp. Progress saves in this browser.')+'</div>',[['Close'],['Hall of fame',honors],['Camp',camp]]);
+ campModal('THE LONG ROAD  ·  '+(stage+1)+' / 5',bannerText()+'<canvas id="routeMap" width="610" height="95"></canvas><div class="forks">'+rows+'</div><div class="fine">'+(run.unsaved?'Saving unavailable in this browser.':'Choose your next battle or visit camp. Progress saves in this browser.')+'</div>',[['Close'],['Hall of Fame',honors],['Camp',camp]]);
  drawRoad();
  for(const b of $('copy').querySelectorAll('[data-fork]')){
   const i=+b.dataset.fork;
@@ -111,7 +111,7 @@ function manage(i){
  const q=run.squads[i];
  const missing=q.n-q.members.length,price=Math.ceil(2*missing/q.n);
  const people=q.members.map(m=>'<div>'+m.callsign+' · '+names[m.k]+'<small>'+Math.ceil(m.hp)+' HP · '+m.score+' KO</small></div>').join('');
- campModal(names[q.k]+' · '+q.kills+' KO',bannerText()+'<div class="people">'+people+'</div><div class="fine">Treat heals survivors and repairs shields. Refill hires replacements. Train adds one star.</div><div class="minirow"><button id="orders">Orders · '+tactics[q.stance]+'</button><button id="refill">'+(missing?'Refill +'+missing+' · '+price:'Full squad')+'</button><button id="disband">Dismiss</button></div>',
+ campModal(names[q.k]+' · '+q.kills+' KO',bannerText()+'<div class="people">'+people+'</div><div class="fine">Treat wounds and repair shields, refill the squad or train it to earn a star.</div><div class="minirow"><button id="orders">Orders · '+tactics[q.stance]+'</button><button id="refill">'+(missing?'Refill +'+missing+' · '+price:'Full squad')+'</button><button id="disband">Dismiss</button></div>',
  [['Back',camp],['Treat · 1',()=>{run.supply--;heal(q,9999);checkpoint();manage(i)}],['Train · 2',()=>{run.supply-=2;q.rank++;checkpoint();manage(i)}]]);
  $('choices').children[1].disabled=run.supply<1||q.members.every(m=>m.hp>=m.maxHp&&m.shield>=shieldHP(m.k));
  $('choices').children[2].disabled=run.supply<2||q.rank>=3;
@@ -166,7 +166,7 @@ function roadResult(win){
   result=origins[run.origin][0]+' · '+run.stage+' victories · '+run.kills+' KO · '+run.losses+' fallen.';run=null
  }
  checkpoint();
- const summary=()=>modal(finished?(win?'CROWN CLAIMED':'MARCH ENDED'):win?'ROAD SECURED':'RETREAT','<p><b>'+exp.name+'</b></p><p>'+result+'</p>',[['Sandbox',deploy],['Report',()=>showReport(summary)],[finished?'Hall of fame':'Camp',()=>{deploy();finished?honors():camp()}]]);summary()
+ const summary=()=>modal(finished?(win?'CROWN CLAIMED':'MARCH ENDED'):win?'ROAD SECURED':'RETREAT','<p><b>'+exp.name+'</b></p><p>'+result+'</p>',[['Sandbox',deploy],['Report',()=>showReport(summary)],[finished?'Hall of Fame':'Camp',()=>{deploy();finished?honors():camp()}]]);summary()
 }
 function honors(){
  const records=hall.map(h=>'<p><b>'+origins[h.origin][0]+' · '+h.wins+'/5</b> · '+h.kills+' KO · '+h.losses+' fallen<br>'+(h.legend?'Champion · '+h.legend.name+' the '+names[h.legend.k]+' · '+h.legend.score+' KO':'No survivors')+'</p>').join('');

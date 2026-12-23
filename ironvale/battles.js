@@ -2,18 +2,18 @@
 const costs=[2,2,2,6,3,30,7,3];
 const rosters=[
  ['Vanguard',[0,0,0,1,1,2]],
- ['Powder corps',[0,4,4,4,3]],
+ ['Powder Corps',[0,4,4,4,3]],
  ['Highlanders',[1,1,2,2,0]],
- ['Iron host',[5,0,1,4]],
- ['Free company',[]],['Outriders',[6,6,7,0,2]],
- ['Expedition',[0,8,9,10,11,13,14]],['Steel division',[1,11,12,13,15,15]],
- ['Wild hunt',[16,16,17,18,20,22]],['Rune guard',[1,19,19,20,21,23]],
- ['Border watch',[0,24,25,25,26,27,28]],['Night court',[17,18,28,30,31,31]],['Sun legion',[1,1,19,24,25,29,29]],
+ ['Iron Host',[5,0,1,4]],
+ ['Free Company',[]],['Outriders',[6,6,7,0,2]],
+ ['Expedition',[0,8,9,10,11,13,14]],['Steel Division',[1,11,12,13,15,15]],
+ ['Wild Hunt',[16,16,17,18,20,22]],['Rune Guard',[1,19,19,20,21,23]],
+ ['Border Watch',[0,24,25,25,26,27,28]],['Night Court',[17,18,28,30,31,31]],['Sun Legion',[1,1,19,24,25,29,29]],
  ['Highguard',[32,33,33,34,34,35,36,37,38,39]],
  ['Hollowfen',[40,41,41,42,42,43,44,45,46,47]],
- ['Steppe riders',[34,35,36,36,37,37,6]],
- ['Siege train',[1,9,25,27,32,35,38,39]],
- ['Marsh raiders',[41,42,43,43,44,46,47]]
+ ['Steppe Riders',[34,35,36,36,37,37,6]],
+ ['Siege Train',[1,9,25,27,32,35,38,39]],
+ ['Marsh Raiders',[41,42,43,43,44,46,47]]
 ];
 const tactics=['Advance','Counter','Flank'];
 let wave=null;
@@ -47,9 +47,9 @@ function muster(t,budget,roster,stance=0){
  return result
 }
 function generator(){
- let choose=(id,list,index)=>'<select id="'+id+'">'+list.map((label,i)=>'<option value="'+i+'" '+(i===index?'selected':'')+'>'+label+'</option>').join('')+'</select>';
- let body='<div class="setup">'+['Tide','Ember'].map((name,t)=>'<label>'+name+choose('roster'+t,rosters.map(r=>r[0]),t)+choose('stance'+t,tactics,0)+'</label>').join('')+'</div>'+
- '<div class="setup"><label>Points each'+choose('budget',['36','72','120','180','240'],1)+'</label><label>Terrain'+choose('terrain',biomes,biome)+'</label></div><p>Counter waits for the enemy to approach. Flank sends melee troops around the sides.</p>';
+ let choose=(id,list,index)=>'<select id="'+id+'" aria-label="'+({roster0:'Tide army',roster1:'Ember army',stance0:'Tide tactics',stance1:'Ember tactics',budget:'Points per army',terrain:'Terrain'})[id]+'">'+list.map((label,i)=>'<option value="'+i+'" '+(i===index?'selected':'')+'>'+label+'</option>').join('')+'</select>';
+ let body='<div class="setup">'+['Tide','Ember'].map((name,t)=>'<div class="armySelectors"><label for="roster'+t+'">'+name+'</label>'+choose('roster'+t,rosters.map(r=>r[0]),t)+choose('stance'+t,tactics,0)+'</div>').join('')+'</div>'+
+ '<div class="setup"><label>Points per army'+choose('budget',['36','72','120','180','240'],1)+'</label><label>Terrain'+choose('terrain',biomes,biome)+'</label></div><p>Counter holds until the enemy approaches. Flank sends melee troops around the sides.</p>';
  modal('MATCHED ARMIES',body,[['Back',()=>$('armies').click()],['Shuffle',generatorRandom],['Deploy',()=>{
   let points=Number($('budget').selectedOptions[0].textContent);
   loadPreset([0,1].flatMap(t=>muster(t,points,+$('roster'+t).value,+$('stance'+t).value)),+$('terrain').value)
@@ -79,7 +79,7 @@ function waveResult(survivors){
   localStorage.setItem('beaconBest',best)
  }catch{}
  if(!survivors){
-  modal('BEACON LOST','<p>You held for '+(n-1)+' waves. Best on this device · '+best+'</p>',[['Sandbox',deploy],['Retry',()=>{deploy();survival()}]]);return
+  modal('BEACON LOST','<p>Waves survived · '+(n-1)+'<br>Best on this device · '+best+'</p>',[['Sandbox',deploy],['Retry',()=>{deploy();survival()}]]);return
  }
  const survivorsByType=Array.from({length:names.length},()=>[]);
  for(let u of units)if(!u.t&&u.hp>0)survivorsByType[u.k].push({hp:u.hp,maxHp:u.maxHp,shield:u.shield,outfit:u.outfit});
@@ -97,7 +97,7 @@ function waveResult(survivors){
   }
   wave.number++;nextWave(roster)
  }
- modal('WAVE '+n+' CLEARED','<p>'+survivors+' fighters remain. Rest restores 55 HP per survivor and repairs shields.</p>',[['Sandbox',deploy],['Rest',()=>advance(false)],['+'+amount+' '+names[reinforcements],()=>advance(true)]])
+ modal('WAVE '+n+' CLEARED','<p>Survivors · '+survivors+'. Rest restores 55 HP per survivor and repairs shields.</p>',[['Sandbox',deploy],['Rest',()=>advance(false)],['+'+amount+' '+names[reinforcements],()=>advance(true)]])
 }
 function intel(u){
  let nearby=0;

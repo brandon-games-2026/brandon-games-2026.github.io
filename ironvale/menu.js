@@ -20,14 +20,14 @@ function wordmark(){
  ['11111','01110','01110','01110','01110','01110','01110','01110','11111'],
  ['1111110','0110011','0110011','0110011','0111110','0111100','0110110','0110011','1110011'],
  ['0111110','1100011','1100011','1100011','1100011','1100011','1100011','1100011','0111110'],
- ['1110011','1110011','1111011','1111011','1101111','1101111','1100111','1100111','1100011'],
- ['11100111','01100110','01100110','01100110','01100110','01100110','00111100','00111100','00011000'],
+ ['1100011','1110011','1110011','1111011','1101011','1101111','1100111','1100111','1100011'],
+ ['11000011','11000011','11000011','11000011','01100110','01100110','01100110','00111100','00011000'],
  ['0011100','0111110','0110110','0110110','1100011','1111111','1100011','1100011','1100011'],
- ['111100','011000','011000','011000','011000','011000','011001','011001','011011','111111'],
+ ['111100','011000','011000','011000','011000','011000','011000','011001','111111'],
  ['1111111','0110011','0110000','0110100','0111100','0110100','0110000','0110011','1111111']
  ];
  const mask=canvas(230,68),m=mask.getContext('2d');
- let x=23;
+ let x=20;
  for(const glyph of letters){
   glyph.forEach((r,j)=>[...r].forEach((a,i)=>{if(a==='1')m.fillRect(x+i*3,23+j*4,3,4)}));
   x+=glyph[0].length*3+4
@@ -163,8 +163,8 @@ function rollDemo(){
  $('world').animate?.([{opacity:.6},{opacity:1}],{duration:360})
 }
 function previewScore(a,b){
- $('teamA').textContent=demo.a[0]+' '+a;
- $('teamB').textContent=b+' '+demo.b[0];
+ $('teamA').textContent=demo.a[0];$('countA').textContent=a;
+ $('teamB').textContent=demo.b[0];$('countB').textContent=b;
  $('split').firstChild.style.width=(a+b?100*a/(a+b):50)+'%';
  const done=(!a||!b)&&!units.some(u=>u.rise&&!(u.t?b:a));
  if(done&&!demo.finish)demo.finish=homeClock+1.7;
@@ -243,4 +243,41 @@ function installMenu(){
   squads=line?shieldbreakArmies():bannerfallArmies();terrain(line?0:11);start();paused=true;updateUI();
   message((line?'Shieldbreak':'Bannerfall')+' · Tap Play')
  }else titleScreen(biomes[mapId]?mapId:0)
+}
+
+// Keep the formation button legible on phones without the symbol fonts.
+function formationIcon(shape){
+ const rows=[['1111'],['111','111','111'],['010','101','101'],['101','010','101']][shape];
+ return '<svg viewBox="0 0 20 20" aria-hidden="true">'+rows.map((row,j)=>[...row].map((on,i)=>on==='1'?
+  '<rect x="'+(8+(i-(row.length-1)/2)*5)+'" y="'+(8+(j-(rows.length-1)/2)*6)+'" width="4" height="4"/>':'').join('')).join('')+'</svg>'
+}
+function armyMenu(){
+ const modes=[['swords','Quick battle',quickBattle],['helm','Matched armies',generator],['book','Saved armies',manageLayouts],['fire','Survival',survival]];
+ const art=[[0,1,19],[11,33,40],[11,6,1],[10,9,7],[0,0,0],[1,1,4],[2,5,1],[0,2,1],[0,0,2],[5,19,31]];
+ const tools=modes.map(([glyph,title],i)=>'<button data-mode="'+i+'">'+icon(glyph)+title+'</button>').join('');
+ const cards=presets.map(([name],i)=>'<button data-preset="'+i+'"><canvas width="178" height="67"></canvas>'+(i===7?'<small>320 troops</small>':'')+'<span>'+name+'</span></button>').join('');
+ modal('Armies','<div id="armyMenu"><div class="tools">'+tools+'</div><div class="subline"><small>Presets</small>Tap to deploy · Undo restores your setup</div><div id="presets">'+cards+'</div></div>',[['Back']]);
+ for(const b of $('armyMenu').querySelectorAll('[data-mode]')){
+  b.onclick=()=>{$('veil').hidden=true;modes[b.dataset.mode][2]()}
+ }
+ for(const b of $('presets').children){
+  const i=+b.dataset.preset,[map,left,right]=art[i];
+  paintCard(b.firstChild,{art:[left,right],map,sky:skyColors[map]},i);
+  b.onclick=()=>{$('veil').hidden=true;presets[i][1]()}
+ }
+}
+function troopPicker(group,deploying=false,page=0){
+ const tabs=companies.map((name,i)=>'<button data-tab="'+i+'" aria-pressed="'+(i===group)+'">'+name+'</button>').join('');
+ const troops=names.slice(group*8,group*8+8).map((name,j)=>{
+  const k=group*8+j;
+  return '<button data-entry="'+k+'" class="'+(deploying&&k===kind?'on':'')+'">'+iconMarkup(k)+'<span>'+name+'</span></button>'
+ }).join('');
+ modal(deploying?'Choose a troop':'Troop guide','<div id="catalog"><div class="tools">'+tabs+'</div><div class="subline"><small>'+companies[group]+'</small>'+(deploying?'Select a troop to deploy':'Select a troop to see skills and stats')+'</div><div id="entries">'+troops+'</div></div>',[['Back',deploying?null:()=>guide(page)]]);
+ icons();
+ for(const b of $('catalog').querySelectorAll('[data-tab]'))b.onclick=()=>troopPicker(+b.dataset.tab,deploying,page);
+ for(const b of $('entries').children)b.onclick=()=>{
+  const k=+b.dataset.entry;
+  if(!deploying)return codex(k,page);
+  $('veil').hidden=true;$('u'+k).click()
+ }
 }

@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id), C=$('world'), g=C.getContext('2d'), clamp=(x,l,h)=>Math.max(l,Math.min(h,x)), rand=Math.random;
 const colors=['#69e2cd','#fc8266'], cloth=['#226f70','#ae3930'], dark=['#143c47','#6b2224'], ink='#110f10', gold='#f1bb62';
-const names=['Guard','Spearman','Archer','Gunner','Musket','Titan','Lancer','Axeman'], roles=['Shield & sword','Long reach','Volley fire','Field cannon','Line infantry','Hammer sweep','Mounted charge','Shield breaker'];
+const names=['Guard','Spearman','Archer','Gunner','Musketeer','Titan','Lancer','Axeman'], roles=['Shield & sword','Long reach','Volley fire','Field cannon','Line infantry','Hammer sweep','Mounted charge','Shield breaker'];
 const stats=[[125,48,25,25,.82],[93,52,44,31,1],[65,45,233,22,1.45],[160,23,365,56,4.6],[78,40,262,48,3.6],[1180,34,56,75,2.25],[155,89,49,38,1.24],[106,53,30,49,1.18]];
 for(const [name,role,cost,hp,speed,range,damage,cd,wind,recover] of recruits){
  names.push(name);roles.push(role);costs.push(cost);stats.push([hp,speed,range,damage,cd]);windTime.push(wind);returnTime.push(recover)
@@ -19,7 +19,9 @@ document.addEventListener('pointerdown',e=>{if(!ctx&&window.AudioContext)ctx=new
 function soundIcon(){$('audio').innerHTML='<svg viewBox="0 0 24 24"><path d="M2 9H6L12 4V20L6 15H2Z"/><path fill="none" stroke="currentColor" stroke-width="2" d="'+(sound?'M15 8Q19 12 15 16M18 4Q26 12 18 20':'M15 9L22 16M22 9L15 16')+'"/></svg>';$('volume').innerHTML=$('audio').innerHTML;$('volume').setAttribute('aria-pressed',String(sound))}
 $('audio').onclick=()=>{sound=!sound;putStore('iv.sound',sound);soundIcon()};soundIcon()
 function controlZoom(){return clamp(Math.min(5,H/(138*size(hero)),W/(174*size(hero)))/scale,.9,5.6)}
+let backdropDrawn=false;
 function resize(){
+ backdropDrawn=false;
  const rotating=W&&H&&(W>H)!==(C.clientWidth>C.clientHeight);
  W=C.clientWidth;H=C.clientHeight;dpr=Math.min(devicePixelRatio,2);C.width=W*dpr;C.height=H*dpr;
  scale=Math.min(W/660,H/395);if(W/H<1)scale=W/606;
@@ -53,26 +55,25 @@ function host(t,k,x,groups,n,spacing){
 }
 $('missions').onclick=gallery;
 $('campaign').onclick=companyPanel;
-$('armies').onclick=()=>modal('Armies','<p>Pick a preset below or build matched armies with equal points. Undo restores your last setup.</p>',[
- ['Quick battle',quickBattle],['Saved armies',manageLayouts],
- ['Matched armies',generator],['Survival',survival],
- ['Shieldbreak · Clash of lines',()=>loadPreset(shieldbreakArmies(),0)],
- ['Bannerfall · 16 new troops',bannerfall],
- ['Ridge charge',()=>loadPreset([
+$('armies').onclick=armyMenu;
+const presets=[
+ ['Shieldbreak',()=>loadPreset(shieldbreakArmies(),0)],
+ ['Bannerfall',bannerfall],
+ ['Ridge Charge',()=>loadPreset([
  ...host(0,6,196,2,4,153),...host(0,7,155,1,7,0),...host(0,2,260,1,6,0),
  ...host(1,1,88,2,9,123).map(q=>({...q,stance:1})),...host(1,0,152,1,6,0),...host(1,4,225,2,4,124)
  ],11)],
- ['Keep siege',siege],
- ['Shield lines',()=>loadPreset(defaults())],
- ['Steel vs powder',()=>loadPreset([
+ ['Keep Siege',siege],
+ ['Shield Lines',()=>loadPreset(defaults())],
+ ['Steel vs. Powder',()=>loadPreset([
  ...[0,1,2].flatMap((k,i)=>host(0,k,135+52*i,2,12,124)),
  ...host(1,4,160,2,12,124),...host(1,3,220,1,3,0),...host(1,0,96,1,10,0)],1)],
- ['Titan at dusk',()=>loadPreset([...host(0,5,146,1,1,0),...host(0,4,223,2,5,100),
+ ['Titan at Dusk',()=>loadPreset([...host(0,5,146,1,1,0),...host(0,4,223,2,5,100),
  ...host(1,0,100,2,12,116),...host(1,1,186,2,8,104),...host(1,2,238,1,6,0)],2)],
- ['Grand melee (320)',()=>loadPreset([0,1].flatMap(t=>[0,0,1,2].flatMap((k,i)=>host(t,k,230+108*i,4,10,177))))],
+ ['Grand Melee',()=>loadPreset([0,1].flatMap(t=>[0,0,1,2].flatMap((k,i)=>host(t,k,230+108*i,4,10,177))))],
  ['Skirmish',()=>loadPreset([0,1].flatMap(t=>[0,1,2].map((k,i)=>({k,t,x:(t?1:-1)*(85+i*25),y:i*65-65,n:2,s:3}))))],
- ['Arena brawl',()=>loadPreset([...host(0,19,141,2,8,116),...host(0,8,213,1,6,0),...host(1,31,156,2,9,122),...host(1,18,223,1,6,0)],5)],
- ['Cancel']])
+ ['Arena Brawl',()=>loadPreset([...host(0,19,141,2,8,116),...host(0,8,213,1,6,0),...host(1,31,156,2,9,122),...host(1,18,223,1,6,0)],5)]
+];
 $('map').onclick=mapGallery;
 function message(t){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,1700)}
 function defaults(){
@@ -124,7 +125,7 @@ function updateUI(){
  $('back').textContent=mission||expedition||wave?'Exit':'Sandbox';
  $('tip').hidden=!!(mission||expedition)&&!hero&&!chosen;
  if(mission)$('objective').textContent=(paused&&elapsed===0?'Tap Play · ':'')+objectiveText();
- $('map').textContent=biomes[biome]+' ›';
+ $('map').textContent=biomes[biome];
  $('cinema').hidden=!!hero;
  if(cinema)$('moviePause').textContent=paused?'Play':'Pause';
  $('follow').hidden=!!hero;$('follow').classList.toggle('on',tracking);
@@ -147,7 +148,7 @@ function updateUI(){
   $('special').disabled=hero.special>0||paused||!!hero.crossing;
   $('block').textContent=hero.shield?'Block':'Guard'
  }
- $('tip').textContent=!playing?'Tap to deploy · Hold a squad to edit':hero?(hero.callsign||names[hero.k])+'  '+Math.ceil(hero.hp)+' HP'+(hero.shield?' · '+Math.ceil(hero.shield)+' shield':''):chosen?'Tap ground to move '+(single?'one fighter':ordersAll?'army':'squad'):wave?'Wave '+wave.number+' · Defend Tide':'Tap a soldier to command'
+ $('tip').textContent=!playing?'Tap to deploy · Press and hold to edit':hero?(hero.callsign||names[hero.k])+'  '+Math.ceil(hero.hp)+' HP'+(hero.shield?' · '+Math.ceil(hero.shield)+' shield':''):chosen?'Tap ground to move '+(single?'one fighter':ordersAll?'army':'squad'):wave?'Wave '+wave.number+' · Defend Tide':'Tap a soldier to command'
  if(mission){if(playing&&!ended)checkScenario(a,b);return}
  if(playing&&!ended&&(!a||!b)&&!units.some(u=>u.rise&&!(u.t?b:a))){ended=true;
  if(expedition)return roadResult(a>0);
@@ -157,13 +158,13 @@ function updateUI(){
 function standardResult(a,b){
  const best=units.slice().sort((x,y)=>y.kills-x.kills)[0];
  let tally=[0,1].map(t=>names.map((name,k)=>{let team=units.filter(u=>u.t===t&&u.q.k===k);return team.length?'<div>'+name+' · '+team.reduce((sum,u)=>sum+u.kills,0)+'</div>':''}).join(''));
- modal(a||b?(a?'Tide':'Ember')+' wins':'Draw','<p>'+Math.max(a,b)+' survivors after '+elapsed.toFixed(1)+' seconds of combat.</p><p><b>Top fighter</b> · '+(best.t?'Ember ':'Tide ')+names[best.k]+' #'+best.id+' · '+best.kills+' kills</p><div class="setup results"><div><b>Tide kills</b>'+tally[0]+'</div><div><b>Ember kills</b>'+tally[1]+'</div></div>',[['Menu',titleScreen],['Report',()=>showReport(()=>standardResult(a,b))],['Rematch',start],['Sandbox',deploy]])
+ modal(a||b?(a?'Tide':'Ember')+' wins':'Draw','<p>'+Math.max(a,b)+(Math.max(a,b)===1?' survivor after ':' survivors after ')+elapsed.toFixed(1)+' seconds of combat.</p><p><b>Top fighter</b> · '+(best.t?'Ember ':'Tide ')+names[best.k]+' #'+best.id+' · '+best.kills+(best.kills===1?' kill':' kills')+'</p><div class="setup results"><div><b>Tide kills</b>'+tally[0]+'</div><div><b>Ember kills</b>'+tally[1]+'</div></div>',[['Menu',titleScreen],['Report',()=>showReport(()=>standardResult(a,b))],['Rematch',start],['Sandbox',deploy]])
 }
 function change(){history.push({list:squads.slice(),map:biome});if(history.length>32)history.shift()}
 function place(x,y){
  if(selectedLayout){const q=selectedLayout;return changeSquad(q,{...q,x:clamp(x,-790,790),y:clamp(y,-440,440),t:+(x>0)})}
  let n=quantity();
- if(units.length+n>320)return message('320 unit limit')
+ if(units.length+n>320)return message('Limit of 320 troops')
  if(Math.abs(x)>790||Math.abs(y)>440)return message('Deploy inside the field')
  change();squads.push({k:kind,t:+(x>0),x,y,n,s:shape});reset();save();beep(240)
 }
@@ -189,13 +190,16 @@ function toolbar(){
  $('group').textContent=companies[group];
  for(let i=0;i<names.length;i++){
   $('u'+i).hidden=(i>>3)!==group;
-  $('u'+i).classList.toggle('on',kind===i)
+  $('u'+i).classList.toggle('on',kind===i);$('u'+i).setAttribute('aria-pressed',String(kind===i))
  }
  $('amount').textContent=quantity()+(quantity()>1?' units':' unit');
- $('form').textContent=['▥','▦','⋀','⠿'][shape]+'  '+forms[shape]+'  ›'
+ $('form').innerHTML=formationIcon(shape)+forms[shape];
+ $('form').setAttribute('aria-label','Change formation, currently '+forms[shape]);
+ $('less').disabled=quantity()<=1;$('more').disabled=count>=16
 }
 for(let i=0;i<names.length;i++){
- let b=document.createElement('button');b.id='u'+i;b.title=roles[i];b.innerHTML='<canvas width="56" height="56"></canvas><div>'+(['Guard','Spear','Archer','Cannon','Musket','Titan','Lancer','Axeman','Duelist','Arbalist','Grenade','Rifle','MG','Medic','Sniper','Tank','Wolf','Risen','Orc','Warden','Frost','Tempest','Drake','Golem','Captain','Halberd','Dragoon','Engineer','Firebow','Priest','Binder','Berserk','Banner','Blade','Slinger','Javelin','Bow rider','Hussar','Mortar','Officer','Breaker','Jumper','Crawler','Stalker','Burrower','Bell','Wraith','Drummer'][i])+'<small>'+roles[i]+'</small></div>';
+ let b=document.createElement('button');b.id='u'+i;b.title=names[i]+' · '+roles[i];b.setAttribute('aria-label',names[i]);
+ b.innerHTML='<canvas width="56" height="56"></canvas><div>'+names[i]+'</div>';
  drawIcon(i,b.firstChild);
  b.onclick=()=>{
   drawIcon(kind,$('u'+kind).firstChild);kind=i;previewStart=performance.now();toolbar();message(names[i]+' · '+roles[i])};$('units').append(b)
@@ -205,7 +209,7 @@ function switchGroup(dir){
  drawIcon(kind,$('u'+kind).firstChild);kind=target;previewStart=performance.now();
  toolbar();$('msg').hidden=true
 }
-$('prev').onclick=()=>switchGroup(-1);$('next').onclick=$('group').onclick=()=>switchGroup(1);
+$('prev').onclick=()=>switchGroup(-1);$('next').onclick=()=>switchGroup(1);$('group').onclick=()=>troopPicker(kind>>3,true);
 $('form').onclick=()=>{shape=(shape+1)%4;toolbar()}
 $('less').onclick=()=>{count=Math.max(1,count-capOf(kind));toolbar()};$('more').onclick=()=>{count=Math.min(16,count+capOf(kind));toolbar()}
 $('undo').onclick=()=>{if(history.length){let h=history.pop();squads=h.list;if(biome!==h.map)terrain(h.map)}else if(squads.length)squads.pop();reset();fit();save()}
@@ -214,9 +218,9 @@ function modal(name,html,buttons){
  $('title').textContent=name;$('copy').innerHTML=html;$('choices').replaceChildren();
  for(let [label,fn] of buttons){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{$('veil').hidden=true;fn?.()};$('choices').append(b)}
  const lastChoice=$('choices').lastChild;
- if(!['Cancel','Back','Close','Dismiss','Retire','Clear','End run','Leave'].includes(lastChoice.textContent)&&lastChoice.textContent!=='›')lastChoice.classList.add('action');
- if(['Dismiss','Retire','Clear','End run','Leave'].includes(lastChoice.textContent))lastChoice.classList.add('warning');
- $('veil').hidden=false;$('veil').firstElementChild.scrollTop=0;release()
+ if(['Dismiss','Retire','Clear','End run','Leave','Remove'].includes(lastChoice.textContent))lastChoice.classList.add('warning');
+ else if(!['Cancel','Back','Close','Hall of Fame','Next'].includes(lastChoice.textContent))lastChoice.classList.add('action');
+ $('veil').hidden=false;$('copy').scrollTop=0;release()
 }
 $('help').onclick=guide;
 $('skill').onclick=()=>ability(hero);
@@ -287,7 +291,15 @@ $('stick').onpointermove=e=>{if(e.buttons)stick(e)}
 $('stick').onlostpointercapture=()=>{pad.x=pad.y=0;$('nub').style.transform=''}
 for(let id of ['attack','block']){$(id).onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);keys[id]=true};$(id).onlostpointercapture=()=>keys[id]=false}
 function release(){clearTimeout(longPress);for(let k in keys)keys[k]=false;$('stick').onlostpointercapture();pointers.clear()}
-onkeydown=e=>{if(cinema&&e.code==='Escape')film(false);keys[e.code]=true;if(e.code==='Space')e.preventDefault()};onkeyup=e=>keys[e.code]=false;onblur=release;
+onkeydown=e=>{
+ if(!$('veil').hidden){
+  if(e.code==='Escape'){
+   const back=[...$('choices').children].find(b=>['Back','Cancel','Close','Stay','All troops'].includes(b.textContent));
+   back?.click()
+  }
+  return
+ }
+ if(cinema&&e.code==='Escape')film(false);keys[e.code]=true;if(e.code==='Space')e.preventDefault()};onkeyup=e=>keys[e.code]=false;onblur=release;
 toolbar()
 const upright=matchMedia('(orientation:portrait) and (max-width:600px), (orientation:portrait) and (pointer:coarse) and (max-width:767px)');
 function checkOrientation(){
@@ -635,13 +647,20 @@ let last=performance.now();
 function loop(now){
  let dt=Math.min(.08,(now-last)/1000)*rate*cinemaSpeed();last=now;
  if(upright.matches||document.hidden){requestAnimationFrame(loop);return}
+ // The modal covers a frozen battlefield. Its troop previews animate on
+ // their own canvases, so the field only needs a new frame after a resize.
+ if(!$('veil').hidden){
+  if(!backdropDrawn){draw(now);backdropDrawn=true}
+  requestAnimationFrame(loop);return
+ }
+ backdropDrawn=false;
  if(demo){
-  if(paused||!$('veil').hidden){
+  if(paused){
    if(demo.staticFrame){requestAnimationFrame(loop);return}
    demo.staticFrame=true;dt=0
   }else{demo.staticFrame=false;dt*=.73;watchDemo(dt)}
  }
- if(playing&&!paused&&!ended&&$('veil').hidden)while(dt>.00001&&!ended){let step=Math.min(1/48,dt);simulate(step);dt-=step}
+ if(playing&&!paused&&!ended)while(dt>.00001&&!ended){let step=Math.min(1/48,dt);simulate(step);dt-=step}
  if(!playing&&previewStart>-Infinity)previewTroop(now);
  soundtrack();draw(now);requestAnimationFrame(loop)
 }

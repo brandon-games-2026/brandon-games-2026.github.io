@@ -6,12 +6,12 @@ const chapters=[
   start:[[0,0,12,-143,0],[0,8,6,-188,-85],[0,1,8,-180,73],[0,2,8,-244,0],
          [1,18,8,142,-45],[1,7,8,138,58],[1,9,6,242,0],[1,16,10,214,-111]]},
  {name:'Hollowstead',label:'Survive',map:7,art:[12,17],sky:'#52678c',weather:'rain',
-  goal:'Keep one defender alive until dawn at 50 seconds. The Risen return once. Fallen defenders join them.',
+  goal:'Keep at least one defender alive for 50 seconds until dawn. The Risen return once. Fallen defenders join them.',
   hint:'Keep the medic close. The third wave comes from behind the barn.',
   start:[[0,12,2,-56,-36,1],[0,11,7,-65,51,1],[0,13,1,-113,9,1],[0,10,1,-142,59,1],[1,17,16,260,0]],
   waves:[[11,[1,17,19,368,-111],[1,16,8,323,95]],[23,[1,17,14,-401,12],[1,17,11,392,85]],[37,[1,17,19,330,-57],[1,16,6,-368,90]]]},
  {name:'Glass Pass',label:'Protect',map:3,art:[20,6],sky:'#90afc5',weather:'snow',
-  goal:'Guard the marked Frostmage for 40 seconds as riders cross the ice. The mage must survive.',
+  goal:'Guard the marked frost mage for 40 seconds as riders cross the ice. The mage must survive.',
   hint:'Spearmen brace when holding. Brace again behind the first line if it breaks.',
   start:[[0,20,1,-210,0,1],[0,1,12,-100,0,1],[0,19,6,-150,0,1],[0,9,6,-234,15,1],[1,6,8,224,0],[1,7,7,310,0]],
   waves:[[12,[1,6,6,360,-55],[1,6,6,360,55],[1,2,6,411,0]],[27,[1,18,10,310,0],[1,6,6,393,-28],[1,9,5,411,52]]]},
@@ -22,7 +22,7 @@ const chapters=[
   [1,3,1,249,-87,1],[1,3,1,249,87,1],[1,4,10,139,-76,1],[1,0,8,80,70],[1,2,7,159,65,1]],
   waves:[[22,[1,6,5,382,-57],[1,8,8,360,97]]]},
  {name:'Ash Road',label:'Escort',map:4,art:[15,14],sky:'#a4513f',weather:'ash',
-  goal:'Escort the tank across the striped line before 45 seconds. It keeps rolling and firing unless you take command.',
+  goal:'Escort the tank across the striped line within 45 seconds. It keeps rolling and firing unless you take command.',
   hint:'Shield the tank from grenades. Charge restores its route after a Hold order.',
   start:[[0,15,1,-324,0],[0,11,7,-278,-83],[0,0,9,-227,72],[0,13,2,-293,21],[0,12,2,-308,112],
   [1,10,5,39,-157],[1,14,3,260,115],[1,4,8,211,16]],
@@ -86,7 +86,7 @@ function paintCard(card,c,i){
  for(const t of [0,1]){
   const k=c.art[t],z=mount(k)?.85:huge(k)||k===20||k===21?.95:1.11;
   p.save();if(t){p.translate(178,0);p.scale(-1,1)}
-  p.drawImage(sprite(k,t,-1,pose.rest,i%3),41-36*z,61-71*z,100*z,74*z);p.restore()
+  p.drawImage(sprite(k,t,-1,pose.rest,i%3),(card.closest('#presets')?55:41)-36*z,61-71*z,100*z,74*z);p.restore()
  }
  if(c.weather)for(let n=0;n<29;n++){
   p.fillStyle=i===4?'#ffb54e':'#d7faff98';p.fillRect(n*47%178,n*29%63,1,i===1?5:2)
@@ -94,7 +94,7 @@ function paintCard(card,c,i){
 }
 function brief(id){
  const c=chapters[id];
- modal(c.name,'<div id="briefing"><canvas width="178" height="67"></canvas><div><small>'+c.label+' · Play as Tide</small><p>'+c.goal+'</p></div></div><p class="hint"><b>Tip</b> &nbsp;'+c.hint+'</p>',[['Back',gallery],['To battle',()=>launch(id)]]);
+ modal(c.name,'<div id="briefing"><canvas width="178" height="67"></canvas><div><small>'+c.label+' · Play as Tide</small><p>'+c.goal+'</p></div></div><p class="hint"><b>Tip</b> &nbsp;'+c.hint+'</p>',[['Back',gallery],['Start battle',()=>launch(id)]]);
  paintCard($('briefing').firstChild,c,id);
  $('veil').firstElementChild.scrollTop=0
 }
@@ -193,7 +193,7 @@ function checkScenario(a,b){
    win=(!a||!b)?a>b:progress[0]>progress[1];why=(!a||!b)?'One army fell.':'The hill was held for 12 seconds.'
   }
  }else if(id===1&&elapsed>=50){win=a>0;why='Dawn broke over the farm.'}
- else if(id===2&&(vip[0].hp<=0||elapsed>=40)){win=vip[0].hp>0;why=win?'The mage escaped the pass.':'The Frostmage fell.'}
+ else if(id===2&&(vip[0].hp<=0||elapsed>=40)){win=vip[0].hp>0;why=win?'The mage escaped the pass.':'The frost mage fell.'}
  else if(id===3&&(vip.every(u=>u.hp<=0)||elapsed>=42)){win=vip.every(u=>u.hp<=0);why=win?'Both batteries fell silent.':'The guns held the shore.'}
  else if(id===4&&(vip[0].x>=311||vip[0].hp<=0||elapsed>=45)){win=vip[0].x>=311&&vip[0].hp>0;why=win?'The tank broke through.':vip[0].hp<=0?'The tank was destroyed.':'The convoy ran out of time.'}
  else if(id===5&&(vip[0].hp<=0||vip[0].x<=-317||elapsed>=65)){win=vip[0].hp<=0;why=win?'The Colossus shattered.':elapsed>=65?'The seal expired.':'The western seal broke.'}
