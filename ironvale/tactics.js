@@ -150,7 +150,7 @@ function drawWorks(){
   }
  }
  for(const f of fields){
-  const [x,y,z]=toScreen(f.x,f.y),s=1-(f.until-elapsed)/f.life;
+  const [x,y,z]=toScreen(f.x,f.y),s=clamp(1-(f.until-elapsed)/f.life,0,1);
   g.globalAlpha=1-s;
   if(f.u){
    ellipse(x,y,f.r*z,f.r*z*.83,'#fa642543');
