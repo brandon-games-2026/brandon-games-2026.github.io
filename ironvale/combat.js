@@ -9,7 +9,7 @@ function orders(mode,x,y){
  if(mode==='dig'&&!selectedGroup().some(a=>coverable(a.k)))return message('Only foot troops can dig in');
  const group=selectedGroup(),cx=group.reduce((a,u)=>a+u.homeX,0)/group.length,cy=group.reduce((a,u)=>a+u.lane,0)/group.length;
  for(let u of group){
-  u.dug=false;u.digTime=0;u.stepBack=0;u.rideThrough=0;u.runUp=0;u.shaken=0;u.pressure=0;
+  u.priority=null;u.dashUntil=0;u.dug=false;u.digTime=0;u.stepBack=0;u.rideThrough=0;u.runUp=0;u.shaken=0;u.pressure=0;
   u.command=mode==='dig'&&!coverable(u.k)?'hold':mode;
   u.goal=mode==='charge'?null:(mode==='hold'||mode==='dig')?{x:u.x,y:u.y}:
    {x:clamp(x+u.homeX-cx,-800,800),y:clamp(y+u.lane-cy,-450,450)};
@@ -29,7 +29,10 @@ function burst(x,y,h,r,color='#ffaf34'){
  if(flashes.length<64)flashes.push({x,y,h,r,color,age:0})
 }
 function particlesStep(dt){
- for(let p of debris)if(p.h>0){
+ for(let i=debris.length-1;i>=0;i--){
+  const p=debris[i];
+  if(p.until<=elapsed){debris.splice(i,1);continue}
+  if(p.h<=0)continue;
   p.x+=p.vx*dt;p.y+=p.vy*dt;p.h+=p.vh*dt;p.vh-=350*dt;p.angle+=p.spin*dt;
   if(p.h<=0&&p.bounce){p.h=.1;p.vh*=-.32;p.vx*=.35;p.bounce--}
  }
@@ -44,7 +47,7 @@ function hurt(u,damage,from,heavy=false,projectile=false){
  if(u.k===8&&!heavy&&!(u.dodge>elapsed)&&!u.air&&!(u.stun>0)){
   u.dodge=elapsed+3;u.vy+=(u.id%2?1:-1)*95;u.say=.58;u.line='Dodge!';u.brace=.18;return
  }
- if(projectile&&!heavy)damage=coverDamage(u,from,damage);
+ if(projectile&&!heavy){damage=coverDamage(u,from,damage);pressureHit(u,from)}
  if(armor(u.k)&&!heavy)damage*=u.k===15?.52:.73;
  if(from.k===9&&u.shield)damage*=1.15;
  const frontal=(from.x-u.x)*u.face>=-2;
@@ -65,7 +68,13 @@ function hurt(u,damage,from,heavy=false,projectile=false){
   u.flightDir=from.x<u.x?1:-1
  }
  particles(u.x,u.y,20*size(u),guarded?2:heavy?7:4,guarded?'#ffe78d':'#a23029');
- if(u.hp>0)return;
+ if(u.hp>0){
+  if(guarded&&!projectile&&!heavy&&u.shield&&u!==hero&&u.special<=0&&u.id%3!==1&&
+   from.hp>0&&!mount(from.k)&&!huge(from.k)&&!u.swing&&u.attack<=0){
+   u.counter=elapsed+.15;u.counterFoe=from
+  }
+  return
+ }
  from.kills++;casualty(u,from);
  if(mission?.id===1&&!u.t)mission.infected.push({x:u.x,y:u.y,at:elapsed+1.7});
  if(u.k===17&&!u.risen){u.rise=elapsed+1.65;u.risen=true}
@@ -86,6 +95,8 @@ function nearest(u){
   if(u.locked.hp>0&&!u.locked.crossing)return u.locked;
   u.locked=null
  }
+ const marked=priorityTarget(u);
+ if(marked)return marked;
  let best=Infinity,v=null;
  for(let a of units){
   if(a.hp<=0||a.t===u.t||a.crossing)continue;
@@ -119,7 +130,12 @@ function shove(u){
 }
 function fire(u,v,d,extra=false){
  let cannon=[3,10,15,22].includes(u.k),bow=u.k===2||u.k===9||u.k===28,st=stats[u.k],damage=st[3]*(.87+rand()*.28)*(hero===u?1.45:1);
+ const heavy=u===hero&&u.heavy&&!ranged(u);
  damage*=1+(u.rank||0)*.12;
+ if(heavy){
+  damage*=1.85;u.heavy=false;u.followThrough=elapsed+returnTime[u.k];
+  impact(.32,.22,1080);groundShock(v.x,v.y,24)
+ }
  if(u.k===18&&u.hp<76)damage*=1.53;
  if(!extra){
  u.cd=(u.close?1.05:st[4])*(.93+rand()*.14)*(hero===u?.69:1);
@@ -131,7 +147,7 @@ function fire(u,v,d,extra=false){
  if(u.k===20||u.k===21||u.k===29||u.k===30){impact(.13,.33,4800);beep(u.k===20?870:420,.28,.025);channel(u,v,damage);return}
  if(u.k>=32&&ranged(u)&&!u.close&&u.k!==39){hostShot(u,v,damage);return}
  if(u.k===33){
-  hurt(v,damage,u);
+  hurt(v,damage,u,heavy);
   const side=nearbyUnits(u,47).filter(a=>a!==v&&(a.x-u.x)*u.face>=-4);
   for(const a of side.slice(0,2))hurt(a,damage*.7,u);
   impact(.23,.18,1470);return
@@ -144,6 +160,8 @@ function fire(u,v,d,extra=false){
   const tx=v.x+(rand()-.5)*2*scatter+v.mx*lead,ty=v.y+(rand()-.5)*2*scatter+v.my*lead;
   const muzzle=shotOrigin(u,v,sx,h);
   shots.push({muzzle,x:sx,y:u.y,h,tx,ty,th:16*size(v),t:0,duration,u,dmg:damage,cannon,bow,arc:({9:10,10:60,22:13})[u.k]});
+  if(u.k===11||u.k===12||u.k===14)ejectCase(u);
+  if(u.k===3||u.k===15)powderSmoke(muzzle.x,u.y,muzzle.h,u.face);
   if(u.k===10){beep(255,.075,.017);return}
   if(!bow){
    particles(muzzle.x,u.y,muzzle.h,cannon?14:4,'#ffcf75',.7);
@@ -155,7 +173,7 @@ function fire(u,v,d,extra=false){
  }else if(huge(u.k)||u.k===7){
   let titan=huge(u.k),x=u.x+u.face*(titan?39:21),y=u.y+clamp(v.y-u.y,-30,30);
   for(let a of units)if(a.hp>0&&a.t!==u.t&&(a===v||Math.hypot(x-a.x,y-a.y)<(titan?55:19))){
-   hurt(a,a===v?damage:damage*.76,u,titan)
+   hurt(a,a===v?damage:damage*.76,u,titan||heavy&&a===v)
   }
   if(titan){groundShock(x,y,61);blast(x,y,true)}else impact(.2,.17,1300)
  }else{
@@ -163,7 +181,7 @@ function fire(u,v,d,extra=false){
   if(charge&&braceWeapon(v.k)&&(v.command==='hold'||v.dug||v.cover||v.swing>0)&&(u.x-v.x)*v.face>0){
    hurt(u,55,v,true);u.stun=.52;u.momentum=0;u.runUp=0;u.checked=elapsed+.42;v.say=.72;v.line='Braced!';return
   }
-  hurt(v,u.close?(bow?16:23):damage*(charge?2.45:1),u,charge);
+  hurt(v,u.close?(bow?16:23):damage*(charge?2.45:1),u,charge||heavy);
   if(charge&&(u.k===37||u.k===40)){
    for(const a of nearbyUnits(v,35,true).filter(a=>a!==v).slice(0,2))hurt(a,damage*.55,u,true);
    groundShock(v.x,v.y,34)
@@ -208,7 +226,7 @@ function projectileStep(dt){
   if(nearestHit&&s.shaft)shaftImpact(s,nearestHit);
   else if(nearestHit)hurt(nearestHit,s.dmg,s.u,false,true);
   else if(s.bow&&(!s.shaft||s.shaft===36)&&debris.length<180)debris.push({x:s.tx,y:s.ty,h:0,what:'arrow',angle:s.u.face*.65});
-  if(s.cannon){groundShock(s.tx,s.ty,52);burst(s.tx,s.ty,5,48);blast(s.tx,s.ty,false)}
+  if(s.cannon){shellDamage(s.tx,s.ty);groundShock(s.tx,s.ty,52);burst(s.tx,s.ty,5,48);blast(s.tx,s.ty,false)}
   return false
  })
 }
@@ -255,16 +273,13 @@ function advanceFighter(u,dt){
  u.attack-=dt;u.hit-=dt;u.scan-=dt;u.say-=dt;u.brace-=dt;u.retreat-=dt;
  u.block=u.cover=u.waiting=u.flanking=u.walk=false;u.mx=u.my=0;
  if(u.stun>0||u.air||u.action>0)return;
- tacticalStep(u,dt);tend(u);
- if((u.k<2||u.k===7||u.k===8)&&u.scanLoot<=0&&drops.length){
-  u.scanLoot=.18;
-  let gun=drops.findIndex(a=>Math.hypot(a.x-u.x,a.y-u.y)<22);
-  if(gun!==-1){
-   let found=drops.splice(gun,1)[0];
-   u.outfit=u.k;u.k=found.k||4;if(u.shield)fling(u,'shield');u.shield=0;u.cd=.4;u.swing=0;u.attack=0;u.say=1.1;u.line=names[u.k]+' taken!';
-   if(u===hero){$('attack').textContent='Fire';message(names[u.k]+' equipped')}
-  }
+ if(u.counter&&elapsed>=u.counter){
+  const other=u.counterFoe;u.counter=0;u.counterFoe=null;
+  if(u!==hero&&other.hp>0&&u.shield&&u.special<=0&&!u.swing&&Math.hypot(other.x-u.x,other.y-u.y)<32&&
+     !(biome===10&&wallBetween(u,other))&&shove(u))return
  }
+ tacticalStep(u,dt);tend(u);
+ if(looseWeapon(u))return;
  if(!u.target||u.target.hp<=0||u.target.crossing||u.scan<=0&&u.swing<=0){u.target=nearest(u);u.scan=u===hero?.04:.14+rand()*.16}
  let v=u.target;
  if(!v&&mission&&(u===hero||u.goal||scenarioMotion(u,990)))v={x:u.x+(u.t?-990:990),y:u.y,hp:0,k:0,mx:0,my:0,pursuers:0};
@@ -337,6 +352,16 @@ function advanceFighter(u,dt){
  if(!route&&u.k===26&&u!==hero&&free&&d<128&&d>44&&u.cd>.38){
   mx=-dy/d;my=dx/d;if(u.id%2){mx=-mx;my=-my}
  }
+ if(!route&&u!==hero&&!u.command&&u.dashUntil>elapsed&&d>66){
+  const coverMove=moveToCover(u);
+  if(coverMove){[mx,my]=coverMove;speed*=1.25;if(mx||my)attack=false}
+ }
+ // Turn a blocked file into an oblique attack. A clear shoulder gives the second rank room.
+ if(u!==hero&&!route&&free&&!ranged(u)&&!mount(u.k)&&!huge(u.k)&&!u.swing&&u.attack<=0&&
+    !u.waiting&&!u.flanking&&u.shaken<=elapsed&&v.pursuers>=3&&d>reach+7&&d<90&&u.queuedUntil>elapsed){
+  const side=u.lane>v.y?1:-1;
+  mx=.5*dx/d-.66*side*dy/d;my=.5*dy/d+.66*side*dx/d;u.flanking=true
+ }
  const passing=u.rideThrough>elapsed&&free&&!route&&u!==hero&&!mission&&!walled&&u.shaken<=elapsed;
  if(passing){
   mx=u.rideFace;my=u.rideSide*.57
@@ -355,6 +380,7 @@ function advanceFighter(u,dt){
  }
  if(u.k===16&&d>60&&d<152)speed*=1.32;
  if(braceWeapon(u.k)&&d<90&&!mx&&!my)u.cover=true;
+ if(u===hero)powerGuard(u,dt);
  if(u===hero&&closeWeapon(u)){
   const label=d<31?'Jab':'Fire';if($('attack').textContent!==label)$('attack').textContent=label
  }
@@ -376,7 +402,9 @@ function advanceFighter(u,dt){
  }else if(canAttack&&attack&&u.cd<=0&&u.attack<=0){
   u.close=!walled&&closeWeapon(u)&&d<31;
   u.strikes++;u.style=(u.strikes+u.id)%2;
-  u.swing=u.close?.16:windTime[u.k]
+  u.heavy=u===hero&&u.powerUntil>elapsed;
+  if(u.heavy)u.powerUntil=0;
+  u.swing=u.close?.16:windTime[u.k]+(u.heavy?.13:0)
  }else if(u!==hero&&u.special<=0&&u.cd>.54&&d<26&&closeWeapon(u)&&u.attack<=0){
   if(shove(u)&&free)u.retreat=.72
  }

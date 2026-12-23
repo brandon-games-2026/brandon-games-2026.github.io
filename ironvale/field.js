@@ -95,7 +95,7 @@ function propSprite(k,v){
  const c=canvas(112,144),p=c.getContext('2d');p.translate(56,137);
  function rect(x,y,w,h,col){p.fillStyle=col;p.fillRect(x,y,w,h)}
  function poly(col,...xy){p.fillStyle=col;p.beginPath();for(let j=0;j<xy.length;j+=2)p.lineTo(xy[j],xy[j+1]);p.fill()}
- if(paintHistoricProp(k,v,rect,poly)||paintLandmark(k,v,p,rect,poly)){}
+ if(frontierProp(k,v,rect,poly)||paintHistoricProp(k,v,rect,poly)||paintLandmark(k,v,p,rect,poly)){}
  else if(k==='pine'||k==='frost'){
   rect(-5,-62,10,63,'#352920');rect(-2,-62,5,62,'#60412a');
   let hue=[['#122c29','#1b4837','#36603b','#678846'],['#192e27','#285337','#46773f','#92a952'],['#12242a','#183b33','#23534a','#55805b']][v];

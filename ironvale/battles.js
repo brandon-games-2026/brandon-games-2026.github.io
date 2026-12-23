@@ -63,7 +63,7 @@ function generator(){
 }
 // A separate survival run leaves the player's saved sandbox deployment intact.
 function survival(){
- modal('LAST BEACON','<p>Lead Tide against endless waves. After each win, rest to heal your survivors or recruit fresh troops.</p><p>Leaving the battle ends your run. Your sandbox stays as you left it.</p>',[['Back',demo?null:()=>$('armies').click()],['Start survival',()=>{
+ modal('Survival','<p><b>Free Blades</b> · Draft six fighters. Pin offers, heal veterans and spend silver between waves. Your camp saves automatically.</p><p><b>Last Beacon</b> · Lead an army against endless waves. Rest or recruit after a win. Leaving ends this run.</p>',[['Back',demo?null:()=>$('armies').click()],[reserve?'Resume draft':'Free Blades',openDraft],['Last Beacon',()=>{
   leaveTitle();wave={number:1,saved:squads,map:biome};
   terrain(2);nextWave([...host(0,0,95,1,6,0),...host(0,2,177,1,4,0)])
  }]])
@@ -73,6 +73,7 @@ function nextWave(friends){
  start();message('Last Beacon · Wave '+wave.number)
 }
 function waveResult(survivors){
+ if(wave.draft)return draftResult(survivors);
  let n=wave.number,best=0;
  try{
   best=Math.max(Number(localStorage.getItem('beaconBest'))||0,survivors?n:n-1);
@@ -103,7 +104,7 @@ function intel(u){
  let nearby=0;
  for(let a of units)if(a.hp>0&&a.t!==u.t&&Math.hypot(a.x-u.x,a.y-u.y)<135)nearby++;
  let target=u.target?.hp>0?u.target:null;
- let state=u.crossing?u.k===44?'Tunneling':'Leaping':u.venomUntil>elapsed?'Poisoned':u.dug?'Dug in':u.command==='dig'?'Digging':u.shaken>elapsed?'Regrouping':u.inspired>elapsed?'Inspired':u.sheltered?'In cover':u.stun>0?'Staggered':u.swing>0?'Winding up':u.attack>0?'Attacking':u.command==='hold'?'Holding':u.command==='move'?'Moving':u.waiting?'Waiting':u.flanking?'Flanking':u.momentum>38?'Charging':u.retreat>0?'Falling back':u.walk?'Closing in':u.cd>0&&ranged(u)?'Reloading':'Ready';
+ let state=u.pickup>elapsed?'Rearming':u.dashUntil>elapsed&&u.walk?'Seeking cover':u.priority?.hp>0?'Focus #'+u.priority.id:u.crossing?u.k===44?'Tunneling':'Leaping':u.venomUntil>elapsed?'Poisoned':u.dug?'Dug in':u.command==='dig'?'Digging':u.shaken>elapsed?'Regrouping':u.inspired>elapsed?'Inspired':u.sheltered?'In cover':u.stun>0?'Staggered':u.swing>0?'Winding up':u.attack>0?'Attacking':u.command==='hold'?'Holding':u.command==='move'?'Moving':u.waiting?'Waiting':u.flanking?'Flanking':u.momentum>38?'Charging':u.retreat>0?'Falling back':u.walk?'Closing in':u.cd>0&&ranged(u)?'Reloading':'Ready';
  let shield=shieldHP(u.k)?' · Shield '+Math.ceil(u.shield):'';
  return (u.callsign?u.callsign+' · '+names[u.k]:names[u.k]+' #'+u.id)+' · '+Math.ceil(u.hp)+' HP'+shield+(u.kills?' · '+u.kills+' KO':'')+'\n'+state+(target?' → '+names[target.k]+' #'+target.id:'')+' · '+nearby+' nearby'
 }

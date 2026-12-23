@@ -145,7 +145,7 @@ function hostShot(u,v,dmg,active=false,offset=0){
  shots.push({x,y:u.y,h,muzzle:k===36?shotOrigin(u,v,x,h):null,tx:v.x+v.mx*duration*.67,ty:v.y+v.my*duration*.67+offset,th:mortar?3:17*size(v),
   duration,t:0,u,dmg,cannon:mortar,bow:!mortar,shaft,active,arc:({34:24,35:21,36:38,38:96,43:4,46:12})[k]});
  if(mortar){
-  burst(x,u.y,h,32);smoke(x,u.y,h,18,5,'#f9dbb0');impact(.42,.39,920)
+  powderSmoke(x,u.y,h,u.face);burst(x,u.y,h,32);smoke(x,u.y,h,18,5,'#f9dbb0');impact(.42,.39,920)
  }else if(active||u===hero)beep(k===46?720:480,.1,.015)
 }
 function shaftImpact(s,a){

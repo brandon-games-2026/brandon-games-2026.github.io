@@ -7,6 +7,10 @@ const coverable=k=>!huge(k)&&!mount(k)&&k!==16;
 const abilityNames=['Rush','Thrust','Volley','Shell','Volley','Quake','Rush','Cleave','Lunge','Volley','Bomb','Frag','Barrage','Heal','Snipe','Shell','Leap','Frenzy','Rage','Rush','Freeze','Storm','Flare','Quake','Rally','Thrust','Burst','Build','Flare','Heal','Raise','Frenzy'];
 function initField(){
  works=[];fields=[];fallen=[];ordersAll=false;armySide=0;report=[];lastCall=-10;
+ if(mission?.c.front){
+  for(const [x,y,len] of mission.c.walls)works.push({x,y,len,hp:120,field:true});
+  for(const [x,y,k] of mission.c.cache||[])drops.push({x,y,k})
+ }
  if(mission?.c.historic==='gettysburg')for(const y of [-108,108])works.push({x:143,y,len:164});
  if(mission?.c.historic==='thermopylae')works.push({x:-18,y:0,len:106});
  if(mission?.id===3)works.push({x:191,y:-66,len:106},{x:191,y:104,len:106});
@@ -26,7 +30,10 @@ function behindCover(u,source){
  if(biome===10&&u.x<gateX&&wallBetween(u,source))return true;
  if(u.dug&&u.goal&&Math.abs(u.x-u.goal.x)<11&&Math.abs(u.y-u.goal.y)<11)return true;
  for(const w of works){
-  if((u.x-w.x)*(source.x-w.x)<0&&Math.abs(u.x-w.x)<47&&Math.abs(u.y-w.y)<w.len/2)return true
+  if((u.x-w.x)*(source.x-w.x)<0&&Math.abs(u.x-w.x)<47){
+   const y=u.y+(source.y-u.y)*(w.x-u.x)/(source.x-u.x);
+   if(Math.abs(y-w.y)<w.len/2)return true
+  }
  }
  return false
 }
@@ -73,7 +80,7 @@ function pulse(u,r,color){
 function makeWall(u){
  const x=clamp(u.x+u.face*17,-807,807),y=u.y;
  if(works.some(a=>Math.abs(x-a.x)<30&&Math.abs(y-a.y)<46)||works.length>=24)return false;
- works.push({x,y,len:73,t:u.t,born:elapsed});
+ works.push({x,y,len:73,t:u.t,born:elapsed,hp:120});
  particles(x,y,4,9,'#c7a574');u.line='Wall up!';u.say=.7;return true
 }
 function resurrect(u){
@@ -137,12 +144,12 @@ function fieldStep(){
 }
 function drawWorks(){
  for(const w of works){
-  if(w.t===undefined&&(mission||biome===7&&(w.x===-199||w.x===35)))continue;
+  if(!w.field&&w.t===undefined&&(mission||biome===7&&(w.x===-199||w.x===35)))continue;
   const rows=Math.ceil(w.len/11);
   for(let i=0;i<rows;i++){
    let [x,y,z]=toScreen(w.x,w.y+(i/rows-.5)*w.len);
    if(x<0||x>W||y<-10*z||y>H+20*z)continue;
-   const h=w.born===undefined?16:16*clamp((elapsed-w.born)*3,0,1);
+   const h=(w.hp<45?7:w.hp<90?12:16)*(w.born===undefined?1:clamp((elapsed-w.born)*3,0,1));
    ellipse(x,y,11*z,6*z,'#15171955');
    for(let j=0;j<2;j++){
     const Y=y-h*z*.48*(j+1),X=x-(j?7:9)*z;

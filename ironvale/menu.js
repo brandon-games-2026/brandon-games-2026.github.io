@@ -231,7 +231,7 @@ function installMenu(){
  $('shuffle').onclick=rollDemo;
  $('brand').onclick=()=>{
   if(!playing)return titleScreen();
-  modal('Main menu',expedition?'<p>Leave this battle? You can resume your campaign from camp.</p>':wave?'<p>Leave the battle and end this survival run?</p>':'<p>Leave the battle? Your sandbox setup will be kept.</p>',[['Stay'],['Main menu',titleScreen]])
+  modal('Main menu',expedition?'<p>Leave this battle? You can resume your campaign from camp.</p>':wave?.draft?'<p>Leave this fight? Your camp is saved.</p>':wave?'<p>Leave the battle and end this survival run?</p>':'<p>Leave the battle? Your sandbox setup will be kept.</p>',[['Stay'],['Main menu',titleScreen]])
  };
  // A featured match is temporary. Returning to Sandbox restores the saved layout.
  const match=new URLSearchParams(location.search).get('battle');
@@ -244,8 +244,10 @@ function installMenu(){
  }else{
   titleScreen(biomes[mapId]?mapId:0);
   if(match==='history')gallery(true);
+  else if(match==='frontiers')gallery('fronts');
+  else if(match==='draft')openDraft();
   else if(match){
-   const id=chapters.findIndex(c=>c.historic===match);
+   const id=chapters.findIndex(c=>c.historic===match||c.front===match);
    if(id>=0)brief(id)
   }
  }

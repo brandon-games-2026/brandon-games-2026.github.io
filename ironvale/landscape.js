@@ -169,6 +169,7 @@ function dressField(id){
   rect(x,y-h,2,h,litter+'9c');rect(x+3,y-h+1,2,h,litter+'66');
   if(grass&&N(14)===2)rect(x,y-h,3,2,id===9?'#b3fff3':j%2?'#edd687':'#c4acf0')
  }
+ if(mission?.c.front)return frontierField(mission.c,{rect,oval,add,grove,R,N});
  if(mission?.c.historic)return dressHistory(mission.c,{rect,oval,add,grove,R,N});
  for(let i=0;i<185;i++){
   let x=R(1930)-965,y=R(1080)-540;

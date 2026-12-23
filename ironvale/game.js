@@ -149,7 +149,7 @@ function updateUI(){
   $('special').disabled=hero.special>0||paused||!!hero.crossing;
   $('block').textContent=hero.shield?'Block':'Guard'
  }
- $('tip').textContent=!playing?'Tap to deploy · Press and hold to edit':hero?(hero.callsign||names[hero.k])+'  '+Math.ceil(hero.hp)+' HP'+(hero.shield?' · '+Math.ceil(hero.shield)+' shield':''):chosen?'Tap ground to move '+(single?'one fighter':ordersAll?'army':'squad'):wave?'Wave '+wave.number+' · Defend Tide':'Tap a soldier to command'
+ $('tip').textContent=!playing?'Tap to deploy · Press and hold to edit':hero?(hero.callsign||names[hero.k])+'  '+Math.ceil(hero.hp)+' HP'+(hero.shield?' · '+Math.ceil(hero.shield)+' shield':''):chosen?'Tap to move · Hold a foe to focus':wave?.draft?'Free Blades · Wave '+wave.number:wave?'Wave '+wave.number+' · Defend Tide':'Tap a soldier to command'
  if(mission){if(playing&&!ended)checkScenario(a,b);return}
  if(playing&&!ended&&(!a||!b)&&!units.some(u=>u.rise&&!(u.t?b:a))){ended=true;
  if(expedition)return roadResult(a>0);
@@ -235,16 +235,16 @@ function deploy(){
  if(expedition){squads=expedition.saved;if(biome!==expedition.map)terrain(expedition.map);expedition=null}
  if(mission){
   const previous=mission;mission=null;squads=previous.saved;
-  if(previous.c.historic||biome!==previous.map)terrain(previous.map)
+  if(previous.c.historic||previous.c.front||biome!==previous.map)terrain(previous.map)
  }
  if(wave){squads=wave.saved;if(biome!==wave.map)terrain(wave.map);wave=null}playing=false;reset();resize();fit();release()}
-$('start').onclick=start;$('back').onclick=()=>{if(expedition)modal('Return to camp?', '<p>Leave this battle and return to your last checkpoint.</p>',[['Stay'],['Camp',()=>{deploy();routePanel()}]]);else if(mission)modal('Leave scenario?','<p>End the battle and return to your sandbox.</p>',[['Stay'],['Leave',deploy]]);else if(wave)modal('End survival run?','<p>Return to the sandbox and lose this run.</p>',[['Stay'],['End run',deploy]]);else deploy()};$('speed').onclick=()=>{rate=rate===1?2:rate===2?3:rate===3?.5:1;updateUI()}
+$('start').onclick=start;$('back').onclick=()=>{if(expedition)modal('Return to camp?', '<p>Leave this battle and return to your last checkpoint.</p>',[['Stay'],['Camp',()=>{deploy();routePanel()}]]);else if(mission)modal('Leave scenario?','<p>End the battle and return to your sandbox.</p>',[['Stay'],['Leave',deploy]]);else if(wave?.draft)modal('Return to camp?','<p>Leave the fight and return to your pre-battle roster.</p>',[['Stay'],['Camp',()=>{deploy();openDraft()}]]);else if(wave)modal('End survival run?','<p>Return to the sandbox and lose this run.</p>',[['Stay'],['End run',deploy]]);else deploy()};$('speed').onclick=()=>{rate=rate===1?2:rate===2?3:rate===3?.5:1;updateUI()}
 $('pause').onclick=()=>{paused=!paused;updateUI()}
 $('deselect').onclick=()=>{chosen=null;updateUI()}
 $('scope').onclick=()=>{if(ordersAll){ordersAll=false;single=false}else if(single){ordersAll=true;single=false}else single=true;updateUI()}
 $('hold').onclick=()=>orders('hold');
 $('charge').onclick=()=>orders('charge');
-$('possess').onclick=()=>{if(!chosen||chosen.hp<=0||ended)return;$('msg').hidden=true;hero=chosen;chosen=null;tracking=false;hero.locked=null;cam={x:hero.x,y:hero.y-heightAt(hero.x,hero.y)-16*size(hero),z:controlZoom()};paused=false;rate=1;$('attack').textContent=huge(hero.k)?'Smash':hero.k===20||hero.k===21?'Cast':ranged(hero)?'Fire':hero.k===16?'Bite':'Strike';updateUI()}
+$('possess').onclick=()=>{if(!chosen||chosen.hp<=0||ended)return;$('msg').hidden=true;hero=chosen;chosen=null;hero.powerUntil=hero.guardTime=0;hero.heavy=false;$('attack').classList.remove('primed');tracking=false;hero.locked=null;cam={x:hero.x,y:hero.y-heightAt(hero.x,hero.y)-16*size(hero),z:controlZoom()};paused=false;rate=1;$('attack').textContent=huge(hero.k)?'Smash':hero.k===20||hero.k===21?'Cast':ranged(hero)?'Fire':hero.k===16?'Bite':'Strike';updateUI()}
 $('cinema').onclick=()=>film(true);
 $('movieExit').onclick=()=>film(false);
 $('moviePause').onclick=()=>$('pause').click();
@@ -267,7 +267,7 @@ function tap(x,y){
   hero.target=hero.locked||nearest(hero);hero.scan=0;
   message(hero.locked?'Target · '+names[near.k]+' #'+near.id:'Auto aim');return
  }
- if(expedition&&near?.t){message(names[near.k]+' · '+Math.ceil(near.hp)+' HP · '+near.kills+' KO');return}
+ if((expedition||wave?.draft)&&near?.t){message(names[near.k]+' · '+Math.ceil(near.hp)+' HP · '+near.kills+' KO');return}
  if(near&&near===chosen){$('possess').click();return}
  if(near){tracking=false;chosen=near;beep(500)}
  else if(chosen){
@@ -278,6 +278,9 @@ function tap(x,y){
 function pointer(e){let r=C.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
 let dragged=false,longPress;
 C.onpointerdown=e=>{if(cinema)return;C.setPointerCapture(e.pointerId);let p=pointer(e);p.start=p.x;p.top=p.y;pointers.set(e.pointerId,p);dragged=pointers.size>1;clearTimeout(longPress);
+ if(playing&&chosen&&!dragged&&!hero)longPress=setTimeout(()=>{
+  if(!dragged&&pointers.has(e.pointerId))markTarget(p.start,p.top)
+ },390);
  if(!playing&&!dragged)longPress=setTimeout(()=>{if(!dragged&&pointers.has(e.pointerId))editPosition(p.start,p.top)},510)
 }
 C.onpointermove=e=>{
@@ -286,7 +289,7 @@ C.onpointermove=e=>{
  else if(dragged||Math.hypot(v.x-p.start,v.y-p.top)>6){dragged=true;tracking=false;$('follow').classList.remove('on');cam.x-=(v.x-p.x)/scale/cam.z;cam.y-=(v.y-p.y)/scale/cam.z/depth();constrain()}
  Object.assign(p,v)
 }
-C.onpointerup=e=>{clearTimeout(longPress);let p=pointers.get(e.pointerId);pointers.delete(e.pointerId);if(!dragged&&p)tap(...project(p.x,p.y))}
+C.onpointerup=e=>{clearTimeout(longPress);let p=pointers.get(e.pointerId);pointers.delete(e.pointerId);if(!dragged&&p&&!mapJump(p.x,p.y))tap(...project(p.x,p.y))}
 C.onpointercancel=e=>pointers.delete(e.pointerId)
 C.onwheel=e=>{e.preventDefault();if(cinema)return;let p=pointer(e);zoom(cam.z*Math.exp(-e.deltaY*.001),p.x,p.y)}
 function stick(e){let r=$('stick').getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,d=Math.max(34,Math.hypot(x,y));pad.x=x/d;pad.y=y/d;$('nub').style.transform='translate('+pad.x*32+'px,'+pad.y*32+'px)'}
@@ -469,7 +472,7 @@ function fighter(u,time){
    g.fillStyle=gold;g.fillRect(-4,-h,9,4);for(let i=-4;i<=4;i+=4)g.fillRect(i-1,-h-3,2,5)
   }
   if(u===hero){g.fillStyle='#ffe380';for(let i=0;i<5;i++)g.fillRect(-5+i,-(u.k===32?75:u.k===15?50:mount(u.k)?69:u.k===20||u.k===21?65:54)+i,10-2*i,1)}
-  bodyMotion(u,state);
+  crewMotion(u,state);bodyMotion(u,state);
 
  }else fallPose(u);
  const point=strikePose(u,state)||riggedShot(u,state)?localContact(u,x,y,s,face):null;
@@ -486,7 +489,8 @@ function drawEquipment(airborne){
   let [x,y,s]=toScreen(p.x,p.y);y-=s*p.h;
   if(x<-24*s||x>W+24*s||y<-24*s||y>H+24*s)continue;
   g.save();g.translate(x,y);g.scale(s,s*(airborne?1:.65));g.rotate(p.angle);
-  if(p.what==='helm'){
+  if(p.what==='case'){g.fillStyle='#ffcf78';g.fillRect(-2,-1,4,2)}
+  else if(p.what==='helm'){
    g.fillStyle=ink;g.fillRect(-6,-4,12,8);
    g.fillStyle='#9faeba';g.fillRect(-5,-3,10,5);g.fillStyle=cloth[p.t];g.fillRect(-5,1,10,2);
    g.fillStyle='#ffe39b';g.fillRect(-4,-3,6,1)
@@ -535,6 +539,9 @@ function effects(){
   else {
    let a=Math.atan2((s.ty-s.y)*depth()+startH-s.th-((s.arc??(s.bow?37:0))*4)*(1-2*t),s.tx-startX),r=(s.bow?14:22)*z;
    line(x,y,x-r*Math.cos(a),y-r*Math.sin(a),s.bow?'#3e2917':'#ffbd5a',z);
+   if(!s.bow&&s.u.k===12){
+    line(x,y,x-r*.56*Math.cos(a),y-r*.56*Math.sin(a),'#fff5b1',Math.max(1,1.55*z))
+   }
    if(s.bow){
     line(x,y,x-r*Math.cos(a),y-r*Math.sin(a),'#241811',1.8*z);
     line(x,y,x-r*.72*Math.cos(a),y-r*.72*Math.sin(a),'#eda85e',.85*z);
@@ -551,6 +558,7 @@ function effects(){
  for(let p of clouds){
   let [x,y,z]=toScreen(p.x,p.y),t=p.age/p.life;
   if(z<=0||x<-65*z||x>W+65*z)continue;
+  if(p.powder){puff(p,x,y,z,t);continue}
   g.globalAlpha=(p.r>10?.59:.41)*(1-t)**1.56;
   glow(x+p.age*p.drift*z,y-(p.h+p.age*p.r*1.5)*z,p.r*z*(.84+t*1.64),p.color+'fc')
  }
@@ -590,6 +598,7 @@ function draw(time){
   let [x,y,z]=toScreen(drop.x,drop.y);
   line(x-12*z,y+3*z,x+12*z,y-3*z,ink,4*z);line(x-11*z,y+3*z,x+3*z,y-z,'#cf9d59',2*z);
   line(x+2*z,y-z,x+12*z,y-3*z,'#9dacc0',1.3*z);
+  weaponGlint(x+9*z,y-2*z,z);
   if(drop.k!==4)line(x,y,x+3*z,y+5*z,ink,2.5*z)
  }
  drawEquipment(false);drawDust();
@@ -632,12 +641,16 @@ function draw(time){
   bubbles.push({x,y});bubble(u.line,x,y,'#502b23','#f9edd5');if(bubbles.length===(units.length>55?2:3))break
  }
  if(mission||ambient[biome])weather(time);
+ if(mission&&!cinema)waveSignals();
+ focusMark();
  g.restore();
  if(demo){sparks();return}
- if(!cinema&&playing&&cam.z>1.19&&!chosen){
-  const w=Math.min(126,W*.22),h=w*.59,x=W-w-12,y=mission?.c.historic&&W<660?53:W>650?12:mission?9:57;
+ const mini=minimapBox();
+ if(mini){
+  const {w,h,x,y}=mini;
   g.fillStyle='#121a15ce';g.fillRect(x,y,w,h);g.strokeStyle='#c79555';g.lineWidth=1;g.strokeRect(x,y,w,h)
   g.save();g.beginPath();g.rect(x,y,w,h);g.clip();
+  mapDetails(x,y,w,h);
   for(let u of units)if(u.hp>0){g.fillStyle=colors[u.t];g.fillRect(x+w*(.5+u.x/1640),y+h*(.5+u.y/940),2,2)}
   g.strokeStyle='#fff2c4ab';g.strokeRect(x+w*(.5+(cam.x-W/2/z)/1640),y+h*(.5+(cam.y-H/2/z/depth())/940),W*w/z/1640,H*h/z/depth()/940);g.restore()
  }
