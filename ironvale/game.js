@@ -175,12 +175,13 @@ function drawIcon(k,canvas,state=pose.rest,frame=-1){
  p.drawImage(sprite(k,0,frame,state),x-36*z,54-71*z,100*z,74*z)
 }
 function previewTroop(now){
- const t=(now-previewStart)/1000,walk=t<.65,swing=.65+windTime[kind]-t;
- const attack=swing+returnTime[kind],cd=attack+1.2;
+ const t=(now-previewStart)/1000;
  const icon=$('u'+kind).firstChild;
- if(cd<=0){drawIcon(kind,icon);previewStart=-Infinity;return}
- const state=walk?kind===6?pose.charge:pose.rest:stance({k:kind,swing,attack,cd,reload:1.2},now);
- drawIcon(kind,icon,state,walk?Math.floor(t*12):-1)
+ if(t>=2.1+windTime[kind]+returnTime[kind]){drawIcon(kind,icon);previewStart=-Infinity;return}
+ const z=mount(kind)||[5,20,21,25,32,33,40].includes(kind)?.69:.85;
+ const p=icon.getContext('2d');
+ p.clearRect(0,0,56,56);p.save();p.translate(22,53);p.scale(z,z);
+ troopFrame(p,...drill(kind,0,t),z);p.restore()
 }
 function toolbar(){
  let group=kind>>3;
@@ -251,7 +252,7 @@ function tap(x,y){
  if(!playing)return place(x,y);
  if(ended||!$('veil').hidden)return;
  const [px,py]=toScreen(x,y);let near=null,best=Infinity;
- for(let u of units)if(u.hp>0&&(!hero||hero.t!==u.t)){let [X,Y,Z]=toScreen(u.x,u.y),s=Z*size(u),h=u.k===22?37:horse(u.k)?29:u.k===16?11:18,d=Math.hypot(X-px,Y-py-h*s);if(d<Math.max(19,(h+1)*s)&&d<best){near=u;best=d}}
+ for(let u of units)if(u.hp>0&&(!hero||hero.t!==u.t)){let [X,Y,Z]=toScreen(u.x,u.y),s=Z*size(u),h=chest(u.k),d=Math.hypot(X-px,Y-py-h*s);if(d<Math.max(19,(h+1)*s)&&d<best){near=u;best=d}}
  if(hero){
   hero.locked=near===hero.locked?null:near;
   hero.target=hero.locked||nearest(hero);hero.scan=0;
@@ -390,28 +391,12 @@ function banner(u,time){
   if(j>3&&j<11)g.fillRect(-7-j,top+3+Math.abs(j-7),1,2)
  }
 }
-function sweep(u,aim){
- g.save();g.translate(0,-26);g.rotate(aim*.24);g.translate(0,26);
- const heavy=huge(u.k)||u.k===7||u.k===18,reach=heavy?32:29;
- const phase=u.swing>0?-u.swing/windTime[u.k]:1-u.attack/returnTime[u.k];
- const fade=clamp(1-Math.abs(phase-.04)*2.9,0,1);
- if(u.k===8||u.style&&[0,18,19].includes(u.k)){
-  if(phase>=0)line(12,-24,34,-25,'rgba(255,245,183,'+fade*.8+')',1.5);
-  g.restore();return
- }
- const end=clamp(phase*4-.02,-1.25,.87);
- for(let j=0;j<4;j++){
-  g.strokeStyle='rgba(255,242,190,'+fade*(1-j/4)*.63+')';g.lineWidth=(heavy?2.3:1.55)-j*.29;
-  g.beginPath();g.arc(0,-26,reach-j*.21,end-.226*(j+1),end-.226*j+.02);g.stroke()
- }
- g.restore()
-}
 function fighter(u,time){
  const [x,y,z]=toScreen(u.x,u.y),s=z*figureSize(u),alt=u.air*z;
  if(s<=0||x<-64*s||x>W+64*s||y<-50*s||y>H+74*s+alt)return;
  const state=stance(u,time);
- const aim=(state===pose.swing||state===pose.hit||state===pose.pass||state===pose.recover)?u.aim||0:0;
- g.save();g.translate(x,y);g.scale(u.face*s,s);
+ const face=facing(u);
+ g.save();g.translate(x,y);g.scale(face*s,s);
  if(hero&&hero.target===u&&!u.dead){
   g.lineWidth=1.5;ellipse(0,0,14,5,'#ffad72',true);
   if(hero.locked===u){
@@ -438,7 +423,8 @@ function fighter(u,time){
  if(u.air){
   g.translate(0,-alt/s);
   if(!u.dead){
-   g.translate(0,-16);g.rotate(u.flightDir*u.face*Math.min(1.12,u.air*.038));g.translate(0,16)
+   const roll=u.vh>0?ease(u.air/14)*.89:.89+.38*(1-ease(u.air/12));
+   g.rotate(u.flightDir*face*roll)
   }
  }
  if(!u.dead){
@@ -456,9 +442,10 @@ function fighter(u,time){
   }
   if(u===hero){g.fillStyle='#ffe380';for(let i=0;i<5;i++)g.fillRect(-5+i,-(u.k===32?75:u.k===15?50:mount(u.k)?69:u.k===20||u.k===21?65:54)+i,10-2*i,1)}
   bodyMotion(u,state);
-  if([0,5,7,8,18,19,23,24,31,33,37,40,44].includes(u.k)&&(state===pose.swing||state===pose.hit||state===pose.pass))sweep(u,aim)
+
  }else fallPose(u);
- g.drawImage(sprite(u.k,u.t,u.k===22&&!u.dead?Math.floor(time*.012+u.id)%8:u.walk&&!u.dead?Math.floor(u.step):-1,state,u.variant,!!shieldHP(u.k)&&!u.shield,u.outfit,u.style,aim,!u.walk&&!u.dead&&(u.k===32||u.k===47)?Math.floor(time*.009+u.id)%8:0),-36,-71);
+ const point=strikePose(u,state)||riggedShot(u,state)?localContact(u,x,y,s,face):null;
+ troopFrame(g,u,time,state,point,s);
  g.restore();
  if(u.hp>0&&(u===hero||u===chosen)){
   let h=(u.k===32?67:u.k===15?43:mount(u.k)?62:u.k===20||u.k===21?58:47)*s+alt;
@@ -508,8 +495,9 @@ function drawBursts(){
 function effects(){
  drawMagic();
  for(let s of shots){
-  let t=s.t,h=s.h+(s.th-s.h)*t+(s.arc??(s.cannon?9:s.bow?37:0))*4*t*(1-t);
-  let [x,y,z]=toScreen(s.x+(s.tx-s.x)*t,s.y+(s.ty-s.y)*t);
+  const startX=s.muzzle?.x??s.x,startH=s.muzzle?.h??s.h;
+  let t=s.t,h=startH+(s.th-startH)*t+(s.arc??(s.cannon?9:s.bow?37:0))*4*t*(1-t);
+  let [x,y,z]=toScreen(startX+(s.tx-startX)*t,s.y+(s.ty-s.y)*t);
   if(z<=0)continue;
   y-=h*z;
   if(s.shaft)drawShaft(s,x,y,z);
@@ -517,7 +505,7 @@ function effects(){
   else if(s.u.k===10){ellipse(x,y,4*z,4*z,ink);glow(x,y-4*z,7*z,'#ffbf54ff')}
   else if(s.cannon)ellipse(x,y,3*z,2*z,ink);
   else {
-   let a=Math.atan2((s.ty-s.y)*depth()+s.h-s.th-((s.arc??(s.bow?37:0))*4)*(1-2*t),s.tx-s.x),r=(s.bow?14:22)*z;
+   let a=Math.atan2((s.ty-s.y)*depth()+startH-s.th-((s.arc??(s.bow?37:0))*4)*(1-2*t),s.tx-startX),r=(s.bow?14:22)*z;
    line(x,y,x-r*Math.cos(a),y-r*Math.sin(a),s.bow?'#3e2917':'#ffbd5a',z);
    if(s.bow){
     line(x,y,x-r*Math.cos(a),y-r*Math.sin(a),'#241811',1.8*z);

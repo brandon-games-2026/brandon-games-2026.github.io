@@ -88,12 +88,12 @@ function makeContact(u,from,blocked,heavy,projectile,damage){
  if(blocked||melee&&u.k!==16&&u.k!==17&&(heavy||rushing||from.strikes%3===1))clang(u.x,heavy);
  if(!blocked&&!melee&&!heavy)return;
  if(clashes.length>=48)return;
- const metal=blocked||armor(u.k)||melee&&from.k!==16&&from.k!==17;
- const x=u.x-direction*(blocked?11:5)*figureSize(u),y=u.y;
+ const metal=blocked||armor(u.k)||melee&&!!arms[from.k]&&!from.close&&![16,17,42,46].includes(u.k);
+ const x=u.x-direction*(blocked?12:3)*figureSize(u),y=u.y;
  // Give a single prominent glint to each local knot of fighters.
  const strong=metal&&!clashes.some(c=>c.strong&&elapsed-c.at<.12&&(x-c.x)**2+(y-c.y)**2<32**2);
- clashes.push({x,y,melee,metal,strong,at:elapsed,dir:direction,h:(riding(u)?34:u.k===16?11:blocked?23:19)*figureSize(u),
-  seed:++clashCount,life:heavy?.32:.23,weight:heavy?1.32:blocked?1:.72})
+ clashes.push({x,y,melee,metal,strong,blocked,heavy,at:elapsed,dir:direction,h:chest(u.k)*figureSize(u),
+  seed:++clashCount,life:heavy?.31:blocked?.245:.19,weight:heavy?1.16:blocked?1:.78})
 }
 function advanceClashes(){
  for(const group of [dust,ripples,clashes])for(let i=group.length-1;i>=0;i--){
@@ -106,36 +106,48 @@ function drawContacts(){
   if(x<-30||x>W+30||y<-30||y>H+30)continue;
   const t=clamp((elapsed-f.at)/f.life,0,1),z=clamp(s,.68,3.5)*f.weight;
   if(f.strong&&t<.54){
-   const length=10*z*(1-t/.54);
+   const length=(f.blocked?13:9)*z*(1-t/.54);
    g.globalAlpha=.93*(1-t);
-   line(x-length,y+length*.42,x+length,y-length*.42,'#ffca57',z*2.1);
+   const tilt=f.dir*(f.blocked?.96:.38);
+   line(x-length,y+length*tilt,x+length,y-length*tilt,f.blocked?'#fff3ac':'#ffca57',z*2.1);
    line(x-length*.32,y-length*.75,x+length*.32,y+length*.75,'#fff6cc',z*1.4);
    g.fillStyle='#fffee5';g.fillRect(x-z*2,y-z*2,z*4,z*4)
   }
   g.globalAlpha=(1-t)*.94;
-  const count=f.strong?6:3;
+  // A shield sheds sparks back at the attacker. Softer hits follow the blow.
+  const count=f.strong?(f.blocked?7:5):2;
   for(let j=0;j<count;j++){
    const a=f.seed*2.3+j*2.39,v=(8+Math.abs(Math.sin(a*4))*17)*z;
-   const vx=v*(Math.cos(a)+f.dir*.21),vy=v*(Math.sin(a)*.81-.5);
+   const vx=v*(f.blocked?-f.dir*(.18+Math.abs(Math.cos(a))*.85):Math.cos(a)+f.dir*.52);
+   const vy=v*(Math.sin(a)*.81-(f.blocked?.89:.55));
    const X=x+vx*t,Y=y+vy*t+z*13*t*t;
-   line(X,Y,X-vx*.14,Y-(vy+z*26*t)*.14,f.metal?(j%2?'#fff7c1':'#ffac38'):'#e99f6b',Math.max(1,z*1.2))
+   line(X,Y,X-vx*.14,Y-(vy+z*26*t)*.14,f.metal?(j%2?'#fff7c1':f.blocked?'#ffd45e':'#ffac38'):'#c99d73',Math.max(1,z*1.2))
   }
  }
  g.globalAlpha=1
 }
 function bodyMotion(u,state){
  const k=u.k;
+ if(u.gettingUp>elapsed&&!u.air&&state===pose.rise){
+  // Land on a hip, fold the rear leg under the body, then press up to one knee.
+  const down=ease((u.gettingUp-elapsed-.12)/.21);
+  g.translate(-3*down,0);
+  g.rotate(u.flightDir*facing(u)*down*1.27);
+  return
+ }
  if(u.hit>0&&!u.air){
-  const t=clamp(u.hit/.14,0,1),back=u.recoilDir*u.face*u.recoil*t;
-  if(!mount(k))g.rotate(.15*back);
-  g.translate(1.4*back,0)
+  const t=1-clamp(u.hit/.14,0,1);
+  const push=(1-ease(t))*(.65+.65*Math.sin(t*3.14));
+  const back=u.recoilDir*facing(u)*u.recoil*push;
+  if(!mount(k))g.rotate((u.lastBlock?.1:.165)*back);
+  g.translate((u.lastBlock?3.6:1.8)*back,0)
  }
  if(u.air||k===15||k===22||riding(u))return;
  if(state===pose.jab)g.translate(2,0);
- if(u.attack>0&&!u.close){
+ if(u.attack>0&&!u.close&&!arms[k]&&![pose.flinch,pose.guard].includes(state)){
   const phase=clamp(u.attack/returnTime[k],0,1);
-  if(!ranged(u))g.translate(2*phase,0);
-  else if([3,4,11,12,13,14,27].includes(k))g.rotate(-.065*phase**2)
+  if(!ranged(u))g.translate((k===16?5:2)*phase,0);
+  else if(k===3||k===38)g.rotate(-.085*phase**2)
  }
  if(u.arrows&&u.shield&&state!==pose.bash){
   const dx=state===pose.guard?14:state===pose.hit?2:10;
@@ -150,7 +162,11 @@ function fallPose(u){
  const t=clamp(u.dead/(u.fallTime||.36),0,1);
  const settle=u.air?0:Math.sin(Math.max(0,t-.77)*Math.PI/.23);
  if(u.k===15){g.rotate(-.09*t);g.scale(1,1-.29*t)}
- else if(mount(u.k)||u.k===16){g.translate(6*t,2*t);g.scale(1,1-t*.62);g.rotate(-t*.27)}
+ else if(mount(u.k)||u.k===16||u.k===42){
+  const fold=ease(t/.78);
+  g.translate(10*fold,(horse(u.k)?10:u.k===22?17:1)*fold-settle*2);
+  g.rotate((horse(u.k)?-.63:u.k===42?.11:-.32)*fold)
+ }
  else{
   const r=clamp((t-.12)/.68,0,1);
   g.translate(9*r,3*r-Math.sin(r*Math.PI)*4-settle*1.4);

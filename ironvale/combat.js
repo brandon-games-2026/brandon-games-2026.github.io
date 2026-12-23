@@ -56,6 +56,7 @@ function hurt(u,damage,from,heavy=false,projectile=false){
  let dir=Math.atan2(u.y-from.y,u.x-from.x),mass=armor(u.k)?3:riding(u)?1.68:size(u);
  const force=power*(heavy?158:30)/mass;
  const dealt=Math.min(u.hp,damage*power);from.damage=(from.damage||0)+dealt;u.hp-=damage*power;u.hit=.14;u.vx+=Math.cos(dir)*force;u.vy+=Math.sin(dir)*force;
+ if(from.strike?.at===elapsed&&from.strike.x===u.x&&from.strike.y===u.y)from.strike.blocked=guarded;
  makeContact(u,from,guarded,heavy,projectile,dealt);
  if(guarded){u.brace=.21;impact(.08,.15,4600)}
  if(heavy&&!guarded&&!huge(u.k)&&!mount(u.k)&&!u.air){
@@ -122,7 +123,7 @@ function fire(u,v,d,extra=false){
  u.reload=u.close?0:u.cd;
  if(u.k===12&&!u.close){u.burstLeft=2;u.nextShot=elapsed+.105}
  }
- u.attack=returnTime[u.k];
+ u.attack=returnTime[u.k];lockStrike(u,v);
  if(u.k===20||u.k===21||u.k===29||u.k===30){impact(.13,.33,4800);beep(u.k===20?870:420,.28,.025);channel(u,v,damage);return}
  if(u.k>=32&&ranged(u)&&!u.close&&u.k!==39){hostShot(u,v,damage);return}
  if(u.k===33){
@@ -137,12 +138,13 @@ function fire(u,v,d,extra=false){
   const sx=u.x+({26:22,27:22,10:10,13:16,14:32,15:48,22:27}[u.k]||(cannon?30:bow?14:23))*u.face,h=({26:42,27:27,10:37,15:33,22:41}[u.k]||(cannon?16:27));
   let scatter=u.k===14?1.5:(bow?7:cannon?10:4)*(d/st[2]);
   const tx=v.x+(rand()-.5)*2*scatter+v.mx*lead,ty=v.y+(rand()-.5)*2*scatter+v.my*lead;
-  shots.push({x:sx,y:u.y,h,tx,ty,th:16*size(v),t:0,duration,u,dmg:damage,cannon,bow,arc:({9:10,10:60,22:13})[u.k]});
+  const muzzle=shotOrigin(u,v,sx,h);
+  shots.push({muzzle,x:sx,y:u.y,h,tx,ty,th:16*size(v),t:0,duration,u,dmg:damage,cannon,bow,arc:({9:10,10:60,22:13})[u.k]});
   if(u.k===10){beep(255,.075,.017);return}
   if(!bow){
-   particles(sx,u.y,h,cannon?14:4,'#ffcf75',.7);
-   smoke(sx+u.face*6,u.y,h,cannon?24:u.k===4?14:9,cannon?6:3,u.k===22?'#fc9351':'#ffeac4');
-   burst(sx,u.y,h,cannon?43:24);
+   particles(muzzle.x,u.y,muzzle.h,cannon?14:4,'#ffcf75',.7);
+   smoke(muzzle.x+u.strike.face*4,u.y,muzzle.h,cannon?24:u.k===4?14:9,cannon?6:3,u.k===22?'#fc9351':'#ffeac4');
+   burst(muzzle.x,u.y,muzzle.h,cannon?39:gunLengths[u.k]?10:22);
    if(u.k===22)impact(.34,.39,880);
    else{impact(cannon?.46:.2,cannon?.52:.22,3300);beep(cannon?98:177,.2,cannon?.07:.018,'sawtooth')}
   }else if(rand()<.13||hero===u)beep(630,.12,.014)
@@ -338,7 +340,8 @@ function advanceFighter(u,dt){
  }else if(u!==hero&&u.special<=0&&u.cd>.54&&d<26&&closeWeapon(u)&&u.attack<=0){
   if(shove(u)&&free)u.retreat=.72
  }
- if((canAttack&&attack)||Math.abs(mx)<.05||u.retreat>0||u.stepBack>elapsed){
+ if(u.swing>0&&Math.abs(dx)>2)u.face=Math.sign(dx);
+ else if((canAttack&&attack)||Math.abs(mx)<.05||u.retreat>0||u.stepBack>elapsed){
   if(Math.abs(dx)>2||Math.abs(dy)<5)u.face=dx>=0?1:-1
  }else u.face=Math.sign(mx);
  if(biome===10&&u!==hero&&((free&&!canAttack)||u.command==='move')){
@@ -362,7 +365,7 @@ function advanceFighter(u,dt){
   let next=u.step+travel/(riding(u)?6:4*figureSize(u));
   if(Math.floor(next/4)!==Math.floor(u.step/4)&&(riding(u)||huge(u.k)||(u.id+Math.floor(next/4)+Math.floor(elapsed*2))%5===0))
    footDust(u,riding(u)?1.13:huge(u.k)?1.48:.65);
-  u.step=next%8
+  u.step=(u.mx*u.face<-.3*speed&& !riding(u)?u.step-(next-u.step)+8:next)%8
  }else if(!u.swing){u.momentum=Math.max(0,u.momentum-dt*64);u.runUp=Math.max(0,u.runUp-dt*74)}
  if(u.say<0&&rand()<dt*.017&&d<130){
   u.line=pick(u.k===0?['Brace!','Push!']:u.k===5?['Stand back!','Crush!']:ranged(u)?['Aim!','Fire!']:['Forward!','Charge!']);u.say=.94

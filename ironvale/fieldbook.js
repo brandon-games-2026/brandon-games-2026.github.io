@@ -53,7 +53,22 @@ function codex(k){
  const [hp,speed,reach,damage,cd]=stats[k];
  modal(names[k],'<div id="codex"><canvas width="165" height="133"></canvas><div><small>'+companies[k>>3]+' · '+costs[k]+' pts</small><p>'+roles[k]+'</p><b>Skill · '+abilityNames[k]+' · 8s cooldown</b><p>'+skillHelp(k)+'</p><p>'+hp+' HP · '+damage+' base hit<br>'+reach+' reach · '+speed+' speed<br>'+cd+'s recovery</p></div></div>',[['‹',()=>codex((k+names.length-1)%names.length)],['Guide',guide],['›',()=>codex((k+1)%names.length)]]);
  const p=$('codex').firstChild.getContext('2d');p.imageSmoothingEnabled=false;
- const z=mount(k)||k===32?1.67:2.35;p.drawImage(sprite(k,0,-1,pose.rest),64-36*z,124-71*z,100*z,74*z)
+ const z=mount(k)||[5,20,21,25,32,33,40].includes(k)?1.58:1.94;
+ const start=performance.now(),image=p.canvas;
+ let last=-100;
+ function show(now){
+  if(!image.isConnected||$('veil').hidden)return;
+  if(now-last>=33){
+   last=now;
+   const args=drill(k,0,(now-start)*.001);
+   p.clearRect(0,0,165,133);p.save();p.translate(67,123);p.scale(z,z);
+   p.fillStyle='#1a101450';p.beginPath();p.ellipse(0,0,mount(k)?26:15,4,0,0,7);p.fill();
+   if(k===46||k===22)p.translate(0,-3-2*Math.sin(now*.006));
+   troopFrame(p,...args,z);p.restore()
+  }
+  requestAnimationFrame(show)
+ }
+ show(start)
 }
 function quickBattle(){
  leaveTitle();exhibition={saved:squads,map:biome};

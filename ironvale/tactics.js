@@ -177,7 +177,7 @@ function ability(u){
   u.fury=elapsed+4;u.cd=0;pulse(u,37,'#fba373')
  }else{
   if(d>Math.max(stats[u.k][2]+28,huge(u.k)?99:75))return message('Move closer to your target');
-  u.face=v.x>=u.x?1:-1;
+  u.face=v.x>=u.x?1:-1;lockStrike(u,v);
   if([3,10,11,15,22,28].includes(u.k)){
    shots.push({x:u.x,y:u.y,h:27,tx:v.x,ty:v.y,th:6,t:0,duration:.51,u,dmg:61,cannon:true,bow:false,arc:58});
    u.attack=returnTime[u.k];beep(179,.18)
@@ -203,7 +203,7 @@ function lunge(u,dt){
  if(d<stats[u.k][2]+10||until<=elapsed){
   u.lunge=null;u.action=0;
   if(d<stats[u.k][2]+21){
-   u.attack=returnTime[u.k];u.close=false;impact(.3,.24,1750);
+   lockStrike(u,v);u.attack=returnTime[u.k];u.close=false;impact(.3,.24,1750);
    for(const a of units)if(a.hp>0&&a.t!==u.t&&(a===v||Math.hypot(a.x-v.x,a.y-v.y)<(huge(u.k)?60:27)))
     hurt(a,(a===v?1:.54)*Math.max(44,stats[u.k][3]*1.65),u,true)
   }

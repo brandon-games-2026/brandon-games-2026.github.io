@@ -84,7 +84,9 @@ function crossStep(u){
  if(t<1)return;
  u.crossing=null;u.scan=0;u.attack=returnTime[u.k];u.cd=.38;
  groundShock(u.x,u.y,32);footDust(u,1.5);
- for(const a of nearbyUnits(u,47).slice(0,3))hurt(a,c.active?43:18,u,c.active)
+ const targets=nearbyUnits(u,47).slice(0,3);
+ if(targets.length)lockStrike(u,targets[0]);else u.strike=null;
+ for(const a of targets)hurt(a,c.active?43:18,u,c.active)
 }
 function crossingPose(u){
  const c=u.crossing,t=clamp((elapsed-c.start)/c.span,0,1);
@@ -101,7 +103,7 @@ function hostSkill(u,v,d){
  else{
   const range=[41,44].includes(u.k)?160:[37,40].includes(u.k)?85:!ranged(u)?54:stats[u.k][2]+28;
   if(!v||d>range){message('Move closer to your target');return false}
-  u.face=v.x>=u.x?1:-1;u.close=false;u.swing=0;
+  u.face=v.x>=u.x?1:-1;lockStrike(u,v);u.close=false;u.swing=0;
   if(u.k===41||u.k===44){
    if(!startCrossing(u,v,d,true)){message('Move clear of the wall');return false}
   }else if(u.k===37||u.k===40){
@@ -129,7 +131,7 @@ function hostShot(u,v,dmg,active=false,offset=0){
  const duration=Math.max(.12,d/(mortar?245:k===35?255:k===36?330:k===46?290:382));
  const h=({34:34,35:32,36:42,38:25,43:31,46:29})[k];
  const x=u.x+u.face*({34:13,35:17,36:15,38:22,43:31,46:20})[k];
- shots.push({x,y:u.y,h,tx:v.x+v.mx*duration*.67,ty:v.y+v.my*duration*.67+offset,th:mortar?3:17*size(v),
+ shots.push({x,y:u.y,h,muzzle:k===36?shotOrigin(u,v,x,h):null,tx:v.x+v.mx*duration*.67,ty:v.y+v.my*duration*.67+offset,th:mortar?3:17*size(v),
   duration,t:0,u,dmg,cannon:mortar,bow:!mortar,shaft,active,arc:({34:24,35:21,36:38,38:96,43:4,46:12})[k]});
  if(mortar){
   burst(x,u.y,h,32);smoke(x,u.y,h,18,5,'#f9dbb0');impact(.42,.39,920)
