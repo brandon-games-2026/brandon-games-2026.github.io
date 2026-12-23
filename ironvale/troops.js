@@ -24,16 +24,19 @@ function stance(u,clock){
   const r=u.cd/u.reload;
   if(r>.2)return r>.64?pose.load:r>.42?pose.ram:pose.load
  }
- if(u.k===2&&u.cd>0&&u.cd<.65&&u.reload)return pose.load;
- if(u.cover)return pose.duck;
+ if((u.k===2||u.k===28)&&u.cd>0&&u.cd<.65&&u.reload)return pose.load;
+ if(u.cover||u.dug||u.shaken>elapsed)return pose.duck;
  return !u.walk&&Math.sin(u.id*27+clock*.003)>.62?pose.breathe:pose.rest
 }
 // Sprite cache uses one-pixel limbs and integer poses. Moving feet are tied to distance.
 const cache=new Map();
 function sprite(k,t,frame,state,variant=0,broken=false,outfit=k){
- const rider=k===6,titan=k===5,axe=k===7,shield=k===0&&!broken;
- if(!mount(k)&&k!==16&&state!==pose.rest&&state!==pose.guard&&state!==pose.charge)frame=-1;
- const key=(((((k+24*outfit)*2+t)*19+state)*10+frame+1)*3+variant)*2+Number(broken);
+ const rider=k===6||k===26,titan=k===5,axe=k===7,shield=k===0&&!broken;
+ // Keep footfalls moving through reloads and windups with a smaller set of strides.
+ if(frame>=0&&!mount(k)&&k!==16&&state!==pose.rest&&state!==pose.guard){
+  frame=state===pose.flinch||state===pose.kick||state===pose.bash?-1:frame&6
+ }
+ const key=(((((k+32*outfit)*2+t)*19+state)*10+frame+1)*3+variant)*2+Number(broken);
  if(cache.has(key))return cache.get(key);
  if(cache.size>=760)cache.delete(cache.keys().next().value);
  const c=canvas(100,74),p=c.getContext('2d');cache.set(key,c);p.translate(36,71);
@@ -158,15 +161,15 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k){
   if(front){box(knee-2,ky-1,4,2,k<2||rider||titan?iron:shirt);box(foot-1,-5-lift,4,1,leather)}
  }
  leg(false);leg(true);
- if(outfit===0||titan||rider||axe||outfit===8||k===19||k===20||k===21){
+ if(outfit===24||outfit===29||outfit===30||outfit===0||titan||rider||axe||outfit===8||k===19||k===20||k===21){
   let end=-(gait?15:10)-variant,tail=hip+(gait?Math.round(Math.sin(cycle)*2):4);
   limb(a-3,b,end,tail,4,shade);stroke(a-4,b,end-1,tail-1,2,shirt);
   stroke(a-5,b,end-3,tail+1,1,trim)
  }
- if(k===20||k===21||k===23){
+ if(k===20||k===21||k===23||k===29||k===30){
   for(let i=0;i<13;i++){let w=5+Math.floor(i*.37);box(-w,hip+i,w*2,2,ink);box(1-w,hip+i,w*2-2,1,i===11?gold:k===23?shadow:shade)}
  }
- const steel=outfit<=1||titan||rider||k===19||k===23;
+ const steel=outfit===24||outfit===25||outfit<=1||titan||rider||k===19||k===23;
  limb(0,hip-2,a,b,7,steel?iron:shirt);stroke(a-3,b,-3,hip-2,2,steel?shadow:shade);
  if(steel){
   for(let i=0;i<3;i++){let cx=a*(1-i*.29);box(cx-1,b+i*3,5,1,light);box(cx-1,b+i*3+2,5,1,shadow)}
@@ -177,6 +180,29 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k){
  box(x+2,y+4,1,2,ink);box(x-3,y+3,2,6,boot);
  if(variant===1||axe){box(x,y+7,4,4,boot);box(x-1,y+5,2,5,boot);box(x+1,y+8,2,1,skin)}
  const weapon=k;k=outfit;
+ if(k>=24){
+  if(k===24||k===25){
+   box(x-6,y-2,12,6,ink);box(x-5,y-1,10,4,iron);box(x-6,y+2,14,2,ink);
+   box(x-5,y+3,3,6,shadow);box(x-1,y,5,1,gold);
+   if(k===24){
+    limb(x-4,y-3,x+1,y-8,3,shirt);limb(x+1,y-8,x+5,y-5,2,trim);box(x-4,y+2,10,1,gold)
+   }else{box(x+1,y+4,5,5,ink);box(x+2,y+4,2,1,trim);box(x+1,y+7,5,1,iron)}
+  }else if(k===26||k===27){
+   const hat=k===26?shade:'#c07a34';
+   box(x-5,y-4,10,8,ink);box(x-4,y-3,8,6,hat);box(x-7,y+1,15,3,ink);box(x-6,y+1,13,1,gold);
+   if(k===26){limb(x-4,y-2,x-9,y-8,2,trim);box(x-2,y+7,7,3,shirt)}
+   else{box(x-4,y+3,9,3,ink);box(x+2,y+3,3,2,'#89fcfb');limb(-8,b-2,-7,b+8,5,boot);limb(-9,b+1,-13,b-9,1,iron);box(-16,b-10,6,3,shadow)}
+  }else if(k===31){
+   limb(x-4,y,x+1,y-4,4,'#b14f29');box(x-5,y+2,10,2,shirt);box(x-3,y+7,7,5,'#974124');box(x+3,y+4,1,2,ink)
+  }else{
+   const hood=k===29?'#e3d7b8':k===30?'#554568':'#7d3429';
+   limb(x-5,y+6,x-2,y-2,6,hood);limb(x-2,y-2,x+3,y+1,4,hood);box(x-2,y+3,8,6,ink);
+   box(x+1,y+4,4,2,k===30?'#adff55':gold);box(x-6,y+8,12,3,shirt);
+   if(k===29){box(x-1,y-5,2,6,gold);box(x-2,y-3,5,2,gold)}
+   if(k===30){limb(x-5,y-1,x-9,y-9,1,light);limb(x+1,y-2,x+2,y-8,1,light)}
+  }
+ }else
+
  if(k===8){
   limb(x-5,y,x-10,y-7,2,trim);box(x-7,y,15,3,ink);box(x-4,y-5,8,6,ink);box(x-3,y-4,6,5,shade);box(x-4,y-1,8,2,gold);
   box(x-2,y+7,8,3,shirt)
@@ -248,6 +274,39 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k){
   if(titan){box(a-5,b-3,10,6,shade);box(a-5,b-3,10,2,gold)}
  }
  if(state===pose.fallen&&k!==3&&k!==5){arm(2,b+4,7,b+7);return c}
+ if(k===24||k===31){
+  for(let side of (k===24?[1]:[-1,1])){
+   const angle=keyframe(-1.33,-1.9,-2.36,-1.24,.08,.68,-.61)+(side===-1?.75:0);
+   let dx=keyframe(9,5,-2,9,15,13,10)+(side===-1?-12:0),dy=b+keyframe(3,-4,-10,-6,-1,6,3);
+   const X=Math.cos(angle),Y=Math.sin(angle),tx=dx+16*X,ty=dy+16*Y;
+   arm(dx-6,dy+4,dx,dy);
+   if(k===24){
+    limb(dx,dy,tx,ty,2,iron);limb(tx,ty,tx+5*X+3*Y,ty+5*Y-3*X,1,light);
+    limb(dx-4*Y,dy+4*X,dx+4*Y,dy-4*X,1,gold)
+   }else{
+    limb(dx-4*X,dy-4*Y,tx,ty,2,leather);
+    limb(tx+3*Y,ty-3*X,tx-4*Y,ty+4*X,4,shadow);
+    stroke(tx+3*X+4*Y,ty+3*Y-4*X,tx+3*X-5*Y,ty+3*Y+5*X,2,light)
+   }
+  }
+ }else if(k===29||k===30){
+  let X=keyframe(11,9,3,7,23,18,12),Y=b+keyframe(-12,-16,-21,-19,-4,-11,-16);
+  limb(6,-4,X,Y,2,k===29?leather:shadow);
+  arm(5,b+6,Math.round((X+6)/2),b+3);arm(0,b+5,X-5,b);
+  if(k===30){
+   box(X-5,Y-8,10,8,ink);box(X-4,Y-7,8,5,light);box(X-2,Y-2,5,3,iron);
+   box(X-2,Y-5,2,2,ink);box(X+2,Y-5,2,2,ink);box(X+2,Y-5,1,1,'#98f15a');
+   limb(X-3,Y-7,X-6,Y-10,1,gold);limb(X+3,Y-7,X+6,Y-10,1,gold)
+  }else{
+   limb(X-5,Y-4,X+5,Y-4,3,gold);limb(X,Y-10,X,Y,3,gold);box(X-1,Y-6,3,4,light)
+  }
+ }else if(k===27||k===26){
+  const dx=keyframe(9,11,14,14,12,9,9),dy=b+keyframe(3,-2,0,0,-3,2,4);
+  arm(5,b+6,dx,dy);limb(dx,dy+2,dx,dy-4,3,leather);
+  limb(dx-2,dy-4,dx+(k===27?13:8),dy-4,2,shadow);stroke(dx,dy-5,dx+8,dy-5,1,light);
+  if(k===27){limb(dx+6,dy-1,dx+10,dy-2,2,boot);arm(4,b+5,dx+5,dy-1)}
+  else{limb(-4,b+6,-16,b+10,1,iron);box(dx-1,dy-5,3,4,gold)}
+ }else
  if(k===8||k===18||k===19){
   const rapier=k===8,theta=keyframe(-1.1,-1.6,-2.35,-1.13,-.08,.43,-.33),X=Math.cos(theta),Y=Math.sin(theta);
   const dx=keyframe(9,5,-3,9,16,13,11),dy=b+keyframe(2,-5,-9,-6,0,5,4);
@@ -323,19 +382,23 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k){
    stroke(sx-4,sy+8,sx,sy+4,1,trim);stroke(sx,sy+4,sx+4,sy+8,1,trim);
    box(sx-1,sy+7,3,3,'#fff4ad');box(sx,sy+9,1,5,gold)
   }
- }else if(k===1||rider){
+ }else if(k===1||rider||k===25){
   let reach=keyframe(0,-3,-6,1,9,6,2),tip=b+(state===pose.charge?4:keyframe(gait?-5:-12,-6,1,0,1,4,-2))+variant;
-  let len=rider?45:31;
+  let len=rider?45:k===25?36:31;
   if(rider)tip+=5;
   arm(6,b+1,12+reach,b+2);limb(-11+reach,b+6,len+reach,tip,1,'#d79a5b');
   limb(len+reach,tip,len+reach+5,tip,2,light);arm(-2,b+6,6+reach,b+4);
+  if(k===25){
+   limb(len+reach-6,tip-5,len+reach-4,tip+6,4,iron);box(len+reach-6,tip+5,6,2,light);box(len+reach-6,tip-1,3,3,gold)
+  }
   if(rider){box(len+reach-4,tip+1,4,8,shirt);box(len+reach-4,tip+1,4,2,trim)}
  }else if(state===pose.pull||state===pose.jab){
   let dx=state===pose.jab?16:2;
   arm(dx-5,b+6,dx,b+1);
   if(k===4){limb(dx-13,b+3,dx+5,b,2,boot);limb(dx+5,b,dx+17,b-1,1,iron)}
   else limb(dx,b+1,dx+10,b-4,2,light)
- }else if(k===2){
+ }else if(k===2||k===28){
+  if(k===28){box(17,b-3,6,5,"#ed7033");box(19,b-5,2,6,gold)}
   limb(-8,b-4,-5,hip,3,boot);
   for(let j=0;j<3;j++)stroke(-11+j*2,b-10+j,-8+j,b-3,1,'#ffe3a3');
   let pull=keyframe(8,5,-3,-4,13,11,10),end=keyframe(12,13,14,14,15,14,13);

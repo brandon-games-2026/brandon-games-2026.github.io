@@ -1,5 +1,5 @@
 // Cost, health, speed, reach, damage, recovery, windup, follow-through.
-const companies=['Vanguard','Frontier','Wildlands'];
+const companies=['Vanguard','Frontier','Wildlands','Freeblades'];
 const recruits=[
  ['Duelist','Dodges one light hit every 3s',3,86,77,30,24,.52,.18,.23],
  ['Arbalist','Heavy bolt · pierces shields',4,82,52,260,58,2.25,.38,.34],
@@ -16,15 +16,23 @@ const recruits=[
  ['Frostmage','Ice shards slow enemies',6,71,44,217,30,1.55,.41,.34],
  ['Tempest','Lightning arcs to two more foes',10,68,40,236,41,2.6,.63,.45],
  ['Drake','Flying fire bursts · splash damage',19,225,76,176,46,2.1,.47,.42],
- ['Colossus','Stone fists · shockwave',24,720,31,52,67,1.85,.74,.56]
+ ['Colossus','Stone fists · shockwave',24,720,31,52,67,1.85,.74,.56],
+ ['Captain','Rallies nearby troops and speeds their attacks',6,147,53,32,32,.85,.23,.34],
+ ['Halberdier','Braces and hooks shielded fighters',4,120,48,49,44,1.26,.38,.35],
+ ['Dragoon','Mounted pistol · fires while moving',8,129,80,169,31,1.14,.22,.26],
+ ['Engineer','Builds cover and repairs armor',6,105,49,182,25,1.69,.32,.26],
+ ['Firebow','Flaming arrows burn the ground',7,73,49,227,17,2.17,.55,.32],
+ ['Sun priest','Heals nearby troops in waves',7,101,43,154,24,1.51,.36,.39],
+ ['Gravebinder','Raises fallen soldiers as Risen',10,84,40,184,28,1.8,.51,.39],
+ ['Berserker','Twin axes · strikes faster when hurt',5,148,65,32,26,.61,.21,.25]
 ];
 const shieldHP=k=>k===0?58:k===19?140:0;
 const huge=k=>k===5||k===23;
 const armor=k=>k===15||k===23;
-const mount=k=>k===6||k===15||k===22;
+const mount=k=>k===6||k===26||k===15||k===22;
 const scaleOf=k=>k===5?2.05:k===23?1.6:k===15?1.27:k===18?1.13:k===19?.91:1;
-const capOf=k=>huge(k)||k===15?8:k===3||k===22?4:k===6?2:1;
-const boltColor={20:'#61eaff',21:'#d494ff',22:'#ff7a31'};
+const capOf=k=>huge(k)||k===15?8:k===3||k===22?4:k===6||k===26?2:1;
+const boltColor={20:'#61eaff',21:'#d494ff',22:'#ff7a31',29:'#fff19c',30:'#b4ff57'};
 const effectsPool=[];
 function arc(a,b,color,kind='arc'){
  if(effectsPool.length>=84)effectsPool.shift();
@@ -64,6 +72,7 @@ function tend(u){
 function channel(u,v,damage){
  const col=boltColor[u.k];arc(u,v,col);burst(v.x,v.y,16,25,col);
  hurt(v,damage,u);
+ if(u.k===29||u.k===30)return;
  if(u.k===20){v.frozen=elapsed+2.35;return}
  let last=v;
  for(let j=0;j<2;j++){

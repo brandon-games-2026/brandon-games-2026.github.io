@@ -8,7 +8,7 @@ const chapters=[
  {name:'Hollowstead',label:'Survive',map:2,art:[12,17],sky:'#52678c',weather:'rain',
   goal:'Keep one defender alive until dawn at 50 seconds. The Risen return once. Fallen defenders join them.',
   hint:'Keep the medic close. The third wave comes from behind the barn.',
-  start:[[0,12,2,-56,-36,1],[0,11,6,-65,51,1],[0,13,1,-113,9,1],[0,10,1,-142,59,1],[1,17,16,260,0]],
+  start:[[0,12,2,-56,-36,1],[0,11,7,-65,51,1],[0,13,1,-113,9,1],[0,10,1,-142,59,1],[1,17,16,260,0]],
   waves:[[11,[1,17,19,368,-111],[1,16,8,323,95]],[23,[1,17,14,-401,12],[1,17,11,392,85]],[37,[1,17,19,330,-57],[1,16,6,-368,90]]]},
  {name:'Glass Pass',label:'Protect',map:3,art:[20,6],sky:'#90afc5',weather:'snow',
   goal:'Guard the marked Frostmage for 40 seconds as riders cross the ice. The mage must survive.',
@@ -32,7 +32,25 @@ const chapters=[
   hint:'The Colossus resists light weapons. Use the Titan and the lightning casters to break the escort.',
   start:[[0,5,1,-151,0],[0,21,2,-256,-81],[0,19,7,-113,-70],[0,7,7,-143,78],[0,9,4,-271,96],
     [1,23,1,311,0],[1,18,10,203,-60],[1,19,7,194,67],[1,20,3,299,-97]],
-  waves:[[8,[1,22,2,376,91],[1,16,7,330,-120]]]}
+  waves:[[8,[1,22,2,376,91],[1,16,7,330,-120]]]},
+ {name:'Fox Run',label:'Breakthrough',map:0,art:[26,25],sky:'#ce8c5e',
+  goal:'Get four of your eight dragoons across the striped line within 32 seconds. Each rider counts once.',
+  hint:'The riders head east automatically. Tap a squad and send it around the halberds. Charge puts them back on course.',
+  start:[[0,26,4,-330,-95],[0,26,4,-330,95],[0,6,4,-240,0],[0,24,2,-263,41],
+   [1,25,4,31,-56,1],[1,25,4,31,56,1],[1,9,2,167,0,1],[1,28,2,244,-102,1],[1,8,5,78,27]],
+  waves:[[5,[1,16,6,350,86]]]},
+ {name:'Bone Orchard',label:'Bounty',map:2,art:[29,30],sky:'#6c769b',weather:'stars',
+  goal:'Defeat both marked gravebinders within 42 seconds. Fresh Risen emerge at the edges of the orchard.',
+  hint:'The dead can join the enemy. Lead a berserker around the horde or bring a priest forward to heal the line.',
+  start:[[0,24,2,-145,0],[0,31,5,-132,71],[0,19,6,-152,-70],[0,28,3,-226,0],[0,29,2,-245,82],
+   [1,30,1,178,-105,1],[1,30,1,178,105,1],[1,17,14,89,-64],[1,17,10,108,70],[1,18,7,151,18]],
+  waves:[[9,[1,17,7,307,-80],[1,16,8,-365,-92]],[21,[1,17,10,331,78],[1,30,1,333,0]]]},
+ {name:'Twin Fires',label:'Signal',map:3,art:[27,31],sky:'#a0bad2',weather:'snow',
+  goal:'Light both beacons in 38 seconds. Outnumber Ember in each circle for 10 seconds in total to light it.',
+  hint:'Each flame stays lit. Move troops from a secured beacon to help the other wing. Engineers can build cover.',
+  start:[[0,25,7,-143,-105],[0,0,7,-129,105],[0,27,3,-214,-125],[0,27,3,-214,125],[0,24,3,-184,0],[0,11,4,-266,50],
+   [1,31,4,166,-106],[1,18,4,155,112],[1,28,3,250,-99],[1,28,3,252,95],[1,26,2,173,0]],
+  waves:[[9,[1,6,4,340,-119],[1,8,6,327,100]],[23,[1,16,9,344,-75]]]}
 ];
 let mission=null,cleared=[];
 try{const record=JSON.parse(localStorage.getItem('ironvale-medals'));if(Array.isArray(record))cleared=record}catch{}
@@ -94,7 +112,7 @@ function setDefenses(u){
  if(!mission)return;
  let id=mission.id;
  if(u.q.defend){u.command='hold';u.goal={x:u.x,y:u.y}}
- if((id===2&&u.k===20)||(id===3&&u.k===3)||(id===4&&u.k===15)||(id===5&&u.k===23)){
+ if((id===6&&u.k===26)||(id===7&&u.k===30&&mission.next===0)||(id===2&&u.k===20)||(id===3&&u.k===3)||(id===4&&u.k===15)||(id===5&&u.k===23)){
   mission.vip.push(u);
   if(id===5){u.hp=u.maxHp=1520;u.pace=.83}
   if(id===4){u.pace=1;u.hp=u.maxHp=725}
@@ -106,6 +124,13 @@ function scenarioMotion(u,d){
  const id=mission.id;
  if((id===4&&u.k===15)||(id===5&&u.k===23)){
   return [id===4?1:-1,clamp(-u.y/38,-1,1)]
+ }
+ if(id===6&&u.k===26&&!u.crossed)return [1,clamp((u.lane-u.y)/82,-1,1)];
+ if(id===8&&!ranged(u)&&d>30){
+  const side=u.lane<0?0:1,goal=mission.progress[side]<10?side:1-side;
+  const x=-u.x,y=(goal?105:-105)-u.y,len=Math.hypot(x,y);
+  if(len>43)return [x/len,y/len];
+  if(!u.t&&mission.progress[goal]<10)return [0,0]
  }
  if(id===0&&!ranged(u)&&Math.hypot(u.x,u.y)>79&&d>32){
   let x=-u.x,y=-u.y,len=Math.hypot(x,y);
@@ -124,6 +149,9 @@ function objectiveText(){
  if(id===3)text=vip.filter(u=>u.hp>0).length+' guns left · '+remain(42);
  if(id===4)text='Tank '+hp()+' · '+remain(45);
  if(id===5)text='Colossus '+hp()+' · '+remain(65);
+ if(id===6)text=vip.filter(u=>u.crossed).length+'/4 across · '+remain(32);
+ if(id===7)text=vip.filter(u=>u.hp>0).length+' marked · '+remain(42);
+ if(id===8)text='Fires '+progress.map(n=>Math.min(100,Math.floor(n*100/10))+'%').join(' / ')+' · '+remain(38);
  const n=c.waves?.[next];
  return text+(n?' · Wave in '+remain(n[0]):'')
 }
@@ -137,6 +165,16 @@ function scenarioStep(dt){
  for(let i=m.infected.length-1;i>=0;i--){
   const a=m.infected[i];if(elapsed<a.at)continue;
   spawn(squadList([[1,17,1,a.x,a.y]]));m.infected.splice(i,1)
+ }
+ if(m.id===6)for(const u of m.vip)if(u.hp>0&&!u.crossed&&u.x>=311){
+  u.crossed=true;logEvent('Dragoon #'+u.id+' broke through',0);pulse(u,40,gold);beep(660,.24)
+ }
+ if(m.id===8)for(let i=0;i<2;i++){
+  if(m.progress[i]>=10)continue;
+  let edge=0;
+  for(const u of units)if(u.hp>0&&Math.hypot(u.x,u.y-(i?105:-105))<78)edge+=u.t?-1:1;
+  if(edge>0)m.progress[i]+=dt;
+  if(m.progress[i]>=10){beep(717,.4);logEvent((i?'South':'North')+' beacon lit',0);message('Beacon lit!')}
  }
  if(!m.id){
   let count=[0,0];
@@ -156,13 +194,21 @@ function checkScenario(a,b){
  else if(id===3&&(vip.every(u=>u.hp<=0)||elapsed>=42)){win=vip.every(u=>u.hp<=0);why=win?'Both batteries fell silent.':'The guns held the shore.'}
  else if(id===4&&(vip[0].x>=311||vip[0].hp<=0||elapsed>=45)){win=vip[0].x>=311&&vip[0].hp>0;why=win?'The tank broke through.':vip[0].hp<=0?'The tank was destroyed.':'The convoy ran out of time.'}
  else if(id===5&&(vip[0].hp<=0||vip[0].x<=-317||elapsed>=65)){win=vip[0].hp<=0;why=win?'The Colossus shattered.':elapsed>=65?'The seal expired.':'The western seal broke.'}
+ else if(id===6){
+  const count=vip.filter(u=>u.crossed).length;
+  if(count>=4||elapsed>=32||vip.filter(u=>u.crossed||u.hp>0).length<4){
+   win=count>=4;why=count+' dragoons crossed the line.'
+  }
+ }
+ else if(id===7&&(elapsed>=42||vip.every(u=>u.hp<=0))){win=vip.every(u=>u.hp<=0);why=win?'The marked pair fell.':'The gravebinders held the orchard.'}
+ else if(id===8&&(elapsed>=38||progress.every(n=>n>=10))){win=progress.every(n=>n>=10);why=win?'Both beacons are burning.':'The pass went dark.'}
  if(win===undefined&&!a){win=false;why='No defenders remain.'}
  if(win===undefined)return;
  ended=true;
  if(win&&!cleared.includes(id)){cleared.push(id);try{localStorage.setItem('ironvale-medals',JSON.stringify(cleared))}catch{}}
  let best=units.filter(u=>!u.t).sort((x,y)=>y.kills-x.kills)[0];
- modal(win?'★ Victory':'Defeat','<p><b>'+c.name+'</b> · '+elapsed.toFixed(1)+'s</p><p>'+why+'</p><p>'+a+' Tide survivors · '+b+' Ember survivors</p><p>Top Tide fighter · '+names[best.k]+' #'+best.id+' · '+best.kills+' kills</p>',
- [['Deploy',deploy],['Retry',start],[win&&id<5?'Next':'Scenarios',()=>{deploy();if(win&&id<5)brief(id+1);else gallery()}]])
+ const summary=()=>modal(win?'★ Victory':'Defeat','<p><b>'+c.name+'</b> · '+elapsed.toFixed(1)+'s</p><p>'+why+'</p><p>'+a+' Tide survivors · '+b+' Ember survivors</p><p>Top Tide fighter · '+names[best.k]+' #'+best.id+' · '+best.kills+' kills</p>',
+ [['Deploy',deploy],['Report',()=>showReport(summary)],['Retry',start],[win&&id<chapters.length-1?'Next':'Scenarios',()=>{deploy();if(win&&id<chapters.length-1)brief(id+1);else gallery()}]]);summary()
 }
 function drawMission(time){
  const id=mission.id;
@@ -221,8 +267,24 @@ function drawMission(time){
   stamp('wall',192+Math.cos(i)*6,y+14*i,.90);
   if(i%2)stamp('stakes',-166,y+23*i,.92)
  }
- if(id===4||id===5){
-  const x=id===4?311:-317;
+ if(id===7)for(let side of [-1,1])for(let j=0;j<7;j++){
+  const x=-155+j*53,y=side*(168+Math.sin(j*5)*21);
+  stamp(j===0||j===6?'ruin':'stone',x,y,1.14);
+  if(j%2)drawProp({x,y,k:'flame',size:.79,seed:.22},time)
+ }
+ if(id===8)for(let i=0;i<2;i++){
+  const y=i?105:-105,lit=mission.progress[i]>=10;
+  let [a,b,z]=toScreen(0,y);
+  ellipse(a,b,z*78,z*65,lit?'#68ffcf48':'#ffcd6026');
+  for(let j=0;j<40;j++){
+   const angle=j*Math.PI/20;
+   segments(78*Math.cos(angle),y+78*Math.sin(angle),78*Math.cos(angle+.129),y+78*Math.sin(angle+.129),j<mission.progress[i]*40/10?colors[0]:gold,4)
+  }
+  stamp('stone',0,y,1.27);
+  if(lit)drawProp({x:0,y,k:'flame',size:1.6,seed:.34},time)
+ }
+ if(id===4||id===5||id===6){
+  const x=id===5?-317:311;
   if(id===4)for(let y of [-41,41])for(let j=-11;j<12;j++)segments(j*35,y,j*35+16,y,'#efc68477',3);
   for(let i=-11;i<=11;i++)segments(x,i*14,x,i*14+14,i%2?gold:ink,9);
   for(let y of [-159,159]){
