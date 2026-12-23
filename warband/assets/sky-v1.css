@@ -1,0 +1,714 @@
+/* The island stays interactive beneath the HUD. */
+#game canvas {
+  filter: saturate(1.23) contrast(1.075);
+}
+#skyDust {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    #7655ca38,
+    transparent 34%,
+    transparent 63%,
+    #e06f9140
+  );
+}
+[data-sky="1"] #skyDust {
+  background: linear-gradient(
+    #1c9de781,
+    transparent 39%,
+    transparent 58%,
+    #267ecc63
+  );
+}
+[data-sky="2"] #skyDust {
+  background: linear-gradient(
+    #ff9b3580,
+    transparent 39%,
+    transparent 61%,
+    #fc8d33aa
+  );
+}
+[data-sky="3"] #skyDust {
+  background: linear-gradient(
+    #eb457d73,
+    transparent 38%,
+    transparent 60%,
+    #ad4bae96
+  );
+}
+[data-sky="4"] #skyDust {
+  background: linear-gradient(
+    #4828b79c,
+    transparent 40%,
+    transparent 58%,
+    #4437af9c
+  );
+}
+#skyDust i {
+  position: absolute;
+  width: 9px;
+  height: 12px;
+  background: white;
+  clip-path: polygon(
+    50% 0,
+    61% 38%,
+    100% 50%,
+    61% 62%,
+    50% 100%,
+    39% 62%,
+    0 50%,
+    39% 38%
+  );
+  animation: twink 4s infinite alternate;
+}
+@keyframes twink {
+  0%,
+  45% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.3);
+  }
+  100% {
+    opacity: 0.84;
+    transform: translateY(-8px);
+  }
+}
+#top {
+  position: relative;
+  top: -4px;
+}
+#bnum {
+  color: #fff;
+  text-shadow:
+    0 2px 0 #654887,
+    0 0 6px #67409ba1;
+  font-size: 22px;
+}
+#bnum.boss {
+  color: #ffda72;
+}
+#bnum:before,
+#bnum:after {
+  display: none;
+}
+#hearts,
+#best {
+  min-width: min(24vw, 96px);
+}
+#best {
+  color: white;
+  text-shadow: 0 1px 3px #54347b;
+  font-size: 17px;
+}
+#hearts img {
+  width: min(7vw, 28px);
+  height: auto;
+  filter: saturate(1.7) drop-shadow(0 2px 1px #64335b52);
+}
+#skyTrack:not([hidden]) {
+  display: flex;
+  position: absolute;
+  top: calc(var(--st) + 41px);
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+  justify-content: space-between;
+  width: 114px;
+  height: 3px;
+  background: #60438585;
+  border-radius: 4px;
+}
+#skyTrack b {
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  background: #9377be;
+  border: 1px solid #e8dbff;
+  border-radius: 2px;
+}
+#skyTrack b.done {
+  background: #ffce4c;
+  border-color: #ba792d;
+}
+#skyTrack b.here {
+  background: #fff;
+  box-shadow: 0 0 6px 2px #fff8b1;
+  border-color: white;
+}
+#skyTrack b:last-child {
+  background: none;
+  border: none;
+  transform: none;
+}
+#skyTrack svg {
+  width: 20px;
+  position: relative;
+  top: -7px;
+  left: -4px;
+}
+#skyBelt,
+.skyShop #goal {
+  display: none;
+}
+.skyShop #skyBelt {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  pointer-events: auto;
+  margin: 6px auto 0;
+  height: 32px;
+  max-width: 440px;
+}
+#skyBelt button,
+#skyCollection {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 24px;
+  padding: 0 10px 2px;
+  gap: 4px;
+  font-size: 14px;
+  color: white;
+  background: linear-gradient(#62479b, #483373);
+  box-shadow:
+    inset 0 1px #ffffff80,
+    inset 0 -3px #39205259,
+    0 2px 5px #4e30692b;
+}
+#skyBelt button {
+  position: relative;
+}
+#skyBelt button:after {
+  content: "";
+  position: absolute;
+  inset: -5px 0;
+}
+#skyBelt svg,
+#skyCollection svg {
+  width: 23px;
+  flex-shrink: 0;
+}
+#skyBelt #skyQuest {
+  background: #fff9ee;
+  color: #452f61;
+  min-width: 0;
+  line-height: 1;
+}
+#skyQuest b {
+  display: flex;
+  align-items: center;
+  color: #995421;
+  white-space: nowrap;
+}
+#skyQuest img {
+  width: 17px;
+}
+#skyBelt #skyQuest.met {
+  background: #ccffeb;
+  color: #1d665d;
+}
+#skyBelt #skyHorn {
+  background: linear-gradient(#ffda6b, #ffac43);
+  color: #622e30;
+}
+#skyBelt #skyHorn.spent {
+  background: #d3c2e6;
+  color: #644a82;
+}
+#skyBelt #skyHorn.active {
+  background: #ff8260;
+  color: #441638;
+}
+#skyBelt button:active,
+#skyCollection:active,
+#skyDialog button:active {
+  transform: translateY(2px);
+}
+#fight {
+  background: linear-gradient(#a47aff, #7341da);
+  box-shadow:
+    inset 0 3px #fffd,
+    inset 0 -6px #5220aa,
+    0 5px 14px #5220aa55;
+  text-shadow: 0 2px #4d2e99;
+}
+#fight.boss,
+.skyRally #fight {
+  background: linear-gradient(#ff9566, #f34b69);
+  box-shadow:
+    inset 0 3px #fffd,
+    inset 0 -6px #ba305f,
+    0 5px 14px #cb316955;
+  text-shadow: 0 2px #ba305f;
+}
+
+.skyRally #skyDust {
+  box-shadow: inset 0 0 35px #ffca53;
+}
+.card .fig,
+.card .role {
+  filter: saturate(1.4) contrast(1.1);
+}
+#skyDialog {
+  margin: auto;
+  padding: 0;
+  border: none;
+  width: min(410px, 94vw);
+  max-height: calc(100% - var(--st) - var(--sb) - 32px);
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  overflow: auto;
+  border-radius: 30px;
+  background: linear-gradient(155deg, #694da2, #392759);
+  color: white;
+  box-shadow:
+    0 7px #2e2147,
+    0 20px 55px #34205f75;
+  outline: 2px solid #dac8ff;
+}
+#skyDialog[open] {
+  animation: arrive 0.25s ease-out;
+}
+#skyDialog::backdrop {
+  background: #31224f82;
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+#skyDialog section {
+  padding: 22px 16px;
+  text-align: center;
+  background: radial-gradient(ellipse at top, #d8b0ff36, transparent 55%);
+}
+.skyKicker,
+.skySubtitle {
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-weight: 700;
+  font-size: 13px;
+  color: #ffde82;
+}
+#skyHeading {
+  font-size: 32px;
+  line-height: 1.12;
+  margin: 7px auto 0;
+  text-shadow: 0 3px #36215f;
+}
+#skyDialog p {
+  font-size: 16px;
+  margin: 6px 0 15px;
+  color: #f1e8ff;
+  line-height: 1.3;
+  font-weight: 500;
+}
+#skyDialog p:last-child {
+  margin: 18px 0 0;
+  font-size: 14px;
+}
+#skyDialog .btn {
+  margin: 4px;
+}
+.skyRow {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  background: linear-gradient(#fffefa, #fff2dd);
+  border-radius: 20px;
+  margin: 11px 0 0;
+  padding: 13px 12px 16px;
+  box-shadow:
+    inset 0 -4px #e1cfd0,
+    0 4px #331d5a55;
+  color: #5e4e70;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.skyRow i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 17px;
+  background: var(--glow);
+  box-shadow: inset 0 0 0 5px #ffffff5e;
+  width: 56px;
+  height: 56px;
+  transform: rotate(-6deg);
+}
+.skyRow svg {
+  width: 44px;
+  filter: drop-shadow(0 2px 0 #fff);
+}
+.skyRow strong {
+  display: block;
+  font-size: 19px;
+  color: #3e2859;
+  margin-bottom: 3px;
+}
+.skyRow b {
+  font-size: 28px;
+  color: #9069c0;
+  margin-left: auto;
+}
+.skyRow.gilded {
+  background: linear-gradient(#fffbe9, #ffe092);
+}
+.skyRow.locked {
+  opacity: 0.62;
+  justify-content: center;
+}
+.skyChoices button {
+  animation: arrive 0.3s backwards;
+}
+.skyChoices button:nth-child(2) {
+  animation-delay: 0.07s;
+}
+.skyChoices button:nth-child(3) {
+  animation-delay: 0.14s;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+}
+.skyHornArt svg {
+  width: 106px;
+  margin: 16px auto 0;
+  filter: drop-shadow(0 5px 10px #ffbb5166);
+}
+#skyDialog .skyContract {
+  background: #23114355;
+  border-radius: 17px;
+  padding: 12px;
+  margin-top: 16px;
+}
+.skyContract strong {
+  color: #ffdd86;
+}
+.skyBurst {
+  pointer-events: none;
+  position: fixed;
+  left: 50%;
+  top: 28%;
+  transform: translate(-50%, -50%);
+  padding: 7px 16px;
+  color: #fff9bb;
+  background: #482c72;
+  border: 2px solid #fff1bc;
+  border-radius: 22px;
+  white-space: nowrap;
+  font-size: 20px;
+  box-shadow: 0 4px 8px #28125459;
+  z-index: 11;
+  animation: skyPrize 1.5s both;
+}
+.skyBurst i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 10px;
+  border-radius: 2px;
+  animation: scatter 0.8s both;
+}
+@keyframes skyPrize {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.7);
+  }
+  15%,
+  76% {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+  100% {
+    transform: translate(-50%, -100%);
+  }
+}
+@keyframes scatter {
+  from {
+    transform: rotate(var(--angle)) translateY(-12px);
+  }
+  to {
+    transform: rotate(var(--angle)) translateY(var(--dist)) rotate(300deg);
+    opacity: 0;
+  }
+}
+#skyCollection {
+  height: 40px;
+  padding: 0 18px;
+  font-size: 16px;
+}
+.skySubtitle {
+  text-align: center;
+  color: #4c306e;
+  letter-spacing: 4px;
+  margin: 10px 0 3px;
+}
+.skyReport {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 14px;
+}
+.skyReport svg {
+  width: 24px;
+}
+@media (max-width: 370px) {
+  #skyBelt button {
+    font-size: 12px;
+    padding: 0 7px 2px;
+    gap: 2px;
+  }
+  #skyBelt svg {
+    width: 19px;
+  }
+  #bnum {
+    font-size: 18px;
+  }
+  #bar {
+    gap: 4px;
+  }
+  #fight {
+    min-width: 110px;
+  }
+  .skyRow {
+    font-size: 14px;
+  }
+}
+@media (max-height: 670px) {
+  .skyRow {
+    padding: 9px 10px 12px;
+  }
+  #skyDialog section {
+    padding: 15px 12px;
+  }
+  #skyHeading {
+    font-size: 26px;
+  }
+  .skyRow i {
+    height: 46px;
+    width: 46px;
+  }
+  #skyDialog p {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #skyDust,
+  .skyBurst i {
+    display: none;
+  }
+  #skyDialog[open],
+  .skyChoices button,
+  .skyBurst {
+    animation: none;
+  }
+}
+#skyDialog .skyClose {
+  color: #483363;
+}
+#game canvas {
+  filter: saturate(1.23) contrast(1.075);
+}
+#skyBelt #skyHorn.active,
+#fight.boss,
+.skyRally #fight {
+  background: linear-gradient(#ffae88, #eb718c);
+}
+#fight:not(.boss) {
+  background: linear-gradient(#b898ef, #8c64da);
+  box-shadow:
+    inset 0 3px #fffd,
+    inset 0 -6px #714eba,
+    0 5px 12px #6320aa40;
+}
+.skyRally #fight:not(.boss) {
+  background: linear-gradient(#ffae88, #eb718c);
+  box-shadow:
+    inset 0 3px #fffd,
+    inset 0 -6px #c85677,
+    0 5px 12px #ce706a40;
+}
+
+.skyRally #skyDust {
+  box-shadow: inset 0 0 22px #ffdf9577;
+}
+#skyDust:before {
+  content: "";
+  position: absolute;
+  left: 6%;
+  top: 12%;
+  width: min(11vw, 73px);
+  aspect-ratio: 1;
+  background: linear-gradient(#fffbe5, #ffe1b6);
+  box-shadow:
+    0 0 0 8px #fff7d52b,
+    0 0 0 18px #ffebce22,
+    0 0 40px 10px #fff0ce94;
+  opacity: 0.86;
+  border-radius: 50%;
+}
+[data-sky="4"] #skyDust:before,
+[data-sky="1"] #skyDust:before {
+  background: transparent;
+  box-shadow:
+    inset 12px -6px #fff6de,
+    0 0 30px #fff6ee77;
+}
+#skyDialog .skyRow i {
+  background: linear-gradient(145deg, #fff8ef, var(--glow));
+}
+#skyDialog .skyRow svg {
+  width: 42px;
+}
+#skyDialog button.skyRow:focus:not(:focus-visible) {
+  outline: none;
+}
+@media (pointer: coarse) and (min-width: 700px) and (min-height: 700px) {
+  #bar {
+    max-width: 580px;
+    margin: auto;
+  }
+  #shop .card {
+    max-width: 112px;
+  }
+  #skyBelt button {
+    font-size: 16px;
+    padding-inline: 16px;
+  }
+  #skyDialog {
+    width: 460px;
+  }
+  .skyRow {
+    padding: 17px;
+    font-size: 17px;
+  }
+  .skyRow strong {
+    font-size: 21px;
+  }
+  #skyDialog .btn {
+    height: 55px;
+  }
+  #top {
+    max-width: 640px;
+    margin: auto;
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .sideShop #shop,
+  .sideShop #bar {
+    left: 47%;
+    right: calc(var(--sr) + 8px);
+    gap: 5px;
+  }
+  .sideShop #fight {
+    min-width: 100px;
+    height: 55px;
+    font-size: 22px;
+  }
+  .sideShop #coins {
+    min-width: 70px;
+  }
+  .sideShop #reroll {
+    min-width: 64px;
+  }
+  .sideShop #toast,
+  .sideShop #memorial {
+    left: 72%;
+    font-size: 12px;
+    max-width: 43vw;
+  }
+  .sideShop #intel {
+    right: 52%;
+  }
+  .sideShop #shop .card {
+    height: 105px;
+  }
+  .sideShop #shop .fig {
+    width: 48px;
+    height: 59px;
+  }
+  #skyDust:before {
+    display: none;
+  }
+  #skyDialog:has(.skyChoices) {
+    width: min(650px, 95vw);
+  }
+  .skyChoices {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .skyChoices .skyRow {
+    flex-direction: column;
+    justify-content: start;
+    text-align: center;
+    gap: 4px;
+    margin-top: 0;
+  }
+  .skyChoices .skyRow b {
+    display: none;
+  }
+  #skyDialog .skyRow strong {
+    font-size: 16px;
+  }
+  #skyDialog .skyRow {
+    font-size: 13px;
+  }
+  #skyDialog .skyHornArt svg {
+    width: 60px;
+    margin: 0;
+  }
+  .screen:has(#tplay),
+  .screen:has(#again) {
+    overflow: auto;
+    touch-action: pan-y;
+  }
+  .screen:has(#tplay) > *,
+  .screen:has(#again) > * {
+    flex-shrink: 0;
+  }
+}
+#tray {
+  width: max-content;
+  max-width: 92vw;
+}
+#tray:not(:empty)[style*="flex"] ~ #toast {
+  bottom: calc(var(--sb) + 284px);
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .sideShop #tray {
+    left: 72%;
+    max-width: 42vw;
+    bottom: calc(var(--sb) + 202px);
+    font-size: 12px;
+  }
+  .sideShop #bag.on {
+    bottom: auto !important;
+    top: calc(var(--st) + 88px);
+  }
+  .sideShop #tray:not(:empty)[style*="flex"] ~ #toast {
+    bottom: calc(var(--sb) + 252px);
+  }
+}
+@media (max-height: 680px) and (orientation: portrait) {
+  #overlay .screen:has(#again),
+  #overlay .screen:has(#tplay) {
+    overflow: auto;
+    touch-action: pan-y;
+  }
+  #overlay .screen:has(#again) > *,
+  #overlay .screen:has(#tplay) > * {
+    flex-shrink: 0;
+  }
+  #overlay .screen:has(#tplay) .logo {
+    font-size: 34px;
+  }
+  #overlay .screen:has(#tplay) .huge {
+    height: 56px;
+  }
+}
