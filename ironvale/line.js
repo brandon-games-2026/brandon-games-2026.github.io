@@ -1,15 +1,35 @@
 // Duels use the battle clock. The two grips travel towards the same point
 // in world space, hold under load, then spring apart on different beats.
 const footBlade=k=>!!arms[k]&&!mount(k)&&!huge(k)&&k!==40;
-function fence(a,b,heavy,projectile){
- if(projectile||heavy||!footBlade(a.k)||!footBlade(b.k)||a.air||a.stun>0||a.action>0||
+// The renderer may anticipate a guard. Only fence() resolves the hit, so
+// starting a block, changing target or stepping away can still change it.
+function parryBeat(a,b){
+ if(!footBlade(a.k)||!footBlade(b.k)||a.air||a.stun>0||a.action>0||
     a.shaken>elapsed||a.openUntil>elapsed||b.openUntil>elapsed||a.attack>.09||
-    b.action>0||b.strike?.at!==elapsed||a.target!==b||a.face===b.face||
-    Math.abs(a.y-b.y)>16||Math.abs(a.x-b.x)>36||a.hp<=0||b.hp<=0)return false;
+    b.action>0||a.target!==b||a.face===b.face||Math.abs(a.y-b.y)>16||
+    Math.abs(a.x-b.x)>36||a.hp<=0||b.hp<=0)return -1;
  const beat=(a.id*17+b.id*3+b.strikes*7+a.strikes)%11;
  const timed=a===hero&&a.block&&a.guardTime<.36;
- if(a===hero?!timed:beat>=(a.k===8?6:a.swing>0?4:a.shield?2:1))return false;
- const x=(a.x+b.x)/2,y=(a.y+b.y)/2,h=(25+beat%3*3)*rankScale;
+ return (a===hero?timed:beat<(a.k===8?6:a.swing>0?4:a.shield?2:1))?beat:-1
+}
+function anticipateParry(u){
+ const foe=u.target;
+ if(!foe||foe.target!==u||u.dead||u.air||u.crossing||u.stun>0||
+    !footBlade(u.k)||u.attack>0||u.close||foe.close)return;
+ const attack=u.swing>0&&(!(foe.swing>0)||u.swing<foe.swing);
+ const a=attack?foe:u,b=attack?u:foe;
+ if(!(b.swing>0)||b.swing>.145||b.heavy||b.air||b.stun>0||b.crossing)return;
+ const beat=parryBeat(a,b);
+ if(beat<0)return;
+ return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,h:(33+beat%3*2)*rankScale,
+   weight:ease(1-b.swing/Math.min(.145,b.wind*.68)),attacking:attack}
+}
+function fence(a,b,heavy,projectile){
+ if(projectile||heavy||b.strike?.at!==elapsed)return false;
+ const beat=parryBeat(a,b);
+ if(beat<0)return false;
+ const timed=a===hero;
+ const x=(a.x+b.x)/2,y=(a.y+b.y)/2,h=(33+beat%3*2)*rankScale;
  for(const u of [a,b]){
   u.bind={x,y,h,at:elapsed,duration:u===a?.236:.282,lead:u===a};
   u.openUntil=elapsed+1.35;u.swing=u.attack=u.runUp=0;u.walk=false;
@@ -22,9 +42,9 @@ function fence(a,b,heavy,projectile){
  if(timed){a.powerUntil=elapsed+1.2;message('Parry · Counter now')}
  return true
 }
-function boundBlade(u){return u.bind&&elapsed-u.bind.at<u.bind.duration&&u.hp>0&&!u.air&&u.stun<=0}
-function bladePoint(u,x,y,s,face){
- const f=u.bind,[X,Y,S]=toScreen(f.x,f.y);
+function boundBlade(u){return u.bind&&footBlade(u.k)&&elapsed-u.bind.at<u.bind.duration&&u.hp>0&&!u.air&&u.stun<=0}
+function bladePoint(u,x,y,s,face,f=u.bind){
+ const [X,Y,S]=toScreen(f.x,f.y);
  return [(X-x)*face/s,(Y-y-f.h*S)/s,true]
 }
 function battlePose(u){
@@ -32,24 +52,34 @@ function battlePose(u){
  if(u.walk&&u.hp<u.maxHp*.29&&u.hit<=0&&!u.swing&&u.attack<=0&&coverable(u.k)&&!disciplined(u.k)){
   return pose.duck
  }
- if(u.lockedRow&&u.shield>0&&!u.swing&&u.attack<=0&&!u.air&&u.stun<=0&&u.action<=0)return pose.guard
+ if(u.swing>0||u.attack>0||u.air||u.stun>0||u.action>0||u.crossing||u.gettingUp>elapsed)return;
+ if(u.lockedRow&&u.shield>0){
+  // Carry the shield normally on the march. Raise it as the front file
+  // reaches its opponent, and keep it raised against incoming missiles.
+  const v=u.target;
+  if(u.block||u.brace>0||!u.walk||v&&(ranged(v)||Math.abs(v.x-u.x)<46+(u.id%7)*7))return pose.guard
+ }
+ if(footBlade(u.k)&&!u.walk&&!u.shield&&!u.block&&u.hit<=0&&u.target?.target===u&&
+    u.target.swing>0&&u.target.swing<.19&&Math.abs(u.x-u.target.x)<58&&footBlade(u.target.k)){
+  return braceWeapon(u.k)?pose.plant:pose.raise
+ }
 }
 function duelBody(u){
- if(boundBlade(u)){
-  const t=(elapsed-u.bind.at)/u.bind.duration;
-  g.translate(0,Math.sin(t*Math.PI)*1.7);return
- }
+ if(boundBlade(u))return;
  if(mount(u.k)||u.air||u.stun>0||huge(u.k))return;
+ // Ranks that have stopped still lean into an approaching blow. The beat
+ // follows the enemy's preparation, with a separate breathing phase per unit.
+ if(!u.swing&&u.attack<=0&&u.action<=0&&u.hit<=0&&u.brace<=0&&footBlade(u.k)&&!u.walk){
+  const foe=u.target;
+  const read=foe?.target===u&&foe.swing>0?ease(1-foe.swing/(foe.wind||.3)):0;
+  const sway=Math.sin(elapsed*(3.9+(u.id%5)*.29)+u.id*2.4);
+  g.transform(1,0,-.022*sway+(u.shield?-.064:.085)*read,1+.015*sway-.048*read,0,0)
+ }
  if(u.walk&&u.hp<u.maxHp*.29&&!disciplined(u.k)){
   const hobble=Math.max(0,Math.sin(u.step*.785));
   g.rotate(.13*hobble)
  }
- if(footBlade(u.k)&&u.swing>0){
-  const t=clamp(1-u.swing/(u.wind||windTime[u.k]),0,1);
-  // Take the weight onto the rear leg before driving the shoulder forward.
-  const lift=Math.sin(t*Math.PI),reach=ease((t-.57)/.43);
-  g.rotate((u.cut===2?.08:-.092)*lift+.042*reach)
- }
+
 }
 function chooseCut(u){
  const beat=(u.id+u.strikes*3)%7;
@@ -57,7 +87,7 @@ function chooseCut(u){
  const swift=u.riposte>elapsed;
  if(swift){u.cut=2;u.riposte=0}
  u.wind=u.close?.16:windTime[u.k]*(footBlade(u.k)?swift?.63:1+(beat-3)*.042:1)+(u.heavy?.13:0);
- u.swing=u.wind
+ u.plantX=u.x;u.missUntil=0;u.swing=u.wind
 }
 function linkRanks(a,b,dx,dy){
  if(a.shield&&b.shield&&Math.abs(dx)<16&&Math.abs(dy)<34&&a.face===b.face){

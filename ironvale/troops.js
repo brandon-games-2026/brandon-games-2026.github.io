@@ -44,7 +44,7 @@ function stance(u,clock){
 }
 // Sprite cache uses one-pixel limbs and integer poses. Moving feet are tied to distance.
 const cache=new Map();
-function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,idle=0,rig=false,bare=false,pattern=null){
+function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,idle=0,rig=false,bare=false,pattern=null,torso=false){
  k=rigOf(k);
  const rider=k===6||k===26||k===36||k===37,titan=k===5,axe=k===7,shield=k===0&&!broken;
  const attackPose=(state>=pose.raise&&state<=pose.swing)||state===pose.hit||(state>=pose.settle&&state<=pose.reset);
@@ -56,7 +56,7 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
  }
  if(rig){style=0;aim=0;idle=0}
  if(!attackPose)aim=0;
- const key=(pattern?1e14*(1+pattern.dye*5+pattern.sign+(pattern.temper===3?30:0)):0)+(outfit>=48?1e13:0)+(bare?1e12:0)+(idle+(rig?8:0))*1000000000+(((((((k+64*outfit)*2+t)*25+state)*10+frame+1)*3+variant)*2+Number(broken))*2+style)*5+aim+2;
+ const key=(torso?5e10:0)+(pattern?1e14*(1+pattern.dye*5+pattern.sign+(pattern.temper===3?30:0)):0)+(outfit>=48?1e13:0)+(bare?1e12:0)+(idle+(rig?8:0))*1000000000+(((((((k+64*outfit)*2+t)*25+state)*10+frame+1)*3+variant)*2+Number(broken))*2+style)*5+aim+2;
  if(cache.has(key)){
   const hit=cache.get(key);
   if(cache.size>=760){cache.delete(key);cache.set(key,hit)}
@@ -73,6 +73,7 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
  const shirt=pattern?fabrics[pattern.dye]:cloth[t],shade=dark[t],trim=colors[t],boot='#55382b',leather='#99582b',
  skin=k===40?'#ab6d42':k===41?'#87ae4f':k===43?'#529579':k===46?'#7c9a9e':k===47?'#ebdaaf':k===42?'#89a05a':k===17?"#a7bc76":k===18?"#7fa054":['#ffca91','#dfa071','#ad7153'][variant],iron=titan?'#63758d':'#a5b6c1',light=titan?'#d8e0df':'#fff4d9',shadow='#475365';
  const phase=(frame<0?idle:frame)/8,cycle=phase*Math.PI*2;
+ const guardLift=state===pose.guard?variant-1:0;
  const hit=state===pose.hit,wind=state===pose.ready,low=state===pose.duck,block=state===pose.guard;
  function keyframe(rest,raise,ready,swing,impact,follow,settle){
   switch(state){
@@ -88,7 +89,7 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
  const gait=frame>=0,planted=state===pose.plant, rising=state===pose.rise;
  const heavy=titan||k===23||k===40,shamble=k===17,crouched=k===41||k===43||k===44,fallen=state===pose.fallen;
  const lean=fallen?4:state===pose.flinch?-5:state===pose.kick?-4:state===pose.bash?7:low||planted||rising?5:
-   block?2:
+   block?2+guardLift:
    keyframe(gait?(crouched?7:shamble?6:heavy?2:3)+Math.round(Math.cos(cycle)*(shamble?3:1)):crouched?5:shamble?4:1,0,titan?-6:-3,2,k===4||k>=11&&k<=14?-2:6,5,2);
  let bounce=gait?Math.round((heavy?.8:1.45)*Math.cos(2*cycle)+(shamble?2*Math.sin(cycle):0)):state===pose.breathe?1:0;
  if(crouched)bounce+=3;
@@ -232,7 +233,7 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
   seat=base+7;p.translate(0,seat);bounce=0
  }
  if(rider)horse();if(bare)return c;
- const hip=-17+(rising||low||fallen?0:bounce)+(fallen?5:low?7:rising?10:planted?5:block?4:keyframe(0,1,-1,0,2,3,0));
+ const hip=-17+(rising||low||fallen?0:bounce)+(fallen?5:low?7:rising?10:planted?5:block?4+guardLift:keyframe(0,1,-1,0,2,3,0));
  const a=lean,b=hip-(titan?12:10);
  function leg(front){
   const off=(phase+(front?0:.5))%1;
@@ -247,16 +248,18 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
   if(rider){knee=6;ky=-11;foot=gait?Math.round(Math.cos(cycle)*2):0;lift=2}
   if(block&&!gait){knee=front?11:-3;ky=front?-9:-6;foot=front?8:-10}
   if(front&&state===pose.kick){foot=17;knee=9;ky=-21;lift=15}
-  if(state===pose.fallen){foot=front?7:-4;knee=front?9:-2;ky=front?-9:-11;lift=front?3:0}
+  if(state===pose.fallen){
+   foot=front?7-variant*3:-4-variant;knee=front?9-variant*2:-2;ky=front?-9:-11;lift=front?3:0
+  }
   const pants=!front?'#42353a':titan?shadow:k>=11&&k<=14?'#66644f':k===17?'#776252':k===4?'#e4dbbd':k===2?'#7b6453':'#a98b68';
   limb(0,hip,knee,ky,4,pants);limb(knee,ky,foot,-3-lift,3,titan?iron:boot);
-  box(foot-2,-5-lift,5,5,ink);box(foot-2,-3-lift,8,3,ink);box(foot-1,-4-lift,4,3,titan?iron:boot);
+  box(foot-2,-5-lift,5,5,ink);box(foot-2,-3-lift,7,3,ink);box(foot-1,-4-lift,4,3,titan?iron:boot);box(foot+2,-2-lift,2,1,'#8e5a34');
   if(k===23){box(knee-4,ky-3,8,8,ink);box(knee-3,ky-2,6,6,shadow);box(knee-2,ky-2,5,2,iron);
    box(foot-3,-6-lift,8,6,ink);box(foot-2,-5-lift,6,4,shadow);box(foot-1,-4-lift,4,1,trim)}
   if(rider&&front){box(foot-3,-2-lift,9,2,gold);stroke(foot-3,-2-lift,-2,hip+4,1,boot)}
   if(front){box(knee-2,ky-1,4,2,k<2||rider||titan?iron:shirt);box(foot-1,-5-lift,4,1,leather)}
  }
- if(k!==46){leg(false);leg(true)}
+ if(!torso&&k!==46){leg(false);leg(true)}
  if([32,33,39,44,46].includes(k)||outfit===24||outfit===29||outfit===30||outfit===0||titan||rider||axe||outfit===8||k===19||k===20||k===21){
   let end=-(gait?17:10)-variant-keyframe(0,0,-2,1,5,3,1);
   const wave=gait?Math.round(Math.sin(cycle+variant)*2):state===pose.breathe?1:0;
@@ -583,7 +586,9 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
   if(steel){box(a-3,b-2,6,1,light);box(a-3,b+1,5,1,shade);box(a-2,b,2,1,trim);box(dx-1,dy-1,2,1,gold)}
   if(titan){box(a-5,b-3,10,6,shade);box(a-5,b-3,10,2,gold)}
  }
- if(fallen){arm(-4,b+5,-6,b+10);arm(4,b+3,6,b+10);return c}
+ if(fallen){
+  arm(-4,b+5,-6,b+10);arm(4,b+3,variant===1?10:6,variant===2?b-4:b+10);return c
+ }
  if(k>=32&&k!==36&&state!==pose.pull&&state!==pose.jab){
   const dx=keyframe(10,5,-1,8,18,15,11),dy=b+keyframe(4,-4,-9,-8,0,6,4);
   function disc(X,Y,col){
@@ -732,7 +737,7 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
   if(k===19){
    const X1=dx+16*X,Y1=dy+16*Y;
    box(X1-4,Y1-4,9,9,ink);box(X1-3,Y1-3,7,7,iron);box(X1-1,Y1-3,2,6,gold);
-   let hx=state===pose.bash?19:block?14:keyframe(11,12,13,9,3,6,10);
+   let hx=state===pose.bash?19:block?13+guardLift:keyframe(11,12,13,9,3,6,10);
    arm(0,b+5,hx,b+7);
    if(!broken&&pattern)crestShield(box,hx,b+6,pattern);
    else if(!broken){
@@ -794,7 +799,7 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
   let X=Math.cos(angle),Y=Math.sin(angle);
   limb(dx,dy,dx+15*X,dy+15*Y,2,'#e6edf2');stroke(dx,dy,dx+14*X,dy+14*Y,1,light);
   limb(dx-3*Y,dy+3*X,dx+3*Y,dy-3*X,1,gold);
-  let sx=state===pose.bash?20:block?14:keyframe(10,11,12,7,2,5,9),sy=b-(block?7:wind?4:1);
+  let sx=state===pose.bash?20:block?14:keyframe(10,11,12,7,2,5,9),sy=b-(block?7+2*guardLift:wind?4:1);
   arm(a+1,b+6,sx,b+4);
   if(shield&&pattern)crestShield(box,sx,sy+8,pattern);
   else if(shield){

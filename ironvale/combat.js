@@ -436,7 +436,11 @@ function advanceFighter(u,dt){
     fire(u,v,d);
     if(!ranged(u)&&u!==hero&&free&&(u.id+u.strikes)%3!==0)u.stepBack=elapsed+.21+u.pace*.12
    }
-   else u.cd=.08
+   else {
+    // A missed blow still has weight. Recover toward the last intended point.
+    if(arms[u.k]||u.close){lockStrike(u,v);u.missUntil=elapsed+.21}
+    u.cd=.08
+   }
   }
  }else if(canAttack&&attack&&u.cd<=0&&u.attack<=0){
   u.close=!walled&&closeWeapon(u)&&d<31;

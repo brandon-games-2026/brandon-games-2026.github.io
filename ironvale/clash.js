@@ -196,8 +196,13 @@ function bodyMotion(u,state){
   const t=1-clamp(u.hit/.14,0,1);
   const push=(1-ease(t))*(.65+.65*Math.sin(t*3.14));
   const back=u.recoilDir*facing(u)*u.recoil*push;
-  if(!mount(k))g.rotate((u.lastBlock?.1:.165)*back);
-  g.translate((u.lastBlock?3.6:1.8)*back,0)
+  if(!mount(k)){
+   // Feet stay planted on a blocked hit. The shield and shoulder take it.
+   if(u.lastBlock)g.transform(1,0,-.18*back,1-.13*push,0,0);
+   else if(u.id%3===1&&!u.swing)g.transform(1,0,.093*back,1-.14*push,0,0);
+   else g.rotate(.18*back)
+  }
+  g.translate((u.lastBlock?1.2:1.8)*back,0)
  }
  if(u.air||k===15||k===22||riding(u))return;
  if(state===pose.jab)g.translate(2,0);
@@ -225,9 +230,14 @@ function fallPose(u){
   g.rotate((horse(u.k)?-.63:u.k===42?.11:-.32)*fold)
  }
  else{
-  const r=clamp((t-.12)/.68,0,1);
-  g.translate(9*r,3*r-Math.sin(r*Math.PI)*4-settle*1.4);
-  g.rotate(-r*r*(3-2*r)*(1.53+(u.id%3)*.05)+settle*.09)
+  // Three readable silhouettes: knees buckle, pitch forward, or
+  // tumble backwards. A launched body always follows the impulse.
+  const mode=u.throw>36?0:u.id%3;
+  const r=ease((t-(mode===1?.27:.1))/(mode===1?.51:.68));
+  const fold=mode===1?Math.sin(Math.PI*t):0,sign=mode===2?1:-1;
+  g.translate(-sign*(mode===2?14:9)*r,3*r+fold*3-Math.sin(r*Math.PI)*(mode===1?1:4)-settle*1.4);
+  g.rotate(sign*(r*(1.49+(u.id%5)*.044)-settle*.09)-fold*.18);
+  if(mode===1)g.scale(1,1-.23*fold)
  }
  g.globalAlpha=u.air?1:u.rise?.45:1-(.55+(1-rankScale))*clamp((u.dead-.34)*1.8,0,1)
 }

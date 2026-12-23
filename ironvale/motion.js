@@ -22,7 +22,7 @@ function lockStrike(u,v){
 }
 function strikePose(u,state){
  return boundBlade(u)||(arms[u.k]||u.close)&&!u.dead&&!u.air&&!u.crossing&&(
-  u.swing>0||u.attack>0||u.lunge)&&
+  u.swing>0||u.attack>0||u.lunge||u.missUntil>elapsed)&&
   ![pose.flinch,pose.duck,pose.guard,pose.kick,pose.bash].includes(state)
 }
 function facing(u){
@@ -39,7 +39,7 @@ function localContact(u,x,y,s,face){
 }
 // Draw the grip and blade as a single rigid object. The elbow folds to take up
 // the distance on short strikes. Long shafts slide through the forward hand.
-function swingWeapon(p,u,socket,point){
+function swingWeapon(p,u,socket,point,prepare){
  const k=u.k,team=u.t,[type,len]=u.close?['knife',12]:arms[k];
  const [sx,sy,skin]=socket,[tx,ty,stopped]=point;
  const thrust=type==='knife'||type==='foil'||type==='spear'||type==='lance'||type==='fork'||type==='hook'||(k===0||k===19)&&u.style;
@@ -48,32 +48,50 @@ function swingWeapon(p,u,socket,point){
  const two=big||pole||k===7||k===44;
  const bronze='#bc773c',steel='#a6baca',shine='#fff5d7',belt='#714332',tint=colors[team];
  const bind=boundBlade(u),lowCut=u.cut===2&&!thrust&&!big;
- const time=bind?0:u.lunge?-.16:u.swing>0?-clamp(u.swing/(u.wind||(u.close?.16:windTime[k])),0,1):clamp(1-u.attack/returnTime[k],0,1);
+ const time=prepare&&!prepare.attacking&&!(u.swing>0)?-1:swingClock(u);
  // Time zero is the same tick that resolves damage and any deflection.
  const wind=ease((time+1)/.46),drive=ease((time+(thrust?.45:.52))/(thrust?.45:.52));
- const follow=ease((time-.06)/.4),back=ease((time-.39)/.61);
+ const follow=ease((time-.105)/.395),back=ease((time-.39)/.61);
  const d=Math.hypot(tx-sx,ty-sy)||1,theta=Math.atan2(ty-sy,Math.max(1,tx-sx));
  const aim=clamp(theta,-1.49,1.39);
- const rest=pole?k===6?-.15:-.78:type==='knife'?-.42:-1.05;
- const start=lowCut?.94:u.cut===1&&!thrust?-2.78:thrust?aim+(k===25&&u.style?-.39:.11):big?-2.48:k===37?-1.86:type==='twins'&&u.style?-1.72:-2.19;
+ const rest=pole?k===6?-.15:u.walk?-.29:-.68:type==='knife'?-.42:-1.05;
+ const start=lowCut?.72:u.cut===1&&!thrust?-2.78:thrust?aim+(k===25&&u.style?-.39:.11):big?-2.48:k===37?-1.86:type==='twins'&&u.style?-1.72:-2.19;
  let angle=blend(blend(blend(rest,start,wind),aim,drive)+(stopped?(lowCut?.51:-.53):lowCut?-.92:thrust?.12:big?.87:.68)*follow,rest,back);
- const range=Math.min(len,Math.max(pole?5:len*.32,d-(pole?8:5)));
- const ext=clamp(d-range,0,big?19:16);
+ // In a tight press, slide the grip along a pole. Short blades may
+ // foreshorten a little, but keep their silhouette and strike with the edge.
+ const range=pole?clamp(d-8,6,len):clamp(d-3,len*.81,len);
+ const ext=clamp(d-range,pole?1:two?-3:-5,big?19:16);
  const holdX=pole?7:two?10:9,holdY=sy+4;
- let gx=blend(blend(blend(holdX,thrust?sx-2:sx-5,wind),sx+ext*Math.cos(aim),drive)+(stopped?-5:thrust?-2:1)*follow,holdX,back);
- let gy=blend(blend(blend(holdY,thrust?sy+3:lowCut?sy+9:sy-10,wind),sy+ext*Math.sin(aim),drive)+(stopped?-4:lowCut?-8:thrust?2:7)*follow,holdY,back);
+ let gx=blend(blend(blend(holdX,thrust?sx+1:lowCut?sx+3:sx-3,wind),sx+ext*Math.cos(aim),drive)+(stopped?-5:thrust?-2:1)*follow,holdX,back);
+ let gy=blend(blend(blend(holdY,thrust?sy+6:lowCut?sy+7:sy-12,wind),sy+ext*Math.sin(aim),drive)+(stopped?-4:lowCut?-8:thrust?2:7)*follow,holdY,back);
  let length=blend(len,range,drive*(1-back));
- if(bind){
-  const t=(elapsed-u.bind.at)/u.bind.duration,release=ease((t-.56)/.44);
-  angle=-.79+.072*Math.sin(t*15)+(u.bind.lead?.48:-.74)*release;
-  length=len;
-  const along=clamp((tx-5)/.7,5,len*.78);
-  gx=tx-Math.cos(angle)*along-5*release;
-  gy=ty-Math.sin(angle)*along-3*release
+ if(bind||prepare){
+  const t=prepare?0:(elapsed-u.bind.at)/u.bind.duration,release=ease((t-.56)/.44);
+  const [crossX,crossY]=prepare?prepare.point:point;
+  const into=prepare?prepare.weight:1;
+  // Above the shoulders, meet on the upper third of each edge. Long
+  // weapons pivot more vertically so they clear the other fighter's head.
+  const span=pole?clamp(crossX+7,10,len):len;
+  const along=Math.min(span*(pole?.74:.71),Math.max(7,-crossY-11));
+  const crossing=-Math.acos(clamp((crossX-3)/along,.26,.83));
+  const tilt=crossing+.048*Math.sin(t*14)+(u.bind?.lead?.23:-.19)*release;
+  const dstX=crossX-Math.cos(tilt)*along,dstY=crossY-Math.sin(tilt)*along;
+  gx=blend(gx,blend(dstX,holdX,release),into);gy=blend(gy,blend(dstY,holdY,release),into);
+  angle=blend(angle,blend(tilt,rest,release),into);length=blend(length,blend(span,len,release),into)
  }
  // Keep the lowest edge of a heavy head just clear of the earth on the downswing.
- if(big)gy=Math.min(gy,-6-length*Math.max(0,Math.sin(angle)));
+ const floor=big||type==='axe'||type==='spade'?-7:-2;
+ const edge=gy+length*Math.sin(angle);
+ if(edge>floor){
+  gy-=Math.min(6,edge-floor);
+  if(Math.abs(angle)<1.55)angle=Math.min(angle,Math.asin(clamp((floor-gy)/length,-1,1)))
+ }
  const c=Math.cos(angle),s=Math.sin(angle);
+ // Keep both elbows inside their reach, including high and end-on strikes.
+ const reach=Math.hypot(gx-sx,gy-sy),limit=big?19:16;
+ if(reach>limit){gx=sx+(gx-sx)*limit/reach;gy=sy+(gy-sy)*limit/reach}
+ const grip=pole?10:7;
+ const rear=Math.min(grip,Math.max(1,17-((sx-gx)*c+(sy-gy)*s)));
  function box(x,y,w,h,col){p.fillStyle=col;p.fillRect(Math.round(x),Math.round(y),w,h)}
  function stroke(x,y,X,Y,width,col){
   p.strokeStyle=col;p.lineWidth=width;p.beginPath();p.moveTo(Math.round(x),Math.round(y));p.lineTo(Math.round(X),Math.round(Y));p.stroke()
@@ -90,7 +108,7 @@ function swingWeapon(p,u,socket,point){
   box(X-2,Y-2,5,5,ink);box(X-1,Y-1,3,3,bronze)
  }
  p.save();p.lineCap='square';
- if(two)arm(gx-c*(pole?10:7),gy-s*(pole?10:7),true);
+ if(two)arm(gx-c*rear,gy-s*rear,true);
  else if(type==='twins'||type==='foil'){
   const bx=sx-8+follow*7,by=sy+6-wind*4+drive*5;
   arm(bx,by,true);
@@ -98,7 +116,7 @@ function swingWeapon(p,u,socket,point){
   if(type==='twins')shaft(bx-11,by-9,bx-4,by-13,3,steel)
  }
  // A short edge highlight follows the actual arc instead of a generic ring.
- if(!bind&&!thrust&&time>-.39&&time<.32){
+ if(!bind&&!prepare&&!thrust&&time>-.39&&time<.32){
   const r=length-1;
   p.save();p.translate(gx,gy);
   const end=angle,trail=(lowCut?-1:1)*(stopped&&time>.06?-.38:.78);
@@ -145,10 +163,16 @@ function swingWeapon(p,u,socket,point){
   if(type==='sabre')shaft(L-3,0,L+2,-2,1,shine);
   shaft(0,-4,0,4,1,gold);box(-2,-1,3,3,belt)
  }
+ // Knuckles in front of the haft anchor both hands during a slide.
+ for(let hand=0;hand<(two?2:1);hand++){
+  const h=hand?-rear:0;
+  box(h-2,-2,4,5,ink);box(h-1,-1,2,3,hand?'#92512e':'#c2824a');
+  box(h-1,-2,2,1,big?steel:'#f5c58a')
+ }
  p.restore();
  if((k===0||k===19)&&u.shield>0){
   // The shield opens for the swing and comes across the chest on recovery.
-  const h=k===19?24:18,w=k===19?14:11,X=blend(12,4,drive*(1-back)),Y=sy+6;
+  const h=k===19?25:20,w=k===19?15:13,X=blend(10,3,drive*(1-back)),Y=sy+7;
   arm(X,Y,true);
   for(let i=0;i<w;i++){
    const edge=Math.round(X-w*.5+i),cut=k===19?0:Math.round(Math.abs(i-w/2)*.8);
@@ -156,7 +180,12 @@ function swingWeapon(p,u,socket,point){
    if(i&&i<w-1)box(edge,Y-h*.5+1,1,h-2-cut,gold);
    if(i>1&&i<w-2)box(edge,Y-h*.5+2,1,h-4-cut,i<w*.5?dark[team]:cloth[team])
   }
-  box(X-1,Y-h*.5+3,2,h-7,gold);box(X-3,Y-2,6,2,tint);box(X-1,Y-2,2,2,shine);
+  if(k===0){
+   stroke(X-4,Y,X,Y-4,1,tint);stroke(X,Y-4,X+4,Y,1,tint);
+   box(X,Y+1,1,5,gold);box(X-1,Y-1,3,3,shine);box(X-5,Y-9,10,1,shine)
+  }else{
+   box(X-1,Y-10,2,20,gold);box(X-5,Y-2,10,4,gold);box(X-3,Y-2,6,4,steel)
+  }
   if(u.pattern)crestShield(box,X,Y,u.pattern)
  }
  box(sx-3,sy-2,6,5,cloth[team]);box(sx-3,sy-2,6,1,big?shine:tint);
@@ -258,17 +287,77 @@ function riggedShot(u,state){
    (handBow(u.k)||gunLengths[u.k]||u.k===9)&&
    ![pose.guard,pose.flinch,pose.duck,pose.bash,pose.kick].includes(state)
 }
-function troopFrame(p,u,time,state,point,s){
- const k=u.k,melee=strikePose(u,state),shoot=riggedShot(u,state);
+// The boot that bears the weight stays on the ground. Knees are solved from
+// the moving pelvis and the two sole positions, independent of the arm poses.
+function strikeStep(p,u,phase,bind,steel,prepare){
+ const k=u.k,heavy=k===5||k===33||k===40||k===7,quick=u.close||k===8||k===31;
+ const lift=ease((phase+1)/.41),go=ease((phase+.59)/.54);
+ const retract=ease((phase-.18)/.75),release=ease((phase-.51)/.46);
+ const into=bind?1-ease(((elapsed-u.bind.at)/u.bind.duration-.56)/.44):prepare?prepare.weight:0;
+ const weight=lift*(1-go)*(1-into),push=bind?into:blend(go*(1-retract),1,into),land=bind?into:blend(go*(1-release),1,into);
+ const clash=bind?Math.sin((elapsed-u.bind.at)*Math.PI/u.bind.duration):0;
+ const stride=blend(quick?6:heavy?4:5,1,into);
+ const stopped=u.strike?.blocked&&phase>0;
+ const give=stopped?Math.sin(ease(phase/.52)*Math.PI):0;
+ const hipX=push*stride-weight*(heavy?3:2)-give*3-clash*1.6;
+ const hipY=-17+weight*(u.cut===2?3:1)+push*(heavy?4:2.8)+clash*1.7;
+ const lean=-(heavy?.31:.18)*weight+blend(u.cut===2?.11:.235,.046,into)*push-.13*give;
+ const shoe=clamp(((u.plantX??u.x??0)-(u.x||0))*(u.face||1)/figureSize(u),-3,3)*(1-release);
+ const base=5+shoe;
+ function rod(x,y,X,Y,w,col){
+  p.strokeStyle=ink;p.lineWidth=w+2;p.beginPath();p.moveTo(x,y);p.lineTo(X,Y);p.stroke();
+  p.lineWidth=w;p.strokeStyle=col;p.stroke()
+ }
+ function foot(front){
+  const step=front?land:weight;
+  const toe=front?base+step*(stride+2):-5+shoe-2*weight-push*2;
+  const rise=front?Math.sin(step*Math.PI)*3.4:push*1.6;
+  const yy=-3-rise,dx=toe-hipX,dy=yy-hipY;
+  const len=Math.max(1,Math.hypot(dx,dy)),bend=Math.sqrt(Math.max(1,68-len*len*.25));
+  const kneeX=hipX+dx*.5+dy/len*bend,kneeY=hipY+dy*.5-dx/len*bend;
+  rod(hipX,hipY,kneeX,kneeY,4,front?cloth[u.t]:dark[u.t]);
+  rod(kneeX,kneeY,toe,yy,3,steel?'#55616a':'#583727');
+  p.fillStyle=ink;p.fillRect(toe-2,yy-2,5,5);p.fillRect(toe-2,yy,8,3);
+  p.fillStyle='#825035';p.fillRect(toe-1,yy,6,2);
+  if(front){p.fillStyle=steel?'#c6d2cd':colors[u.t];p.fillRect(kneeX-2,kneeY-1,4,2)}
+ }
+ p.save();p.lineCap='round';foot(false);foot(true);p.restore();
+ p.translate(hipX,hipY);p.rotate(lean);p.translate(0,17);
+ return [hipX,hipY,lean]
+}
+function bodyTarget(point,body){
+ const [dx,dy,a]=body,c=Math.cos(a),s=Math.sin(a);
+ const x=point[0]-dx,y=point[1]-dy;
+ return [c*x+s*y,c*y-s*x-17,point[2]]
+}
+function swingClock(u){
+ if(boundBlade(u))return 0;
+ if(u.lunge)return -.16;
+ if(u.swing>0)return -clamp(u.swing/(u.wind||(u.close?.16:windTime[u.k])),0,1);
+ if(u.missUntil>elapsed&&u.attack<=0)return 1-(u.missUntil-elapsed)/.21;
+ return clamp(1-u.attack/returnTime[u.k],0,1)
+}
+
+function troopFrame(p,u,time,state,point,s,prepare){
+ if(prepare&&!point)point=prepare.point;
+ const k=u.k,melee=prepare||strikePose(u,state),shoot=riggedShot(u,state);
  const rig=(melee||shoot)&&!!point;
  const legs=k===22&&!u.dead?Math.floor(time*.012+u.id)%8:u.walk&&!u.dead?Math.floor(u.step):-1;
  const idle=!u.walk&&!u.dead&&(k===32||k===47)?Math.floor(time*.009+u.id)%8:0;
- const img=sprite(k,u.t,legs,state,u.variant,!!shieldHP(k)&&!u.shield,u.outfit,u.style,rig?0:u.aim||0,idle,rig,false,u.pattern);
+ const active=rig&&melee&&!mount(k)&&k!==16&&k!==42&&k!==46;
+ const img=sprite(k,u.t,active?-1:legs,active?pose.rest:state,u.variant,!!shieldHP(k)&&!u.shield,u.outfit,u.style,rig?0:u.aim||0,idle,rig,false,u.pattern,active);
+ if(active){
+  p.save();
+  const body=strikeStep(p,u,swingClock(u),boundBlade(u),k<=1||k===5||k===19||k===33,prepare);
+  if(prepare)prepare.point=bodyTarget(prepare.point,body);
+  point=bodyTarget(point,body)
+ }
  p.drawImage(img,-36,-71);
  if(rig&&img.socket){
-  if(melee)swingWeapon(p,u,img.socket,point);
+  if(melee)swingWeapon(p,u,img.socket,point,prepare);
   else shotWeapon(p,u,img.socket,point)
  }
+ if(active)p.restore();
  if(!u.dead)accents(p,u,time,state,s)
 }
 function accents(p,u,time,state,s){

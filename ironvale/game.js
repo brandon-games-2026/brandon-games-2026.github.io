@@ -437,15 +437,24 @@ function fighter(u,time){
  if(s<=0||x<-64*s||x>W+64*s||y<-50*s||y>H+74*s+alt)return;
  if(u.surrendered){g.save();g.translate(x,y);g.scale(s,s);g.globalAlpha=.68;g.drawImage(sprite(u.k,u.t,-1,pose.duck,u.variant,true),-36,-71);line(-9,-21,-9,-43,ink,2);g.fillStyle="#fff9d6";g.fillRect(-9,-43,13,8);g.restore();return}
  if(units.length>=240&&s<.54&&u!==chosen&&u!==hero&&!u.air&&!u.surrendered){
-  const state=u.dead?pose.fallen:u.attack>0?pose.hit:u.swing>0?pose.ready:u.lockedRow?pose.guard:pose.rest;
-  const pic=sprite(u.k,u.t,u.walk&&!u.dead?Math.floor(u.step)&6:-1,state,0,!!shieldHP(u.k)&&!u.shield,u.outfit,0,0,0,false,false,u.pattern);
-  if(u.dead)g.globalAlpha=.38;
+  // Retain each part of a strike at map scale without constructing limbs.
+  // Cache just a few silhouettes for each weapon and animate the landing.
+  const state=u.dead?pose.fallen:boundBlade(u)?pose.drive:
+   u.swing>0?(u.swing>u.wind*.53?pose.ready:pose.swing):
+   u.attack>0?(u.attack>returnTime[u.k]*.62?pose.hit:pose.recover):
+   u.hit>.04?pose.flinch:u.lockedRow||u.brace>0?pose.guard:pose.rest;
+  const pic=sprite(u.k,u.t,u.walk&&state===pose.rest?Math.floor(u.step)&6:-1,state,0,!!shieldHP(u.k)&&!u.shield,u.outfit,0,0,0,false,false,u.pattern);
   g.imageSmoothingEnabled=true;
-  if(u.face<0){g.save();g.translate(Math.round(x),Math.round(y));g.scale(-1,1);g.drawImage(pic,-36*s,-71*s,100*s,74*s);g.restore()}
-  else g.drawImage(pic,Math.round(x-36*s),Math.round(y-71*s),100*s,74*s);
-  g.imageSmoothingEnabled=false;g.globalAlpha=1;return
+  if(u.dead||u.face<0||u.hit>0){
+   g.save();g.translate(Math.round(x),Math.round(y));g.scale(facing(u)*s,s);
+   if(u.dead)fallPose(u);
+   else if(u.hit>0)g.rotate(u.recoilDir*u.face*u.hit*(u.lastBlock?.72:1.48));
+   g.drawImage(pic,-36,-71);g.restore()
+  }else g.drawImage(pic,Math.round(x-36*s),Math.round(y-71*s),100*s,74*s);
+  g.imageSmoothingEnabled=false;return
  }
- const state=!u.dead&&battlePose(u)||stance(u,time);
+ const prepare=!u.dead&&!boundBlade(u)&&anticipateParry(u);
+ const state=prepare?pose.drive:!u.dead&&battlePose(u)||stance(u,time);
  const face=facing(u);
  g.save();g.translate(x,y);g.scale(face*s,s);
  if(hero&&hero.target===u&&!u.dead){
@@ -492,13 +501,15 @@ function fighter(u,time){
    g.fillStyle=gold;g.fillRect(-4,-h,9,4);for(let i=-4;i<=4;i+=4)g.fillRect(i-1,-h-3,2,5)
   }
   if(u===hero){g.fillStyle='#ffe380';for(let i=0;i<5;i++)g.fillRect(-5+i,-(u.prone?34:u.k===32?75:u.k===15?50:mount(u.k)?69:u.k===20||u.k===21?65:54)+i,10-2*i,1)}
-  duelBody(u);crewMotion(u,state);bodyMotion(u,state);
+  if(!prepare)duelBody(u);crewMotion(u,state);bodyMotion(u,state);
 
  }else fallPose(u);
  const point=boundBlade(u)?bladePoint(u,x,y,s,face):strikePose(u,state)||riggedShot(u,state)?localContact(u,x,y,s,face):null;
  if(!u.dead&&(u.k===3||u.k===38))loader(u);
  if(u.prone&&!u.dead&&!u.air&&!u.close)proneArt(u);
- else troopFrame(g,u,time,state,point,s);
+ else troopFrame(g,u,time,state,point,s,prepare&&{
+  ...prepare,point:bladePoint(u,x,y,s,face,prepare)
+ });
  g.restore();
  if(u.hp>0&&(u===hero||u===chosen)){
   let h=(u.prone?27:u.k===32?67:u.k===15?43:mount(u.k)?62:u.k===20||u.k===21?58:47)*s+alt;
