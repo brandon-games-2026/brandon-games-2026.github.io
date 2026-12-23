@@ -8,7 +8,7 @@ function stance(u,clock){
   const fall=u.dead/(u.fallTime||.36);
   return !mount(u.k)&&!u.air&&fall<.32?(fall<.14?pose.flinch:pose.rise):pose.fallen
  }
- if(u.gettingUp>elapsed&&!u.air&&!u.swing&&!u.action)return u.gettingUp-elapsed>.12?pose.rise:pose.duck;
+ if(u.gettingUp>elapsed&&!u.air&&u.swing<=0&&u.action<=0)return u.gettingUp-elapsed>.12?pose.rise:pose.duck;
  if(u.crossing)return u.k===41?pose.ready:pose.duck;
  if(u.air>0&&u.vh<0)return pose.rise;
  if(u.air>0||u.stun>0)return pose.flinch;
