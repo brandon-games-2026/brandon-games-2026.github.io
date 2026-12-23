@@ -280,7 +280,9 @@ textarea#sv{width:100%;height:90px;border-radius:14px;border:2px solid #e4dcf7;f
 <script>
 (function(){
 'use strict';
-var KEY='slimefarm_v1'; // same storage key as v1 so existing saves migrate in place
+var KEY='slimefarm_v1';
+// The overhaul is a single restart, independent of BUILD and save format versions.
+const FARM_ERA=1, BEFORE_OVERHAUL=KEY+'_before_overhaul', CURRENT_COPY=KEY+'_current';
 var VER=3;
 var TIERS=[
  {n:'Green Blob',c:'#7be36b',d:'#35a332',f:'',t:'The classic. Smells faintly of lime.'},
@@ -346,7 +348,7 @@ var $=function(id){return document.getElementById(id);};
 var SIM=false; // headless pacing simulation: no modals, sounds or particles
 
 // ---------- state ----------
-function fresh(){return{v:VER,goo:0,total:0,run:0,rj:0,asc:0,ascC:0,rjCycle:0,sd:0,reb:0,
+function fresh(){return{v:VER,farmEra:FARM_ERA,goo:0,total:0,run:0,rj:0,asc:0,ascC:0,rjCycle:0,sd:0,reb:0,
  up:{sq:0,mult:0,pen:0,spawn:0,auto:0,hat:0,am:0},cr:{start:0,keep:0,amf:0,luck:0,jelly:0,estate:0,dream:0,hatch:0,jar:0},
  bought:0,sl:[[0,0],[0,0]],disc:[true],seen:[true],maxRun:0,tut:0,sound:true,vib:true,last:Date.now(),squishes:0,merges:0,best:0,
  shinies:0,goldens:0,playT:0,race:{streak:0,lastDay:'',wins:0,races:0,won:0,lost:0,best:0,entries:0,champ:0},raceNext:0,firstSeen:{},
@@ -3325,8 +3327,10 @@ function exportSave(){saveNow();var raw='';try{raw=localStorage.getItem(KEY)||''
   queueModal(function(){showModal('<div style="font-size:44px">📤</div><h2>Your save</h2><p>Copy this code and keep it somewhere safe.</p><textarea id="sv" readonly>'+code+'</textarea><button class="mbtn" id="mCp">Copy</button><button class="mbtn alt" id="mOk">Done</button>',{mCp:function(){var t=$('sv');t.focus();t.select();var ok=false;try{if(navigator.clipboard){navigator.clipboard.writeText(code);ok=true;}else ok=document.execCommand('copy');}catch(e){}$('mCp').textContent=ok?'Copied ✓':'Select & copy manually';return false;},mOk:null});});}
 function importSave(){queueModal(function(){showModal('<div style="font-size:44px">📥</div><h2>Import a save</h2><p>Paste a code from <b>Export save</b>. This replaces your current farm.</p><textarea id="sv" placeholder="SF1:..."></textarea><p id="ivMsg" style="color:#d6284a"></p><button class="mbtn red" id="mImp">Import</button><button class="mbtn alt" id="mNo">Cancel</button>',
   {mImp:function(){var v=$('sv').value.trim(),raw=null;try{if(v.indexOf('SF1:')===0)raw=decodeURIComponent(escape(atob(v.slice(4))));else if(v[0]==='{')raw=v;var d=JSON.parse(raw);if(!d||typeof d!=='object'||!('goo' in d))throw 0;}catch(e){$('ivMsg').textContent='That code does not look right.';return false;}
-    try{localStorage.setItem(KEY,raw);}catch(e){}noSave=true;location.reload();return false;},mNo:null});});}
-function hardReset(){try{localStorage.removeItem(KEY);}catch(e){}S=fresh();restoreLooks();SL=[];drops.length=0;RC=null;EV=null;bm=null;spawnSlime(0,true,0);spawnSlime(0,true,0);closeAll();save();updUI();}
+    if(!currentFarm(d)){$('ivMsg').textContent='This code predates the one-time restart. Your current farm is unchanged.';return false;}
+    if(!writeFarm(raw)){$('ivMsg').textContent='Could not save on this device. Your farm is unchanged.';return false;}
+    noSave=true;location.reload();return false;},mNo:null});});}
+function hardReset(){try{localStorage.removeItem(KEY);localStorage.removeItem(CURRENT_COPY);localStorage.removeItem(BEFORE_OVERHAUL);}catch(e){}S=fresh();restoreLooks();SL=[];drops.length=0;RC=null;EV=null;bm=null;spawnSlime(0,true,0);spawnSlime(0,true,0);closeAll();saveNow();updUI();}
 // ---------- What's New ----------
 function showWhatsNew(){queueModal(function(){showModal('<div class="rel"><span class="newtag">UPDATE 1</span><h2 style="margin-top:12px">Welcome back! 🌱</h2><div class="wn calm">'+
   '<p>Your farm is safe: every slime, upgrade and 👑 is still yours.</p>'+
@@ -3421,10 +3425,40 @@ $('bmNo').addEventListener('click',function(e){e.stopPropagation();if(declineBlo
 // ---------- save / load (v3) + clean migration of v1 and v2 saves ----------
 var noSave=false;
 var saveReq=false,lastSave=0;
+function currentFarm(d){return Number.isInteger(d?.farmEra)&&d.farmEra>=FARM_ERA;}
+function writeFarm(raw){
+  try{localStorage.setItem(KEY,raw);}catch(e){return false;}
+  // A tab still running the old build may overwrite KEY when it closes.
+  try{localStorage.setItem(CURRENT_COPY,raw);}catch(e){}
+  return true;
+}
+function readFarm(){
+  let raw=null,d=null;
+  try{raw=localStorage.getItem(KEY);d=JSON.parse(raw);}catch(e){}
+  if(currentFarm(d))return d;
+  try{
+    const copy=localStorage.getItem(CURRENT_COPY);
+    const saved=JSON.parse(copy);
+    if(currentFarm(saved)){
+      try{localStorage.setItem(KEY,copy);}catch(e){}
+      return saved;
+    }
+  }catch(e){}
+  if(raw){
+    // Never overwrite a legacy farm if its recovery copy cannot be stored.
+    try{
+      if(localStorage.getItem(BEFORE_OVERHAUL)===null)localStorage.setItem(BEFORE_OVERHAUL,raw);
+    }catch(e){
+      noSave=true;
+      banner('Storage full. Free space and reload to save your new farm.','#8c344c',10);
+    }
+  }
+  return d;
+}
 function save(){if(SIM||noSave)return;saveReq=true;} // coalesced: written at most every 2s by the frame loop (and immediately on hide)
 function saveNow(){if(SIM||noSave)return;saveReq=false;lastSave=Date.now();S.sl=SL.filter(function(s){return !s.eat;}).map(function(s){return[s.tier,s.sh,s.pn,s.uid,s.ps,Math.round((s.bd||0)*10)/10,s.nm||'',(s.pin?1:0)|(s.lk?2:0),s.sp||0,s.born||0,s.bud||0,s.mu||0,coatOf(s)];});S.last=Date.now();
   S.rc=RC&&RC.state!=='done'&&(RC.bet||RC.entry)?{seed:RC.seed,rs:RC.rs,start:RC.start,bet:RC.bet,entry:RC.entry,saved:RC.saved||null}:null;
-  try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+  return writeFarm(JSON.stringify(S));}
 function num(v,d){return (typeof v==='number'&&isFinite(v))?safe(v):d;}
 function migrateV1(d){var f=fresh();
   ['goo','total','run','rj','asc','bought','maxRun','tut','squishes','merges','best','last'].forEach(function(k){f[k]=num(d[k],f[k]);});
@@ -3445,8 +3479,8 @@ function migratePens(oldL){var E=cl('estate'),oldPM=8+oldL+2*E,u=S.up;u.pen=Math
   return oldPM;}
 var wasV2=false;
 function load(){
-  var d=null;try{d=JSON.parse(localStorage.getItem(KEY));}catch(e){}
-  if(d&&typeof d==='object'){
+  let d=readFarm();
+  if(currentFarm(d)){
     var v=d.v||1,old=v<3;
     if(v<2)d=migrateV1(d);
     var f=fresh();S=Object.assign(f,d);S.up=Object.assign(fresh().up,d.up||{});S.cr=Object.assign(fresh().cr,d.cr||{});S.race=Object.assign(fresh().race,d.race||{});S.firstSeen=d.firstSeen||{};
@@ -3471,7 +3505,20 @@ function load(){
     if(S.rc&&S.rc.rs&&S.rc.rs.length===4){RC={seed:S.rc.seed,rs:S.rc.rs,start:S.rc.start,bet:S.rc.bet,entry:S.rc.entry,saved:S.rc.saved,state:'open',p:[0,0,0,0],odds:[1,1,1,1]};raceOdds();}
     if(old){S.feat={};if(lvl('pS')>0)S.feat.spring=1;if(lvl('pF')>0)S.feat.flower=1;if(lvl('pT')>0)S.feat.star=1;if(S.race&&S.race.races>0||S.best>=4)S.feat.races=1;S.lad={on:1,el:0,mr:S.maxRun};S.tut=3;}
     return true;}
-  S=fresh();restoreLooks();S.wn=3;SL=[];spawnSlime(0,false,0);spawnSlime(0,false,0);return false;
+  S=fresh();restoreLooks();S.wn=3;SL=[];
+  if(d){
+    S.sound=d.sound!==false;S.vib=d.vib!==false;
+    for(const key of ['nf','rfx','vol','amb','a2hs','simple']){
+      if(d.opt?.[key]!==undefined)S.opt[key]=d.opt[key];
+    }
+  }
+  spawnSlime(0,false,0);spawnSlime(0,false,0);
+  // Commit the starter pair and the marker together before any offline calculation.
+  if(!noSave){
+    if(!saveNow())banner('Unable to save. Check storage on this device.','#8c344c',10);
+    else if(d)banner('One-time farm restart · Your settings are saved','#16584e',4);
+  }
+  return false;
 }
 const guide={last:null,heroKey:-1,bond:null,until:0};
 // A phrase is a visual and musical grouping of taps, never a payout multiplier.
@@ -3760,7 +3807,7 @@ document.addEventListener('pointerdown',e=>{
     ac();tone(425,323,.041,'sine',.056);buzz(4);
   }
 },true);
-var BUILD='20261223.album7',updT=0;
+var BUILD='20261223.restart8',updT=0;
 function checkUpdate(){if(SIM||!window.fetch||location.protocol==='file:'||Date.now()-updT<6e5)return;updT=Date.now();
   fetch(location.pathname+'?vc='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){var m=/var BUILD='([0-9a-z_.-]+)'/.exec(t||'');if(m&&m[1]!==BUILD)showUpd();}).catch(function(){});}
 function showUpd(){if($('updBar'))return;var b=document.createElement('button');b.id='updBar';b.textContent='✨ A new version of Slime Farm is ready · tap to update';b.addEventListener('click',function(){saveNow();noSave=true;location.reload();});document.body.appendChild(b);}
