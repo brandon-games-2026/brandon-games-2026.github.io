@@ -1,0 +1,243 @@
+// Each scenario owns a temporary deployment. The sandbox is restored on exit.
+const chapters=[
+ {name:'Banner Hill',label:'Capture',map:0,art:[0,18],sky:'#859956',
+  goal:'Outnumber Ember inside the gold ring for 12 seconds in total, or defeat them. Both armies can capture it.',
+  hint:'Advance your shields into the ring. Keep the archers outside.',
+  start:[[0,0,12,-143,0],[0,8,6,-188,-85],[0,1,8,-180,73],[0,2,8,-244,0],
+         [1,18,8,142,-45],[1,7,8,138,58],[1,9,6,242,0],[1,16,10,214,-111]]},
+ {name:'Hollowstead',label:'Survive',map:2,art:[12,17],sky:'#52678c',weather:'rain',
+  goal:'Keep one defender alive until dawn at 50 seconds. The Risen return once. Fallen defenders join them.',
+  hint:'Keep the medic close. The third wave comes from behind the barn.',
+  start:[[0,12,2,-56,-36,1],[0,11,6,-65,51,1],[0,13,1,-113,9,1],[0,10,1,-142,59,1],[1,17,16,260,0]],
+  waves:[[11,[1,17,19,368,-111],[1,16,8,323,95]],[23,[1,17,14,-401,12],[1,17,11,392,85]],[37,[1,17,19,330,-57],[1,16,6,-368,90]]]},
+ {name:'Glass Pass',label:'Protect',map:3,art:[20,6],sky:'#90afc5',weather:'snow',
+  goal:'Guard the marked Frostmage for 40 seconds as riders cross the ice. The mage must survive.',
+  hint:'Spearmen brace when holding. Brace again behind the first line if it breaks.',
+  start:[[0,20,1,-210,0,1],[0,1,12,-100,0,1],[0,19,6,-150,0,1],[0,9,6,-234,15,1],[1,6,8,224,0],[1,7,7,310,0]],
+  waves:[[12,[1,6,6,360,-55],[1,6,6,360,55],[1,2,6,411,0]],[27,[1,18,10,310,0],[1,6,6,393,-28],[1,9,5,411,52]]]},
+ {name:'Saltwind',label:'Assault',map:1,art:[10,3],sky:'#c89962',
+  goal:'Silence both shore cannons within 42 seconds. The surf slows your landing party.',
+  hint:'Move a squad along the edge while the main force draws fire. The sea is slow going.',
+  start:[[0,10,4,-340,-46],[0,8,12,-292,40],[0,11,9,-391,38],[0,13,2,-371,-125],[0,14,3,-294,-108],
+  [1,3,1,249,-87,1],[1,3,1,249,87,1],[1,4,10,139,-76,1],[1,0,8,80,70],[1,2,7,159,65,1]],
+  waves:[[22,[1,6,5,382,-57],[1,8,8,360,97]]]},
+ {name:'Ash Road',label:'Escort',map:4,art:[15,14],sky:'#a4513f',weather:'ash',
+  goal:'Escort the tank across the striped line before 45 seconds. It keeps rolling and firing unless you take command.',
+  hint:'Shield the tank from grenades. Charge restores its route after a Hold order.',
+  start:[[0,15,1,-324,0],[0,11,7,-278,-83],[0,0,9,-227,72],[0,13,2,-293,21],[0,12,2,-308,112],
+  [1,10,5,39,-157],[1,14,3,260,115],[1,4,8,211,16]],
+  waves:[[10,[1,18,9,247,165],[1,10,3,348,-107]],[20,[1,3,1,420,-28,1],[1,11,5,398,93]]]},
+ {name:'Starfall',label:'Hunt',map:2,art:[21,23],sky:'#7b538a',weather:'stars',
+  goal:'Destroy the marked Colossus within 65 seconds and before it reaches the western seal. Drakes will join the fight.',
+  hint:'The Colossus resists light weapons. Use the Titan and the lightning casters to break the escort.',
+  start:[[0,5,1,-151,0],[0,21,2,-256,-81],[0,19,7,-113,-70],[0,7,7,-143,78],[0,9,4,-271,96],
+    [1,23,1,311,0],[1,18,10,203,-60],[1,19,7,194,67],[1,20,3,299,-97]],
+  waves:[[8,[1,22,2,376,91],[1,16,7,330,-120]]]}
+];
+let mission=null,cleared=[];
+try{const record=JSON.parse(localStorage.getItem('ironvale-medals'));if(Array.isArray(record))cleared=record}catch{}
+function squadList(list){
+ return list.map(([t,k,n,x,y,defend])=>({t,k,n,x,y,defend,s:1}))
+}
+function gallery(){
+ const html='<div id="chapters">'+chapters.map((c,i)=>'<button data-id="'+i+'"><canvas width="178" height="67"></canvas><span>'+c.name+'</span><small>'+(cleared.includes(i)?'★ ':'')+c.label+'</small></button>').join('')+'</div>';
+ modal('SCENARIOS',html,[['Back']]);
+ const dialog=$('veil').firstElementChild;
+ dialog.scrollTop=0;
+ for(let [i,c] of chapters.entries()){
+  const button=$('chapters').children[i];
+  paintCard(button.firstChild,c,i);button.onclick=()=>brief(i)
+ }
+}
+function paintCard(card,c,i){
+ const p=card.getContext('2d');p.imageSmoothingEnabled=false;
+ let sky=p.createLinearGradient(0,0,0,66);sky.addColorStop(0,'#192735');sky.addColorStop(.67,c.sky);sky.addColorStop(1,'#1b191d');
+ p.fillStyle=sky;p.fillRect(0,0,178,67);
+ p.fillStyle=i===1||i===5?'#cce8e8':'#ffdfa6';p.beginPath();p.arc(91,22,13,0,7);p.fill();
+ for(let j=0;j<2;j++)for(let x=0;x<178;x+=2){
+  const y=35+10*j+Math.round(6*Math.sin(x*.067+i+j)+4*Math.cos(x*.16+i*6));
+  p.fillStyle=j?'#18242b':'#20223398';p.fillRect(x,y,2,67-y)
+ }
+ for(let n=0;n<12;n++){
+  const x=(n*49+i*12)%178;
+  p.fillStyle='#172329';
+  for(let j=0;j<4;j++)p.fillRect(x-j,27+j*4+n%3,2*j+1,5)
+ }
+ p.fillStyle='#101819';p.fillRect(0,57,178,10);
+ for(const t of [0,1]){
+  const k=c.art[t],z=mount(k)?.85:huge(k)||k===20||k===21?.95:1.11;
+  p.save();if(t){p.translate(178,0);p.scale(-1,1)}
+  p.drawImage(sprite(k,t,-1,pose.rest,i%3),41-36*z,61-71*z,100*z,74*z);p.restore()
+ }
+ if(c.weather)for(let n=0;n<29;n++){
+  p.fillStyle=i===4?'#ffb54e':'#d7faff98';p.fillRect(n*47%178,n*29%63,1,i===1?5:2)
+ }
+}
+function brief(id){
+ const c=chapters[id];
+ modal(c.name,'<p><b>'+c.label+' · You lead Tide</b></p><p>'+c.goal+'</p><p>'+c.hint+'</p>',[['Back',gallery],['To battle',()=>launch(id)]]);
+ $('veil').firstElementChild.scrollTop=0
+}
+function launch(id){
+ const c=chapters[id];
+ mission={id,c,saved:squads,map:biome};
+ squads=squadList(c.start);
+ if(biome!==c.map)terrain(c.map);
+ start()
+}
+function newMission(){
+ const m=mission;
+ m.next=0;m.progress=[0,0];m.infected=[];m.vip=[];
+ paused=true;
+}
+function setDefenses(u){
+ if(!mission)return;
+ let id=mission.id;
+ if(u.q.defend){u.command='hold';u.goal={x:u.x,y:u.y}}
+ if((id===2&&u.k===20)||(id===3&&u.k===3)||(id===4&&u.k===15)||(id===5&&u.k===23)){
+  mission.vip.push(u);
+  if(id===5){u.hp=u.maxHp=1520;u.pace=.83}
+  if(id===4){u.pace=1;u.hp=u.maxHp=725}
+  if(id===2)u.hp=u.maxHp=146
+ }
+}
+function scenarioMotion(u,d){
+ if(!mission||u===hero||(u.command&&u.command!=='charge'))return null;
+ const id=mission.id;
+ if((id===4&&u.k===15)||(id===5&&u.k===23)){
+  return [id===4?1:-1,clamp(-u.y/38,-1,1)]
+ }
+ if(id===0&&!ranged(u)&&Math.hypot(u.x,u.y)>79&&d>32){
+  let x=-u.x,y=-u.y,len=Math.hypot(x,y);
+  return [x/len,y/len]
+ }
+ return null
+}
+function objectiveText(){
+ const {id,progress,c,next,vip}=mission;
+ const remain=t=>Math.max(0,Math.ceil(t-elapsed))+'s';
+ const hp=()=>Math.max(0,Math.ceil(vip[0].hp))+' HP';
+ let text;
+ if(!id)text='Tide '+Math.floor(progress[0])+'s · Hill 12s · Ember '+Math.floor(progress[1])+'s';
+ if(id===1)text='Dawn in '+remain(50);
+ if(id===2)text='Mage '+hp()+' · '+remain(40);
+ if(id===3)text=vip.filter(u=>u.hp>0).length+' guns left · '+remain(42);
+ if(id===4)text='Tank '+hp()+' · '+remain(45);
+ if(id===5)text='Colossus '+hp()+' · '+remain(65);
+ const n=c.waves?.[next];
+ return text+(n?' · Wave in '+remain(n[0]):'')
+}
+function scenarioStep(dt){
+ const m=mission;
+ if(!m)return;
+ const n=m.c.waves?.[m.next];
+ if(n&&elapsed>=n[0]){
+  m.next++;spawn(squadList(n.slice(1)));message('Reinforcements · Wave '+(m.next+1));beep(173,.4,.055)
+ }
+ for(let i=m.infected.length-1;i>=0;i--){
+  const a=m.infected[i];if(elapsed<a.at)continue;
+  spawn(squadList([[1,17,1,a.x,a.y]]));m.infected.splice(i,1)
+ }
+ if(!m.id){
+  let count=[0,0];
+  for(const u of units)if(u.hp>0&&Math.hypot(u.x,u.y)<90)count[u.t]++;
+  if(count[0]!==count[1])m.progress[+(count[1]>count[0])]+=dt
+ }
+}
+function checkScenario(a,b){
+ const {id,c,progress,vip}=mission;
+ let win,why;
+ if(id===0){
+  if(!a||!b||Math.max(...progress)>=12){
+   win=(!a||!b)?a>b:progress[0]>progress[1];why=(!a||!b)?'One army fell.':'The hill was held for 12 seconds.'
+  }
+ }else if(id===1&&elapsed>=50){win=a>0;why='Dawn broke over the farm.'}
+ else if(id===2&&(vip[0].hp<=0||elapsed>=40)){win=vip[0].hp>0;why=win?'The mage escaped the pass.':'The Frostmage fell.'}
+ else if(id===3&&(vip.every(u=>u.hp<=0)||elapsed>=42)){win=vip.every(u=>u.hp<=0);why=win?'Both batteries fell silent.':'The guns held the shore.'}
+ else if(id===4&&(vip[0].x>=311||vip[0].hp<=0||elapsed>=45)){win=vip[0].x>=311&&vip[0].hp>0;why=win?'The tank broke through.':vip[0].hp<=0?'The tank was destroyed.':'The convoy ran out of time.'}
+ else if(id===5&&(vip[0].hp<=0||vip[0].x<=-317||elapsed>=65)){win=vip[0].hp<=0;why=win?'The Colossus shattered.':elapsed>=65?'The seal expired.':'The western seal broke.'}
+ if(win===undefined&&!a){win=false;why='No defenders remain.'}
+ if(win===undefined)return;
+ ended=true;
+ if(win&&!cleared.includes(id)){cleared.push(id);try{localStorage.setItem('ironvale-medals',JSON.stringify(cleared))}catch{}}
+ let best=units.filter(u=>!u.t).sort((x,y)=>y.kills-x.kills)[0];
+ modal(win?'★ Victory':'Defeat','<p><b>'+c.name+'</b> · '+elapsed.toFixed(1)+'s</p><p>'+why+'</p><p>'+a+' Tide survivors · '+b+' Ember survivors</p><p>Top Tide fighter · '+names[best.k]+' #'+best.id+' · '+best.kills+' kills</p>',
+ [['Deploy',deploy],['Retry',start],[win&&id<5?'Next':'Scenarios',()=>{deploy();if(win&&id<5)brief(id+1);else gallery()}]])
+}
+function drawMission(time){
+ const id=mission.id;
+ function segments(x,y,X,Y,color,width){
+  const [a,b,s]=toScreen(x,y),[c,d]=toScreen(X,Y);line(a,b,c,d,color,Math.max(1,width*s))
+ }
+ function stamp(k,x,y,size=1,v=0){
+  let [X,Y,z]=toScreen(x,y);z*=size;
+  if(z<0||X<-100*z||X>W+100*z||Y<-60*z||Y>H+160*z)return;
+  ellipse(X,Y,z*23,z*5,'#12131d55');
+  g.drawImage(propSprite(k,v),X-56*z,Y-137*z,112*z,144*z)
+ }
+ if(id===0){
+  let [a,b,s]=toScreen(0,0);
+  ellipse(a,b,90*s,79*s,'#ffd56c25');
+  for(let i=0;i<48;i++){
+   const a=i*Math.PI/24,b=a+.101;
+   const col=i<mission.progress[0]*2?colors[0]:47-i<mission.progress[1]*2?colors[1]:gold;
+   segments(90*Math.cos(a),90*Math.sin(a),90*Math.cos(b),90*Math.sin(b),col,3)
+  }
+  segments(0,0,0,-1,ink,8);line(a,b,a,b-91*s,ink,5*s);line(a,b,a,b-89*s,gold,2*s);
+  for(let j=0;j<38;j+=2){
+   g.fillStyle=j<4?'#ffe897':j>24?'#cd793d':'#eea037';
+   g.fillRect(a+j*s,b-(86+Math.sin(j*.15-time*.006)*3)*s,2.1*s,(j>26?22-(j-26):22)*s)
+  }
+ }
+ if(id===1){
+  let [a,b,s]=toScreen(-118,-87);g.save();g.translate(a,b);g.scale(s,s);
+  g.fillStyle='#131925';g.fillRect(-73,-70,146,70);
+  for(let i=-70;i<70;i+=9){g.fillStyle=i%3?'#734532':'#804a39';g.fillRect(i,-61,8,56)}
+  for(let i=-80;i<80;i+=3){
+   g.fillStyle='#202532';let h=46-Math.floor(Math.abs(i)*.5);g.fillRect(i,-60-h,4,h+5);
+   if(i%2){g.fillStyle='#404153';g.fillRect(i,-60-h,3,h)}
+   g.fillStyle='#817a6b';g.fillRect(i,-60-h,4,4)
+  }
+  g.fillStyle='#211917';g.fillRect(-20,-43,41,43);
+  for(let i of [-48,46]){
+   g.fillStyle='#ffb953';g.fillRect(i-9,-42,18,19);
+   g.fillStyle='#573727';g.fillRect(i-1,-42,3,19);g.fillRect(i-9,-34,18,2);glow(i,-34,37,'#ffaf4765')
+  }
+  g.restore();
+  for(let x of [-199,35])for(let j=-3;j<=3;j++)if(j!==0){
+   let y=j*38;segments(x,y,x,y+32,'#392e28',6);segments(x,y,x,y+32,'#96735a',2);
+   let [a,b,z]=toScreen(x,y);line(a,b,a,b-23*z,'#32251f',6*z);line(a,b,a,b-23*z,'#b18864',2*z)
+  }
+ }
+ if(id===2){
+  for(let sign of [-1,1])for(let j=0;j<18;j++){
+   let x=j*22-188,y=sign*(113+Math.abs(x)*.06);
+   stamp('stone',x,y+Math.sin(j*2)*10,1.4+Math.sin(j*19)*.63);
+   stamp('stone',x+7,y+sign*19+Math.cos(j*4)*7,1.1+Math.sin(j*16)*.61);
+   if(j%3===0)stamp('frost',x,y+sign*57,.63,j%2)
+  }
+ }
+ if(id===3)for(let y of [-101,69])for(let i=0;i<6;i++){
+  stamp('wall',192+Math.cos(i)*6,y+14*i,.90);
+  if(i%2)stamp('stakes',-166,y+23*i,.92)
+ }
+ if(id===4||id===5){
+  const x=id===4?311:-317;
+  if(id===4)for(let y of [-41,41])for(let j=-11;j<12;j++)segments(j*35,y,j*35+16,y,'#efc68477',3);
+  for(let i=-11;i<=11;i++)segments(x,i*14,x,i*14+14,i%2?gold:ink,9);
+  for(let y of [-159,159]){
+   stamp('ruin',x,y,1.4);drawProp({x,y,k:'flame',size:1.36,seed:.13},time)
+  }
+ }
+}
+function weather(time){
+ const effect=mission.c.weather;
+ if(!effect)return;
+ const rain=effect==='rain',snow=effect==='snow';
+ if(rain){g.fillStyle='rgba(255,181,95,'+Math.max(0,(elapsed-35)/90)+')';g.fillRect(0,0,W,H)}
+ g.fillStyle=snow?'#e4fbffb0':effect==='ash'?'#f5ab57bb':'#b8caff8c';
+ for(let i=0;i<98;i++){
+  const x=(i*157.6+time*(rain?.08:.014)+12*Math.cos(i+time*.001))%W,y=(i*41.22+time*(rain?.36:snow?.043:.022))%H;
+  if(rain)line(x,y,x+2,y+10,'#bddaff47',1);else g.fillRect(x,effect==='ash'?H-y:y,i%3?1:2,2)
+ }
+}

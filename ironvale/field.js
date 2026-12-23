@@ -1,5 +1,5 @@
 // A tilted ground plane with upright pixel figures. Hit testing inverts this projection.
-const biomes=['Pine vale','Black shore','Moon ruins'];
+const biomes=['Pine vale','Black shore','Moon ruins','Ice pass','Cinders'];
 const land=canvas(2304,1792),L=land.getContext('2d'),ground=canvas(1,1);
 let biome=0,groundKey='',props=[],marks=[],clouds=[],shake=0,tracking=false;
 let seed=23;
@@ -19,7 +19,9 @@ function terrain(id){
  const palette=[
   [[40,66,45],[116,139,70],[165,133,86]],
   [[117,94,77],[210,180,130],[150,118,85]],
-  [[22,33,50],[66,91,91],[86,86,102]]
+  [[22,33,50],[66,91,91],[86,86,102]],
+  [[56,85,103],[165,192,206],[98,157,182]],
+  [[57,38,42],[137,86,57],[89,66,60]]
  ][id];
  let [lo,hi,dirt]=palette;
  let a=canvas(1152,896),p=a.getContext('2d'),im=p.createImageData(a.width,a.height),d=im.data;
@@ -52,7 +54,7 @@ function terrain(id){
   L.fillStyle='#21191338';L.fillRect(x-3,y,7,2);
   for(let j=0;j<3;j++){
    let h=1+(rng()*4|0),X=x+j*(2+rng()*2)-3;
-   L.fillStyle=id===1?'#79583955':id===2?'#91afaa55':['#8a963e','#bdba5b','#c6cd7b','#5e7c32'][rng()*4|0];
+   L.fillStyle=id===1?'#79583955':id===2||id===3?'#91afaa55':id===4?'#ce753844':['#8a963e','#bdba5b','#c6cd7b','#5e7c32'][rng()*4|0];
    L.fillRect(X,y-h,1.6,h);
    if(c<.074&&id!==1){L.fillStyle=c<.046?'#c2afe6':'#ffe39a';L.fillRect(X,y-h,3,2)}
   }
@@ -60,7 +62,7 @@ function terrain(id){
  for(let i=0;i<560;i++){
   let x=rng()*1460-730,y=rng()*1080-540;
   if(Math.abs(y)<158&&Math.abs(x)<305||id===1&&x<-280)continue;
-  let k=id===1?'stakes':id===2?'ruin':'pine';
+  let k=id===1?'stakes':id===2||id===4?'ruin':id===3?'frost':'pine';
   if(Math.abs(y)<312&&Math.abs(x)<480)k='stone';
   props.push({x,y,k,size:k==='stone'?.2+rng()*.5:.56+rng()*.8,seed:rng()})
  }
@@ -77,14 +79,15 @@ function terrain(id){
 }
 const scenery=new Map();
 function propSprite(k,v){
- const key=k+v;
+ const key=k+v+(biome===3&&k==='stone'?'ice':'');
  if(scenery.has(key))return scenery.get(key);
  const c=canvas(112,144),p=c.getContext('2d');p.translate(56,137);
  function rect(x,y,w,h,col){p.fillStyle=col;p.fillRect(x,y,w,h)}
  function poly(col,...xy){p.fillStyle=col;p.beginPath();for(let j=0;j<xy.length;j+=2)p.lineTo(xy[j],xy[j+1]);p.fill()}
- if(k==='pine'){
+ if(k==='pine'||k==='frost'){
   rect(-5,-62,10,63,'#352920');rect(-2,-62,5,62,'#60412a');
   let hue=[['#122c29','#1b4837','#36603b','#678846'],['#192e27','#285337','#46773f','#92a952'],['#12242a','#183b33','#23534a','#55805b']][v];
+  if(k==="frost")hue=["#1b3546","#466478","#718da5","#e4f6ff"];
   for(let j=0;j<4;j++){
    let w=36-j*6,b=-15-j*21;
    poly(hue[0],0,b-50,-w,b-6,-w*.5,b,0,b+4,w,b-7);
@@ -93,9 +96,9 @@ function propSprite(k,v){
    poly(hue[3],0,b-50,-w+2,b-10,-w*.47,b-20,-w*.2,b-16)
   }
  }else if(k==='stone'){
-  poly('#443e37',-16,0,-9,-11,4,-15,14,-5,12,1,0,4);
-  poly('#888a78',-16,-1,-9,-11,4,-15,0,-4);
-  poly('#646457',0,-4,4,-15,14,-5,12,1)
+  poly(biome===3?'#3a4c59':'#443e37',-16,0,-9,-11,4,-15,14,-5,12,1,0,4);
+  poly(biome===3?'#d3e8f2':'#888a78',-16,-1,-9,-11,4,-15,0,-4);
+  poly(biome===3?'#819ba8':'#646457',0,-4,4,-15,14,-5,12,1)
  }else if(k==='stakes'){
   for(let i of [-1,1]){
    poly('#332b29',-20*i,-1,14*i,-36,19*i,-32,-13*i,2);
@@ -133,7 +136,7 @@ function drawGround(){
  const key=[W,H,cam.x,cam.y,cam.z,biome].join();
  if(key!==groundKey){
   groundKey=key;ground.width=W;ground.height=H;let p=ground.getContext('2d');
-  p.fillStyle=['#475b36','#b89b77','#253d47'][biome];p.fillRect(0,0,W,H);
+  p.fillStyle=['#475b36','#b89b77','#253d47','#68869a','#553438'][biome];p.fillRect(0,0,W,H);
   for(let y=0;y<H;y+=4){
    let [x1,y1]=project(0,y),[x2,y2]=project(W,y+4);
    groundStrip(p,1152+x1,896+y1,x2-x1,y2-y1,0,W,y)

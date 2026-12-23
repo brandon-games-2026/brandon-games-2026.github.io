@@ -191,3 +191,116 @@ aside *{touch-action:pan-y}
  #units button{min-height:28px}
  #units canvas{width:24px;height:24px}
 }
+/* Troops and battlefield selection */
+#company{display:flex;gap:3px}
+#company button{min-height:35px;color:var(--gold);font-size:19px;min-width:35px;padding:3px}
+#company #group{font-size:14px;flex:1}
+#missions{color:var(--gold)}
+#unitbar{gap:5px}
+#footer .modes,#footer .flex{gap:4px}
+#footer .flex button{padding:2px 4px;font-size:14px}
+#footer{grid-template-columns:1fr}
+#footer .action{grid-column:1/-1}
+#cmd button{min-width:0}
+#msg{max-width:84%;white-space:normal}
+@media(orientation:landscape) and (max-height:850px){
+ #top{display:none}
+ aside{padding:8px;gap:7px}
+ #footer{gap:5px}
+ #build{gap:4px;padding-top:4px}
+}
+@media(orientation:landscape) and (max-height:700px){
+ #units button{flex-direction:row;justify-content:flex-start;font-size:12px}
+ #units canvas{width:31px;height:31px}
+ #footer .flex button{font-size:12px}
+}
+@media(orientation:landscape) and (max-height:550px){
+ header{height:41px;padding:0 10px}
+ header button{min-height:33px;height:33px}
+ #brand svg{height:30px}#score .row{font-size:15px}
+ aside{padding:4px 5px;gap:4px;width:200px}
+ #unitbar{gap:4px}
+ #company button{min-height:31px;padding:1px}
+ #units{gap:3px}
+ #units button{min-height:33px;font-size:11px}
+ #units canvas{width:30px;height:30px}
+ #build{gap:3px;padding:0}
+ #build button,#build .qty button{min-height:29px}
+ #footer{gap:3px;margin-top:0;grid-template-columns:1fr 1fr}
+ #footer .flex{display:contents}
+ #footer .flex button{min-height:31px;font-size:12px}
+ #footer .action{min-height:35px}
+}
+@media(orientation:landscape) and (max-height:390px){
+ #units button{min-height:29px}
+ #units canvas{width:26px;height:26px}
+ #footer .flex button{min-height:29px}
+ #footer .action{min-height:32px}
+ #build button,#build .qty button{min-height:27px}
+}
+@media(orientation:landscape) and (max-height:370px){
+ header{height:37px}
+ #units canvas{width:23px;height:23px}
+ #units button{min-height:26px}
+ #footer .flex button{min-height:27px}
+ #build button,#build .qty button,#company button{min-height:25px}
+ #unitbar,aside{gap:2px}
+ #units{gap:2px}
+ aside{padding:3px 4px;width:184px}
+ #footer .action{min-height:29px}
+ #score .row{font-size:13px}
+}
+article:has(#chapters){width:min(650px,95vw);max-width:none;padding:14px 17px}
+#chapters{margin:12px 0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#chapters button{padding:0 0 8px;gap:4px;flex-direction:column;min-width:0;overflow:hidden;border-color:#78694a}
+#chapters canvas{width:100%;image-rendering:pixelated;border-bottom:1px solid #726042;margin-bottom:4px}
+#chapters small{font-size:10px;color:var(--gold)}
+#chapters span{font-size:16px}
+#objective{position:absolute;top:10px;left:50%;transform:translateX(-50%);color:#ffdf93;background:#181b18ed;border:1px solid #937346;padding:8px 10px;white-space:nowrap;pointer-events:none;font:bold 12px monospace}
+@media(orientation:landscape) and (max-width:1100px){
+ #objective{top:12px;left:55%;font-size:11px}
+ #objective:not([hidden])~#msg{bottom:19%}
+ #field:has(#objective:not([hidden])) #tip{top:auto;bottom:7px;left:50%;right:auto;transform:translateX(-50%)}
+}
+@media(orientation:landscape) and (max-width:835px){
+ #objective{top:49px;left:10px;transform:none;padding:5px;font-size:10px}
+}
+@media(orientation:landscape) and (max-height:450px){
+ article:has(#chapters){padding:9px 12px;width:min(615px,96vw);max-height:97dvh}
+ #chapters{margin:7px 0;gap:5px}
+ #chapters canvas{height:clamp(48px,17dvh,67px);object-fit:fill;margin-bottom:1px}
+ #chapters button{gap:3px;padding-bottom:5px}
+ #chapters span{font-size:14px}
+ article:has(#chapters) #choices button{min-height:31px;font-size:14px}
+}
+@media(orientation:landscape) and (max-height:338px){
+ header{height:34px}
+ header button{height:29px;min-height:29px}
+ #footer{grid-template-columns:repeat(4,1fr);gap:2px}
+ #footer .flex button{min-height:32px;font-size:10px;padding:1px}
+ #footer .modes button{font-size:10px}
+ #footer button#missions{grid-column:2/4}
+ #footer button#undo{grid-column:4}
+ #footer button#clear{grid-column:1}
+ #footer button#start{grid-column:2/-1;font-size:14px;min-height:34px}
+ #units button{min-height:25px}
+ #units canvas{width:21px;height:21px}
+ #build .qty button,#build button{min-height:24px}
+ #company button{min-height:24px}
+}
+#field:has(#stick:not([hidden])) #msg{bottom:24%;font-size:11px;padding:5px 9px}
+#field:has(#stick:not([hidden])) #tip{white-space:normal;line-height:1.3;bottom:17px}
+#field:has(#objective:not([hidden])):has(#stick:not([hidden])) #tip{bottom:17px}
+@media(orientation:landscape) and (max-height:410px){
+ #ctrl{right:14px;bottom:18px}
+ #ctrl button{width:63px;height:63px}
+ #ctrl #attack{width:78px;height:78px}
+ #ctrl #special{bottom:69px;left:0}
+ #stick{left:18px;bottom:18px;width:100px;height:100px}
+ #field:has(#cmd:not([hidden])) #tip{max-width:42%;white-space:normal}
+}
+@media(orientation:landscape) and (max-height:350px){
+ #field:has(#cmd:not([hidden])) #tip{display:none}
+ #field:has(#stick:not([hidden])) #tip{max-width:35%}
+ #objective{font-size:10px;padding:4px 6px}
+}
