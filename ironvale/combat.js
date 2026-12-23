@@ -118,11 +118,21 @@ function nearest(u){
    if(ranged(u)&&(a.k===3||a.k===12||a.k===24||a.k===38))d*=.72;
    if(a===u.target)d*=.84
   }
+  if(u.pressed>=2&&u!==hero&&!ranged(u)&&d<55*55&&!u.command){
+   if(a.target===u&&a.swing>0)d*=.45;
+   if(a===u.target)d*=.8
+  }
   if(d>best)continue;
   if(u!==hero&&d>900&&u.command!=='hold'){
    if(!ranged(u)){
     const approach=!u.strikes&&units.length>24&&!mount(u.k)&&!u.q.stance;
-    d+=Math.min(approach?16200:5100,(a.y-u.lane)**2*(approach?1.4:.33))+Math.min(6,a.pursuers)*344
+    // Followers converge on a shared stretch of ground. Once in reach,
+    // they can switch to an immediate threat regardless of the file.
+    if(approach&&d>52*52&&d<238*238&&fieldMelee()&&marchingFoot(u)&&!u.command&&biome!==10){
+     const lane=Math.floor((u.lane+512+u.t*46)/87);
+     const center=(lane+.5)*87-512-u.t*46+Math.sin(lane*4.23+u.t*1.83)*18;
+     d+=Math.min(13200,(a.y-center)**2*2.1)+Math.max(0,a.pursuers-2)*520
+    }else d+=Math.min(approach?16200:5100,(a.y-u.lane)**2*(approach?1.4:.33))+Math.min(6,a.pursuers)*344
    }
    else if(u.k!==3)d+=Math.min(5,a.pursuers)*940
   }
@@ -301,6 +311,7 @@ function advanceFighter(u,dt){
  u.block=u.cover=u.waiting=u.flanking=u.walk=false;u.mx=u.my=0;
  if(u.stun>0||u.air||u.action>0)return;
  if(boundBlade(u))return;
+ if(u.pressed>=3&&checkRush(u))return;
  if(u.counter&&elapsed>=u.counter){
   const other=u.counterFoe;u.counter=0;u.counterFoe=null;
   if(u!==hero&&other.hp>0&&u.shield&&u.special<=0&&!u.swing&&Math.hypot(other.x-u.x,other.y-u.y)<32&&
@@ -423,6 +434,9 @@ function advanceFighter(u,dt){
   if(u.q.volley==null)u.q.volley=elapsed+.48;
   if(elapsed<u.q.volley+u.id%4*.04)attack=false
  }
+ const press=!route&&free&&!walled&&!(u.dashUntil>elapsed)&&fieldMelee()&&pressStep(u,v,d,dx,dy,reach);
+ if(press&&u.sector>=0&&u.around===v&&u.arcUntil>elapsed&&d>reach-3&&
+    -(u.edgeX*dx+u.edgeY*dy)<.79*d)attack=false;
  if(u.block){u.swing=0;u.burstLeft=0}
  if(u.swing>0){
   // Commit to the angle at impact, even if the next target is elsewhere.
@@ -452,16 +466,24 @@ function advanceFighter(u,dt){
   if(shove(u)&&free)u.retreat=.72
  }
  if(boundBlade(u))return;
+ const beforeTurn=u.face;
  if(u.swing>0&&Math.abs(dx)>2)u.face=Math.sign(dx);
  else if((canAttack&&attack)||Math.abs(mx)<.05||u.retreat>0||u.stepBack>elapsed){
   if(Math.abs(dx)>2||Math.abs(dy)<5)u.face=dx>=0?1:-1
  }else u.face=Math.sign(mx);
+ if(press){
+  // Side steps and withdrawals keep the opponent in view.
+  u.face=Math.abs(dx)>5?Math.sign(dx):beforeTurn
+ }
  if(passing)u.face=u.rideFace;
  if(biome===10&&!route&&u!==hero&&((free&&!canAttack)||u.command==='move')){
   const detour=gateRoute(u,free?v:u.goal);
   if(detour)[mx,my]=detour
  }
- if(!route&&free&&!walled){
+ const file=!press&&!route&&free&&!walled&&!(u.dashUntil>elapsed)&&fieldMelee()&&fileAdvance(u,v,d,dx,dy,reach);
+ if(file){mx=file[0];my=file[1];speed*=file[2]}
+ else if(press)[mx,my]=press;
+ else if(!route&&free&&!walled){
   const direction=drillLine(u,v,d,dx,dy);if(direction)[mx,my]=direction
  }
  if(u.hp<u.maxHp*.29&&coverable(u.k)&&!disciplined(u.k))speed*=.76+.19*Math.abs(Math.cos(u.step*.393));
@@ -483,12 +505,17 @@ function advanceFighter(u,dt){
  if(riding(u)&&u.momentum>38)speed*=1.19;
  u.mx=speed*mx/norm;u.my=speed*my/norm;u.walk=Math.abs(u.mx)+Math.abs(u.my)>1;
  u.prone=d>52&&[4,11,12,14].includes(u.k)&&(u===hero?!!u.layLow:!u.walk&&(u.dug||u.sheltered&&u.id%2===0));
+ if(fieldMelee()&&u.walk&&!riding(u)&&u!==hero){
+  const lateral=(u.my*dx-u.mx*dy)/d;
+  if(press&&Math.abs(lateral)>9){u.crossFoot=elapsed+.16;u.crossDir=Math.sign(lateral)}
+ }
  if(u.prone&&u.walk){u.mx*=.35;u.my*=.35}
  if(u.walk){
   const travel=dt*Math.hypot(u.mx,u.my);
   if(riding(u)&&!(u.rideThrough>elapsed))u.momentum=Math.min(80,u.momentum+travel);
   if(!ranged(u)&&!u.swing&&u.attack<=0&&u.mx*dx+u.my*dy>0)u.runUp=Math.min(64,u.runUp+travel);
-  let next=u.step+travel/(riding(u)?6:4*figureSize(u));
+  const stride=fieldMelee()&&u.cadence?u.cadence*(u.crossFoot>elapsed?.73:1):1;
+  let next=u.step+travel/(riding(u)?6:4*figureSize(u)*stride);
   if(Math.floor(next/4)!==Math.floor(u.step/4)&&(riding(u)||huge(u.k)||(u.id+Math.floor(next/4)+Math.floor(elapsed*2))%5===0))
    footDust(u,riding(u)?1.13:huge(u.k)?1.48:.65);
   u.step=(u.mx*u.face<-.3*speed&& !riding(u)?u.step-(next-u.step)+8:next)%8
@@ -503,6 +530,7 @@ function simulate(dt){
  for(let u of units){u.pursuers=0;motion(u,dt)}
  for(let u of units)if(u.hp>0&&u.target)u.target.pursuers++;
  refreshRanks();
+ if(fieldMelee()&&Math.floor(elapsed*6)!==Math.floor((elapsed-dt)*6))wrapPlan();
  for(let u of units)if(u.hp>0)advanceFighter(u,dt);
  separate(dt);if(biome===10)for(const u of units)enforceGate(u);projectileStep(dt);earthStep();extraStep(dt);fieldStep();scenarioStep(dt);
  if(mission?.id===2)for(const u of units)if(Math.abs(u.x)<180)u.y=clamp(u.y,-90,90);particlesStep(dt);advanceClashes();

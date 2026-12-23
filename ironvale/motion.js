@@ -56,7 +56,7 @@ function swingWeapon(p,u,socket,point,prepare){
  const aim=clamp(theta,-1.49,1.39);
  const rest=pole?k===6?-.15:u.walk?-.29:-.68:type==='knife'?-.42:-1.05;
  const start=lowCut?.72:u.cut===1&&!thrust?-2.78:thrust?aim+(k===25&&u.style?-.39:.11):big?-2.48:k===37?-1.86:type==='twins'&&u.style?-1.72:-2.19;
- let angle=blend(blend(blend(rest,start,wind),aim,drive)+(stopped?(lowCut?.51:-.53):lowCut?-.92:thrust?.12:big?.87:.68)*follow,rest,back);
+ let angle=blend(blend(blend(rest,start+(u.weaponBias||0)*(thrust?.5:1),wind),aim,drive)+(stopped?(lowCut?.51:-.53):lowCut?-.92:thrust?.12:big?.87:.68)*follow,rest,back);
  // In a tight press, slide the grip along a pole. Short blades may
  // foreshorten a little, but keep their silhouette and strike with the edge.
  const range=pole?clamp(d-8,6,len):clamp(d-3,len*.81,len);
@@ -296,14 +296,14 @@ function strikeStep(p,u,phase,bind,steel,prepare){
  const into=bind?1-ease(((elapsed-u.bind.at)/u.bind.duration-.56)/.44):prepare?prepare.weight:0;
  const weight=lift*(1-go)*(1-into),push=bind?into:blend(go*(1-retract),1,into),land=bind?into:blend(go*(1-release),1,into);
  const clash=bind?Math.sin((elapsed-u.bind.at)*Math.PI/u.bind.duration):0;
- const stride=blend(quick?6:heavy?4:5,1,into);
+ const stride=blend((quick?6:heavy?4:5)+(u.leadFoot||0)*.6,1,into);
  const stopped=u.strike?.blocked&&phase>0;
  const give=stopped?Math.sin(ease(phase/.52)*Math.PI):0;
  const hipX=push*stride-weight*(heavy?3:2)-give*3-clash*1.6;
  const hipY=-17+weight*(u.cut===2?3:1)+push*(heavy?4:2.8)+clash*1.7;
- const lean=-(heavy?.31:.18)*weight+blend(u.cut===2?.11:.235,.046,into)*push-.13*give;
+ const lean=-(heavy?.31:.18)*weight+(u.carriage||0)*(1-push)+blend(u.cut===2?.11:.235,.046,into)*push-.13*give;
  const shoe=clamp(((u.plantX??u.x??0)-(u.x||0))*(u.face||1)/figureSize(u),-3,3)*(1-release);
- const base=5+shoe;
+ const base=5+shoe+(u.leadFoot||0);
  function rod(x,y,X,Y,w,col){
   p.strokeStyle=ink;p.lineWidth=w+2;p.beginPath();p.moveTo(x,y);p.lineTo(X,Y);p.stroke();
   p.lineWidth=w;p.strokeStyle=col;p.stroke()
@@ -340,6 +340,7 @@ function swingClock(u){
 
 function troopFrame(p,u,time,state,point,s,prepare){
  if(prepare&&!point)point=prepare.point;
+ if(u.stature)bodyProfile(p,u,point,prepare);
  const k=u.k,melee=prepare||strikePose(u,state),shoot=riggedShot(u,state);
  const rig=(melee||shoot)&&!!point;
  const legs=k===22&&!u.dead?Math.floor(time*.012+u.id)%8:u.walk&&!u.dead?Math.floor(u.step):-1;

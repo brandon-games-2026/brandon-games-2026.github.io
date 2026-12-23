@@ -70,7 +70,10 @@ const presets=[
  ['Grand Melee',()=>loadPreset([0,1].flatMap(t=>[0,0,1,2].flatMap((k,i)=>host(t,k,230+108*i,4,10,177))))],
  ['Skirmish',()=>loadPreset([0,1].flatMap(t=>[0,1,2].map((k,i)=>({k,t,x:(t?1:-1)*(85+i*25),y:i*65-65,n:2,s:3}))))],
  ['Arena Brawl',()=>loadPreset([...host(0,19,141,2,8,116),...host(0,8,213,1,6,0),...host(1,31,156,2,9,122),...host(1,18,223,1,6,0)],5)],
- ['Thousand Spears',()=>loadPreset(grandRanks(),0)]
+ ['Thousand Spears',()=>loadPreset(grandRanks(),0)],
+ ['Ring of Steel',()=>loadPreset(ringOfSteel(),0)],
+ ['Broken Ranks',()=>loadPreset(brokenRanks(),0)],
+ ['Seven Against One',()=>loadPreset(lastGuard(),0)]
 ];
 $('map').onclick=mapGallery;
 function message(t){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,1700)}
@@ -111,7 +114,7 @@ function spawn(list){
  homeX:x,momentum:0,air:0,action:0,brace:0,retreat:0,mx:0,my:0,command:null,lane:y,swing:0,vx:0,vy:0,q,t:q.t,k:q.k,banner:j===0&&q.n>4&&q.k===0,x:clamp(x,mission?-445:q.t?11:-790,mission?445:q.t?790:-11),y:clamp(y,mission?-268:-440,mission?268:440),hp:veteran?.hp??stats[q.k][0],maxHp:veteran?.maxHp??stats[q.k][0],face:q.t?-1:1,pace:.81+rand()*.34,cd:q.k===4?.28+Math.floor(j/rows)*.32+rand()*.13:rand()*1.3,step:rand()*8,walk:false,hit:0,attack:0,dead:0,target:null,scan:0,say:0,block:false})
  const a=units[units.length-1];
  Object.assign(a,{courage:.72+(a.id*13%17)*.037,outfit:veteran?.outfit,variant:veteran?.variant??a.variant,k:veteran?.k??a.k,veteran,callsign:veteran?.callsign,rank:q.rank||0,runUp:0,strikes:0,style:0,stepBack:0,recoil:0,recoilDir:0,pressure:0,shaken:0,support:.5+rand()*.6,inspired:0,skill:0,damage:0,dug:false,digTime:0});
- kitInit(a,veteran);issueUniform(a);
+ kitInit(a,veteran);issueUniform(a);appearance(a);
  if(q.pattern){a.pattern=q.pattern;a.outfit=q.pattern.coat;a.pace*=[1,.88,1,.8][a.pattern.temper];if(a.pattern.temper===3){if(a.shield)a.shield+=40;else a.hp=a.maxHp+=40}}if(a.k===24)a.banner=true;
  if(biome===10)garrison(a);
  setDefenses(a)
@@ -444,13 +447,14 @@ function fighter(u,time){
    u.attack>0?(u.attack>returnTime[u.k]*.62?pose.hit:pose.recover):
    u.hit>.04?pose.flinch:u.lockedRow||u.brace>0?pose.guard:pose.rest;
   const pic=sprite(u.k,u.t,u.walk&&state===pose.rest?Math.floor(u.step)&6:-1,state,0,!!shieldHP(u.k)&&!u.shield,u.outfit,0,0,0,false,false,u.pattern);
+  const ws=s*(u.shoulders||1),hs=s*(u.stature||1);
   g.imageSmoothingEnabled=true;
   if(u.dead||u.face<0||u.hit>0){
-   g.save();g.translate(Math.round(x),Math.round(y));g.scale(facing(u)*s,s);
+   g.save();g.translate(Math.round(x),Math.round(y));g.scale(facing(u)*ws,hs);
    if(u.dead)fallPose(u);
    else if(u.hit>0)g.rotate(u.recoilDir*u.face*u.hit*(u.lastBlock?.72:1.48));
    g.drawImage(pic,-36,-71);g.restore()
-  }else g.drawImage(pic,Math.round(x-36*s),Math.round(y-71*s),100*s,74*s);
+  }else g.drawImage(pic,Math.round(x-36*ws),Math.round(y-71*hs),100*ws,74*hs);
   g.imageSmoothingEnabled=false;return
  }
  const prepare=!u.dead&&!boundBlade(u)&&anticipateParry(u);

@@ -234,11 +234,14 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
  }
  if(rider)horse();if(bare)return c;
  const hip=-17+(rising||low||fallen?0:bounce)+(fallen?5:low?7:rising?10:planted?5:block?4+guardLift:keyframe(0,1,-1,0,2,3,0));
- const a=lean,b=hip-(titan?12:10);
+ // Height through the torso and a different shoulder width give the
+ // same uniform several silhouettes, even during a held guard.
+ const form=rider||titan||k===46?0:variant-1;
+ const a=lean,b=hip-(titan?12:10)-form;
  function leg(front){
   const off=(phase+(front?0:.5))%1;
   // The planted foot retreats exactly as far as the body advances.
-  const spread=keyframe(block?8:5,6,7,9,10,9,7);
+  const spread=keyframe(block?8:5,6,7,9,10,9,7)-form;
   let foot=gait?8-32*Math.min(off,1-off):front?spread:-Math.min(7,spread);
   if(!gait&&(block||planted||state===pose.bash))foot=front?8:-8;
   let lift=gait&&off>.5?Math.round((heavy?4:shamble&&!front?1:crouched?8:6)*Math.sin((off-.5)*6.28)):0;
@@ -263,7 +266,7 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
  if([32,33,39,44,46].includes(k)||outfit===24||outfit===29||outfit===30||outfit===0||titan||rider||axe||outfit===8||k===19||k===20||k===21){
   let end=-(gait?17:10)-variant-keyframe(0,0,-2,1,5,3,1);
   const wave=gait?Math.round(Math.sin(cycle+variant)*2):state===pose.breathe?1:0;
-  const tail=hip+(gait?wave:4),fold=(a+end)*.5;
+  const tail=hip+(gait?wave:4)+form*2,fold=(a+end)*.5;
   for(let i=0;i<5;i++){
    const dx=end+i*.94,dy=tail+i;
    stroke(a-3,b+i,fold,b+2+i+wave,3,ink);stroke(fold,b+2+i+wave,dx,dy,3,ink)
@@ -277,7 +280,7 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
   for(let i=0;i<13;i++){let w=5+Math.floor(i*.37);box(-w,hip+i,w*2,2,ink);box(1-w,hip+i,w*2-2,1,i===11?gold:k===23?shadow:shade)}
  }
  const steel=[32,33,45].includes(k)||outfit===24||outfit===25||outfit<=1||titan||rider||k===19||k===23;
- limb(0,hip-2,a,b,7,steel?iron:shirt);stroke(a-3,b,-3,hip-2,2,steel?shadow:shade);
+ limb(0,hip-2,a,b,7-form,steel?iron:shirt);stroke(a-3,b,-3,hip-2,2,steel?shadow:shade);
  if(steel){
   for(let i=0;i<3;i++){let cx=a*(1-i*.29);box(cx-1,b+i*3,5,1,light);box(cx-1,b+i*3+2,5,1,shadow)}
  }else{stroke(a-2,b-1,3,hip-2,2,k===4?'#faf1d2':leather);box(-2,hip-3,5,3,boot)}
@@ -427,7 +430,7 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
   if(axe){box(x-4,y-4,5,4,boot);stroke(x-4,y+1,x-10,y+6,2,shirt)}
  }else{
   if(k===0||rider){
-   let tip=x-9-variant-(gait?3:0);
+   let tip=x-9-variant*2-(gait?3:0);
    limb(x,y-2,x-5,y-5,2,shirt);limb(x-5,y-5,tip,y-3+bounce,2,shade);
    stroke(x-5,y-6,tip,y-4+bounce,1,trim)
   }
@@ -435,7 +438,10 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0,id
   box(x-4,y+1,8,3,iron);box(x-2,y-1,4,3,iron);box(x,y,2,2,light);
   box(x-4,y+3,8,1,titan||rider?gold:shade);
   box(x-2,y,5,1,light);box(x-2,y+4,2,5,shadow);box(x-1,y+4,1,4,iron);
-  if(k===0){box(x+2,y+2,4,1,light);box(x+4,y+3,1,3,shadow);box(x-3,y+3,2,1,gold)}
+  if(k===0){box(x+2,y+2,4,1,light);box(x+4,y+3,1,3,shadow);box(x-3,y+3,2,1,gold);
+   if(variant===2){box(x-6,y,3,5,shadow);box(x-5,y,2,3,light)}
+   if(variant===0){box(x-3,y-2,6,2,shade);box(x-3,y-2,5,1,gold)}
+  }
   box(x-4,y+4,2,4,iron);
   if(k===1){box(x-6,y+3,13,2,ink);box(x-5,y+3,11,1,light);box(x+2,y+5,1,1,ink)}
   if(titan||rider){

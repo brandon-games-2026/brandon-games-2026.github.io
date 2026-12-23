@@ -235,7 +235,13 @@ function installMenu(){
  };
  // A featured match is temporary. Returning to Sandbox restores the saved layout.
  const match=new URLSearchParams(location.search).get('battle');
- if(match==='thousand'){
+ if(match==='ring'||match==='broken'||match==='seven'){
+  const ring=match==='ring',seven=match==='seven';
+  document.body.classList.remove('atHome');campaignLabel();
+  exhibition={saved:squads,map:mapId||0};squads=ring?ringOfSteel():seven?lastGuard():brokenRanks();terrain(0);start();
+  cam=seven?{x:8,y:-19,z:Math.min(W/320,H/247)/scale}:ring?{x:22,y:-23,z:Math.min(W/437,H/304)/scale}:{x:0,y:-20,z:Math.min(W/585,H/490)/scale};
+  paused=true;updateUI();message((ring?'Ring of Steel':seven?'Seven Against One':'Broken Ranks')+' · Tap Play')
+ }else if(match==='thousand'){
   document.body.classList.remove('atHome');campaignLabel();exhibition={saved:squads,map:mapId||0};squads=grandRanks();start();paused=true;updateUI();message('Thousand Spears · Tap Play')
  }else if(match==='bannerfall'||match==='shieldbreak'){
   document.body.classList.remove('atHome');campaignLabel();
@@ -264,7 +270,7 @@ function formationIcon(shape){
 }
 function armyMenu(){
  const modes=[['swords','Quick battle',quickBattle],['helm','Matched armies',generator],['book','Saved armies',manageLayouts],['fire','Survival',survival]];
- const art=[[0,1,19],[11,33,40],[11,6,1],[10,9,7],[0,0,0],[1,1,4],[2,5,1],[0,2,1],[0,0,2],[5,19,31],[0,0,19]];
+ const art=[[0,1,19],[11,33,40],[11,6,1],[10,9,7],[0,0,0],[1,1,4],[2,5,1],[0,2,1],[0,0,2],[5,19,31],[0,0,19],[0,5,7],[0,7,19],[0,19,0]];
  const tools=modes.map(([glyph,title],i)=>'<button data-mode="'+i+'">'+icon(glyph)+title+'</button>').join('');
  const cards=presets.map(([name],i)=>'<button data-preset="'+i+'"><canvas width="178" height="67"></canvas>'+(i===10?'<small>1,000 troops</small>':i===7?'<small>320 troops</small>':'')+'<span>'+name+'</span></button>').join('');
  modal('Armies','<div id="armyMenu"><div class="tools">'+tools+'</div><div class="subline"><small>Presets</small>Tap to deploy · Undo restores your setup</div><div id="presets">'+cards+'</div></div>',[['Back']]);

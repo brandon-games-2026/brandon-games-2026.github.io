@@ -10,7 +10,7 @@ function beginRecord(){
  if(mission||wave||arena||expedition||lesson||demo){randomState=0;return}
  randomState=playback?.seed||sharedSeed||Math.floor(Math.random()*2147483645)+1;
  if(!playback){
-  tape={seed:randomState,map:biome,list:JSON.parse(JSON.stringify(squads)),events:[],rules:rules||{morale:settings.morale,barricades:settings.barricades,sight:!!settings.sight}}
+  tape={melee:17,seed:randomState,map:biome,list:JSON.parse(JSON.stringify(squads)),events:[],rules:rules||{morale:settings.morale,barricades:settings.barricades,sight:!!settings.sight}}
  }
  rules=playback?.rules||tape.rules
 }
