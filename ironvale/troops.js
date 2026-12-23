@@ -2,42 +2,53 @@
 function canvas(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c}
 // Attack clocks count down to contact. The same clock drives the weapon and damage.
 const windTime=[.25,.22,.46,.34,.33,.79,.24,.49],returnTime=[.32,.28,.33,.52,.42,.63,.36,.44];
-const pose={rest:0,hit:1,guard:2,raise:3,recover:4,ready:5,swing:6,load:7,ram:8,kick:9,bash:10,duck:11,flinch:12,fallen:13,breathe:14,jab:15,pull:16,charge:17,settle:18};
+const pose={rest:0,hit:1,guard:2,raise:3,recover:4,ready:5,swing:6,load:7,ram:8,kick:9,bash:10,duck:11,flinch:12,fallen:13,breathe:14,jab:15,pull:16,charge:17,settle:18,coil:19,drive:20,pass:21,reset:22,plant:23,rise:24};
 function stance(u,clock){
  if(u.dead)return pose.fallen;
  if(u.air>0||u.stun>0)return pose.flinch;
  if(u.action>0)return u.k===5?pose.duck:u.actionKind;
- if(u.block||u.brace>0)return u.shield?pose.guard:pose.duck;
+ if(u.block||u.brace>0&&u.swing<=0&&!(u.attack>returnTime[u.k]*.58))return u.shield?pose.guard:pose.duck;
  if(u.swing>0){
   if(u.close)return pose.pull;
   let t=u.swing/windTime[u.k];
-  return t>.72?pose.raise:t>.28?pose.ready:pose.swing
+  return t>.77?pose.raise:t>.59?pose.coil:t>.30?pose.ready:t>.15?pose.drive:pose.swing
  }
  if(u.attack>0){
   if(u.close)return pose.jab;
   let t=u.attack/returnTime[u.k];
-  return t>.68?pose.hit:t>.29?pose.recover:pose.settle
+  return t>.80?pose.hit:t>.62?pose.pass:t>.39?pose.recover:t>.19?pose.reset:pose.settle
  }
- if(u.hit>0)return pose.flinch;
- if(u.k===6&&u.momentum>28)return pose.charge;
+ if(u.hit>.055)return pose.flinch;
+ if(u.gettingUp>elapsed)return pose.rise;
+ if(u.shield&&u.target?.swing>0&&u.target.target===u&&u.target.swing<.23&&!u.walk)return pose.guard;
+ if(u.k===6&&u.stun<=0&&u.momentum>28)return pose.charge;
+
  if(([3,4,9,11,12,13,14,15].includes(u.k))&&u.cd>0&&u.reload){
   const r=u.cd/u.reload;
   if(r>.2)return r>.64?pose.load:r>.42?pose.ram:pose.load
  }
  if((u.k===2||u.k===28)&&u.cd>0&&u.cd<.65&&u.reload)return pose.load;
+ if(u.cover&&braceWeapon(u.k))return pose.plant;
  if(u.cover||u.dug||u.shaken>elapsed)return pose.duck;
  return !u.walk&&Math.sin(u.id*27+clock*.003)>.62?pose.breathe:pose.rest
 }
 // Sprite cache uses one-pixel limbs and integer poses. Moving feet are tied to distance.
 const cache=new Map();
-function sprite(k,t,frame,state,variant=0,broken=false,outfit=k){
+function sprite(k,t,frame,state,variant=0,broken=false,outfit=k,style=0,aim=0){
  const rider=k===6||k===26,titan=k===5,axe=k===7,shield=k===0&&!broken;
+ const attackPose=(state>=pose.raise&&state<=pose.swing)||state===pose.hit||(state>=pose.settle&&state<=pose.reset);
+ if(!attackPose||![0,7,8,18,19,24,25,31].includes(k))style=0;
+ if(attackPose&&!mount(k)&&k!==16&&frame>=0)frame=(frame&4)+1;
  // Keep footfalls moving through reloads and windups with a smaller set of strides.
  if(frame>=0&&!mount(k)&&k!==16&&state!==pose.rest&&state!==pose.guard){
   frame=state===pose.flinch||state===pose.kick||state===pose.bash?-1:frame&6
  }
- const key=(((((k+32*outfit)*2+t)*19+state)*10+frame+1)*3+variant)*2+Number(broken);
- if(cache.has(key))return cache.get(key);
+ const key=(((((((k+32*outfit)*2+t)*25+state)*10+frame+1)*3+variant)*2+Number(broken))*2+style)*5+aim+2;
+ if(cache.has(key)){
+  const hit=cache.get(key);
+  if(cache.size>=760){cache.delete(key);cache.set(key,hit)}
+  return hit
+ }
  if(cache.size>=760)cache.delete(cache.keys().next().value);
  const c=canvas(100,74),p=c.getContext('2d');cache.set(key,c);p.translate(36,71);
  function box(x,y,w,h,col){p.fillStyle=col;p.fillRect(Math.round(x),Math.round(y),w,h)}
@@ -52,14 +63,20 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k){
  const hit=state===pose.hit,wind=state===pose.ready,low=state===pose.duck,block=state===pose.guard;
  function keyframe(rest,raise,ready,swing,impact,follow,settle){
   switch(state){
+   case pose.coil:return raise*.35+ready*.65;
+   case pose.drive:return ready*.52+swing*.48;
+   case pose.pass:return impact*.57+follow*.43;
+   case pose.reset:return follow*.48+settle*.52;
    case pose.raise:return raise;case pose.ready:return ready;case pose.swing:return swing;
    case pose.hit:return impact;case pose.recover:return follow;case pose.settle:return settle;
    default:return rest
   }
  }
- const gait=frame>=0,lean=state===pose.flinch?-4:state===pose.kick?-3:state===pose.bash?6:low?4:
-   keyframe(gait?3:1,0,-2,2,k===4?-1:5,4,2);
- let bounce=gait?Math.round(1.6*Math.cos(2*cycle)):state===pose.breathe?1:0;
+ const gait=frame>=0,planted=state===pose.plant, rising=state===pose.rise;
+ const lean=state===pose.flinch?-5:state===pose.kick?-4:state===pose.bash?7:low||planted||rising?5:
+   block?2:
+   keyframe(gait?3+Math.round(Math.cos(cycle)):1,0,titan?-6:-3,2,k===4||k>=11&&k<=14?-2:6,5,2);
+ let bounce=gait?Math.round(1.2*Math.cos(2*cycle)):state===pose.breathe?1:0;
  if(k===15){
   const r=hit?-5:state===pose.recover?-2:0,base=low?-2:-4;
   limb(-17,-7,18,-7,12,'#363536');
@@ -121,12 +138,13 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k){
  }
  function horse(){
   const coat=['#b26439','#858083','#ebd6ae'][variant],hind=['#753d2e','#47474e','#9c8668'][variant];
-  let lift=gait?Math.round(1.7*Math.sin(cycle)):0,base=-22+lift;
+  let lift=gait?Math.round(2.2*Math.sin(cycle)):0,base=-22+lift;
   function hoof(front,far){
-   let off=(phase+(front?.46:0)+(far?.13:0))%1;
+   let off=(phase+(front?.37:0)+(far?.15:0))%1;
    let x=front?12:-13,y=base+1;
-   let hoof=x+(gait?Math.cos(off*6.28)*11:(far?-5:3)),h=gait?Math.max(0,Math.sin(off*6.28))*7:0;
-   let knee=(x+hoof)/2+(front?4:-4),ky=-11-h*.6;
+   const step=off<.45?11-off*50:-11+22*(off-.45)/.55;
+   let hoof=x+(gait?step:(far?-5:3)),h=gait&&off>.45?Math.sin((off-.45)*Math.PI/.55)*8:0;
+   let knee=(x+hoof)/2+(front?4+h*.63:-4-h*.45),ky=-11-h*.54;
    limb(x,y,knee,ky,5,far?hind:coat);limb(knee,ky,hoof,-3-h,3,far?hind:coat);
    box(hoof-2,-4-h,6,4,ink);box(hoof-1,-4-h,3,1,light)
   }
@@ -144,17 +162,21 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k){
   p.translate(0,base+7);bounce=0
  }
  if(rider)horse();
- const hip=-17+bounce+(low?7:state===pose.recover?3:block?2:0);
+ const hip=-17+bounce+(low?7:rising?10:planted?5:block?3:keyframe(0,1,-1,0,2,3,0));
  const a=lean,b=hip-(titan?12:10);
  function leg(front){
   const off=(phase+(front?0:.5))%1;
-  let foot=gait?8-32*Math.min(off,1-off):(front?1:-1)*(wind||hit||block?7:4);
+  // The planted foot retreats exactly as far as the body advances.
+  const spread=keyframe(4,5,7,8,9,8,6);
+  let foot=gait?8-32*Math.min(off,1-off):front?spread:-Math.min(7,spread);
+  if(!gait&&(block||planted||state===pose.bash))foot=front?8:-8;
   let lift=gait&&off>.5?Math.round(6*Math.sin((off-.5)*6.28)):0;
-  let knee=foot*.5+2+lift,ky=-10-lift*.5;
+  let knee=foot*.52+(front?3:1)+lift*.83+Math.max(0,hip+17)*.58,ky=-10-lift*.65;
+  if(rising||planted){knee=front?10:-2;ky=front?-10:-3;foot=front?8:-10;lift=0}
   if(low){knee=front?7:-1;ky=front?-9:-3;foot=front?7:-9}
   if(rider){knee=6;ky=-11;foot=0;lift=2}
   if(front&&state===pose.kick){foot=17;knee=9;ky=-21;lift=15}
-  if(!front&&state===pose.fallen){foot=-5;knee=-7;ky=-10}
+  if(state===pose.fallen){foot=front?7:-4;knee=front?9:-2;ky=front?-9:-11;lift=front?3:0}
   const pants=!front?'#42353a':titan?shadow:k>=11&&k<=14?'#66644f':k===17?'#776252':k===4?'#e4dbbd':k===2?'#7b6453':'#a98b68';
   limb(0,hip,knee,ky,4,pants);limb(knee,ky,foot,-3-lift,3,titan?iron:boot);
   box(foot-2,-5-lift,5,5,ink);box(foot-2,-3-lift,8,3,ink);box(foot-1,-4-lift,4,3,titan?iron:boot);
@@ -162,9 +184,17 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k){
  }
  leg(false);leg(true);
  if(outfit===24||outfit===29||outfit===30||outfit===0||titan||rider||axe||outfit===8||k===19||k===20||k===21){
-  let end=-(gait?15:10)-variant,tail=hip+(gait?Math.round(Math.sin(cycle)*2):4);
-  limb(a-3,b,end,tail,4,shade);stroke(a-4,b,end-1,tail-1,2,shirt);
-  stroke(a-5,b,end-3,tail+1,1,trim)
+  let end=-(gait?17:10)-variant-keyframe(0,0,-2,1,5,3,1);
+  const wave=gait?Math.round(Math.sin(cycle+variant)*2):state===pose.breathe?1:0;
+  const tail=hip+(gait?wave:4),fold=(a+end)*.5;
+  for(let i=0;i<5;i++){
+   const dx=end+i*.94,dy=tail+i;
+   stroke(a-3,b+i,fold,b+2+i+wave,3,ink);stroke(fold,b+2+i+wave,dx,dy,3,ink)
+  }
+  for(let i=0;i<5;i++){
+   const color=i===0?trim:i===2?shirt:shade;
+   stroke(a-3,b+i,fold,b+2+i+wave,2,color);stroke(fold,b+2+i+wave,end+i*.94,tail+i,2,color)
+  }
  }
  if(k===20||k===21||k===23||k===29||k===30){
   for(let i=0;i<13;i++){let w=5+Math.floor(i*.37);box(-w,hip+i,w*2,2,ink);box(1-w,hip+i,w*2-2,1,i===11?gold:k===23?shadow:shade)}
@@ -175,9 +205,15 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k){
   for(let i=0;i<3;i++){let cx=a*(1-i*.29);box(cx-1,b+i*3,5,1,light);box(cx-1,b+i*3+2,5,1,shadow)}
  }else{stroke(a-2,b-1,3,hip-2,2,k===4?'#faf1d2':leather);box(-2,hip-3,5,3,boot)}
  box(-5,hip-2,11,6,ink);box(-4,hip,9,3,shirt);box(-4,hip,3,3,shade);box(2,hip-2,2,2,gold);
- let x=a+1,y=b-10;
+ if(steel){
+  box(-3,hip+1,7,1,shade);
+  for(let j=-3;j<=3;j+=3){box(j,hip+2,2,3,ink);box(j,hip+1,1,3,j===0?gold:iron)}
+  box(a-4,b-2,9,2,shade);box(a-3,b-2,7,1,trim)
+ }
+ let x=a+(state===pose.flinch?-2:1),y=b-10+(block?2:0);
  box(x-4,y+1,9,9,ink);box(x-3,y+1,7,8,skin);box(x+2,y+4,4,3,ink);box(x+2,y+4,3,2,skin);
  box(x+2,y+4,1,2,ink);box(x-3,y+3,2,6,boot);
+ box(x+1,y+6,2,1,skin);box(x+2,y+7,2,1,boot);
  if(variant===1||axe){box(x,y+7,4,4,boot);box(x-1,y+5,2,5,boot);box(x+1,y+8,2,1,skin)}
  const weapon=k;k=outfit;
  if(k>=24){
@@ -255,7 +291,10 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k){
   }
   box(x-5,y,10,5,ink);box(x-3,y-2,6,3,ink);box(x-5,y+2,3,7,ink);
   box(x-4,y+1,8,3,iron);box(x-2,y-1,4,3,iron);box(x,y,2,2,light);
-  box(x-4,y+3,8,1,titan||rider?gold:shade);box(x-4,y+4,2,4,iron);
+  box(x-4,y+3,8,1,titan||rider?gold:shade);
+  box(x-2,y,5,1,light);box(x-2,y+4,2,5,shadow);box(x-1,y+4,1,4,iron);
+  if(k===0){box(x+2,y+2,4,1,light);box(x+4,y+3,1,3,shadow);box(x-3,y+3,2,1,gold)}
+  box(x-4,y+4,2,4,iron);
   if(k===1){box(x-6,y+3,13,2,ink);box(x-5,y+3,11,1,light);box(x+2,y+5,1,1,ink)}
   if(titan||rider){
    box(x-5,y+4,10,6,ink);box(x,y+5,4,1,titan?'#ffdb76':trim);box(x-3,y+7,6,2,iron);
@@ -271,12 +310,13 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k){
   let w=titan?5:3,col=steel?iron:shirt;
   limb(a,b,ex,ey,w,col);limb(ex,ey,dx,dy,w,titan?iron:skin);stroke(a,b,ex,ey,w,col);
   box(a-3,b-2,6,5,shirt);box(a-3,b-2,6,1,trim);box(dx-2,dy-1,4,3,titan?iron:boot);
+  if(steel){box(a-3,b-2,6,1,light);box(a-3,b+1,5,1,shade);box(a-2,b,2,1,trim);box(dx-1,dy-1,2,1,gold)}
   if(titan){box(a-5,b-3,10,6,shade);box(a-5,b-3,10,2,gold)}
  }
  if(state===pose.fallen&&k!==3&&k!==5){arm(2,b+4,7,b+7);return c}
  if(k===24||k===31){
   for(let side of (k===24?[1]:[-1,1])){
-   const angle=keyframe(-1.33,-1.9,-2.36,-1.24,.08,.68,-.61)+(side===-1?.75:0);
+   const angle=keyframe(-1.33,-1.9,-2.36,-1.24,.08,.68,-.61)+(side===-1?.75:0)+(style?keyframe(0,.37,.62,.3,.18,0,0):0);
    let dx=keyframe(9,5,-2,9,15,13,10)+(side===-1?-12:0),dy=b+keyframe(3,-4,-10,-6,-1,6,3);
    const X=Math.cos(angle),Y=Math.sin(angle),tx=dx+16*X,ty=dy+16*Y;
    arm(dx-6,dy+4,dx,dy);
@@ -308,15 +348,15 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k){
   else{limb(-4,b+6,-16,b+10,1,iron);box(dx-1,dy-5,3,4,gold)}
  }else
  if(k===8||k===18||k===19){
-  const rapier=k===8,theta=keyframe(-1.1,-1.6,-2.35,-1.13,-.08,.43,-.33),X=Math.cos(theta),Y=Math.sin(theta);
-  const dx=keyframe(9,5,-3,9,16,13,11),dy=b+keyframe(2,-5,-9,-6,0,5,4);
+  const rapier=k===8,theta=style||rapier?keyframe(-1.1,-.57,.33,.16,-.12,-.36,-.45):keyframe(-1.1,-1.6,-2.35,-1.13,-.08,.43,-.33),X=Math.cos(theta),Y=Math.sin(theta);
+  const dx=keyframe(9,5,-3,9,16,13,11),dy=b+(style||rapier?keyframe(2,3,6,3,0,4,4):keyframe(2,-5,-9,-6,0,5,4));
   arm(dx-6,dy+2,dx,dy);limb(dx,dy,dx+17*X,dy+17*Y,rapier?1:k===18?5:2,rapier?light:k===18?iron:leather);
   limb(dx-4*Y,dy+4*X,dx+4*Y,dy-4*X,1,gold);
   if(k===18){stroke(dx+6*X,dy+6*Y,dx+17*X,dy+17*Y,2,light);box(dx+14*X,dy+14*Y,3,3,'#a53926')}
   if(k===19){
    const X1=dx+16*X,Y1=dy+16*Y;
    box(X1-4,Y1-4,9,9,ink);box(X1-3,Y1-3,7,7,iron);box(X1-1,Y1-3,2,6,gold);
-   let hx=state===pose.bash?19:hit?3:11;
+   let hx=state===pose.bash?19:block?14:keyframe(11,12,13,9,3,6,10);
    arm(0,b+5,hx,b+7);
    if(!broken){
     box(hx-8,b-5,16,25,ink);box(hx-7,b-4,14,23,gold);box(hx-6,b-3,12,21,shade);
@@ -365,13 +405,16 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k){
   }
  }else
  if(k===0){
-  const angle=keyframe(-1.06,-1.8,-2.53,-1.05,-.05,.73,-.26);
-  let dx=keyframe(9,3,-5,8,17,14,11),dy=b+keyframe(5,-4,-8,-7,0,6,6);
+  const angle=(style?keyframe(-1.06,-.45,.27,.07,-.07,-.19,-.36):keyframe(-1.06,-1.8,-2.62,-.62,-.05,.73,-.26))+aim*.28;
+  let dx=style?keyframe(9,6,-1,8,18,13,9):keyframe(9,3,-5,8,16,14,11);
+  let dy=b+(style?keyframe(5,4,7,5,2,3,5):keyframe(5,-4,-8,-7,0,6,6));
+  dy+=aim*2.5;dx-=Math.abs(aim)*1.5;
+  if(gait&&!attackPose){dx+=Math.sin(cycle)*3;dy+=Math.cos(cycle)*2}
   arm(dx-6,dy+2,dx,dy);
   let X=Math.cos(angle),Y=Math.sin(angle);
   limb(dx,dy,dx+15*X,dy+15*Y,2,'#e6edf2');stroke(dx,dy,dx+14*X,dy+14*Y,1,light);
   limb(dx-3*Y,dy+3*X,dx+3*Y,dy-3*X,1,gold);
-  let sx=state===pose.bash?20:block?13:hit?2:wind?11:10,sy=b-(block?5:1);
+  let sx=state===pose.bash?20:block?14:keyframe(10,11,12,7,2,5,9),sy=b-(block?7:wind?4:1);
   arm(a+1,b+6,sx,b+4);
   if(shield){
    for(let i=-6;i<=6;i++){
@@ -380,14 +423,19 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k){
     if(Math.abs(i)<5)box(sx+i,sy+2,1,15-h,i<0?shade:shirt)
    }
    stroke(sx-4,sy+8,sx,sy+4,1,trim);stroke(sx,sy+4,sx+4,sy+8,1,trim);
-   box(sx-1,sy+7,3,3,'#fff4ad');box(sx,sy+9,1,5,gold)
+   box(sx-1,sy+7,3,3,'#fff4ad');box(sx,sy+9,1,5,gold);
+   box(sx-5,sy+1,10,1,light);box(sx-4,sy+3,1,7,trim);
+   for(let j of [-4,4])box(sx+j,sy+11,1,1,light)
   }
  }else if(k===1||rider||k===25){
-  let reach=keyframe(0,-3,-6,1,9,6,2),tip=b+(state===pose.charge?4:keyframe(gait?-5:-12,-6,1,0,1,4,-2))+variant;
-  let len=rider?45:k===25?36:31;
+  let reach=planted?4:keyframe(0,-3,-6,1,9,6,2);
+  let tip=b+(planted?-6:state===pose.charge?4:keyframe(gait?-7+Math.round(Math.sin(cycle)*3):-12,-6,style?-14:1,style?-7:0,1,4,-2))+variant;
+  let len=(rider?45:k===25?36:31)-aim*aim*1.8;
+  tip+=aim*9;
   if(rider)tip+=5;
   arm(6,b+1,12+reach,b+2);limb(-11+reach,b+6,len+reach,tip,1,'#d79a5b');
-  limb(len+reach,tip,len+reach+5,tip,2,light);arm(-2,b+6,6+reach,b+4);
+  limb(len+reach-1,tip,len+reach+5,tip,2,iron);
+  stroke(len+reach-1,tip-1,len+reach+5,tip,1,light);box(len+reach-3,tip,2,2,gold);arm(-2,b+6,6+reach,b+4);
   if(k===25){
    limb(len+reach-6,tip-5,len+reach-4,tip+6,4,iron);box(len+reach-6,tip+5,6,2,light);box(len+reach-6,tip-1,3,3,gold)
   }
@@ -406,7 +454,7 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k){
   stroke(10,b-11,pull,b,1,light);stroke(10,b+11,pull,b,1,light);
   limb(10,b-11,end,b,1,'#d29c55');limb(end,b,10,b+11,1,'#d29c55');
   if(state===pose.load)arm(-7,b+2,-9,b-6);
-  else{arm(pull-6,b+3,pull,b);if(wind||state===pose.swing||state===pose.raise)limb(pull,b,19,b,1,'#eee1bb')}
+  else{arm(pull-6,b+3,pull,b);if([pose.raise,pose.coil,pose.ready,pose.drive,pose.swing].includes(state))limb(pull,b,19,b,1,'#eee1bb')}
  }else if(k===4){
   let load=state===pose.load||state===pose.ram,dx=load?8:hit?-5:0,dy=load?12:0;
   let X=load?14:26+dx,Y=load?b-14:b+keyframe(-8,-4,-2,-1,-7,-9,-8);
@@ -415,8 +463,8 @@ function sprite(k,t,frame,state,variant=0,broken=false,outfit=k){
   if(load){let tip=state===pose.ram?Y-1:Y-9;limb(X,tip,X,Y+4,1,iron);arm(5,b-6,X,tip+3)}
   else arm(1,b+5,6+dx,b)
  }else if(titan||axe){
-  const theta=keyframe(-1,-1.68,-2.27,-1.28,-.08,.65,-.4);
-  const dx=keyframe(10,6,-2,10,14,12,11),dy=b+keyframe(1,-8,-11,-9,0,6,4);
+  const theta=titan?keyframe(-1,-1.77,-2.93,-.76,.18,1.1,-.4):style?keyframe(-1,-1.3,-1.7,-.81,.38,.83,-.4):keyframe(-1,-1.68,-2.53,-1.28,-.08,.65,-.4);
+  const dx=keyframe(10,6,-2,10,14,12,11),dy=b+keyframe(1,-8,-11,-9,titan?6:0,titan?9:6,4);
   let X=Math.cos(theta),Y=Math.sin(theta),len=titan?16:17;
   let tx=dx+X*len,ty=dy+Y*len;
   arm(a-4,b+6,dx-7*X,dy-7*Y);

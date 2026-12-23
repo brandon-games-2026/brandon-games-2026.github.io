@@ -9,7 +9,7 @@ function orders(mode,x,y){
  if(mode==='dig'&&!selectedGroup().some(a=>coverable(a.k)))return message('Only foot troops can dig in');
  const group=selectedGroup(),cx=group.reduce((a,u)=>a+u.homeX,0)/group.length,cy=group.reduce((a,u)=>a+u.lane,0)/group.length;
  for(let u of group){
-  u.dug=false;u.digTime=0;u.shaken=0;u.pressure=0;
+  u.dug=false;u.digTime=0;u.stepBack=0;u.runUp=0;u.shaken=0;u.pressure=0;
   u.command=mode==='dig'&&!coverable(u.k)?'hold':mode;
   u.goal=mode==='charge'?null:(mode==='hold'||mode==='dig')?{x:u.x,y:u.y}:
    {x:clamp(x+u.homeX-cx,-450,450),y:clamp(y+u.lane-cy,-270,270)};
@@ -19,7 +19,7 @@ function orders(mode,x,y){
 }
 function fling(u,what){
  if(debris.length>=180)debris.shift();
- debris.push({what,x:u.x,y:u.y,h:21*size(u),vx:-u.face*(22+rand()*40),vy:rand()*44-22,vh:55+rand()*46,angle:rand()*3,spin:rand()*12-6,t:u.t,bounce:1})
+ debris.push({what,x:u.x,y:u.y,h:(what==='helm'?36:21)*size(u),vx:-u.face*(22+rand()*40),vy:rand()*44-22,vh:55+rand()*46,angle:rand()*3,spin:rand()*12-6,t:u.t,bounce:1})
 }
 function burst(x,y,h,r,color='#ffaf34'){
  if(flashes.length<64)flashes.push({x,y,h,r,color,age:0})
@@ -51,12 +51,13 @@ function hurt(u,damage,from,heavy=false,projectile=false){
  let dir=Math.atan2(u.y-from.y,u.x-from.x),mass=armor(u.k)?3:riding(u)?1.68:size(u);
  const force=power*(heavy?158:30)/mass;
  const dealt=Math.min(u.hp,damage*power);from.damage=(from.damage||0)+dealt;u.hp-=damage*power;u.hit=.14;u.vx+=Math.cos(dir)*force;u.vy+=Math.sin(dir)*force;
+ makeContact(u,from,guarded,heavy,projectile,dealt);
  if(guarded){u.brace=.21;impact(.08,.15,4600)}
  if(heavy&&!guarded&&!huge(u.k)&&!mount(u.k)&&!u.air){
   u.air=.01;u.vh=(huge(from.k)?167:106)+rand()*24;u.stun=.34;u.swing=0;u.action=0;
   u.flightDir=from.x<u.x?1:-1
  }
- particles(u.x,u.y,20*size(u),guarded?5:7,guarded?'#ffe78d':'#a23029');
+ particles(u.x,u.y,20*size(u),guarded?2:heavy?7:4,guarded?'#ffe78d':'#a23029');
  if(u.hp>0)return;
  from.kills++;casualty(u,from);
  if(mission?.id===1&&!u.t)mission.infected.push({x:u.x,y:u.y,at:elapsed+1.7});
@@ -64,8 +65,10 @@ function hurt(u,damage,from,heavy=false,projectile=false){
  if(u.k===15){smoke(u.x,u.y,18,28,9,'#443c38');burst(u.x,u.y,16,85);blast(u.x,u.y,false)}
  if([4,11,12,14].includes(u.k))drops.push({x:u.x,y:u.y,k:u.k});
  if(u.shield)fling(u,'shield');
- if(u.k===1||riding(u))fling(u,'spear');
+ if(u.k===1||u.k===25||u.k===6)fling(u,'spear');
  if(u.k===0||u.k===7)fling(u,'blade');
+ if((heavy||u.id%5===1)&&[0,1,11,12,13,19,24,25,27].includes(u.k))fling(u,'helm');
+ u.fallTime=heavy?.29:.32+(u.id%5)*.041;
  u.dead=.001;u.say=0;u.face=from.x>u.x?1:-1;u.throw=heavy?77:damage>37?36:16;
  mark(u.x,u.y);
  if(hero===u){u.locked=null;hero=null;release();fit();message('Unit fallen · Tap another fighter')}
@@ -135,7 +138,7 @@ function fire(u,v,d,extra=false){
   for(let a of units)if(a.hp>0&&a.t!==u.t&&(a===v||Math.hypot(x-a.x,y-a.y)<(titan?55:19))){
    hurt(a,a===v?damage:damage*.76,u,titan)
   }
-  if(titan)blast(x,y,true);else impact(.2,.17,1300)
+  if(titan){groundShock(x,y,61);blast(x,y,true)}else impact(.2,.17,1300)
  }else{
   let charge=riding(u)&&u.momentum>38;
   if(charge&&braceWeapon(v.k)&&(v.command==='hold'||v.dug||v.cover||v.swing>0)&&(u.x-v.x)*v.face>0){
@@ -175,7 +178,7 @@ function projectileStep(dt){
   if(s.u.k===28)burn(s.tx,s.ty,s.u);
   if(nearestHit)hurt(nearestHit,s.dmg,s.u,false,true);
   else if(s.bow&&debris.length<180)debris.push({x:s.tx,y:s.ty,h:0,what:'arrow',angle:s.u.face*.65});
-  if(s.cannon){burst(s.tx,s.ty,5,48);blast(s.tx,s.ty,false)}
+  if(s.cannon){groundShock(s.tx,s.ty,52);burst(s.tx,s.ty,5,48);blast(s.tx,s.ty,false)}
   return false
  })
 }
@@ -185,11 +188,15 @@ function motion(u,dt){
  if(u.air){
   u.vh-=437*dt;u.air+=u.vh*dt;
   if(u.air<=0){
-   u.air=0;u.vh=0;u.stun=.19;
+   u.air=0;u.vh=0;u.stun=.19;u.gettingUp=elapsed+.37;footDust(u,1.45);
    smoke(u.x,u.y,3,7,2,'#c8a47c');if(u.hp<=0)mark(u.x,u.y)
   }
  }
- if(u.hp<=0){u.dead+=dt;if(!u.air&&u.dead<.34)u.x-=u.face*dt*u.throw}
+ if(u.hp<=0){
+  u.dead+=dt;
+  if(!u.air&&u.dead<.34)u.x-=u.face*dt*u.throw;
+  if(!u.air&&u.dead>=u.fallTime*.77&&u.dead-dt<u.fallTime*.77)footDust(u,1.08)
+ }
 }
 function advanceFighter(u,dt){
  u.special-=dt;u.action-=dt;u.stun-=dt;u.scanLoot-=dt;
@@ -248,6 +255,23 @@ function advanceFighter(u,dt){
   }
   if(u.k===0&&u.shield&&d<167&&ranged(v))u.brace=.1
  }
+ // Keep pursuing in open ground. In a scrum, step off the line after
+ // committing a blow, leaving a gap for a neighbour or a counterstrike.
+ if(u!==hero&&!route&&free&&u.shaken<=elapsed&&!ranged(u)&&!mount(u.k)&&!huge(u.k)&&u.k!==16){
+  // Adjacent files arrive in small surges. Leave explicit orders and defenders alone.
+  if(!u.command&&!u.q.stance&&!u.strikes&&d>reach+8&&d<218&&units.length>24){
+   speed*=1+.22*Math.sin(u.lane/48+u.t*Math.PI)
+  }
+  if(!u.flanking&&!u.waiting&&d>reach+7&&d<105&&u.swing<=0&&u.attack<=0){
+   const side=u.lane>2?1:u.lane<-2?-1:u.id%2?1:-1;
+   if(v.pursuers>1&&d>reach+14)my+=side*.46;
+   if(u.cd<=0&&u.runUp>25)speed*=1.18
+  }
+  if(u.stepBack>elapsed&&d<reach+8&&u.swing<=0&&u.cd>.13){
+   const side=u.id%2?1:-1;
+   mx=-dx/d*.64-side*dy/d*.61;my=-dy/d*.64+side*dx/d*.61
+  }
+ }
  if(!route&&u.k===26&&u!==hero&&free&&d<128&&d>44&&u.cd>.38){
   mx=-dy/d;my=dx/d;if(u.id%2){mx=-mx;my=-my}
  }
@@ -258,18 +282,29 @@ function advanceFighter(u,dt){
  }
  if(u.block){u.swing=0;u.burstLeft=0}
  if(u.swing>0){
+  // Commit to the angle at impact, even if the next target is elsewhere.
+  if(u.k===0||u.k===1||u.k===6||u.k===25){
+   const difference=(riding(u)?14:0)-(riding(v)?14:0)+20*(size(u)-size(v));
+   u.aim=clamp(Math.round((dy*depth()+difference)/(u.k===0?7:10)),-2,2)
+  }else u.aim=0;
   u.swing-=dt;
   if(u.swing<=0){
-   if(d<(u.close?36:reach+8))fire(u,v,d);
+   if(d<(u.close?36:reach+8)){
+    fire(u,v,d);
+    if(!ranged(u)&&u!==hero&&free&&(u.id+u.strikes)%3!==0)u.stepBack=elapsed+.21+u.pace*.12
+   }
    else u.cd=.08
   }
  }else if(canAttack&&attack&&u.cd<=0&&u.attack<=0){
   u.close=closeWeapon(u)&&d<31;
+  u.strikes++;u.style=(u.strikes+u.id)%2;
   u.swing=u.close?.16:windTime[u.k]
  }else if(u!==hero&&u.special<=0&&u.cd>.54&&d<26&&closeWeapon(u)&&u.attack<=0){
   if(shove(u)&&free)u.retreat=.72
  }
- if((canAttack&&attack)||Math.abs(mx)<.05||u.retreat>0)u.face=dx>=0?1:-1;else u.face=Math.sign(mx);
+ if((canAttack&&attack)||Math.abs(mx)<.05||u.retreat>0||u.stepBack>elapsed){
+  if(Math.abs(dx)>2||Math.abs(dy)<5)u.face=dx>=0?1:-1
+ }else u.face=Math.sign(mx);
  const norm=Math.max(1,Math.hypot(mx,my));
  if(biome===1&&u.x<-264)speed*=.62;
  if(!route&&!riding(u)&&(u.swing>0||u.attack>0))speed*=.45;
@@ -278,10 +313,12 @@ function advanceFighter(u,dt){
  if(u.walk){
   const travel=dt*Math.hypot(u.mx,u.my);
   if(riding(u))u.momentum=Math.min(80,u.momentum+travel);
-  let next=u.step+travel/(riding(u)?6:4*size(u));
-  if(Math.floor(next/4)!==Math.floor(u.step/4)&&clouds.length<42&&(riding(u)||rand()<.1))smoke(u.x,u.y,1,riding(u)?7:4,1,'#bda781');
+  if(!ranged(u)&&!u.swing&&u.attack<=0&&u.mx*dx+u.my*dy>0)u.runUp=Math.min(64,u.runUp+travel);
+  let next=u.step+travel/(riding(u)?6:4*figureSize(u));
+  if(Math.floor(next/4)!==Math.floor(u.step/4)&&(riding(u)||huge(u.k)||(u.id+Math.floor(next/4)+Math.floor(elapsed*2))%5===0))
+   footDust(u,riding(u)?1.13:huge(u.k)?1.48:.65);
   u.step=next%8
- }else if(!u.swing)u.momentum=Math.max(0,u.momentum-dt*64);
+ }else if(!u.swing){u.momentum=Math.max(0,u.momentum-dt*64);u.runUp=Math.max(0,u.runUp-dt*74)}
  if(u.say<0&&rand()<dt*.017&&d<130){
   u.line=pick(u.k===0?['Brace!','Push!']:u.k===5?['Stand back!','Crush!']:ranged(u)?['Aim!','Fire!']:['Forward!','Charge!']);u.say=.94
  }
@@ -293,7 +330,7 @@ function simulate(dt){
  for(let u of units)if(u.hp>0&&u.target)u.target.pursuers++;
  for(let u of units)if(u.hp>0)advanceFighter(u,dt);
  separate(dt);projectileStep(dt);extraStep(dt);fieldStep();scenarioStep(dt);
- if(mission?.id===2)for(const u of units)if(Math.abs(u.x)<180)u.y=clamp(u.y,-90,90);particlesStep(dt);
+ if(mission?.id===2)for(const u of units)if(Math.abs(u.x)<180)u.y=clamp(u.y,-90,90);particlesStep(dt);advanceClashes();
  if(hero){cam.x=hero.x;cam.y=hero.y-16*size(hero)}
  if(Math.floor(elapsed*8)!==Math.floor((elapsed-dt)*8))updateUI()
 }

@@ -76,7 +76,17 @@ main{flex-direction:column-reverse}aside{width:100%;border:0;border-top:2px soli
 #ctrl{right:10px}#stick{left:10px;width:95px;height:95px}
 }
 @media(max-height:355px) and (orientation:landscape){#units canvas{height:26px;width:26px}}
-</style><link rel="stylesheet" href="tweaks.css?v=6"><link rel="stylesheet" href="menu.css?v=6"></head>
+</style><link rel="stylesheet" href="tweaks.css?v=7"><link rel="stylesheet" href="menu.css?v=7"><style>
+#watchTools{display:none}
+body.cinema #field>:not(canvas,#watchTools,#objective){display:none}
+body.cinema #watchTools{display:flex;position:absolute;left:9px;top:8px}
+#watchTools button{min-height:35px;background:#0d1919b8;border-color:#c9a8769c;color:#ffebc8;font-size:14px}
+body.cinema #objective{left:auto;right:10px;top:10px;transform:none}
+#cinema{color:#ffdc87}
+@media (max-width:960px) and (orientation:landscape){
+ body:not(.cinema) #objective{left:10px;top:51px;transform:none;font-size:10px;padding:5px}
+}
+</style></head>
 <body class="atHome">
 <section id="rotate" role="status" hidden>
  <div>IRONVALE</div>
@@ -94,7 +104,8 @@ main{flex-direction:column-reverse}aside{width:100%;border:0;border-top:2px soli
 <div id="footer"><div class="row flex modes"><button id="armies">Armies</button><button id="missions">Scenarios</button></div><div class="row flex"><button id="undo">Undo</button><button id="clear">Clear</button></div>
 <button id="start" class="action"><svg viewBox="0 0 24 24"><path d="M2 1L6 2L18 15L21 12L23 14L20 17L23 20L20 23L17 20L14 23L12 21L15 18L2 6ZM22 1L21 6L15 12L12 9L18 2ZM1 14L3 12L6 15L9 12L12 15L9 18L12 21L10 23L7 20L4 23L1 20L4 17Z"/></svg>Start battle</button></div></aside>
 <div id="field"><canvas id="world"></canvas>
-<div class="row" id="battlebar" hidden><button id="back">Deploy</button><button id="pause">Ⅱ</button><button id="speed">1×</button><button id="follow">Follow</button><button id="leave" hidden>Exit unit</button></div>
+<div class="row" id="battlebar" hidden><button id="back">Deploy</button><button id="pause">Ⅱ</button><button id="speed">1×</button><button id="follow">Follow</button><button id="cinema" title="Watch in Cinema mode">Cinema</button><button id="leave" hidden>Exit unit</button></div>
+<div id="watchTools" class="row"><button id="movieExit">Exit cinema</button><button id="moviePause">Pause</button></div>
 <div id="tip"></div><div id="objective" hidden></div><div id="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="fit" aria-label="Fit armies"><svg viewBox="0 0 24 24"><path d="M2 9V2H9V5H5V9ZM15 2H22V9H19V5H15ZM2 15H5V19H9V22H2ZM19 15H22V22H15V19H19Z"/></svg></button><button id="minus" aria-label="Zoom out">−</button></div>
 <div class="panel row" id="cmd" hidden><span id="cmdTitle"></span><button id="possess" class="on">Control</button><button id="scope" aria-label="Switch between squad, solo and army orders">Squad</button><button id="hold">Hold</button><button id="dig">Dig in</button><button id="charge">Charge</button><button id="deselect" aria-label="Deselect">×</button></div>
 <div id="stick" hidden><div id="nub"></div></div><div class="row" id="ctrl" hidden><button id="skill">Skill</button><button id="special">Bash</button><button id="block">Block</button><button id="attack" class="action">Strike</button></div><div id="msg" hidden></div>
@@ -122,4 +133,4 @@ main{flex-direction:column-reverse}aside{width:100%;border:0;border-top:2px soli
   </div>
 </section>
 <div id="veil" hidden><article class="panel"><h2 id="title"></h2><div id="copy"></div><div class="row flex" id="choices"></div></article></div>
-<script src="troops.js?v=6"></script><script src="field.js?v=6"></script><script src="battles.js?v=6"></script><script src="companies.js?v=6"></script><script src="combat.js?v=6"></script><script src="scenarios.js?v=6"></script><script src="road.js?v=6"></script><script src="fieldbook.js?v=6"></script><script src="tactics.js?v=6"></script><script src="menu.js?v=6"></script><script src="game.js?v=6"></script></body></html>
+<script src="troops.js?v=7"></script><script src="field.js?v=7"></script><script src="battles.js?v=7"></script><script src="companies.js?v=7"></script><script src="combat.js?v=7"></script><script src="scenarios.js?v=7"></script><script src="road.js?v=7"></script><script src="fieldbook.js?v=7"></script><script src="tactics.js?v=7"></script><script src="menu.js?v=7"></script><script src="clash.js?v=7"></script><script src="game.js?v=7"></script></body></html>
