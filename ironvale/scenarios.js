@@ -57,13 +57,23 @@ try{const record=JSON.parse(localStorage.getItem('ironvale-medals'));if(Array.is
 function squadList(list){
  return list.map(([t,k,n,x,y,defend])=>({t,k,n,x,y,defend,s:1}))
 }
-function gallery(){
- const html='<div id="chapters">'+chapters.map((c,i)=>'<button data-id="'+i+'"><canvas width="178" height="67"></canvas><span>'+c.name+'</span><small>'+(cleared.includes(i)?'★ ':'')+c.label+'</small></button>').join('')+'</div>';
- modal('SCENARIOS',html,[['Back']]);
- const dialog=$('veil').firstElementChild;
- dialog.scrollTop=0;
- for(let [i,c] of chapters.entries()){
-  const button=$('chapters').children[i];
+function gallery(historical=false){
+ historical=historical===true;
+ modal('Scenarios','<div id="chapters" class="'+(historical?'historical':'')+'"></div>',[['Back']]);
+ const picker=document.createElement('div');picker.id='period';
+ for(const past of [false,true]){
+  const tab=document.createElement('button');
+  tab.textContent=past?'History':'Original';
+  tab.setAttribute('aria-pressed',past===historical);
+  tab.onclick=()=>gallery(past);picker.append(tab)
+ }
+ $('title').append(picker);
+ $('veil').firstElementChild.scrollTop=0;
+ for(const [i,c] of chapters.entries()){
+  if(!!c.historic!==historical)continue;
+  const button=document.createElement('button');button.dataset.id=i;
+  button.innerHTML='<canvas width="178" height="67"></canvas><span>'+c.name+(c.date?' <em>'+c.date+'</em>':'')+'</span><small>'+(cleared.includes(i)?'★ ':'')+c.label+'</small>';
+  $('chapters').append(button);
   paintCard(button.firstChild,c,i);button.onclick=()=>brief(i)
  }
 }
@@ -82,7 +92,7 @@ function paintCard(card,c,i){
   for(let j=0;j<4;j++)p.fillRect(x-j,27+j*4+n%3,2*j+1,5)
  }
  p.fillStyle='#101819';p.fillRect(0,57,178,10);
- p.drawImage(propSprite(mapIcons[c.map],1),59,-7,62,74);
+ p.drawImage(propSprite(c.landmark||mapIcons[c.map],1),59,-7,62,74);
  for(const t of [0,1]){
   const k=c.art[t],z=mount(k)?.85:huge(k)||k===20||k===21?.95:1.11;
   p.save();if(t){p.translate(178,0);p.scale(-1,1)}
@@ -94,7 +104,9 @@ function paintCard(card,c,i){
 }
 function brief(id){
  const c=chapters[id];
- modal(c.name,'<div id="briefing"><canvas width="178" height="67"></canvas><div><small>'+c.label+' · Play as Tide</small><p>'+c.goal+'</p></div></div><p class="hint"><b>Tip</b> &nbsp;'+c.hint+'</p>',[['Back',gallery],['Start battle',()=>launch(id)]]);
+ const heading=c.historic?c.site+' · '+c.date:c.label+' · Play as Tide';
+ const sides=c.historic?'<strong><b>'+c.armies[0]+' (you)</b> vs '+c.armies[1]+'</strong>':'';
+ modal(c.name,'<div id="briefing"><canvas width="178" height="67"></canvas><div><small>'+heading+'</small>'+sides+'<p>'+c.goal+'</p></div></div><p class="hint"><b>Tip</b> &nbsp;'+c.hint+'</p>',[['Back',()=>gallery(!!c.historic)],['Start battle',()=>launch(id)]]);
  paintCard($('briefing').firstChild,c,id);
  $('veil').firstElementChild.scrollTop=0
 }
@@ -103,7 +115,7 @@ function launch(id){
  const c=chapters[id];
  mission={id,c,saved:squads,map:biome};
  squads=squadList(c.start);
- if(biome!==c.map)terrain(c.map);
+ if(c.historic||biome!==c.map)terrain(c.map);
  start()
 }
 function newMission(){
@@ -114,6 +126,7 @@ function newMission(){
 function setDefenses(u){
  if(!mission)return;
  let id=mission.id;
+ if(mission.c.historic)boundPass(u,mission.c.historic);
  if(u.q.defend){u.command='hold';u.goal={x:u.x,y:u.y}}
  if((id===6&&u.k===26)||(id===7&&u.k===30&&mission.next===0)||(id===2&&u.k===20)||(id===3&&u.k===3)||(id===4&&u.k===15)||(id===5&&u.k===23)){
   mission.vip.push(u);
@@ -125,6 +138,7 @@ function setDefenses(u){
 function scenarioMotion(u,d){
  if(!mission||u===hero||(u.command&&u.command!=='charge'))return null;
  const id=mission.id;
+ if(mission.c.zone)return advanceOnZone(u,d,mission.c);
  if((id===4&&u.k===15)||(id===5&&u.k===23)){
   return [id===4?1:-1,clamp(-u.y/38,-1,1)]
  }
@@ -146,6 +160,7 @@ function objectiveText(){
  const remain=t=>Math.max(0,Math.ceil(t-elapsed))+'s';
  const hp=()=>Math.max(0,Math.ceil(vip[0].hp))+' HP';
  let text;
+ if(c.historic)text=historicalText(mission,remain);
  if(!id)text='Tide '+Math.floor(progress[0])+'s · Hill 12s · Ember '+Math.floor(progress[1])+'s';
  if(id===1)text='Dawn in '+remain(50);
  if(id===2)text='Mage '+hp()+' · '+remain(40);
@@ -165,6 +180,7 @@ function scenarioStep(dt){
  if(n&&elapsed>=n[0]){
   m.next++;spawn(squadList(n.slice(1)));message('Reinforcements · Wave '+(m.next+1));beep(173,.4,.055)
  }
+ if(m.c.historic)return historicalStep(m,dt);
  for(let i=m.infected.length-1;i>=0;i--){
   const a=m.infected[i];if(elapsed<a.at)continue;
   spawn(squadList([[1,17,1,a.x,a.y]]));m.infected.splice(i,1)
@@ -188,7 +204,8 @@ function scenarioStep(dt){
 function checkScenario(a,b){
  const {id,c,progress,vip}=mission;
  let win,why;
- if(id===0){
+ if(c.historic)[win,why]=historicalResult(mission,a,b);
+ else if(id===0){
   if(!a||!b||Math.max(...progress)>=12){
    win=(!a||!b)?a>b:progress[0]>progress[1];why=(!a||!b)?'One army fell.':'The hill was held for 12 seconds.'
   }
@@ -210,8 +227,9 @@ function checkScenario(a,b){
  ended=true;
  if(win&&!cleared.includes(id)){cleared.push(id);try{localStorage.setItem('ironvale-medals',JSON.stringify(cleared))}catch{}}
  let best=units.filter(u=>!u.t).sort((x,y)=>y.kills-x.kills)[0];
- const summary=()=>modal(win?'★ Victory':'Defeat','<p><b>'+c.name+'</b> · '+elapsed.toFixed(1)+'s</p><p>'+why+'</p><p>'+a+' Tide survivors · '+b+' Ember survivors</p><p>Top Tide fighter · '+names[best.k]+' #'+best.id+' · '+best.kills+' kills</p>',
- [['Sandbox',deploy],['Report',()=>showReport(summary)],['Retry',start],[win&&id<chapters.length-1?'Next':'Scenarios',()=>{deploy();if(win&&id<chapters.length-1)brief(id+1);else gallery()}]]);summary()
+ const [left,right]=c.armies||['Tide','Ember'];
+ const summary=()=>modal(win?'★ Victory':'Defeat','<p><b>'+c.name+'</b> · '+elapsed.toFixed(1)+'s</p><p>'+why+'</p><p>'+left+' survivors · '+a+' &nbsp; '+right+' survivors · '+b+'</p><p>Top fighter · '+names[best.k]+' #'+best.id+' · '+best.kills+' kills</p>',
+ [['Sandbox',deploy],['Report',()=>showReport(summary)],['Retry',start],[win&&id<chapters.length-1?'Next':'Scenarios',()=>{deploy();if(win&&id<chapters.length-1)brief(id+1);else gallery(!!c.historic)}]]);summary()
 }
 function drawMission(time){
  const id=mission.id;
@@ -224,6 +242,7 @@ function drawMission(time){
   ellipse(X,Y,z*23,z*5,'#12131d55');
   g.drawImage(propSprite(k,v),X-56*z,Y-137*z,112*z,144*z)
  }
+ if(mission.c.historic)return drawHistory(mission,time,segments);
  if(id===0){
   let [a,b,s]=toScreen(0,0);
   ellipse(a,b,90*s,79*s,'#ffd56c25');

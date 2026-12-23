@@ -242,7 +242,14 @@ function installMenu(){
   const line=match==='shieldbreak';
   squads=line?shieldbreakArmies():bannerfallArmies();terrain(line?0:11);start();paused=true;updateUI();
   message((line?'Shieldbreak':'Bannerfall')+' · Tap Play')
- }else titleScreen(biomes[mapId]?mapId:0)
+ }else{
+  titleScreen(biomes[mapId]?mapId:0);
+  if(match==='history')gallery(true);
+  else if(match){
+   const id=chapters.findIndex(c=>c.historic===match);
+   if(id>=0)brief(id)
+  }
+ }
 }
 
 // Keep the formation button legible on phones without the symbol fonts.

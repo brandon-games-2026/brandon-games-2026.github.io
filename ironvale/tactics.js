@@ -7,6 +7,8 @@ const coverable=k=>!huge(k)&&!mount(k)&&k!==16;
 const abilityNames=['Rush','Thrust','Volley','Shell','Volley','Quake','Rush','Cleave','Lunge','Volley','Bomb','Frag','Barrage','Heal','Snipe','Shell','Leap','Frenzy','Rage','Rush','Freeze','Storm','Flare','Quake','Rally','Thrust','Burst','Build','Flare','Heal','Raise','Frenzy'];
 function initField(){
  works=[];fields=[];fallen=[];ordersAll=false;armySide=0;report=[];lastCall=-10;
+ if(mission?.c.historic==='gettysburg')for(const y of [-108,108])works.push({x:143,y,len:164});
+ if(mission?.c.historic==='thermopylae')works.push({x:-18,y:0,len:106});
  if(mission?.id===3)works.push({x:191,y:-66,len:106},{x:191,y:104,len:106});
  if(biome===7)for(let x of [-199,35])for(let y of [-65,91])works.push({x,y,len:100});
  if(expedition||(!mission&&!wave&&settings.barricades)){

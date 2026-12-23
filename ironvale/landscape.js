@@ -146,8 +146,8 @@ function dressField(id){
  const oval=(x,y,w,h,c)=>{L.fillStyle=c;L.beginPath();L.ellipse(x,y,w,h,0,0,7);L.fill()};
  const ring=(x,y,r,c,w)=>{L.strokeStyle=c;L.lineWidth=w;L.beginPath();L.arc(x,y,r,0,7);L.stroke()};
  const add=(k,x,y,size=1)=>{
-  const wide=['keep','stand','barn','bluff','cap','peak','mill','oak','tower','arch','crypt'].includes(k);
-  const low=['stone','stakes','wall','grave','flame'].includes(k);
+  const wide=['temple','chapel','manor','keep','stand','barn','bluff','cap','peak','mill','oak','tower','arch','crypt'].includes(k);
+  const low=['brick','pale','stone','stakes','wall','grave','flame'].includes(k);
   const anim=['mill','wreck','shell','arch','rune','cap','tower','tent','stand','barn','crypt'].includes(k);
   props.push({k,x,y,size,seed:rng(),tall:k==='stone'?0:low?40:139,width:wide?43:low?13:28,anim});
   if(!low){
@@ -169,6 +169,7 @@ function dressField(id){
   rect(x,y-h,2,h,litter+'9c');rect(x+3,y-h+1,2,h,litter+'66');
   if(grass&&N(14)===2)rect(x,y-h,3,2,id===9?'#b3fff3':j%2?'#edd687':'#c4acf0')
  }
+ if(mission?.c.historic)return dressHistory(mission.c,{rect,oval,add,grove,R,N});
  for(let i=0;i<185;i++){
   let x=R(1930)-965,y=R(1080)-540;
   if(id===5||id===1&&x<0||Math.abs(x)<292&&Math.abs(y)<155||id===10&&x<0)continue;

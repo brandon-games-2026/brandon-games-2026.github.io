@@ -13,6 +13,7 @@ function orders(mode,x,y){
   u.command=mode==='dig'&&!coverable(u.k)?'hold':mode;
   u.goal=mode==='charge'?null:(mode==='hold'||mode==='dig')?{x:u.x,y:u.y}:
    {x:clamp(x+u.homeX-cx,-800,800),y:clamp(y+u.lane-cy,-450,450)};
+  if(mission?.c.historic&&mode==='move')boundPass(u.goal,mission.c.historic);
   if(biome===10&&mode==='move'&&wallBand(u.goal.y)&&Math.abs(u.goal.x-gateX)<19){
    u.goal.x=gateX+20*(Math.sign(u.goal.x-gateX)||u.bank)
   }
@@ -384,7 +385,7 @@ function advanceFighter(u,dt){
   if(Math.abs(dx)>2||Math.abs(dy)<5)u.face=dx>=0?1:-1
  }else u.face=Math.sign(mx);
  if(passing)u.face=u.rideFace;
- if(biome===10&&u!==hero&&((free&&!canAttack)||u.command==='move')){
+ if(biome===10&&!route&&u!==hero&&((free&&!canAttack)||u.command==='move')){
   const detour=gateRoute(u,free?v:u.goal);
   if(detour)[mx,my]=detour
  }
@@ -394,7 +395,8 @@ function advanceFighter(u,dt){
   speed*=clamp(1-slope*.91,.64,1.14)
  }
  if(biome===1&&u.x<coast(u.y))speed*=.62;
- if(biome===6&&riding(u))speed*=1-.25*fieldMud(u.x,u.y);
+ if(mission?.c.historic)speed*=historicalPace(mission.c,u);
+ else if(biome===6&&riding(u))speed*=1-.25*fieldMud(u.x,u.y);
  if(!route&&!riding(u)&&(u.swing>0||u.attack>0))speed*=.45;
  if(riding(u)&&u.momentum>38)speed*=1.19;
  u.mx=speed*mx/norm;u.my=speed*my/norm;u.walk=Math.abs(u.mx)+Math.abs(u.my)>1;

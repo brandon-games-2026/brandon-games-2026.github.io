@@ -30,11 +30,11 @@ function resize(){
 new ResizeObserver(resize).observe(C);resize();
 function fit(){
  tracking=false;$('follow').classList.remove('on');
- let w=mission?365:biome===10?395:294,h=mission?181:biome===10?198:165;
+ let w=mission?365:biome===10?395:294,h=mission?.c.historic?201:mission?181:biome===10?198:165;
  for(let u of units)if(u.hp>0){
   w=Math.max(w,Math.abs(u.x)+34);h=Math.max(h,Math.abs(u.y)+18*size(u))
  }
- cam={x:biome===10?-44:0,y:biome===11?-33:-12,z:clamp(Math.min(1.22,W/(w*2.55*scale),H/((h+12)*2.43*scale)),.20,1.22)}
+ cam={x:biome===10?-44:0,y:mission?.c.historic?-29:biome===11?-33:-12,z:clamp(Math.min(1.22,W/(w*2.55*scale),H/((h+12)*2.43*scale)),.20,1.22)}
 }
 function constrain(){cam.x=clamp(cam.x,-800,800);cam.y=clamp(cam.y,-455,455)}
 function zoom(z,x=W/2,y=H/2){tracking=false;$('follow').classList.remove('on');let [a,b]=groundPoint(x,y);cam.z=clamp(z,.20,5.6);let [c,d]=groundPoint(x,y);cam.x+=a-c;cam.y+=b-d;constrain()}
@@ -85,6 +85,10 @@ let mapId=0,drops=[];
 try{mapId=Number(localStorage.getItem('ironvaleMap'))}catch{}
 terrain(0);
 function reset(){
+ $('field').classList.toggle('historical',!!mission?.c.historic);
+ $('field').classList.toggle('courtyard',mission?.c.historic==='waterloo');
+ $('armyA').textContent=mission?.c.armies?.[0]||'Tide';
+ $('armyB').textContent=mission?.c.armies?.[1]||'Ember';
  grid.clear();resetClash();
  effectsPool.length=0;marks=[];clouds=[];drops=[];debris=[];flashes=[];single=false;shake=0;tracking=false;
  clearTimeout(timer);$('msg').hidden=true;
@@ -232,7 +236,10 @@ function start(){
 function deploy(){
  if(exhibition){squads=exhibition.saved;if(biome!==exhibition.map)terrain(exhibition.map);exhibition=null}
  if(expedition){squads=expedition.saved;if(biome!==expedition.map)terrain(expedition.map);expedition=null}
- if(mission){squads=mission.saved;if(biome!==mission.map)terrain(mission.map);mission=null}
+ if(mission){
+  const previous=mission;mission=null;squads=previous.saved;
+  if(previous.c.historic||biome!==previous.map)terrain(previous.map)
+ }
  if(wave){squads=wave.saved;if(biome!==wave.map)terrain(wave.map);wave=null}playing=false;reset();resize();fit();release()}
 $('start').onclick=start;$('back').onclick=()=>{if(expedition)modal('Return to camp?', '<p>Leave this battle and return to your last checkpoint.</p>',[['Stay'],['Camp',()=>{deploy();routePanel()}]]);else if(mission)modal('Leave scenario?','<p>End the battle and return to your sandbox.</p>',[['Stay'],['Leave',deploy]]);else if(wave)modal('End survival run?','<p>Return to the sandbox and lose this run.</p>',[['Stay'],['End run',deploy]]);else deploy()};$('speed').onclick=()=>{rate=rate===1?2:rate===2?3:rate===3?.5:1;updateUI()}
 $('pause').onclick=()=>{paused=!paused;updateUI()}
@@ -631,7 +638,7 @@ function draw(time){
  g.restore();
  if(demo){sparks();return}
  if(!cinema&&playing&&cam.z>1.19&&!chosen){
-  const w=Math.min(126,W*.22),h=w*.59,x=W-w-12,y=W>650?12:mission?9:57;
+  const w=Math.min(126,W*.22),h=w*.59,x=W-w-12,y=mission?.c.historic&&W<660?53:W>650?12:mission?9:57;
   g.fillStyle='#121a15ce';g.fillRect(x,y,w,h);g.strokeStyle='#c79555';g.lineWidth=1;g.strokeRect(x,y,w,h)
   g.save();g.beginPath();g.rect(x,y,w,h);g.clip();
   for(let u of units)if(u.hp>0){g.fillStyle=colors[u.t];g.fillRect(x+w*(.5+u.x/1640),y+h*(.5+u.y/940),2,2)}

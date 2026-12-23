@@ -27,7 +27,7 @@ function groundPoint(x,y){
  return [(x-W/2)/s+cam.x,(y-H/2)/s/depth()+cam.y]
 }
 function terrain(id){
- biome=id;hills=relief[id]||[];groundKey='';props=[];seed=371+id*109;
+ biome=id;hills=mission?.c.hills||relief[id]||[];groundKey='';props=[];seed=371+id*109;
  const palette=[
   [[40,66,45],[116,139,70],[165,133,86]],
   [[117,94,77],[210,180,130],[150,118,85]],
@@ -42,7 +42,7 @@ function terrain(id){
   [[56,66,46],[146,156,81],[149,114,76]],
   [[64,66,45],[161,159,78],[161,102,66]]
  ][id];
- let [lo,hi,dirt]=palette;
+ let [lo,hi,dirt]=mission?.c.palette||palette;
  let a=canvas(1152,896),p=a.getContext('2d'),im=p.createImageData(a.width,a.height),d=im.data;
  const ns=Float32Array.from({length:65536},rng);
  function noise(x,y){
@@ -55,7 +55,10 @@ function terrain(id){
   const X=x*2-1152,Y=y*2-896;
   let r=Y+X*.16-23*Math.sin(X*.012),path=Math.abs(r);
   let mud=clamp((n-.61)*2.6,0,.74);
-  if(id===10) mud+=clamp((48-Math.abs(Y+15*Math.sin(X/96)))/22,0,.77);
+  if(mission?.c.historic==='thermopylae')mud+=clamp((32-Math.abs(Y-10*Math.sin(X/79))+grain*.5)/23,0,1)*.76;
+  else if(mission?.c.historic==='agincourt')mud=churned(X,Y)?.59+.36*noise(x/9,y/8):mud;
+  else if(mission?.c.historic==='gettysburg')mud+=clamp((25-Math.abs(X-turnpike(Y)))/7,0,1)*.92;
+  else if(id===10) mud+=clamp((48-Math.abs(Y+15*Math.sin(X/96)))/22,0,.77);
   else if(id===11) mud+=clamp((19-Math.abs(X-136-44*Math.sin(Y/72)))/16,0,.67);
   else if(id===0){
    path=Math.min(path,Math.abs(X-Y*.55+64+13*Math.cos(.026*Y))*.92);
@@ -92,7 +95,7 @@ function propSprite(k,v){
  const c=canvas(112,144),p=c.getContext('2d');p.translate(56,137);
  function rect(x,y,w,h,col){p.fillStyle=col;p.fillRect(x,y,w,h)}
  function poly(col,...xy){p.fillStyle=col;p.beginPath();for(let j=0;j<xy.length;j+=2)p.lineTo(xy[j],xy[j+1]);p.fill()}
- if(paintLandmark(k,v,p,rect,poly)){}
+ if(paintHistoricProp(k,v,rect,poly)||paintLandmark(k,v,p,rect,poly)){}
  else if(k==='pine'||k==='frost'){
   rect(-5,-62,10,63,'#352920');rect(-2,-62,5,62,'#60412a');
   let hue=[['#122c29','#1b4837','#36603b','#678846'],['#192e27','#285337','#46773f','#92a952'],['#12242a','#183b33','#23534a','#55805b']][v];
