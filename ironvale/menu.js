@@ -240,6 +240,8 @@ function installMenu(){
   document.body.classList.remove('atHome');campaignLabel();
   exhibition={saved:squads,map:mapId||0};squads=ring?ringOfSteel():seven?lastGuard():brokenRanks();terrain(0);start();
   cam=seven?{x:8,y:-19,z:Math.min(W/320,H/247)/scale}:ring?{x:22,y:-23,z:Math.min(W/437,H/304)/scale}:{x:0,y:-20,z:Math.min(W/585,H/490)/scale};
+  const direct=new URLSearchParams(location.search).get('control')==='1';
+  if(direct){chosen=units[0];$('possess').click()}
   paused=true;updateUI();message((ring?'Ring of Steel':seven?'Seven Against One':'Broken Ranks')+' · Tap Play')
  }else if(match==='thousand'){
   document.body.classList.remove('atHome');campaignLabel();exhibition={saved:squads,map:mapId||0};squads=grandRanks();start();paused=true;updateUI();message('Thousand Spears · Tap Play')

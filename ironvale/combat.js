@@ -43,6 +43,9 @@ function particlesStep(dt){
 }
 function hurt(u,damage,from,heavy=false,projectile=false){
  if(u.hp<=0||u.crossing)return;
+ if(u===hero&&u.skip&&!u.skip.heavy&&!heavy&&!projectile&&elapsed-u.skip.at<.14){
+  u.dodged=elapsed+.38;return
+ }
  u.attacker=from;u.alert=elapsed+1.6;
  if(projectile&&u.prone&&!heavy)damage*=.7;
  if(projectile&&u.wardUntil>elapsed)damage*=u.fortUntil>elapsed?.5:.76;
@@ -65,6 +68,7 @@ function hurt(u,damage,from,heavy=false,projectile=false){
  const force=power*(heavy?158:30)/mass;
  const dealt=Math.min(u.hp,damage*power);from.damage=(from.damage||0)+dealt;u.hp-=damage*power;u.hit=.14;u.vx+=Math.cos(dir)*force;u.vy+=Math.sin(dir)*force;
  if(from.strike?.at===elapsed&&from.strike.x===u.x&&from.strike.y===u.y)from.strike.blocked=guarded;
+ if(hero&&(u===hero||from===hero))pilotHit(u,guarded,dealt);
  makeContact(u,from,guarded,heavy,projectile,dealt);
  if(guarded){u.brace=.21;impact(.08,.15,4600)}
  if(heavy&&!guarded&&!huge(u.k)&&!mount(u.k)&&!u.air){
@@ -101,6 +105,7 @@ function hurt(u,damage,from,heavy=false,projectile=false){
  if(chosen===u)chosen=single?null:units.find(a=>a.hp>0&&a.q===u.q)||null
 }
 function nearest(u){
+ if(u===hero&&pilotMode())return pickFoe(u);
  if(u===hero&&u.locked){
   if(u.locked.hp>0&&!u.locked.crossing)return u.locked;
   u.locked=null
@@ -334,7 +339,12 @@ function advanceFighter(u,dt){
  const free=!u.command||u.command==='charge';
  const walled=biome===10&&wallBetween(u,v);
  if(walled&&!ranged(u))canAttack=false;
- if(u===hero){
+ const manual=u===hero&&pilotMode();
+ if(manual){
+  let dash;
+  [mx,my,dash,attack]=pilotMove(u,v,dx,dy,d,reach);
+  speed=dash||speed*(u.block?.77:1.69)
+ }else if(u===hero){
   mx=pad.x+(keys.KeyD?1:0)-(keys.KeyA?1:0);my=pad.y+(keys.KeyS?1:0)-(keys.KeyW?1:0);
   u.block=keys.block||keys.ShiftLeft;speed*=u.block?.57:1.55;attack=(keys.attack||keys.Space)&&!u.block
  }else if(route){[mx,my]=route}
@@ -461,6 +471,7 @@ function advanceFighter(u,dt){
   u.strikes++;u.style=(u.strikes+u.id)%2;
   u.heavy=u===hero&&u.powerUntil>elapsed;
   if(u.heavy)u.powerUntil=0;
+  if(manual)u.pressUntil=0;
   chooseCut(u)
  }else if(u!==hero&&u.special<=0&&u.cd>.54&&d<26&&closeWeapon(u)&&u.attack<=0){
   if(shove(u)&&free)u.retreat=.72
@@ -474,6 +485,9 @@ function advanceFighter(u,dt){
  if(press){
   // Side steps and withdrawals keep the opponent in view.
   u.face=Math.abs(dx)>5?Math.sign(dx):beforeTurn
+ }
+ if(manual&&(u.locked||u.aimAngle!=null||u.block||attack||u.swing>0||u.skip||d<reach+21)){
+  u.face=Math.abs(dx)>2?Math.sign(dx):beforeTurn
  }
  if(passing)u.face=u.rideFace;
  if(biome===10&&!route&&u!==hero&&((free&&!canAttack)||u.command==='move')){
@@ -501,7 +515,7 @@ function advanceFighter(u,dt){
  if(biome===1&&u.x<coast(u.y))speed*=.62;
  if(mission?.c.historic)speed*=historicalPace(mission.c,u);
  else if(biome===6&&riding(u))speed*=1-.25*fieldMud(u.x,u.y);
- if(!route&&!riding(u)&&(u.swing>0||u.attack>0))speed*=.45;
+ if(!route&&!riding(u)&&(u.swing>0||u.attack>0))speed*=manual?(u.swing>0?.68:.84):.45;
  if(riding(u)&&u.momentum>38)speed*=1.19;
  u.mx=speed*mx/norm;u.my=speed*my/norm;u.walk=Math.abs(u.mx)+Math.abs(u.my)>1;
  u.prone=d>52&&[4,11,12,14].includes(u.k)&&(u===hero?!!u.layLow:!u.walk&&(u.dug||u.sheltered&&u.id%2===0));
@@ -534,6 +548,7 @@ function simulate(dt){
  for(let u of units)if(u.hp>0)advanceFighter(u,dt);
  separate(dt);if(biome===10)for(const u of units)enforceGate(u);projectileStep(dt);earthStep();extraStep(dt);fieldStep();scenarioStep(dt);
  if(mission?.id===2)for(const u of units)if(Math.abs(u.x)<180)u.y=clamp(u.y,-90,90);particlesStep(dt);advanceClashes();
- if(hero){cam.x=hero.x;cam.y=hero.y-heightAt(hero.x,hero.y)-16*size(hero)}
+ if(hero&&pilotMode())pilotCamera(hero,dt);
+ else if(hero){cam.x=hero.x;cam.y=hero.y-heightAt(hero.x,hero.y)-16*size(hero)}
  if(Math.floor(elapsed*8)!==Math.floor((elapsed-dt)*8))updateUI()
 }

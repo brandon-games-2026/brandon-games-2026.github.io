@@ -10,7 +10,7 @@ function beginRecord(){
  if(mission||wave||arena||expedition||lesson||demo){randomState=0;return}
  randomState=playback?.seed||sharedSeed||Math.floor(Math.random()*2147483645)+1;
  if(!playback){
-  tape={melee:17,seed:randomState,map:biome,list:JSON.parse(JSON.stringify(squads)),events:[],rules:rules||{morale:settings.morale,barricades:settings.barricades,sight:!!settings.sight}}
+  tape={melee:18,seed:randomState,map:biome,list:JSON.parse(JSON.stringify(squads)),events:[],rules:rules||{morale:settings.morale,barricades:settings.barricades,sight:!!settings.sight}}
  }
  rules=playback?.rules||tape.rules
 }
@@ -20,10 +20,15 @@ function logInput(type,...values){
 function inputStep(){
  if(playback){
   while(playback.events[logIndex]?.[0]===battleTick){
-   const [,event,a,b,c,d,e,f]=playback.events[logIndex++],u=units[a-1];
+   const [,event,a,b,c,d,e,f,tap,guard,evade,angle]=playback.events[logIndex++],u=units[a-1];
    if(event==='drive'){
+    if(u&&hero!==u&&pilotMode())startDrive(u);
     hero=u||null;pad.x=b;pad.y=c;keys.attack=d;keys.block=e;
-    if(hero)hero.locked=units[f-1]||null
+    if(hero){
+     if(pilotMode()&&(hero.locked?.id||0)!==f)hero.scan=0;
+     hero.locked=units[f-1]||null;
+     if(pilotMode())acceptDrive(hero,tap,guard,evade,angle)
+    }
    }else if(event==='order'){
     chosen=u;single=b;ordersAll=c;orders(d,e,f);chosen=null
    }else if(event==='focus'){
@@ -32,10 +37,14 @@ function inputStep(){
    else if(event==='bash')shove(u);
    else if(event==='kit')gearChange(u,b,c)
   }
- }else if(tape){
-  const args=[hero?.id||0,pad.x+(keys.KeyD?1:0)-(keys.KeyA?1:0),pad.y+(keys.KeyS?1:0)-(keys.KeyW?1:0),!!(keys.attack||keys.Space),!!(keys.block||keys.ShiftLeft),hero?.locked?.id||0];
+ }else{
+  if(hero)acceptDrive(hero,keys.tapStrike,keys.tapGuard,keys.evade,touchDrive.aim);
+  if(tape){
+  const args=[hero?.id||0,pad.x+(keys.KeyD?1:0)-(keys.KeyA?1:0),pad.y+(keys.KeyS?1:0)-(keys.KeyW?1:0),!!(keys.attack||keys.Space),!!(keys.block||keys.ShiftLeft),hero?.locked?.id||0,!!keys.tapStrike,!!keys.tapGuard,!!keys.evade,touchDrive.aim];
   const key=args.join(',');
-  if(previousKeys!==key){previousKeys=key;logInput('drive',...args)}
+  if(previousKeys!==key||keys.tapStrike||keys.tapGuard||keys.evade){previousKeys=key;logInput('drive',...args)}
+  }
+  keys.tapStrike=keys.tapGuard=keys.evade=false
  }
  battleTick++
 }
