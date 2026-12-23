@@ -1686,8 +1686,9 @@ function fxStep(dt){if(!fxOn)return;var g=fxg;g.setTransform(DPR,0,0,DPR,0,0);g.
     g.save();g.translate(o.x,o.y);g.rotate(o.r);if(o.k){g.fillStyle=o.c;g.fillRect(-o.s/2,-o.s/4,o.s,o.s/2);}else{g.scale(Math.cos(o.r*2),1);g.fillStyle='#ffd23f';g.beginPath();g.arc(0,0,o.s,0,7);g.fill();g.strokeStyle='#c18a06';g.lineWidth=2;g.stroke();g.fillStyle='#fff6b0';g.fillRect(-o.s*0.2,-o.s*0.5,o.s*0.4,o.s);}g.restore();}
   if(!FX.length){g.clearRect(0,0,fxW,fxH);fxOn=false;}}
 
-// ---------- input: tap = squish (tap-only; no hold-to-squish), drag = move/merge/feed/offer, long-press = profile, pinch/pan/double-tap = zoom ----------
-var PTR={},nPtr=0,pinch=null,pan=null,lastTap={t:-9,x:0,y:0},lpT=null;
+// ---------- input: tap = squish, drag = move/merge/feed/offer, long-press = profile, pinch = zoom ----------
+var PTR={},nPtr=0,pinch=null,pan=null,lpT=null;
+var PINCH_SLOP=12; // CSS pixels of separation change before two overlapping taps become a pinch
 function pt(e){var b=cv.getBoundingClientRect();return{x:e.clientX-b.left,y:e.clientY-b.top};}
 function hit(x,y){var tol=1/Math.max(1,cam.z*0.8);for(var i=order.length-1;i>=0;i--){var s=order[i],r=rad(s.tier)+8*tol;var dx=x-s.x,dy=y-(s.y-s.z-rad(s.tier)*0.8);if(dx*dx+dy*dy*1.2<r*r*1.35)return s;}return null;}
 function mergeTarget(d){var r=rad(d.tier),best=null,bd=r*1.4;for(var i=0;i<SL.length;i++){var s=SL[i];if(s===d||!canMerge(d,s))continue;var dd=Math.hypot(s.x-d.x,(s.y-d.y));if(dd<bd){bd=dd;best=s;}}return best;}
@@ -1696,8 +1697,8 @@ cv.addEventListener('pointerdown',function(e){
   e.preventDefault();ac();lastIn=performance.now();var sp=pt(e);PTR[e.pointerId]=sp;nPtr=Object.keys(PTR).length;try{cv.setPointerCapture(e.pointerId);}catch(_){}
   if(nPtr===2){clearLP();var ids=Object.keys(PTR),a=PTR[ids[0]],b=PTR[ids[1]];
     if(drag){var ds=drag.s;if(drag.moved){ds.dragging=false;ds.trav=true;}drag=null;}
-    pan=null;pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,z:cam.z,m:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},w:toWorld((a.x+b.x)/2,(a.y+b.y)/2)};return;}
-  if(nPtr>2)return;
+    pan=null;pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:cam.z,active:false,w:toWorld((a.x+b.x)/2,(a.y+b.y)/2)};return;}
+  if(nPtr>2){pinch=null;return;}
   var p=toWorld(sp.x,sp.y);ptrW=p;
   if(rushHit(p)){rushTap();return;}
   if(gold.on&&Math.hypot(p.x-gold.x,p.y-(gold.y-gold.z-20))<46){tapGolden();return;}
@@ -1713,15 +1714,19 @@ cv.addEventListener('pointerdown',function(e){
     if(!drag&&!s.seek&&!s.tgt&&!s.eat){drag={s:s,pid:e.pointerId,ox:s.x-p.x,oy:s.y-p.y,sx:sp.x,sy:sp.y,moved:false,lx:p.x};
       lpT=setTimeout(function(){lpT=null;if(drag&&drag.s===s&&!drag.moved&&SL.indexOf(s)>=0){drag=null;openProfile(s);}},480);}
   }else{
-    var now=T;if(now-lastTap.t<0.32&&Math.hypot(sp.x-lastTap.x,sp.y-lastTap.y)<30){lastTap.t=-9;if(cam.z>1.05){cam.z=1;cam.x=0;cam.y=0;clampCam();}else zoomAt(sp.x,sp.y,2);return;}
-    lastTap={t:now,x:sp.x,y:sp.y};
     if(cam.z>1.01)pan={pid:e.pointerId,sx:sp.x,sy:sp.y,cx:cam.x,cy:cam.y};
     burst(p.x,p.y,'rgba(255,255,255,.8)',3,90);}
 });
 cv.addEventListener('pointermove',function(e){
   var sp=pt(e);if(PTR[e.pointerId])PTR[e.pointerId]=sp;
-  if(pinch){var ids=Object.keys(PTR);if(ids.length<2)return;var a=PTR[ids[0]],b=PTR[ids[1]],d=Math.hypot(a.x-b.x,a.y-b.y)||1,m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
-    cam.z=Math.max(1,Math.min(ZMAX,pinch.z*d/pinch.d));cam.x=pinch.w.x-m.x/cam.z;cam.y=pinch.w.y-m.y/cam.z;clampCam();return;}
+  if(pinch){var ids=Object.keys(PTR),a=PTR[ids[0]],b=PTR[ids[1]],d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(!pinch.active){
+      if(Math.abs(d-pinch.d)<=PINCH_SLOP)return;
+      pinch.d+=Math.sign(d-pinch.d)*PINCH_SLOP; // start smoothly at the threshold
+      pinch.active=true;
+    }
+    var scale=1+(d-pinch.d)/Math.max(48,pinch.d);
+    cam.z=Math.max(1,Math.min(ZMAX,pinch.z*scale));cam.x=pinch.w.x-(a.x+b.x)/(2*cam.z);cam.y=pinch.w.y-(a.y+b.y)/(2*cam.z);clampCam();return;}
   if(pan&&e.pointerId===pan.pid){cam.x=pan.cx-(sp.x-pan.sx)/cam.z;cam.y=pan.cy-(sp.y-pan.sy)/cam.z;clampCam();return;}
   var p=toWorld(sp.x,sp.y);ptrW=p;
   if(!drag||e.pointerId!==drag.pid)return;var s=drag.s;
@@ -2919,7 +2924,7 @@ $('buy').addEventListener('click',function(e){ac();if(e.target.closest('#buyX'))
 $('buyX').addEventListener('click',function(e){e.stopPropagation();S.buyN=S.buyN===1?10:S.buyN===10?0:1;sBuy();updUI();if(openSheet==='shShop')buildShop();});
 $('tabU').addEventListener('click',function(){shopTab='u';buildShop();});
 $('tabC').addEventListener('click',function(){shopTab='c';buildShop();});
-$('zoomB').addEventListener('click',function(){ac();if(cam.z>1.02){cam.z=1;cam.x=0;cam.y=0;clampCam();}else focusPen(0);});
+$('zoomB').addEventListener('click',function(){ac();zoomAt(W/2,H/2,cam.z>1.02?1:2);});
 $('rcd').addEventListener('click',function(){ac();open('shRace');});
 function upCostN(u,l){var mx=u.mx(),n=S.buyN===1?1:S.buyN===10?10:999,c=0,k=0;for(var i=0;i<n&&l+i<mx;i++){var ci=u.cost(l+i);if(c+ci>S.goo&&k>0)break;c+=ci;k++;if(c>S.goo)break;}return{c:c,k:k};}
 function buyNLabel(){return S.buyN===1?'×1':S.buyN===10?'×10':'Max';}
@@ -3807,7 +3812,7 @@ document.addEventListener('pointerdown',e=>{
     ac();tone(425,323,.041,'sine',.056);buzz(4);
   }
 },true);
-var BUILD='20261223.restart8',updT=0;
+var BUILD='20261223.touch9',updT=0;
 function checkUpdate(){if(SIM||!window.fetch||location.protocol==='file:'||Date.now()-updT<6e5)return;updT=Date.now();
   fetch(location.pathname+'?vc='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){var m=/var BUILD='([0-9a-z_.-]+)'/.exec(t||'');if(m&&m[1]!==BUILD)showUpd();}).catch(function(){});}
 function showUpd(){if($('updBar'))return;var b=document.createElement('button');b.id='updBar';b.textContent='✨ A new version of Slime Farm is ready · tap to update';b.addEventListener('click',function(){saveNow();noSave=true;location.reload();});document.body.appendChild(b);}
