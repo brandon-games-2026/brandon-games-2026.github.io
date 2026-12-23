@@ -149,7 +149,8 @@ article:has(#lessons){width:min(585px,94vw);max-width:none}
 :root{
  --ui:system-ui,-apple-system,"Segoe UI",sans-serif;
  --insetX:max(8px,env(safe-area-inset-left),env(safe-area-inset-right));
- --panelH:calc(100dvh - max(12px,4dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+ --safeH:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+ --panelH:calc(var(--safeH) - max(12px,4dvh));
  --panelW:calc(100vw - 2 * var(--insetX));
  --tap:clamp(33px,9.8dvh,46px);
  --gutter:clamp(5px,1.65dvh,12px);
@@ -237,10 +238,10 @@ small{font-size:11px;letter-spacing:1.15px;font-weight:720}
 #chapters button,#maps button,#presets button,#entries button{display:flex;flex-direction:column;gap:0;padding:0;min-width:0;overflow:hidden;position:relative;
  background:linear-gradient(110deg,#253533,#1c282a);border-color:#646953}
 #chapters canvas,#maps canvas,#presets canvas{display:block;image-rendering:pixelated;width:100%;margin:0;object-fit:cover}
-#chapters canvas{height:clamp(36px,calc((100dvh - 182px)/3),86px)}
+#chapters canvas{height:clamp(36px,calc((var(--safeH) - 190px)/3),86px)}
 #chapters button span,#presets button span{font-size:clamp(12px,3.6dvh,15px);line-height:clamp(21px,6.4dvh,31px)}
 #chapters small{position:absolute;left:0;top:0;color:#ffe6a2;padding:3px 6px;background:#0c1619dc;letter-spacing:.8px;font-size:10px}
-#maps canvas{height:clamp(36px,calc((100dvh - 167px)/3),96px)}
+#maps canvas{height:clamp(36px,calc((var(--safeH) - 174px)/3),96px)}
 #maps button span{font-size:clamp(12px,3.45dvh,15px);line-height:1.6;position:absolute;bottom:0;width:100%;background:#0e191ce0}
 #maps button[aria-pressed=true]{border:2px solid #ffdc85;box-shadow:none}
 #maps button[aria-pressed=true] span{color:#ffdf93;background:#432f16ef}
@@ -255,11 +256,11 @@ small{font-size:11px;letter-spacing:1.15px;font-weight:720}
 .subline:before{content:"";height:1px;flex:1;background:#a48e5d80}
 .subline small{order:-1}
 #presets,#entries{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--gutter)}
-#presets canvas{height:clamp(38px,calc((100dvh - 212px)/2),80px)}
+#presets canvas{height:clamp(38px,calc((var(--safeH) - 216px)/2),80px)}
 #entries{grid-template-columns:repeat(4,minmax(0,1fr))}
 #entries button{background:radial-gradient(ellipse at top,#405044,#182525 85%);font-size:clamp(12px,3.55dvh,16px);padding:4px;line-height:1.5}
 #entries button.on{background:#234d43;border-color:#83e2ca}
-#entries canvas{height:clamp(37px,calc((100dvh - 221px)/2),90px);width:auto;image-rendering:pixelated}
+#entries canvas{height:clamp(37px,calc((var(--safeH) - 228px)/2),84px);width:auto;image-rendering:pixelated}
 #veil article:has(#codex,#preferences,#lessons){width:min(590px,var(--panelW))}
 #codex{margin:0;gap:14px}
 #codex canvas{width:34%;border:1px solid #987a4b;border-radius:4px;background:radial-gradient(ellipse at center,#45534a,#172322)}
@@ -290,8 +291,8 @@ small{font-size:11px;letter-spacing:1.15px;font-weight:720}
  #entries button,#presets button span{font-size:12px}
 }
 @media(max-height:350px){
- #chapters canvas{height:clamp(37px,calc((100dvh - 164px)/3),61px)}
- #maps canvas{height:clamp(36px,calc((100dvh - 163px)/3),63px)}
+ #chapters canvas{height:clamp(37px,calc((var(--safeH) - 164px)/3),61px)}
+ #maps canvas{height:clamp(36px,calc((var(--safeH) - 163px)/3),63px)}
  #codex canvas{width:29%}
  #preferences .toggle{min-height:32px}
  #lessons h3{margin:7px 0}
