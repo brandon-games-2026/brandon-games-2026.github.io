@@ -3,9 +3,9 @@ let expedition=null,run=readStore('iv.road',null),hall=readStore('iv.hall',[]);
 const paths=[
  [['Thornwood',0,0,0,3],['Frost Gate',3,2,1,4]],
  [['Ballast Bay',1,1,1,5],['Ember Ridge',4,5,2,6]],
- [['Old Abbey',2,11,0,7],['Three Towers',0,10,2,8]],
- [['Mist Lake',3,8,2,9],['Red Foundry',4,7,1,10]],
- [['Crown of Dawn',0,12,0,12],['Crown of Dusk',2,9,2,12]]
+ [['Old Abbey',8,11,0,7],['Three Towers',6,10,2,8]],
+ [['Mist Lake',7,8,2,9],['Red Foundry',4,7,1,10]],
+ [['Crown of Dawn',5,12,0,12],['Crown of Dusk',9,9,2,12]]
 ];
 const origins=[
  ['Gold Pennant',24,[0,25,2,24],'Shield line, halberds, bows and a captain.'],
@@ -61,7 +61,7 @@ function routePanel(){
  drawRoad();
  for(const b of $('copy').querySelectorAll('[data-fork]')){
   const i=+b.dataset.fork;
-  const c=paths[stage][i];paintCard(b.firstChild,{art:[origins[run.origin][1],[0,4,1,5,8,6,11,15,16,23,25,30,24][c[2]]],sky:['#8aa354','#d19863','#71528e','#aac4e6','#c86249'][c[1]]},stage+i);
+  const c=paths[stage][i];paintCard(b.firstChild,{art:[origins[run.origin][1],[0,4,1,5,8,6,11,15,16,23,25,30,24][c[2]]],map:c[1],sky:skyColors[c[1]]},stage+i);
   b.onclick=()=>{ $('veil').hidden=true;march(i) }
  }
 }

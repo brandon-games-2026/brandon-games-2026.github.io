@@ -27,15 +27,22 @@ function resize(){
 new ResizeObserver(resize).observe(C);resize();
 function fit(){
  tracking=false;$('follow').classList.remove('on');
- let w=mission?365:258,h=mission?181:135;
+ let w=mission?365:biome===10?395:294,h=mission?181:biome===10?198:165;
  for(let u of units)if(u.hp>0){
   w=Math.max(w,Math.abs(u.x)+34);h=Math.max(h,Math.abs(u.y)+18*size(u))
  }
- cam={x:0,y:0,z:clamp(Math.min(1.22,W/(w*2.42*scale),H/(h*2.34*scale)),.48,1.22)}
+ cam={x:biome===10?-44:0,y:biome===11?-33:-12,z:clamp(Math.min(1.22,W/(w*2.55*scale),H/((h+12)*2.43*scale)),.20,1.22)}
 }
-function constrain(){cam.x=clamp(cam.x,-410,410);cam.y=clamp(cam.y,-255,255)}
-function zoom(z,x=W/2,y=H/2){tracking=false;$('follow').classList.remove('on');let [a,b]=project(x,y);cam.z=clamp(z,.48,5.6);let [c,d]=project(x,y);cam.x+=a-c;cam.y+=b-d;constrain()}
-$('plus').onclick=()=>zoom(cam.z*1.35);$('minus').onclick=()=>zoom(cam.z/1.35);$('fit').onclick=fit;
+function constrain(){cam.x=clamp(cam.x,-800,800);cam.y=clamp(cam.y,-455,455)}
+function zoom(z,x=W/2,y=H/2){tracking=false;$('follow').classList.remove('on');let [a,b]=groundPoint(x,y);cam.z=clamp(z,.20,5.6);let [c,d]=groundPoint(x,y);cam.x+=a-c;cam.y+=b-d;constrain()}
+$('plus').onclick=()=>zoom(cam.z*1.35);$('minus').onclick=()=>zoom(cam.z/1.35);$('fit').onclick=()=>{
+ if(playing)return fit();
+ const old=cam;fit();
+ if(Math.abs(old.z-cam.z)<.02&&Math.abs(old.x-cam.x)<6&&Math.abs(old.y-cam.y)<6){
+  cam={x:0,y:0,z:Math.min(W/2180,H/1080)/scale};
+  message('Full field · Tap fit again for armies')
+ }
+};
 let timer;
 function loadPreset(list,map=0){
  change();squads=list;if(map!==biome)terrain(map);reset();fit();save()
@@ -51,17 +58,19 @@ $('armies').onclick=()=>modal('Armies','<p>Pick a preset below or build matched 
  ['Ridge charge',()=>loadPreset([
  ...host(0,6,196,2,4,153),...host(0,7,155,1,7,0),...host(0,2,260,1,6,0),
  ...host(1,1,88,2,9,123).map(q=>({...q,stance:1})),...host(1,0,152,1,6,0),...host(1,4,225,2,4,124)
- ])],
+ ],11)],
+ ['Keep siege',siege],
  ['Shield lines',()=>loadPreset(defaults())],
  ['Steel vs powder',()=>loadPreset([
  ...[0,1,2].flatMap((k,i)=>host(0,k,135+52*i,2,12,124)),
  ...host(1,4,160,2,12,124),...host(1,3,220,1,3,0),...host(1,0,96,1,10,0)],1)],
  ['Titan at dusk',()=>loadPreset([...host(0,5,146,1,1,0),...host(0,4,223,2,5,100),
  ...host(1,0,100,2,12,116),...host(1,1,186,2,8,104),...host(1,2,238,1,6,0)],2)],
- ['Grand melee (320)',()=>loadPreset([0,1].flatMap(t=>[0,0,1,2].flatMap((k,i)=>host(t,k,87+82*i,4,10,112))))],
+ ['Grand melee (320)',()=>loadPreset([0,1].flatMap(t=>[0,0,1,2].flatMap((k,i)=>host(t,k,230+108*i,4,10,177))))],
  ['Skirmish',()=>loadPreset([0,1].flatMap(t=>[0,1,2].map((k,i)=>({k,t,x:(t?1:-1)*(85+i*25),y:i*65-65,n:2,s:3}))))],
+ ['Arena brawl',()=>loadPreset([...host(0,19,141,2,8,116),...host(0,8,213,1,6,0),...host(1,31,156,2,9,122),...host(1,18,223,1,6,0)],5)],
  ['Cancel']])
-$('map').onclick=()=>{change();terrain((biome+1)%biomes.length);updateUI();save()}
+$('map').onclick=mapGallery;
 function message(t){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,1700)}
 function defaults(){
  return [0,1].flatMap(t=>[[2,215,-45,8],[1,156,-45,8],[0,95,-45,8],[2,215,65,8],[1,156,65,8],[0,95,65,8]].map(([k,x,y,n])=>({k,x:x*(2*t-1),y,t,n,s:1})))
@@ -92,10 +101,11 @@ function spawn(list){
  let x=q.x+(r%2)*3+Math.sin(j*87+q.x)*4+(q.s===2?(Math.abs(r)-rows/4)*(q.t?1:-1)*19:col*spread*1.22),y=q.y+r*spread+Math.sin(j*49+q.y)*1.5;
  let veteran=q.veterans?.[j];
  units.push({id:units.length+1,pursuers:0,kills:0,shield:veteran?.shield??shieldHP(q.k),stun:0,special:0,scanLoot:0,variant:(j+list.indexOf(q))%3,
- homeX:x,momentum:0,air:0,action:0,brace:0,retreat:0,mx:0,my:0,command:null,lane:y,swing:0,vx:0,vy:0,q,t:q.t,k:q.k,banner:j===0&&q.n>4&&q.k===0,x:clamp(x,mission?-445:q.t?11:-445,mission?445:q.t?445:-11),y:clamp(y,-268,268),hp:veteran?.hp??stats[q.k][0],maxHp:veteran?.maxHp??stats[q.k][0],face:q.t?-1:1,pace:.81+rand()*.34,cd:q.k===4?.28+Math.floor(j/rows)*.32+rand()*.13:rand()*1.3,step:rand()*8,walk:false,hit:0,attack:0,dead:0,target:null,scan:0,say:0,block:false})
+ homeX:x,momentum:0,air:0,action:0,brace:0,retreat:0,mx:0,my:0,command:null,lane:y,swing:0,vx:0,vy:0,q,t:q.t,k:q.k,banner:j===0&&q.n>4&&q.k===0,x:clamp(x,mission?-445:q.t?11:-790,mission?445:q.t?790:-11),y:clamp(y,mission?-268:-440,mission?268:440),hp:veteran?.hp??stats[q.k][0],maxHp:veteran?.maxHp??stats[q.k][0],face:q.t?-1:1,pace:.81+rand()*.34,cd:q.k===4?.28+Math.floor(j/rows)*.32+rand()*.13:rand()*1.3,step:rand()*8,walk:false,hit:0,attack:0,dead:0,target:null,scan:0,say:0,block:false})
  const a=units[units.length-1];
  Object.assign(a,{outfit:veteran?.outfit,variant:veteran?.variant??a.variant,k:veteran?.k??a.k,veteran,callsign:veteran?.callsign,rank:q.rank||0,runUp:0,strikes:0,style:0,stepBack:0,recoil:0,recoilDir:0,pressure:0,shaken:0,support:.5+rand()*.6,inspired:0,skill:0,damage:0,dug:false,digTime:0});
  if(a.k===24)a.banner=true;
+ if(biome===10)garrison(a);
  setDefenses(a)
  }}
 }
@@ -111,7 +121,7 @@ function updateUI(){
  $('back').textContent=mission||expedition||wave?'Exit':'Sandbox';
  $('tip').hidden=!!(mission||expedition)&&!hero&&!chosen;
  if(mission)$('objective').textContent=(paused&&elapsed===0?'Tap Play · ':'')+objectiveText();
- $('map').textContent=biomes[biome]+'  ›';
+ $('map').textContent=biomes[biome]+' ›';
  $('cinema').hidden=!!hero;
  if(cinema)$('moviePause').textContent=paused?'Play':'Pause';
  $('follow').hidden=!!hero;$('follow').classList.toggle('on',tracking);
@@ -148,10 +158,10 @@ function standardResult(a,b){
 }
 function change(){history.push({list:squads.slice(),map:biome});if(history.length>32)history.shift()}
 function place(x,y){
- if(selectedLayout){const q=selectedLayout;return changeSquad(q,{...q,x:clamp(x,-437,437),y:clamp(y,-252,252),t:+(x>0)})}
+ if(selectedLayout){const q=selectedLayout;return changeSquad(q,{...q,x:clamp(x,-790,790),y:clamp(y,-440,440),t:+(x>0)})}
  let n=quantity();
  if(units.length+n>320)return message('320 unit limit')
- if(Math.abs(x)>445||Math.abs(y)>268)return message('Deploy inside the field')
+ if(Math.abs(x)>790||Math.abs(y)>440)return message('Deploy inside the field')
  change();squads.push({k:kind,t:+(x>0),x,y,n,s:shape});reset();save();beep(240)
 }
 function quantity(){return Math.ceil(count/capOf(kind))}
@@ -222,7 +232,7 @@ $('deselect').onclick=()=>{chosen=null;updateUI()}
 $('scope').onclick=()=>{if(ordersAll){ordersAll=false;single=false}else if(single){ordersAll=true;single=false}else single=true;updateUI()}
 $('hold').onclick=()=>orders('hold');
 $('charge').onclick=()=>orders('charge');
-$('possess').onclick=()=>{if(!chosen||chosen.hp<=0||ended)return;$('msg').hidden=true;hero=chosen;chosen=null;tracking=false;hero.locked=null;cam={x:hero.x,y:hero.y-16*size(hero),z:controlZoom()};paused=false;rate=1;$('attack').textContent=huge(hero.k)?'Smash':hero.k===20||hero.k===21?'Cast':ranged(hero)?'Fire':hero.k===16?'Bite':'Strike';updateUI()}
+$('possess').onclick=()=>{if(!chosen||chosen.hp<=0||ended)return;$('msg').hidden=true;hero=chosen;chosen=null;tracking=false;hero.locked=null;cam={x:hero.x,y:hero.y-heightAt(hero.x,hero.y)-16*size(hero),z:controlZoom()};paused=false;rate=1;$('attack').textContent=huge(hero.k)?'Smash':hero.k===20||hero.k===21?'Cast':ranged(hero)?'Fire':hero.k===16?'Bite':'Strike';updateUI()}
 $('cinema').onclick=()=>film(true);
 $('movieExit').onclick=()=>film(false);
 $('moviePause').onclick=()=>$('pause').click();
@@ -359,7 +369,7 @@ function separate(dt){
   if(!grid.has(cell))grid.set(cell,[]);
   grid.get(cell).push(u)
  }
- for(let u of units){u.x=clamp(u.x,-460,460);u.y=clamp(u.y,-280,280)}
+ for(let u of units){u.x=clamp(u.x,-810,810);u.y=clamp(u.y,-460,460)}
 }
 function ellipse(x,y,w,h,color,outline=false){g.beginPath();g.ellipse(x,y,w,h,0,0,7);if(outline){g.strokeStyle=color;g.stroke()}else{g.fillStyle=color;g.fill()}}
 function line(x,y,X,Y,color,width){g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke()}
@@ -525,8 +535,8 @@ function effects(){
 }
 function deployment(){
  g.setLineDash([5,6]);
- for(let [x,y,X,Y] of [[0,-268,0,268],[-445,-268,445,-268],[-445,268,445,268],[-445,-268,-445,268],[445,-268,445,268]]){
-  let [a,b]=toScreen(x,y),[c,d]=toScreen(X,Y);line(a,b,c,d,'#ffe8ae9a',1.3)
+ for(let [x,y,X,Y] of [[0,-440,0,440],[-790,-440,790,-440],[-790,440,790,440],[-790,-440,-790,440],[790,-440,790,440]]){
+  for(let i=0;i<40;i++){let [a,b]=toScreen(x+(X-x)*i/40,y+(Y-y)*i/40),[c,d]=toScreen(x+(X-x)*(i+1)/40,y+(Y-y)*(i+1)/40);line(a,b,c,d,'#ffe8ae9a',1.3)}
  }
  g.setLineDash([]);
  for(let t of [0,1]){
@@ -542,8 +552,8 @@ function draw(time){
  let z=cam.z*scale;
  g.save();
  if(!demo&&!cinema&&shake&&!paused&&settings.shake)g.translate(Math.cos(time*.18)*shake,Math.sin(time*.23)*shake*.6);
- drawGround();if(demo)drawHorizon();if(mission)drawMission(time);drawWorks();
- for(let p of props)if(p.y<0&&(!demo||p.y>-144))drawProp(p,time);
+ drawGround();landMotion(time);if(demo)drawHorizon();if(mission)drawMission(time);drawWorks();
+ for(let p of props)if((p.y<0||p.k==='rampart'||p.k==='tower')&&(!demo||p.y>-144))drawProp(p,time);
  for(let m of marks){
   let [x,y,s]=toScreen(m.x,m.y);
   if(s<=0||x<-30*s||x>W+30*s||y<-20*s||y>H+20*s)continue;
@@ -580,14 +590,14 @@ function draw(time){
  if(hero)fighter(hero,time);
  drawEquipment(true);
  effects();
- for(let p of props)if(p.y>=0){
-  if(p.k!=='stone'&&Math.abs(p.x-cam.x)<W/z&&units.some(u=>u.hp>0&&Math.abs(p.x-u.x)<45*p.size&&p.y-u.y>-24&&p.y-u.y<125*p.size))g.globalAlpha=.21;
+ for(let p of props)if(p.y>=0&&p.k!=='tower'&&p.k!=='rampart'){
+
   drawProp(p,time);g.globalAlpha=1
  }
  let haze=g.createLinearGradient(0,0,0,H*.56);
- haze.addColorStop(0,['#f5daa75c','#ffe5c383','#80b5e653','#b1e2ff50','#ffac6750'][biome]);haze.addColorStop(1,'#bfbba800');
+ haze.addColorStop(0,['#ffe4a249','#ffe2b74d','#80b5e63c','#b1e2ff52','#ffac6744','#fff5b333','#ffdb8054','#a9caff39','#c397ff46','#918aff37','#ffdc903d','#ffc6704c'][biome]);haze.addColorStop(1,'#bfbba800');
  g.fillStyle=haze;g.fillRect(0,0,W,H);
- let shade=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.22,W/2,H/2,Math.hypot(W,H)*.58);shade.addColorStop(0,'#0000');shade.addColorStop(1,'#0b1113bc');g.fillStyle=shade;g.fillRect(0,0,W,H);
+ let shade=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.22,W/2,H/2,Math.hypot(W,H)*.58);shade.addColorStop(0,'#0000');shade.addColorStop(1,'#0b111398');g.fillStyle=shade;g.fillRect(0,0,W,H);
  if(biome===2){
   g.fillStyle='#b5fcff99';
   for(let i=0;i<55;i++)g.fillRect((i*173.6+time*.016)%W,(i*43.2+Math.sin(i+time*.002)*9+H)%H,2,2)
@@ -598,15 +608,15 @@ function draw(time){
   if(x<40||x>W-40||y<33||y>H-20||bubbles.some(p=>Math.abs(p.x-x)<108&&Math.abs(p.y-y)<32))continue;
   bubbles.push({x,y});bubble(u.line,x,y,'#502b23','#f9edd5');if(bubbles.length===(units.length>55?2:3))break
  }
- if(mission)weather(time);
+ if(mission||ambient[biome])weather(time);
  g.restore();
  if(demo){sparks();return}
- if(!cinema&&playing&&cam.z>1.25&&!chosen){
+ if(!cinema&&playing&&cam.z>1.19&&!chosen){
   const w=Math.min(126,W*.22),h=w*.59,x=W-w-12,y=W>650?12:mission?9:57;
   g.fillStyle='#121a15ce';g.fillRect(x,y,w,h);g.strokeStyle='#c79555';g.lineWidth=1;g.strokeRect(x,y,w,h)
   g.save();g.beginPath();g.rect(x,y,w,h);g.clip();
-  for(let u of units)if(u.hp>0){g.fillStyle=colors[u.t];g.fillRect(x+w*(.5+u.x/940),y+h*(.5+u.y/570),2,2)}
-  g.strokeStyle='#fff2c4ab';g.strokeRect(x+w*(.5+(cam.x-W/2/z)/940),y+h*(.5+(cam.y-H/2/z/depth())/570),W*w/z/940,H*h/z/depth()/570);g.restore()
+  for(let u of units)if(u.hp>0){g.fillStyle=colors[u.t];g.fillRect(x+w*(.5+u.x/1640),y+h*(.5+u.y/940),2,2)}
+  g.strokeStyle='#fff2c4ab';g.strokeRect(x+w*(.5+(cam.x-W/2/z)/1640),y+h*(.5+(cam.y-H/2/z/depth())/940),W*w/z/1640,H*h/z/depth()/940);g.restore()
  }
  if(hero&&(hero.cd>0||hero.swing>0)){
   let progress=hero.swing>0?0:1-clamp(hero.cd/(hero.reload||stats[hero.k][4]*.7),0,1);g.fillStyle='#1b1e19';g.fillRect(W/2-55,H-11,110,5);

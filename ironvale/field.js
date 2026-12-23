@@ -1,5 +1,5 @@
 // A tilted ground plane with upright pixel figures. Hit testing inverts this projection.
-const biomes=['Pine vale','Black shore','Moon ruins','Ice pass','Cinders'];
+const biomes=['Pine vale','Black shore','Moon ruins','Ice pass','Cinders','Sun arena','Mill fields','Rain farm','Thorn graves','Glowfen','High keep','Red ridge'];
 const land=canvas(2304,1792),L=land.getContext('2d'),ground=canvas(1,1);
 let biome=0,groundKey='',props=[],marks=[],clouds=[],shake=0,tracking=false;
 let seed=23;
@@ -7,21 +7,40 @@ function rng(){seed=seed*16807%2147483647;return seed/2147483647}
 function depth(){return .88}
 function projection(y){return 1/Math.max(.4,1-(y-cam.y)*scale*cam.z*depth()*.43/H)}
 function toScreen(x,y){
+ y-=heightAt(x,y);
  const s=projection(y)*scale*cam.z;
  return [W/2+(x-cam.x)*s,H/2+(y-cam.y)*s*depth(),s]
 }
 function project(x,y){
+ const [a,b]=groundPoint(x,y);
+ if(!hills.length)return [a,b];
+ // The slopes never fold over. Solve the same height equation for touch input.
+ let lo=b,hi=b+80;
+ for(let i=0;i<15;i++){
+  const mid=(lo+hi)*.5;
+  if(mid-heightAt(a,mid)<b)lo=mid;else hi=mid
+ }
+ return [a,(lo+hi)*.5]
+}
+function groundPoint(x,y){
  let s=scale*cam.z*(1+(y/H-.5)*.43);
  return [(x-W/2)/s+cam.x,(y-H/2)/s/depth()+cam.y]
 }
 function terrain(id){
- biome=id;groundKey='';props=[];seed=371;
+ biome=id;hills=relief[id]||[];groundKey='';props=[];seed=371+id*109;
  const palette=[
   [[40,66,45],[116,139,70],[165,133,86]],
   [[117,94,77],[210,180,130],[150,118,85]],
   [[22,33,50],[66,91,91],[86,86,102]],
   [[56,85,103],[165,192,206],[98,157,182]],
-  [[57,38,42],[137,86,57],[89,66,60]]
+  [[51,38,43],[152,96,65],[85,65,58]],
+  [[165,111,62],[237,198,126],[171,116,67]],
+  [[87,77,39],[183,155,70],[109,77,48]],
+  [[23,35,45],[80,107,95],[83,66,60]],
+  [[31,28,55],[98,97,118],[85,78,94]],
+  [[16,30,48],[58,122,115],[70,75,106]],
+  [[56,66,46],[146,156,81],[149,114,76]],
+  [[64,66,45],[161,159,78],[161,102,66]]
  ][id];
  let [lo,hi,dirt]=palette;
  let a=canvas(1152,896),p=a.getContext('2d'),im=p.createImageData(a.width,a.height),d=im.data;
@@ -33,49 +52,38 @@ function terrain(id){
  for(let y=0,i=0;y<a.height;y++)for(let x=0;x<a.width;x++){
   let n=noise(x/55,y/56)*.5+noise(x/16,y/15)*.27+noise(x/6,y/6)*.16+noise(x/2,y/2)*.07;
   const grain=12*(rng()-.5)+21*(noise(x/3,y/3)-.5);
-  const path=Math.abs(x-570-22*Math.sin(y*.037)-10*Math.cos(y*.067)+4*noise(x/3,y/3));
-  let mud=clamp((n-.61)*3.5,0,.83)+clamp((16-path)/7,0,1)*(.54+.35*noise(x/5,y/8));
+  const X=x*2-1152,Y=y*2-896;
+  let r=Y+X*.16-23*Math.sin(X*.012),path=Math.abs(r);
+  let mud=clamp((n-.61)*2.6,0,.74);
+  if(id===10) mud+=clamp((48-Math.abs(Y+15*Math.sin(X/96)))/22,0,.77);
+  else if(id===11) mud+=clamp((19-Math.abs(X-136-44*Math.sin(Y/72)))/16,0,.67);
+  else if(id===0){
+   path=Math.min(path,Math.abs(X-Y*.55+64+13*Math.cos(.026*Y))*.92);
+   mud+=clamp((25-path+grain*.43)/13,0,1)*(.54+.35*noise(x/5,y/8))
+  }else if(id===1) mud+=clamp((X-123)/244,0,.58);
+  else if(id===4) mud+=clamp((46-Math.abs(Y))/8,0,.92);
+  else if(id===5) mud=.09+noise(x/48,y/48)*.15;
+  else if(id===6) mud=fieldMud(X,Y)*.76+mud*.4;
+  else if(id===7) mud+=clamp((32-Math.min(Math.abs(X+90),Math.abs(r)))/21,0,.64);
+  else if(id===8) mud+=clamp((37-Math.abs(Y+7*Math.sin(X/85)))/14,0,.84);
+  else if(id===2||id===9) mud+=.42*clamp((117-Math.abs(Math.hypot(X,Y)-124)*4)/62,0,1);
   mud=clamp(mud,0,1);
-  const water=id===1?clamp((435-x+6*Math.sin(y*.09)+9*noise(x/7,y/9))*.12,0,1):0;
-  const foam=water>0&&water<.37?70:0;
+  const sea=id===1?coast(Y)-X:0;
+  const water=id===1?clamp((sea+grain*.35)/23,0,1):0;
+  const foam=water>0&&water<.24?65:0;
   const grass=clamp((n-.23)*1.9,0,1);
+  const light=id===0?Math.sin(X*.019+Y*.015)*6:id===5?12-31*clamp((Math.hypot(X*.52,Y)-158)/82,0,1):0;
   for(let j=0;j<3;j++){
    let base=(lo[j]+grass*(hi[j]-lo[j]))*(1-mud)+dirt[j]*mud;
-   if(water)base=base*(1-water)+water*([52,123,143][j]+noise(x/2,y/9)*37)+foam;
-   d[i++]=base+grain
+   if(water)base=base*(1-water)+water*([28,100,126][j]+noise(x/2,y/9)*28+46*Math.exp(-sea/102))+foam;
+   d[i++]=base+grain+light
   }
   d[i++]=255
  }
  p.putImageData(im,0,0);L.drawImage(a,0,0,land.width,land.height);
  L.save();L.translate(1152,896);
- for(let i=0;i<5900;i++){
-  let x=Math.round(rng()*1800-900),y=Math.round(rng()*1450-725),c=rng();
-  if(id===1&&x<-275){L.fillStyle='#c4f7f633';L.fillRect(x,y,1,3+rng()*23);continue}
-  L.fillStyle='#21191338';L.fillRect(x-3,y,7,2);
-  for(let j=0;j<3;j++){
-   let h=1+(rng()*4|0),X=x+j*(2+rng()*2)-3;
-   L.fillStyle=id===1?'#79583955':id===2||id===3?'#91afaa55':id===4?'#ce753844':['#8a963e','#bdba5b','#c6cd7b','#5e7c32'][rng()*4|0];
-   L.fillRect(X,y-h,1.6,h);
-   if(c<.074&&id!==1){L.fillStyle=c<.046?'#c2afe6':'#ffe39a';L.fillRect(X,y-h,3,2)}
-  }
- }
- for(let i=0;i<560;i++){
-  let x=rng()*1460-730,y=rng()*1080-540;
-  if(Math.abs(y)<158&&Math.abs(x)<305||id===1&&x<-280)continue;
-  let k=id===1?'stakes':id===2||id===4?'ruin':id===3?'frost':'pine';
-  if(Math.abs(y)<312&&Math.abs(x)<480)k='stone';
-  props.push({x,y,k,size:k==='stone'?.2+rng()*.5:.56+rng()*.8,seed:rng()})
- }
- for(let side of [-1,1])for(let sign of [-1,1]){
-  let x=side*(id===1?190:238),y=sign*187;
-  for(let i=0;i<5;i++)props.push({x:x+side*(i*24),y:y+Math.sin(i)*4,k:id===1?'stakes':'wall',size:.75+rng()*.48,seed:rng()})
-  props.push({x:x-side*18,y,k:'flame',size:1,seed:rng()});
-  if(id===0)for(let j=0;j<7;j++)props.push({x:x+side*(43+rng()*117),y:y+sign*(25+rng()*41),k:'pine',size:.6+rng()*.63,seed:rng()})
- }
- if(id===2)for(let x of [-155,155])for(let y of [-213,201]){
-  props.push({x,y,k:'ruin',size:1.25,seed:.5},{x:x+25,y,k:'flame',size:1,seed:.53})
- }
- L.restore();props.sort((a,b)=>a.y-b.y)
+ dressField(id);
+ L.restore();if(hills.length)raiseGround();props.sort((a,b)=>a.y-b.y)
 }
 const scenery=new Map();
 function propSprite(k,v){
@@ -84,7 +92,8 @@ function propSprite(k,v){
  const c=canvas(112,144),p=c.getContext('2d');p.translate(56,137);
  function rect(x,y,w,h,col){p.fillStyle=col;p.fillRect(x,y,w,h)}
  function poly(col,...xy){p.fillStyle=col;p.beginPath();for(let j=0;j<xy.length;j+=2)p.lineTo(xy[j],xy[j+1]);p.fill()}
- if(k==='pine'||k==='frost'){
+ if(paintLandmark(k,v,p,rect,poly)){}
+ else if(k==='pine'||k==='frost'){
   rect(-5,-62,10,63,'#352920');rect(-2,-62,5,62,'#60412a');
   let hue=[['#122c29','#1b4837','#36603b','#678846'],['#192e27','#285337','#46773f','#92a952'],['#12242a','#183b33','#23534a','#55805b']][v];
   if(k==="frost")hue=["#1b3546","#466478","#718da5","#e4f6ff"];
@@ -138,9 +147,9 @@ function drawGround(){
   groundKey=key;
   if(ground.width!==W||ground.height!==H){ground.width=W;ground.height=H}
   let p=ground.getContext('2d');
-  p.fillStyle=['#475b36','#b89b77','#253d47','#68869a','#553438'][biome];p.fillRect(0,0,W,H);
+  p.fillStyle=['#475b36','#b89b77','#253d47','#68869a','#553438','#c19567','#877439','#384a51','#463955','#153242','#555635','#846443'][biome];p.fillRect(0,0,W,H);
   for(let y=0;y<H;y+=4){
-   let [x1,y1]=project(0,y),[x2,y2]=project(W,y+4);
+   let [x1,y1]=groundPoint(0,y),[x2,y2]=groundPoint(W,y+4);
    groundStrip(p,1152+x1,896+y1,x2-x1,y2-y1,0,W,y)
   }
  }
@@ -153,10 +162,14 @@ function glow(x,y,r,color){
 }
 function drawProp(o,time){
  let [x,y,s]=toScreen(o.x,o.y);s*=o.size;
- if(s<=0||x<-55*s||x>W+55*s||y<-12*s||y>H+133*s)return;
+ if(s<=0||x<-79*s||x>W+79*s||y<-15*s||y>H+155*s)return;
+ const opacity=g.globalAlpha;
+ if(!demo&&o.y>=0&&o.tall&&units.some(u=>u.hp>0&&Math.abs(o.x-u.x)<o.width*o.size+12&&o.y-u.y>-25&&o.y-u.y<o.tall*o.size))g.globalAlpha*=o.k==='tower'||o.k==='rampart'?.60:.23;
  let flame=o.k==='flame';
- ellipse(x+s*5,y,flame?9*s:18*s,6*s,'#14151a55');
+ ellipse(x+s*5,y,flame?9*s:(o.width||18)*s,6*s,'#14151a55');
  g.drawImage(propSprite(o.k,Math.floor(o.seed*3)),x-56*s,y-137*s,112*s,144*s);
+ if(o.anim)animateLandmark(o,x,y,s,time);
+ g.globalAlpha=opacity;
  if(flame){
   const blue=biome===2;
   glow(x,y-34*s,42*s,blue?'#54e6ffbd':'#ff8623bd');

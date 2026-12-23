@@ -14,6 +14,7 @@ const tactics=['Advance','Counter','Flank'];
 let wave=null;
 function pick(list){return list[Math.floor(rand()*list.length)]}
 function muster(t,budget,roster,stance=0){
+ const budgetForField=budget;
  let choices=rosters[roster][1],counts=names.map(()=>0);
  // Only spend points if this roster can also spend the exact remainder.
  const possible=[true];
@@ -33,7 +34,11 @@ function muster(t,budget,roster,stance=0){
    n-=amount;if(row===rows-1||i===groups-1)x+=huge(k)||mount(k)?98:74
   }
  }
- if(x>455)for(let q of result)q.x*=440/x;
+ const advance=Math.min(142,budgetForField*.61);
+ for(const q of result){
+  q.x=(q.x+(t?advance:-advance))*Math.min(1,735/(x+advance));
+  q.y*=1.44
+ }
  return result
 }
 function generator(){

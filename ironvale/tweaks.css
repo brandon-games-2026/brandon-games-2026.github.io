@@ -419,3 +419,22 @@ article:has(#scores){width:min(488px,96vw);max-width:96vw}
  #chapters canvas{height:44px}
  .scoreline{padding-block:1px}
 }
+
+article:has(#maps){width:min(748px,96vw);max-width:none;max-height:97dvh;padding:12px 16px}
+#maps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:9px 0}
+#maps button{padding:0;overflow:hidden;gap:0;flex-direction:column}
+#maps button[aria-pressed=true]{border-color:#fee493;box-shadow:0 0 0 1px #ffc352;background:#684622;color:#fff3c1}
+#maps canvas{width:100%;height:clamp(45px,calc((100dvh - 199px)/3),78px);image-rendering:pixelated;object-fit:cover}
+#maps span{font-size:15px;line-height:23px}
+#advice{font:600 14px/1.25 system-ui;color:#ffeecc;min-height:2.55em;margin-bottom:5px}
+@media(max-height:480px){
+ article:has(#maps){padding:7px 12px}
+ article:has(#maps) h2{font-size:18px;line-height:21px;margin:0}
+ #maps{gap:4px;margin:5px 0}
+ #maps canvas{height:clamp(40px,calc((100dvh - 139px)/3),70px)}
+ #maps button{position:relative}
+ #maps span{position:absolute;bottom:0;width:100%;line-height:18px;font-size:13px;background:#141518de}
+ #maps [aria-pressed=true] span{background:#623f1dd9}
+ #advice{font-size:12px}
+ article:has(#maps) #choices button{font-size:14px;min-height:31px}
+}

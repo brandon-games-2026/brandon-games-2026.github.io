@@ -5,7 +5,7 @@ const chapters=[
   hint:'Advance your shields into the ring. Keep the archers outside.',
   start:[[0,0,12,-143,0],[0,8,6,-188,-85],[0,1,8,-180,73],[0,2,8,-244,0],
          [1,18,8,142,-45],[1,7,8,138,58],[1,9,6,242,0],[1,16,10,214,-111]]},
- {name:'Hollowstead',label:'Survive',map:2,art:[12,17],sky:'#52678c',weather:'rain',
+ {name:'Hollowstead',label:'Survive',map:7,art:[12,17],sky:'#52678c',weather:'rain',
   goal:'Keep one defender alive until dawn at 50 seconds. The Risen return once. Fallen defenders join them.',
   hint:'Keep the medic close. The third wave comes from behind the barn.',
   start:[[0,12,2,-56,-36,1],[0,11,7,-65,51,1],[0,13,1,-113,9,1],[0,10,1,-142,59,1],[1,17,16,260,0]],
@@ -33,13 +33,13 @@ const chapters=[
   start:[[0,5,1,-151,0],[0,21,2,-256,-81],[0,19,7,-113,-70],[0,7,7,-143,78],[0,9,4,-271,96],
     [1,23,1,311,0],[1,18,10,203,-60],[1,19,7,194,67],[1,20,3,299,-97]],
   waves:[[8,[1,22,2,376,91],[1,16,7,330,-120]]]},
- {name:'Fox Run',label:'Breakthrough',map:0,art:[26,25],sky:'#ce8c5e',
+ {name:'Fox Run',label:'Breakthrough',map:6,art:[26,25],sky:'#ce8c5e',
   goal:'Get four of your eight dragoons across the striped line within 32 seconds. Each rider counts once.',
   hint:'The riders head right automatically. Tap a squad and send it around the halberds. Charge puts them back on course.',
   start:[[0,26,4,-330,-95],[0,26,4,-330,95],[0,6,4,-240,0],[0,24,2,-263,41],
    [1,25,4,31,-56,1],[1,25,4,31,56,1],[1,9,2,167,0,1],[1,28,2,244,-102,1],[1,8,5,78,27]],
   waves:[[5,[1,16,6,350,86]]]},
- {name:'Bone Orchard',label:'Bounty',map:2,art:[29,30],sky:'#6c769b',weather:'stars',
+ {name:'Bone Orchard',label:'Bounty',map:8,art:[29,30],sky:'#6c769b',weather:'stars',
   goal:'Defeat both marked gravebinders within 42 seconds. Fresh Risen emerge at the edges of the orchard.',
   hint:'The dead can join the enemy. Lead a berserker around the horde or bring a priest forward to heal the line.',
   start:[[0,24,2,-145,0],[0,31,5,-132,71],[0,19,6,-152,-70],[0,28,3,-226,0],[0,29,2,-245,82],
@@ -82,6 +82,7 @@ function paintCard(card,c,i){
   for(let j=0;j<4;j++)p.fillRect(x-j,27+j*4+n%3,2*j+1,5)
  }
  p.fillStyle='#101819';p.fillRect(0,57,178,10);
+ p.drawImage(propSprite(mapIcons[c.map],1),59,-7,62,74);
  for(const t of [0,1]){
   const k=c.art[t],z=mount(k)?.85:huge(k)||k===20||k===21?.95:1.11;
   p.save();if(t){p.translate(178,0);p.scale(-1,1)}
@@ -237,26 +238,7 @@ function drawMission(time){
    g.fillRect(a+j*s,b-(86+Math.sin(j*.15-time*.006)*3)*s,2.1*s,(j>26?22-(j-26):22)*s)
   }
  }
- if(id===1){
-  let [a,b,s]=toScreen(-118,-87);g.save();g.translate(a,b);g.scale(s,s);
-  g.fillStyle='#131925';g.fillRect(-73,-70,146,70);
-  for(let i=-70;i<70;i+=9){g.fillStyle=i%3?'#734532':'#804a39';g.fillRect(i,-61,8,56)}
-  for(let i=-80;i<80;i+=3){
-   g.fillStyle='#202532';let h=46-Math.floor(Math.abs(i)*.5);g.fillRect(i,-60-h,4,h+5);
-   if(i%2){g.fillStyle='#404153';g.fillRect(i,-60-h,3,h)}
-   g.fillStyle='#817a6b';g.fillRect(i,-60-h,4,4)
-  }
-  g.fillStyle='#211917';g.fillRect(-20,-43,41,43);
-  for(let i of [-48,46]){
-   g.fillStyle='#ffb953';g.fillRect(i-9,-42,18,19);
-   g.fillStyle='#573727';g.fillRect(i-1,-42,3,19);g.fillRect(i-9,-34,18,2);glow(i,-34,37,'#ffaf4765')
-  }
-  g.restore();
-  for(let x of [-199,35])for(let j=-3;j<=3;j++)if(j!==0){
-   let y=j*38;segments(x,y,x,y+32,'#392e28',6);segments(x,y,x,y+32,'#96735a',2);
-   let [a,b,z]=toScreen(x,y);line(a,b,a,b-23*z,'#32251f',6*z);line(a,b,a,b-23*z,'#b18864',2*z)
-  }
- }
+
  if(id===2){
   for(let sign of [-1,1])for(let j=0;j<18;j++){
    let x=j*22-188,y=sign*(113+Math.abs(x)*.06);
@@ -295,10 +277,10 @@ function drawMission(time){
  }
 }
 function weather(time){
- const effect=mission.c.weather;
+ const effect=mission?.c.weather||ambient[biome];
  if(!effect)return;
  const rain=effect==='rain',snow=effect==='snow';
- if(rain){g.fillStyle='rgba(255,181,95,'+Math.max(0,(elapsed-35)/90)+')';g.fillRect(0,0,W,H)}
+ if(rain&&mission?.id===1){g.fillStyle='rgba(255,181,95,'+clamp((elapsed-35)/90,0,.19)+')';g.fillRect(0,0,W,H)}
  g.fillStyle=snow?'#e4fbffb0':effect==='ash'?'#f5ab57bb':'#b8caff8c';
  for(let i=0;i<98;i++){
   const x=(i*157.6+time*(rain?.08:.014)+12*Math.cos(i+time*.001))%W,y=(i*41.22+time*(rain?.36:snow?.043:.022))%H;

@@ -8,7 +8,7 @@ const abilityNames=['Rush','Thrust','Volley','Shell','Volley','Quake','Rush','Cl
 function initField(){
  works=[];fields=[];fallen=[];ordersAll=false;armySide=0;report=[];lastCall=-10;
  if(mission?.id===3)works.push({x:191,y:-66,len:106},{x:191,y:104,len:106});
- if(mission?.id===1)for(let x of [-199,35])for(let y of [-65,91])works.push({x,y,len:100});
+ if(biome===7)for(let x of [-199,35])for(let y of [-65,91])works.push({x,y,len:100});
  if(expedition||(!mission&&!wave&&settings.barricades)){
   for(let sign of [-1,1]){
    works.push({x:sign*114,y:-99*sign,len:109},{x:sign*202,y:67*sign,len:106})
@@ -21,6 +21,7 @@ function logEvent(title,t){
 }
 function behindCover(u,source){
  if(!coverable(u.k)||!source)return false;
+ if(biome===10&&u.x<gateX&&wallBetween(u,source))return true;
  if(u.dug&&u.goal&&Math.abs(u.x-u.goal.x)<11&&Math.abs(u.y-u.goal.y)<11)return true;
  for(const w of works){
   if((u.x-w.x)*(source.x-w.x)<0&&Math.abs(u.x-w.x)<47&&Math.abs(u.y-w.y)<w.len/2)return true
@@ -39,7 +40,7 @@ function safeSpot(u,v){
 function coverDamage(u,from,dmg){
  if(!coverable(u.k))return dmg;
  const protectedSide=behindCover(u,from);
- if(protectedSide&&Math.abs(u.x-from.x)>44){
+ if(protectedSide&&(Math.abs(u.x-from.x)>44||biome===10&&wallBetween(u,from))){
   particles(u.x,u.y,10,3,'#c4ab76');dmg*=u.dug?.59:.52;
   if(u.say<-.5&&rand()<.2){u.say=.68;u.line='In cover!'}
  }
@@ -68,7 +69,7 @@ function pulse(u,r,color){
  fields.push({x:u.x,y:u.y,r,color,until:elapsed+.65,life:.65})
 }
 function makeWall(u){
- const x=clamp(u.x+u.face*17,-457,457),y=u.y;
+ const x=clamp(u.x+u.face*17,-807,807),y=u.y;
  if(works.some(a=>Math.abs(x-a.x)<30&&Math.abs(y-a.y)<46)||works.length>=24)return false;
  works.push({x,y,len:73,t:u.t,born:elapsed});
  particles(x,y,4,9,'#c7a574');u.line='Wall up!';u.say=.7;return true
@@ -133,7 +134,7 @@ function fieldStep(){
 }
 function drawWorks(){
  for(const w of works){
-  if(!w.t&&w.t!==0&&mission)continue;
+  if(w.t===undefined&&(mission||biome===7&&(w.x===-199||w.x===35)))continue;
   const rows=Math.ceil(w.len/11);
   for(let i=0;i<rows;i++){
    let [x,y,z]=toScreen(w.x,w.y+(i/rows-.5)*w.len);

@@ -196,7 +196,7 @@ function shotCenter(){
   x+=a.x*w;y+=a.y*w;range+=a.d*w;sum+=w
  }
  const span=clamp((cinema?112:163)+Math.sqrt(high)*(cinema?10:16)+range/sum*.57,cinema?143:180,cinema?292:405);
- view={x:x/sum,y:y/sum-22,z:clamp(Math.min(H/span,W/(span*1.55))/scale,.68,cinema?4.1:3.6),at:elapsed}
+ view={x:x/sum,y:y/sum-heightAt(x/sum,y/sum)-22,z:clamp(Math.min(H/span,W/(span*1.55))/scale,.68,cinema?4.1:3.6),at:elapsed}
 }
 function followAction(dt){
  if(!view||elapsed-view.at>.22)shotCenter();
