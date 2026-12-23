@@ -9,7 +9,7 @@ function orders(mode,x,y){
  if(mode==='dig'&&!selectedGroup().some(a=>coverable(a.k)))return message('Only foot troops can dig in');
  const group=selectedGroup(),cx=group.reduce((a,u)=>a+u.homeX,0)/group.length,cy=group.reduce((a,u)=>a+u.lane,0)/group.length;
  for(let u of group){
-  u.dug=false;u.digTime=0;u.stepBack=0;u.runUp=0;u.shaken=0;u.pressure=0;
+  u.dug=false;u.digTime=0;u.stepBack=0;u.rideThrough=0;u.runUp=0;u.shaken=0;u.pressure=0;
   u.command=mode==='dig'&&!coverable(u.k)?'hold':mode;
   u.goal=mode==='charge'?null:(mode==='hold'||mode==='dig')?{x:u.x,y:u.y}:
    {x:clamp(x+u.homeX-cx,-800,800),y:clamp(y+u.lane-cy,-450,450)};
@@ -91,7 +91,10 @@ function nearest(u){
   let dx=u.x-a.x,dy=u.y-a.y,d=dx*dx+dy*dy;
   if(d>best)continue;
   if(u!==hero&&d>900&&u.command!=='hold'){
-   if(!ranged(u))d+=Math.min(5100,(a.y-u.lane)**2*.33)+Math.min(6,a.pursuers)*344;
+   if(!ranged(u)){
+    const approach=!u.strikes&&units.length>24&&!mount(u.k)&&!u.q.stance;
+    d+=Math.min(approach?16200:5100,(a.y-u.lane)**2*(approach?1.4:.33))+Math.min(6,a.pursuers)*344
+   }
    else if(u.k!==3)d+=Math.min(5,a.pursuers)*940
   }
   if(d<best){best=d;v=a}
@@ -157,12 +160,18 @@ function fire(u,v,d,extra=false){
  }else{
   let charge=riding(u)&&u.momentum>38||u.k===40&&u.runUp>33;
   if(charge&&braceWeapon(v.k)&&(v.command==='hold'||v.dug||v.cover||v.swing>0)&&(u.x-v.x)*v.face>0){
-   hurt(u,55,v,true);u.stun=.52;u.momentum=0;v.say=.72;v.line='Braced!';return
+   hurt(u,55,v,true);u.stun=.52;u.momentum=0;u.runUp=0;u.checked=elapsed+.42;v.say=.72;v.line='Braced!';return
   }
   hurt(v,u.close?(bow?16:23):damage*(charge?2.45:1),u,charge);
   if(charge&&(u.k===37||u.k===40)){
    for(const a of nearbyUnits(v,35,true).filter(a=>a!==v).slice(0,2))hurt(a,damage*.55,u,true);
    groundShock(v.x,v.y,34)
+  }
+  if(charge&&riding(u)&&u!==hero&&!u.goal&&!u.strike.blocked&&!armor(v.k)&&!huge(v.k)){
+   // Carry the rider beyond the impact on a shallow diagonal. They still
+   // collide with troops and fortifications and cannot chain free hits.
+   u.rideThrough=elapsed+.49;u.rideFace=u.strike.face;
+   u.rideSide=Math.sign(u.y-v.y)||Math.sign(u.lane)||1
   }
   if(charge){u.runUp=0;u.say=.72;u.line='Through!';impact(.3,.24,1200)}
   u.momentum=0;
@@ -208,7 +217,7 @@ function motion(u,dt){
  if(u.air){
   u.vh-=437*dt;u.air+=u.vh*dt;
   if(u.air<=0){
-   u.air=0;u.vh=0;u.stun=.19;u.gettingUp=elapsed+.37;footDust(u,1.45);
+   u.air=0;u.vh=0;u.stun=.19;u.felled=null;u.gettingUp=elapsed+.37;footDust(u,1.45);
    smoke(u.x,u.y,3,7,2,'#c8a47c');if(u.hp<=0)mark(u.x,u.y)
   }
  }
@@ -217,6 +226,21 @@ function motion(u,dt){
   if(!u.air&&u.dead<.34)u.x-=u.face*dt*u.throw;
   if(!u.air&&u.dead>=u.fallTime*.77&&u.dead-dt<u.fallTime*.77)footDust(u,1.08)
  }
+}
+// A follower checks its pace behind an engaged ally. Adjacent files pause at
+// different beats and look for an open shoulder if the gap stays closed.
+function filePace(u,d,reach,dx,dy){
+ const a=u.fileAhead;
+ if(!a||a.hp<=0||a.air||a.crossing||dx*(u.t?-1:1)<0||d<=reach||d>158||
+    Math.abs(dy)>Math.abs(dx)||Math.abs(a.y-u.y)>16||a===hero)return null;
+ const gap=Math.abs(a.x-u.x),space=mount(a.k)?42:32;
+ if(gap>space+4||a.mx*dx>Math.abs(dx)*25)return null;
+ if(!(u.queuedUntil>elapsed))u.queueStart=elapsed;
+ u.queuedUntil=elapsed+.14;
+ const pivot=elapsed-u.queueStart>.38+(u.id%5)*.085;
+ const side=Math.abs(u.y-a.y)>3?Math.sign(u.y-a.y):Math.sign(u.lane)||1;
+ // Step out toward the nearer shoulder, then reacquire a target in the opening.
+ return [dx/d*clamp((gap-space+3)/8,0,1),pivot?side*.84:clamp((u.lane-u.y)/24,-.2,.2)]
 }
 function advanceFighter(u,dt){
  if(u.crossing){crossStep(u);return}
@@ -294,15 +318,30 @@ function advanceFighter(u,dt){
    if(v.pursuers>1&&d>reach+14)my+=side*.46;
    if(u.cd<=0&&u.runUp>25)speed*=1.18
   }
-  if(u.stepBack>elapsed&&d<reach+8&&u.swing<=0&&u.cd>.13){
+  // A long weapon needs some space behind the cutting edge. Give ground
+  // during recovery, keeping the point toward the opponent.
+  if(braceWeapon(u.k)&&d<reach-8&&u.swing<=0&&u.cd>.25){
+   mx=-dx/d;my=-dy/d;u.stepBack=elapsed+.09
+  }else if(u.stepBack>elapsed&&d<reach+8&&u.swing<=0&&u.cd>.13){
    const side=u.id%2?1:-1;
    mx=-dx/d*.64-side*dy/d*.61;my=-dy/d*.64+side*dx/d*.61
+  }
+ }
+ if(!route&&free&&u!==hero&&!u.waiting&&!u.flanking&&u.shaken<=elapsed&&!u.swing&&u.attack<=0){
+  if(!ranged(u)&&!mount(u.k)&&!huge(u.k)&&u.k!==16&&u.k!==42){
+   const slot=filePace(u,d,reach,dx,dy);
+   if(slot)[mx,my]=slot
   }
  }
  if(!route&&u.k===26&&u!==hero&&free&&d<128&&d>44&&u.cd>.38){
   mx=-dy/d;my=dx/d;if(u.id%2){mx=-mx;my=-my}
  }
+ const passing=u.rideThrough>elapsed&&free&&!route&&u!==hero&&!mission&&!walled&&u.shaken<=elapsed;
+ if(passing){
+  mx=u.rideFace;my=u.rideSide*.57
+ }
  if(u.marchUntil>elapsed)speed*=1.27;
+ if(u.bumpStart<=elapsed&&u.bumpEnd>elapsed&&free&&!route&&u!==hero)speed*=1-.82*Math.sin(Math.PI*(elapsed-u.bumpStart)/.29);
  if(u.snared>elapsed)speed=0;
  if(!route&&free&&u!==hero&&u.shaken<=elapsed&&!u.waiting&&v.hp>0){
   if(u.k===36&&d<173&&d>40&&u.cd>.18){
@@ -325,7 +364,7 @@ function advanceFighter(u,dt){
    const difference=(riding(u)?14:0)-(riding(v)?14:0)+20*(size(u)-size(v));
    u.aim=clamp(Math.round((dy*depth()+difference)/(u.k===0?7:10)),-2,2)
   }else u.aim=0;
-  u.swing-=dt;
+  u.swing=Math.max(0,u.swing-dt);
   if(u.swing<=0){
    if(d<(u.close?36:reach+8)&&(!walled||ranged(u)&&!u.close)){
     fire(u,v,d);
@@ -344,6 +383,7 @@ function advanceFighter(u,dt){
  else if((canAttack&&attack)||Math.abs(mx)<.05||u.retreat>0||u.stepBack>elapsed){
   if(Math.abs(dx)>2||Math.abs(dy)<5)u.face=dx>=0?1:-1
  }else u.face=Math.sign(mx);
+ if(passing)u.face=u.rideFace;
  if(biome===10&&u!==hero&&((free&&!canAttack)||u.command==='move')){
   const detour=gateRoute(u,free?v:u.goal);
   if(detour)[mx,my]=detour
@@ -360,7 +400,7 @@ function advanceFighter(u,dt){
  u.mx=speed*mx/norm;u.my=speed*my/norm;u.walk=Math.abs(u.mx)+Math.abs(u.my)>1;
  if(u.walk){
   const travel=dt*Math.hypot(u.mx,u.my);
-  if(riding(u))u.momentum=Math.min(80,u.momentum+travel);
+  if(riding(u)&&!(u.rideThrough>elapsed))u.momentum=Math.min(80,u.momentum+travel);
   if(!ranged(u)&&!u.swing&&u.attack<=0&&u.mx*dx+u.my*dy>0)u.runUp=Math.min(64,u.runUp+travel);
   let next=u.step+travel/(riding(u)?6:4*figureSize(u));
   if(Math.floor(next/4)!==Math.floor(u.step/4)&&(riding(u)||huge(u.k)||(u.id+Math.floor(next/4)+Math.floor(elapsed*2))%5===0))

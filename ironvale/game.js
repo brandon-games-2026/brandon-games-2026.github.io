@@ -56,6 +56,7 @@ $('campaign').onclick=companyPanel;
 $('armies').onclick=()=>modal('Armies','<p>Pick a preset below or build matched armies with equal points. Undo restores your last setup.</p>',[
  ['Quick battle',quickBattle],['Saved armies',manageLayouts],
  ['Matched armies',generator],['Survival',survival],
+ ['Shieldbreak · Clash of lines',()=>loadPreset(shieldbreakArmies(),0)],
  ['Bannerfall · 16 new troops',bannerfall],
  ['Ridge charge',()=>loadPreset([
  ...host(0,6,196,2,4,153),...host(0,7,155,1,7,0),...host(0,2,260,1,6,0),
@@ -83,7 +84,7 @@ let mapId=0,drops=[];
 try{mapId=Number(localStorage.getItem('ironvaleMap'))}catch{}
 terrain(0);
 function reset(){
- resetClash();
+ grid.clear();resetClash();
  effectsPool.length=0;marks=[];clouds=[];drops=[];debris=[];flashes=[];single=false;shake=0;tracking=false;
  clearTimeout(timer);$('msg').hidden=true;
  units=[];fx=[];shots=[];elapsed=0;ended=false;rate=1;paused=false;chosen=hero=null;
@@ -351,6 +352,7 @@ function blast(x,y,hammer){
 const grid=new Map();
 function separate(dt){
  grid.clear();
+ for(const u of units)u.fileAhead=null;
  for(let u of units){
   if(u.hp<=0||u.air>7||u.crossing)continue;
   let cell=Math.floor(u.x/52)+64*Math.floor(u.y/52);
@@ -361,6 +363,16 @@ function separate(dt){
     const ally=u.t===a.t,formed=ally&&u.goal&&a.goal;
     let dx=u.x-a.x,dy=(u.y-a.y)*(formed?.94:ally?.82:.97);
     let dist=dx*dx+dy*dy,min=(formed?9.8:ally?11.45:11)*(size(u)+size(a))+(mount(u.k)?6:0)+(mount(a.k)?6:0);
+    // Remember the next friendly in the same file for the next movement tick.
+    // Reuse this grid pass even before physical contact, including the second rank.
+    if(ally&&Math.abs(u.y-a.y)<18&&Math.abs(dx)<48&&Math.abs(dx)>6){
+     const front=(u.t?dx<0:dx>0)?u:a,back=front===u?a:u;
+     if(!back.fileAhead||Math.abs(dx)<Math.abs(back.x-back.fileAhead.x))back.fileAhead=front
+    }
+    if(ally&&!formed){
+     if(mount(u.k)||mount(a.k))min+=6;
+     else if(u.target&&a.target)min+=2.6
+    }
     if(dist>=min*min)continue;
     if(!dist){dx=.1;dist=.01}
     let f=(min/Math.sqrt(dist)-1)*Math.min(.48,dt*16);

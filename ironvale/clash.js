@@ -58,6 +58,46 @@ function clang(x,heavy){
   o.connect(gain);gain.connect(pan||ctx.destination);o.start(now);o.stop(now+.36)
  }
 }
+// Plant the front foot on a block and check the attacker's stride. A hard
+// running blow can put an unbraced foot soldier down once per recovery window.
+function meetLine(u,from,dir,blocked,heavy,rush,damage){
+ const fixed=u.dug||u.command==='hold'||u.command==='dig';
+ if(blocked){
+  if(from.hp>0&&from!==hero&&!from.goal&&!from.air&&!huge(from.k)&&!armor(from.k)){
+   from.vx-=dir*(riding(from)?96:rush?57:31);
+   from.checked=elapsed+(riding(from)?.4:.25)
+  }
+  if(u.shield)u.setHeel=elapsed+.32
+ }
+ if(!rush&&!heavy||Math.abs(u.x-from.x)<Math.abs(u.y-from.y)*.65)return;
+ if(!heavy&&!blocked&&damage>=30&&!fixed&&!u.air&&u.hp>0&&!mount(u.k)&&!huge(u.k)&&
+    u!==hero&&!u.lunge&&u.action<=0&&!(u.steadyUntil>elapsed)&&
+    (from.k===7||from.k===33||from.k===25||from.k===18||from.k===1&&size(u)<1.1)){
+  u.flightDir=dir;u.steadyUntil=elapsed+3.6;
+  u.felled=elapsed;u.gettingUp=elapsed+.62;u.stun=.51;u.swing=0;u.attack=0;
+  u.vx+=dir*39;footDust(u,1.04)
+ }
+ // The shock travels back through up to two files, losing strength each step.
+ // This is a check in their stride, never extra damage or a cancelled attack.
+ let prev=u;
+ for(let i=1;i<=2;i++){
+  let next=null,nearest=47*47;
+  const cell=Math.floor(prev.x/52)+64*Math.floor(prev.y/52);
+  for(let j=-64;j<=64;j+=64)for(let l=-1;l<=1;l++){
+   const group=grid.get(cell+l+j);if(!group)continue;
+   for(const a of group){
+    const dx=(a.x-prev.x)*dir,dy=a.y-prev.y;
+    if(a.t!==u.t||a.hp<=0||a.air||a.crossing||a===hero||dx<10||Math.abs(dy)>22)continue;
+    const r=dx*dx+dy*dy*2;
+    if(r<nearest){next=a;nearest=r}
+   }
+  }
+  if(!next||next.bumpEnd>elapsed||armor(next.k)||huge(next.k)||mount(next.k))break;
+  next.bumpStart=elapsed+i*.075;next.bumpEnd=next.bumpStart+.29;
+  next.bumpDir=dir;next.bumpPower=(heavy?1.15:blocked?.72:1)/i;
+  prev=next
+ }
+}
 function makeContact(u,from,blocked,heavy,projectile,damage){
  const melee=!projectile&&(!ranged(from)||from.close||from.action>0);
  const direction=Math.sign(u.x-from.x)||-u.face;
@@ -67,6 +107,7 @@ function makeContact(u,from,blocked,heavy,projectile,damage){
  if(blocked&&projectile&&(from.k===2||from.k===28||from.k===9)&&u.shield)u.arrows=Math.min(2,(u.arrows||0)+1);
  // A running front rank can drive a defender back, without dislodging a held line.
  const rushing=melee&&from.runUp>32&&from!==hero&&!mount(from.k)&&!huge(from.k);
+ if(melee)meetLine(u,from,direction,blocked,heavy,rushing,damage);
  if(rushing){
   from.runUp=0;
   if(u.command!=='hold'&&!u.dug&&!armor(u.k)&&!u.air&&u.hp>0){
@@ -105,13 +146,15 @@ function drawContacts(){
   const [x,base,s]=toScreen(f.x,f.y),y=base-s*f.h;
   if(x<-30||x>W+30||y<-30||y>H+30)continue;
   const t=clamp((elapsed-f.at)/f.life,0,1),z=clamp(s,.68,3.5)*f.weight;
+  // At distance, give the brightest part of a block a two-pixel minimum.
   if(f.strong&&t<.54){
    const length=(f.blocked?13:9)*z*(1-t/.54);
    g.globalAlpha=.93*(1-t);
    const tilt=f.dir*(f.blocked?.96:.38);
    line(x-length,y+length*tilt,x+length,y-length*tilt,f.blocked?'#fff3ac':'#ffca57',z*2.1);
    line(x-length*.32,y-length*.75,x+length*.32,y+length*.75,'#fff6cc',z*1.4);
-   g.fillStyle='#fffee5';g.fillRect(x-z*2,y-z*2,z*4,z*4)
+   const core=Math.max(1,z*2);
+   g.fillStyle='#fffee5';g.fillRect(x-core,y-core,core*2,core*2)
   }
   g.globalAlpha=(1-t)*.94;
   // A shield sheds sparks back at the attacker. Softer hits follow the blow.
@@ -130,10 +173,24 @@ function bodyMotion(u,state){
  const k=u.k;
  if(u.gettingUp>elapsed&&!u.air&&state===pose.rise){
   // Land on a hip, fold the rear leg under the body, then press up to one knee.
-  const down=ease((u.gettingUp-elapsed-.12)/.21);
-  g.translate(-3*down,0);
+  const down=ease((u.gettingUp-elapsed-.12)/.24)*(u.felled!=null&&u.felled>elapsed-.18?ease((elapsed-u.felled)/.18):1);
+  g.translate(2*down,-3*down);
   g.rotate(u.flightDir*facing(u)*down*1.27);
   return
+ }
+ if(!u.air&&u.checked>elapsed){
+  const phase=(u.checked-elapsed)/(riding(k)?.4:.25);
+  const set=Math.sin(phase*Math.PI);
+  g.translate(-3*set,0);g.rotate(-(riding(k)?.26:.105)*set)
+ }
+ if(!u.air&&u.setHeel>elapsed&&state===pose.guard){
+  g.rotate(.14*Math.sin(Math.PI*(u.setHeel-elapsed)/.32))
+ }
+ if(!u.air&&u.bumpStart<=elapsed&&u.bumpEnd>elapsed&&u.swing<=0&&u.attack<=0){
+  const t=(elapsed-u.bumpStart)/.29;
+  const pulse=u.bumpPower*Math.sin(Math.PI*t);
+  g.translate(u.bumpDir*facing(u)*3*pulse,1.7*pulse);
+  g.rotate(u.bumpDir*facing(u)*.17*pulse)
  }
  if(u.hit>0&&!u.air){
   const t=1-clamp(u.hit/.14,0,1);
@@ -211,7 +268,19 @@ function shotCenter(){
   const w=a.w/(1+((a.x-best.x)**2+(a.y-best.y)**2)/9200)**2;
   x+=a.x*w;y+=a.y*w;range+=a.d*w;sum+=w
  }
- const span=clamp((cinema?112:163)+Math.sqrt(high)*(cinema?10:16)+range/sum*.57,cinema?143:180,cinema?292:405);
+ let span=clamp((cinema?112:163)+Math.sqrt(high)*(cinema?10:16)+range/sum*.57,cinema?143:180,cinema?292:405);
+ // Keep the adjacent files in frame until the line breaks into smaller fights.
+ if(cinema&&fights.length>20){
+  const spread=clamp((fights.length-20)/74,0,1);
+  const wide=clamp(175+Math.sqrt(fights.length)*22+range/sum*.28,220,540);
+  span=blend(span,wide,spread);
+  let cx=0,cy=0,total=0;
+  for(const a of fights){
+   const w=a.w/(1+((a.x-best.x)**2+(a.y-best.y)**2)/95000);
+   cx+=a.x*w;cy+=a.y*w;total+=w
+  }
+  x=blend(x,cx/total*sum,spread*.85);y=blend(y,cy/total*sum,spread*.85)
+ }
  view={x:x/sum,y:y/sum-heightAt(x/sum,y/sum)-22,z:clamp(Math.min(H/span,W/(span*1.55))/scale,.68,cinema?4.1:3.6),at:elapsed}
 }
 function followAction(dt){

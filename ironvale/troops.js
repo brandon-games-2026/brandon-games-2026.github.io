@@ -26,6 +26,10 @@ function stance(u,clock){
  }
  if(u.hit>.055)return pose.flinch;
 
+ if(u.bumpStart<=elapsed&&u.bumpEnd>elapsed||u.queuedUntil>elapsed){
+  if(u.shield)return pose.guard;
+  if(braceWeapon(u.k))return pose.plant
+ }
  if(u.shield&&u.target?.swing>0&&u.target.target===u&&u.target.swing<.23&&!u.walk)return pose.guard;
  if((u.k===6||u.k===37)&&u.stun<=0&&u.momentum>28)return pose.charge;
 

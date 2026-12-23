@@ -19,6 +19,17 @@ const hostSkills=[
  ['March','Speed up nearby allies and double their attack recovery for 4s.']
 ];
 abilityNames.push(...hostSkills.map(s=>s[0]));
+// Three files a side with cavalry on the wings. Leave broken ground between
+// the companies so a pocket can fold without pulling the whole line sideways.
+function shieldbreakArmies(){
+ const ranks=(t,k,x,n)=>host(t,k,x,3,n,174).map((q,i)=>({...q,s:0,x:q.x*(i===1?.84:1)}));
+ return [
+  ...ranks(0,0,132,7),...ranks(0,1,178,7),...ranks(0,2,274,5),
+  ...host(0,6,273,2,3,630),
+  ...ranks(1,19,128,7),...ranks(1,7,169,7),...ranks(1,18,221,6),
+  ...host(1,37,284,2,3,630)
+ ]
+}
 function bannerfallArmies(){
  // Separate the cavalry wings so both sides have a clear route to the rear.
  return [

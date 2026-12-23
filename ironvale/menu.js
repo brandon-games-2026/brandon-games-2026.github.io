@@ -235,10 +235,12 @@ function installMenu(){
   modal('Main menu',expedition?'<p>Leave this battle? You can resume your campaign from camp.</p>':wave?'<p>Leave the battle and end this survival run?</p>':'<p>Leave the battle? Your sandbox setup will be kept.</p>',[['Stay'],['Main menu',titleScreen]])
  };
  // A featured match is temporary. Returning to Sandbox restores the saved layout.
- if(new URLSearchParams(location.search).get('battle')==='bannerfall'){
+ const match=new URLSearchParams(location.search).get('battle');
+ if(match==='bannerfall'||match==='shieldbreak'){
   document.body.classList.remove('atHome');campaignLabel();
   exhibition={saved:squads,map:biomes[mapId]?mapId:0};
-  squads=bannerfallArmies();terrain(11);start();paused=true;updateUI();
-  message('Bannerfall · Tap Play')
+  const line=match==='shieldbreak';
+  squads=line?shieldbreakArmies():bannerfallArmies();terrain(line?0:11);start();paused=true;updateUI();
+  message((line?'Shieldbreak':'Bannerfall')+' · Tap Play')
  }else titleScreen(biomes[mapId]?mapId:0)
 }
