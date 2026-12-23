@@ -299,8 +299,11 @@ function strikeStep(p,u,phase,bind,steel,prepare){
  const stride=blend((quick?6:heavy?4:5)+(u.leadFoot||0)*.6,1,into);
  const stopped=u.strike?.blocked&&phase>0;
  const give=stopped?Math.sin(ease(phase/.52)*Math.PI):0;
- const hipX=push*stride-weight*(heavy?3:2)-give*3-clash*1.6;
- const hipY=-17+weight*(u.cut===2?3:1)+push*(heavy?4:2.8)+clash*1.7;
+ // Drive the feet with distance travelled while the torso follows the
+ // weapon clock. A player can reverse the stride without rewinding a cut.
+ const run=u.walk&&!bind&&mobileAttack(u)?clamp(Math.hypot(u.mx,u.my)/25,0,1):0;
+ const hipX=(push*stride-weight*(heavy?3:2)-give*3-clash*1.6)*(1-run*.55);
+ const hipY=-17+weight*(u.cut===2?3:1)+push*(heavy?4:2.8)+clash*1.7+run*Math.cos(u.step*Math.PI/2);
  const lean=-(heavy?.31:.18)*weight+(u.carriage||0)*(1-push)+blend(u.cut===2?.11:.235,.046,into)*push-.13*give;
  const shoe=clamp(((u.plantX??u.x??0)-(u.x||0))*(u.face||1)/figureSize(u),-3,3)*(1-release);
  const base=5+shoe+(u.leadFoot||0);
@@ -310,8 +313,11 @@ function strikeStep(p,u,phase,bind,steel,prepare){
  }
  function foot(front){
   const step=front?land:weight;
-  const toe=front?base+step*(stride+2):-5+shoe-2*weight-push*2;
-  const rise=front?Math.sin(step*Math.PI)*3.4:push*1.6;
+  const cycle=(u.step/8+(front?0:.5))%1;
+  const footX=8-32*Math.min(cycle,1-cycle);
+  const liftY=cycle>.5?Math.sin((cycle-.5)*Math.PI*2)*(heavy?4:6):0;
+  const toe=blend(front?base+step*(stride+2):-5+shoe-2*weight-push*2,footX+hipX*.5,run);
+  const rise=blend(front?Math.sin(step*Math.PI)*3.4:push*1.6,liftY,run);
   const yy=-3-rise,dx=toe-hipX,dy=yy-hipY;
   const len=Math.max(1,Math.hypot(dx,dy)),bend=Math.sqrt(Math.max(1,68-len*len*.25));
   const kneeX=hipX+dx*.5+dy/len*bend,kneeY=hipY+dy*.5-dx/len*bend;

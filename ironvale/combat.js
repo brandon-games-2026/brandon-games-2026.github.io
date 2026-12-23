@@ -303,6 +303,8 @@ function filePace(u,d,reach,dx,dy){
  // Step out toward the nearer shoulder, then reacquire a target in the opening.
  return [dx/d*clamp((gap-space+3)/8,0,1),pivot?side*.84:clamp((u.lane-u.y)/24,-.2,.2)]
 }
+// Keep the v18 speed curve and attack windows for existing recordings.
+function mobileAttack(u){return u===hero&&(!playback||playback.melee>=19)}
 function advanceFighter(u,dt){
  if(u.crossing){crossStep(u);return}
  if(u.venom&&u.nextVenom<=elapsed){
@@ -314,7 +316,9 @@ function advanceFighter(u,dt){
  if(u.lunge){u.action=.08;lunge(u,dt);return}
  u.attack-=dt;u.hit-=dt;u.scan-=dt;u.say-=dt;u.brace-=dt;u.retreat-=dt;
  u.block=u.cover=u.waiting=u.flanking=u.walk=false;u.mx=u.my=0;
- if(u.stun>0||u.air||u.action>0)return;
+ const movingAttack=mobileAttack(u);
+ const shoving=movingAttack&&u.action>0&&(u.actionKind===pose.bash||u.actionKind===pose.kick);
+ if(u.stun>0||u.air||u.action>0&&!shoving)return;
  if(boundBlade(u))return;
  if(u.pressed>=3&&checkRush(u))return;
  if(u.counter&&elapsed>=u.counter){
@@ -343,7 +347,14 @@ function advanceFighter(u,dt){
  if(manual){
   let dash;
   [mx,my,dash,attack]=pilotMove(u,v,dx,dy,d,reach);
-  speed=dash||speed*(u.block?.77:1.69)
+  if(shoving){attack=false;u.block=false}
+  speed=dash||speed*(u.block?.77:1.69);
+  // Start the windup on approach so contact can happen during the pass.
+  // Never extend weapon reach. Check walls and distance again at impact.
+  if(movingAttack&&attack&&!canAttack&&!walled&&!ranged(u)&&v.hp>0&&d<reach+36){
+   const travel=speed*Math.min(.42,windTime[u.k])/Math.max(1,Math.hypot(mx,my));
+   canAttack=Math.hypot(dx-mx*travel,dy-my*travel)<reach
+  }
  }else if(u===hero){
   mx=pad.x+(keys.KeyD?1:0)-(keys.KeyA?1:0);my=pad.y+(keys.KeyS?1:0)-(keys.KeyW?1:0);
   u.block=keys.block||keys.ShiftLeft;speed*=u.block?.57:1.55;attack=(keys.attack||keys.Space)&&!u.block
@@ -456,7 +467,11 @@ function advanceFighter(u,dt){
   }else u.aim=0;
   u.swing=Math.max(0,u.swing-dt);
   if(u.swing<=0){
-   if(d<(u.close?36:reach+8)&&(!walled||ranged(u)&&!u.close)){
+   // A shot drawn in range can finish as the shooter backs away.
+   // Target changes still require a new range check.
+   const drawn=movingAttack&&ranged(u)&&!u.close&&u.drawnTarget===v&&v.hp>0;
+   u.drawnTarget=null;
+   if((drawn||d<(u.close?36:reach+8))&&(!walled||ranged(u)&&!u.close)){
     fire(u,v,d);
     if(!ranged(u)&&u!==hero&&free&&(u.id+u.strikes)%3!==0)u.stepBack=elapsed+.21+u.pace*.12
    }
@@ -472,6 +487,7 @@ function advanceFighter(u,dt){
   u.heavy=u===hero&&u.powerUntil>elapsed;
   if(u.heavy)u.powerUntil=0;
   if(manual)u.pressUntil=0;
+  if(movingAttack)u.drawnTarget=ranged(u)&&!u.close?v:null;
   chooseCut(u)
  }else if(u!==hero&&u.special<=0&&u.cd>.54&&d<26&&closeWeapon(u)&&u.attack<=0){
   if(shove(u)&&free)u.retreat=.72
@@ -515,7 +531,7 @@ function advanceFighter(u,dt){
  if(biome===1&&u.x<coast(u.y))speed*=.62;
  if(mission?.c.historic)speed*=historicalPace(mission.c,u);
  else if(biome===6&&riding(u))speed*=1-.25*fieldMud(u.x,u.y);
- if(!route&&!riding(u)&&(u.swing>0||u.attack>0))speed*=manual?(u.swing>0?.68:.84):.45;
+ if(!movingAttack&&!route&&!riding(u)&&(u.swing>0||u.attack>0))speed*=manual?(u.swing>0?.68:.84):.45;
  if(riding(u)&&u.momentum>38)speed*=1.19;
  u.mx=speed*mx/norm;u.my=speed*my/norm;u.walk=Math.abs(u.mx)+Math.abs(u.my)>1;
  u.prone=d>52&&[4,11,12,14].includes(u.k)&&(u===hero?!!u.layLow:!u.walk&&(u.dug||u.sheltered&&u.id%2===0));
