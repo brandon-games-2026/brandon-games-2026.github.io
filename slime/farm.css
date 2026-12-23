@@ -204,3 +204,17 @@ body.quiet *{animation-duration:.001ms!important;transition-duration:.001ms!impo
 #goal.prestige .book{display:none}
 @media(max-width:760px){#goal .book{width:34px}}
 @media(max-width:600px) and (max-height:540px){#goal .book{display:none}}
+#pearls{display:none}
+#goal.tapping{background:linear-gradient(110deg,#154b5d,#163956 53%,#13495a);border-color:#76e1ce}
+#goal.tapping #goalF,#goal.tapping .book{display:none}
+#goal.tapping #stepTitle{color:#8dffe8}
+#goal.tapping #goalT{font-size:clamp(15px,2.2vw,20px);line-height:1.08;font-variant-numeric:tabular-nums}
+#goal.tapping #pearls{width:53px;display:flex;gap:3px;align-items:center;justify-content:center}
+#pearls i{width:8px;height:10px;border-radius:70% 35% 65% 55%;transform:rotate(-20deg);background:#0d283b;box-shadow:0 1px #ffffff36}
+#pearls i.lit{background:radial-gradient(circle at 33% 36%,white 10%,#a4ffe2 21%,#11da9a 70%);box-shadow:0 0 6px #57ffd996;animation:bead .21s ease-out}
+@keyframes bead{from{transform:translateY(-5px) rotate(-30deg) scale(1.5)}}
+#goal.goldBeat{background:linear-gradient(105deg,#663043,#7e4028,#623345);border-color:#ffd173}
+#goal.goldBeat #stepTitle,#goal.goldBeat #goalT{color:#ffec98}
+#goal.goldBeat #pearls i.lit{background:radial-gradient(circle at 35% 30%,white 8%,#ffec83 28%,#ff9736 80%);box-shadow:0 0 6px #ffc83a}
+@media(max-width:730px){#goal.tapping #pearls{width:39px;gap:2px}#pearls i{width:6px;height:8px}}
+@media(max-width:600px) and (max-height:540px){#goal.tapping #pearls{display:none}}

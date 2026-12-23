@@ -215,7 +215,7 @@ textarea#sv{width:100%;height:90px;border-radius:14px;border:2px solid #e4dcf7;f
 .wn{text-align:left}.wn p{font-size:14px!important;margin:8px 0!important}
 .item.mem{background:#f1eef6}
 </style>
-<link rel="preload" href="sanctuary.webp" as="image"><link rel="stylesheet" href="farm.css?v=balance3"></head>
+<link rel="preload" href="sanctuary.webp" as="image"><link rel="stylesheet" href="farm.css?v=jelly4"></head>
 <body>
 <div id="top"><div id="brand"><canvas id="mascot" width="104" height="92" style="width:52px;height:46px"></canvas><span><em>Slime</em> Farm</span></div>
   <div>
@@ -226,7 +226,7 @@ textarea#sv{width:100%;height:90px;border-radius:14px;border:2px solid #e4dcf7;f
     <div style="display:flex;gap:6px"><div class="badge" id="frz">🔥 ×7</div><div class="badge" id="sdb">🌠 <b id="sd">0</b></div><div class="badge" id="rjb">👑 <b id="rj">0</b></div></div>
     <div class="badge" id="penB">🏡 <b id="pen">0/8</b></div>
   </div>
-  <div id="goalW"><button id="goal" aria-label="Open Slimedex"><canvas id="tierArt" width="96" height="96"></canvas><span class="goalCopy"><span id="stepTitle"></span><span id="goalT"></span></span><span class="book" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1V20"/></svg></span><span id="goalF"></span></button><span id="crowd">👥 ×1.00</span></div>
+  <div id="goalW"><button id="goal" aria-label="Open Slimedex"><canvas id="tierArt" width="96" height="96"></canvas><span class="goalCopy"><span id="stepTitle"></span><span id="goalT"></span></span><span id="pearls" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="book" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1V20"/></svg></span><span id="goalF"></span></button><span id="crowd">👥 ×1.00</span></div>
 </div>
 <div id="field"><canvas id="c"></canvas><div id="banner"></div><div id="bmBar"><span id="bmTx"></span><button id="bmNo">🙅 Keep my slime</button></div><div id="achT"></div><button id="rcd"><span id="rcdT">🏁</span></button><div class="fbtns"><button class="fb" id="donB"><span id="donT">🪙 Double it?</span></button><button class="fb" id="zoomB">🔍+</button></div></div>
 <div id="bottom">
@@ -343,7 +343,7 @@ function cycleCap(){return Math.min(MAXT,14+5*(S.reb||0));} // tiers beyond Cosm
 function ascTier(){return Math.min(cycleCap(),9+(S.ascC||0));} // requirement rises with each ascension
 var UPS=[
  {k:'sq',n:'Tap Power',i:'👆',mx:function(){return 200;},cost:function(l){return 30*Math.pow(2.8,l);},v:function(l){return '×'+fmt2(sqMult(l));},
-  tip:'More goo every time you tap a slime.',d:function(l){var nm=(Math.floor(l/10)+1)*10;return 'Goo per tap '+this.v(l)+' → '+this.v(l+1)+(l+1===nm?' (×2 bonus level!)':' (+12%)')+' · doubles every 10 levels';}},
+  tip:'Powers up both the slime and farm parts of each tap.',d:function(l){var nm=(Math.floor(l/10)+1)*10;return 'Squish power '+this.v(l)+' → '+this.v(l+1)+(l+1===nm?' (×2 bonus level!)':' (+12%)')+' · doubles every 10 levels';}},
  {k:'mult',n:'Goo Boost',i:'💧',mx:function(){return 300;},cost:function(l){return 60*Math.pow(2.7,l);},v:function(l){return '×'+fmt2(gooMult(l));},tip:'All your slimes make more goo.',d:function(l){return 'All goo '+this.v(l)+' → '+this.v(l+1)+' (+20%)';}},
  {k:'pen',n:'Bigger Meadow',i:'🏡',mx:function(){return 10;},cost:function(l){return 150*Math.pow(3.2,l);},v:function(l){return penCap(0,l)+' slots';},tip:'More room in the Meadow. Every slime adds +3% goo to the whole farm.',d:function(l){return 'Room: '+this.v(l)+' → '+this.v(l+1);}},
  {k:'pS',n:'Hot Spring',pen:1,feat:'spring',i:'♨️',mx:function(){return 5;},cost:function(l){return 2e4*Math.pow(9,l);},v:function(l){return l?penCap(1,l)+' slots':'not built';},tip:'A cosy pen: slimes here make double goo, but tap them awake when they nap.',d:function(l){return l?'Room: '+this.v(l)+' → '+this.v(l+1):'Build it: +100% goo here, but slimes doze off';}},
@@ -411,6 +411,30 @@ function gpsBase(){var sum=0,mx=0;for(var i=0;i<SL.length;i++){var s=SL[i],v=TG[
 var mutX=0; // current farm-wide mutant bonus (fraction, capped)
 function gps(){return safe(gpsBase()*globalMult());}
 function squishVal(s){var v=TG[s.tier]*(s.sh?5:1)*SPX[s.sp||0]*sqMult()*globalMult()*(blessOn('squish')?3:1);var p=PENS[s.pn];if(p&&!s.trav){v*=p.mult;if(p.sq)v*=p.sq;}return safe(v);}
+// Only finger presses earn the farm contribution. Auto-taps and drops keep their
+// original values. Compute the expected rate without consuming any random rolls.
+const HAND_SECONDS=2;
+function handValue(s){
+  const own=squishVal(s);
+  let automatic=0;
+  if(lvl('auto')&&SL.length){
+    let total=0,flowers=0,count=0;
+    for(const other of SL){
+      const value=other===s?own:squishVal(other);
+      total+=value;
+      if(other.pn===2){flowers+=value;count++;}
+    }
+    // autoPick tries four Flower Bed picks, then samples the entire herd.
+    // The pacing bot uses a uniform auto-tap average.
+    const miss=SIM||!count?1:Math.pow(1-count/SL.length,4);
+    const expected=miss*total/SL.length+(1-miss)*flowers/(count||1);
+    automatic=expected*autoRate()*devAuto();
+  }
+  // Apply Tap Power and its blessing once. Auto-taps already include both.
+  const farm=gps()*sqMult()*(blessOn('squish')?3:1);
+  const flower=s.trav?1:(PENS[s.pn]?.sq||1);
+  return safe(2*own+HAND_SECONDS*(farm+automatic)*flower);
+}
 function buyCost(){return safe(10*Math.pow(2.6,lvl('spawn'))*Math.pow(1.17,S.bought));}
 function rjGain(){var L=Math.log10(Math.max(1,S.run))-5;return L<=0?0:Math.floor(0.93*L*L*jarMult()*devRJ());} // log-based: no runaway feedback
 function sdGain(){return Math.max(1,Math.floor(Math.log2(Math.max(1,(S.rjCycle+rjGain())/25))));}
@@ -455,29 +479,23 @@ function discover(t){
 }
 var combo=0,comboT=0;
 function squish(s,auto){
-  var v=squishVal(s);addGoo(v);S.squishes++;
+  var v=auto?squishVal(s):handValue(s);addGoo(v);S.squishes++;
   if(SIM)return v;const oldHearts=hearts(s);if(!auto)achTap();
   if(!auto){if(T-(s.bdT||0)>0.4){s.bd=(s.bd||0)+1;s.bdT=T;}qProg('squish',1);if(s.ps===0&&Math.random()<0.5){s.emo='💗';s.emoT=1.2;}}
-  if(!auto){s.pressed=T;bondFeedback(s,oldHearts);}
-  s.s=auto ? .19 : .34;s.sv=0;
-  var cy=s.y-s.z-rad(s.tier)*0.9;
-  if(auto)passive=safe(passive+v);
-  else flyGoo(s.x,cy,v);
-  if(!auto||T-lastAutoSnd>.48){
-    let amount=v;
-    if(!auto)for(const x of texts){
-      if(x.tag==='tap'&&x.life>.33&&Math.abs(x.x-s.x)<32&&Math.abs(x.y-cy)<60){
-        x.life=0;amount=safe(amount+x.amount);
+  if(!auto){
+    manualPress(s,v);
+    bondFeedback(s,oldHearts);
+  }else{
+    const cy=s.y-s.z-rad(s.tier)*.9;
+    passive=safe(passive+v);
+    if(!(T-s.pressed<.32)){s.s=.19;s.sv=0;}
+    if(performance.now()-taps.at>900){
+      if(T-lastAutoSnd>.48){
+        lastAutoSnd=T;sPop(s.tier,.19);
+        addText(s.x,cy-rad(s.tier)*.9,'+'+fmt(v),.48,TIERS[s.tier].o,12,'auto',v);
       }
+      burst(s.x,cy,TIERS[s.tier].c,1,80);
     }
-    addText(s.x,cy-rad(s.tier)*.9,'+'+fmt(amount),auto?.48:.72,TIERS[s.tier].o,auto?12:18,auto?'auto':'tap',amount);
-  }
-  burst(s.x,cy,TIERS[s.tier].c,auto?1:6,auto?80:162);
-  if(auto){if(T-lastAutoSnd>0.48){lastAutoSnd=T;sPop(s.tier,.19);}}
-  else{
-    if(AC&&AC.state==='suspended')AC.resume().then(()=>sPop(s.tier,1)).catch(()=>{});
-    else sPop(s.tier,1);
-    buzz(8);
   }
   if(S.tut===0&&!auto)S.tut=1;
   return v;
@@ -560,7 +578,7 @@ function earlyGain(){if(S.maxRun<EARLY_MIN||S.maxRun>=ascTier())return 0;var p=e
 function canEarly(){return !canAscend()&&S.maxRun>=EARLY_MIN&&S.maxRun<ascTier()&&earlyGain()>=1;}
 function ascendEarly(){if(!canEarly())return false;var g=earlyGain();S.rj+=g;S.rjCycle+=g;S.ascE=(S.ascE||0)+1;resetRun();if(!SIM){celebrate('Early Ascension','+'+g+' Royal Jelly',true);sNew(6);save();}return g;}
 function canRebirth(){return S.maxRun>=cycleCap()&&(S.reb<2||S.maxRun>=MAXT);}
-function resetRun(){if(!SIM){guide.bond=guide.last=null;passive=0;rolling=null;fusions.length=0;}
+function resetRun(){if(!SIM){clearTaps();guide.bond=guide.last=null;passive=0;rolling=null;fusions.length=0;}
   var k=cl('keep'),o=S.up;
   var kp=k>=4,keepers=SL.filter(function(s){return s.nm||s.sp;});
   S.up={sq:0,mult:0,pen:kp?o.pen:0,pS:kp?o.pS||0:0,pF:kp?o.pF||0:0,pT:kp?o.pT||0:0,pA:kp?o.pA||0:0,spawn:Math.min(breedMax(),cl('start')),auto:k>=2?o.auto:0,hat:k>=3?o.hat:0,am:k>=1?o.am:0};
@@ -667,6 +685,17 @@ function merryMouth(g,w){
 }
 function face(g,R,tier,t,o){
   var f=TIERS[tier].f,ey=-R*0.8,ex=R*0.38,blink=o.blink,sq=o.sqf||0,lk=(o.look||0)*R*0.06,dark=DARK[f];
+  if(o.stars&&tier<10&&f!=='robo'){
+    g.save();g.scale(R,R);
+    for(const d of [-1,1]){
+      const x=d*.36;
+      oval(g,x,-.87,.194,.217,'#2e1941');
+      g.fillStyle='#ffe67b';star4(g,x,-.87,.177);
+      g.fillStyle='#fff';star4(g,x,-.87,.093);
+      oval(g,d*.58,-.56,.145,.071,'#ff75a695');
+    }
+    merryMouth(g,.23);g.restore();return;
+  }
   if(o.joy&&tier<10&&f!=='robo'){
     g.save();g.scale(R,R);g.lineWidth=.082;g.lineCap='round';g.strokeStyle='#302043';
     for(const d of [-1,1]){
@@ -803,19 +832,19 @@ function addRing(x,y,r,life,col){if(SIM||rings.length>=RMAX)return;var R0=rfree.
 function toast(m){addText(cam.x+W/cam.z/2,cam.y+H/cam.z*0.82,m,1.4,'#ff4d6d',16);}
 function stepPools(dt){var i;
   for(i=parts.length-1;i>=0;i--){var P=parts[i];P.life-=dt;if(P.life<=0){pfree.push(P);parts[i]=parts[parts.length-1];parts.pop();continue;}P.vy+=P.g*dt;P.x+=P.vx*dt;P.y+=P.vy*dt;}
-  for(i=texts.length-1;i>=0;i--){var X=texts[i];X.life-=dt;X.y-=55*dt;if(X.life<=0){tfree.push(X);texts[i]=texts[texts.length-1];texts.pop();}}
+  for(i=texts.length-1;i>=0;i--){var X=texts[i];X.life-=dt;X.y-=(X.tag==='tap'?38/cam.z:55)*dt;if(X.life<=0){tfree.push(X);texts[i]=texts[texts.length-1];texts.pop();}}
   for(i=rings.length-1;i>=0;i--){var R0=rings[i];R0.life-=dt;R0.r+=260*dt;if(R0.life<=0){rfree.push(R0);rings[i]=rings[rings.length-1];rings.pop();}}
 }
-// ---------- per-tier sprite cache (drawn once, reused). variants: 0 normal 1 eyes closed 2 squished 3 look left 4 look right 5 sick 6 delighted ----------
+// ---------- per-tier sprite cache (drawn once, reused). variants: 0 normal 1 eyes closed 2 squished 3 look left 4 look right 5 sick 6 delighted 7 starry-eyed ----------
 var SPR={},sprS=0,sprBase=0,DPR=1;
 function sprScale(){return Math.min(4,DPR*1.6);}
 function sprite(t,sh,v,sp,mu){mu=mu||0;
   var sc=sprScale();if(sprS!==sc||sprBase!==baseR){SPR={};sprS=sc;sprBase=baseR;}
-  var dt=sp?NT+sp-1:t,k=(((dt*2+sh)*7+v)*30+t)*8+mu,c=SPR[k];if(c)return c;
+  var dt=sp?NT+sp-1:t,k=(((dt*2+sh)*8+v)*30+t)*8+mu,c=SPR[k];if(c)return c;
   var R=rad(t),w=R*4.2,h=R*3.9,ox=w/2,oy=h-R*0.35;
   c=document.createElement('canvas');c.width=Math.ceil(w*sc);c.height=Math.ceil(h*sc);
   var g=c.getContext('2d');g.setTransform(sc,0,0,sc,0,0);
-  drawSlime(g,ox,oy,R,dt,{t:1.3,joy:v===6,blink:v===1,fsq:v===2?0.4:0,look:v===3?-1:v===4?1:0});
+  drawSlime(g,ox,oy,R,dt,{t:1.3,joy:v===6,stars:v===7,blink:v===1,fsq:v===2?0.4:0,look:v===3?-1:v===4?1:0});
   if(sh)shinyOverlay(g,ox,oy,R);
   if(mu)mutOverlay(g,ox,oy,R,mu,1.3,v===2?0.4:0);
   if(v===5){g.save();g.globalCompositeOperation='source-atop';g.fillStyle='rgba(120,200,60,.45)';g.fillRect(0,0,w,h);g.restore();}
@@ -1113,9 +1142,14 @@ function drawSpr(g,s,x,y,sc){
   if(press||s.dragging||low)sc=s.dragging?1.06:1;
   if(s.mu)drawAura(g,s,x,y);
   const joyful=!s.sick&&!s.dragging&&!s.asleep&&((age>.082&&age<.46)||(merge>.1&&merge<.55)||T-s.cheer<1);
-  const c=sprite(s.tier,s.sh,press&&age<.082?2:joyful&&type<10?6:sprV(s),s.sp,s.mu);
+  const c=sprite(s.tier,s.sh,press&&age<.082?2:joyful&&type<10?(s.beat&&age<.46?7:6):sprV(s),s.sp,s.mu);
   const rhythm=t*(2.2+(type*7%13)*.16)*(s.asleep?.55:1);
-  let sq=press?.34*Math.cos(age*33)*Math.exp(-age*13):s.s;
+  const kick=press?(s.beat||0):0;
+  let sq=press?(.36+.032*kick)*Math.cos(age*34)*Math.exp(-age*11.5):s.s;
+  if(press&&!low){
+    // Root the press at the ground and lift only on the spring's return.
+    y-=R*(.17+.06*kick)*Math.max(0,Math.sin((age-.042)*24));
+  }
   if(merge>=.095&&merge<.4&&!press)sq=.32*Math.cos((merge-.095)*29)*Math.exp(-9*(merge-.095));
   const wave=T-s.ripple;
   if(!press&&!low&&!s.dragging&&wave>=0&&wave<.32){
@@ -1128,6 +1162,7 @@ function drawSpr(g,s,x,y,sc){
   const lift=[8,10,14,17,18,22,24,26].includes(type)&&!low?R*(.095+.086*Math.sin(rhythm)):0;
   g.save();g.translate(x,y-lift);
   if(s.lean)g.transform(1,0,s.lean,1,0,0);
+  if(press&&!low)g.transform(1,0,(s.side||1)*.108*Math.sin(age*37)*Math.exp(-age*8),1,0,0);
   if(s.dragging&&!low){
     const force=(s.strain||0)*Math.exp(-17*(T-s.pullTime||0)),a=s.pullAngle||0;
     g.translate(0,-R*.8);g.rotate(a);g.scale(1+force,1/(1+force));g.rotate(-a);g.translate(0,R*.8);
@@ -1227,6 +1262,7 @@ function render(){
   g.fillStyle='rgba(20,60,30,.22)';
   for(i=0;i<order.length;i++){s=order[i];r=rad(s.tier);var k2=Math.max(0.5,1-s.z/200);if(!leanPaint)oval(g,s.x,s.y+2,r*1.18*k2,r*.36*k2,"#1410362b");oval(g,s.x,s.y,r*.91*k2,r*.25*k2,"#14103644");}
   drawTargets(g);
+  for(const slime of order)if(T-slime.pressed<.34)splash(g,slime,rad(slime.tier));
   var hov=drag&&drag.moved?mergeTarget(drag.s):null;
   if(drag&&drag.moved){
     // Only confirm contact under the finger. Never mark other matches.
@@ -1245,7 +1281,7 @@ function render(){
     if(s.asleep){g.fillStyle='rgba(60,60,140,.9)';g.font='900 '+Math.round(9+((T+s.ph)%2)*4)+'px system-ui';g.textAlign='center';g.fillText('z',s.x+r*0.8,s.y-s.z-r*2.1-((T*8+s.ph*5)%10));}
     if(s.sick){g.fillStyle='#7ad04a';g.beginPath();g.arc(s.x-r*0.7,s.y-s.z-r*1.4+((T*20)%8),2.5,0,7);g.fill();}
     if(s.esc){g.font='900 13px system-ui';g.textAlign='center';g.fillText('💦',s.x+r,s.y-s.z-r*2);}
-    if(s.emoT>0){g.font='900 '+Math.round(12+r*0.2)+'px system-ui';g.textAlign='center';g.globalAlpha=Math.min(1,s.emoT*2);g.fillText(s.emo,s.x,s.y-s.z-r*2.4);g.globalAlpha=1;}
+    if(s.emoT>0&&!(T-s.pressed<.46)){g.font='900 '+Math.round(12+r*0.2)+'px system-ui';g.textAlign='center';g.globalAlpha=Math.min(1,s.emoT*2);g.fillText(s.emo,s.x,s.y-s.z-r*2.4);g.globalAlpha=1;}
     if(bm&&bmMatch(s)){g.strokeStyle='rgba(255,30,50,'+(0.5+0.4*Math.sin(T*8))+')';g.lineWidth=2.5;g.beginPath();g.ellipse(s.x,s.y-r*0.8,r*1.3,r*1.1,0,0,7);g.stroke();g.font='900 14px system-ui';g.textAlign='center';g.fillText('🩸',s.x,s.y-s.z-r*2.6);}
     if(s.nm||(s.pin&&z>1.3)||s.lk&&z>1.3){g.font=FONT10;g.textAlign='center';g.textBaseline='middle';var lab=(s.pin&&!s.nm?'📌':'')+(s.nm||'')+(z>1.5&&hearts(s)?' '+'♥'.repeat(hearts(s)):'');var lw=g.measureText(lab).width+8;g.fillStyle='rgba(43,33,64,.7)';rr(g,s.x-lw/2,s.y+3,lw,13,6.5);g.fill();g.fillStyle='#fff';g.fillText(lab,s.x,s.y+10);}}
   drawBond(g);drawEvent(g);drawHand(g);fusion(g);
@@ -1257,7 +1293,17 @@ function render(){
   for(i=0;i<parts.length;i++){var P=parts[i];g.globalAlpha=Math.min(1,P.life*2);g.fillStyle=P.col;if(P.st)star4(g,P.x,P.y,P.r*0.8);else{g.beginPath();g.arc(P.x,P.y,P.r*.89,0,7);g.fill();oval(g,P.x-P.r*.22,P.y-P.r*.3,P.r*.29,P.r*.24,"#fffd");}}
   g.globalAlpha=1;
   g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=4;g.strokeStyle='#fff';
-  for(i=0;i<texts.length;i++){var X=texts[i],a=Math.min(1,X.life*2.5),pop=X.life>X.max-0.15?1.15:1;g.globalAlpha=a;g.font=X.font;if(pop>1){g.save();g.translate(X.x,X.y);g.scale(pop,pop);g.strokeText(X.txt,0,0);g.fillStyle=X.col;g.fillText(X.txt,0,0);g.restore();}else{g.strokeText(X.txt,X.x,X.y);g.fillStyle=X.col;g.fillText(X.txt,X.x,X.y);}}
+  for(i=0;i<texts.length;i++){var X=texts[i];
+    if(X.tag==='tap'){
+      if(X.life<=0)continue;
+      const age=X.max-X.life;
+      const bump=S.opt.rfx?1:1+.27*Math.sin(Math.min(1,age/.165)*Math.PI);
+      g.save();g.translate(X.x,Math.max(cam.y+16/cam.z,X.y));g.scale(bump,bump);
+      g.globalAlpha=Math.min(1,X.life*4);g.font=X.font;
+      g.strokeStyle='#241c46';g.lineWidth=5/cam.z;g.strokeText(X.txt,0,0);g.fillStyle=X.col;g.fillText(X.txt,0,0);
+      g.restore();continue;
+    }
+    var a=Math.min(1,X.life*2.5),pop=X.life>X.max-0.15?1.15:1;g.globalAlpha=a;g.font=X.font;if(pop>1){g.save();g.translate(X.x,X.y);g.scale(pop,pop);g.strokeText(X.txt,0,0);g.fillStyle=X.col;g.fillText(X.txt,0,0);g.restore();}else{g.strokeText(X.txt,X.x,X.y);g.fillStyle=X.col;g.fillText(X.txt,X.x,X.y);}}
   g.globalAlpha=1;
   // ----- screen space -----
   g.setTransform(DPR,0,0,DPR,0,0);g.textAlign='center';g.textBaseline='middle';
@@ -1326,7 +1372,7 @@ cv.addEventListener('pointermove',function(e){
   var p=toWorld(sp.x,sp.y);ptrW=p;
   if(!drag||e.pointerId!==drag.pid)return;var s=drag.s;
   if(SL.indexOf(s)<0){drag=null;clearLP();return;}
-  if(!drag.moved&&Math.hypot(sp.x-drag.sx,sp.y-drag.sy)>8){drag.moved=true;tone(210,480,.126,"sine",.122);buzz(4);clearLP();s.dragging=true;s.hop=0;s.vz=0;s.asleep=false;s.trav=false;if(s.esc&&EV&&EV.s===s)evSlimeTap(s);}
+  if(!drag.moved&&Math.hypot(sp.x-drag.sx,sp.y-drag.sy)>8){drag.moved=true;clearTaps();tone(210,480,.126,"sine",.122);buzz(4);clearLP();s.dragging=true;s.hop=0;s.vz=0;s.asleep=false;s.trav=false;if(s.esc&&EV&&EV.s===s)evSlimeTap(s);}
   if(drag.moved){
     const dx=p.x+drag.ox-s.x,dy=p.y+drag.oy-s.y;
     s.pullTime=T;s.pullAngle=Math.atan2(dy,dx);s.strain=Math.min(.21,Math.hypot(dx,dy)*.014);
@@ -1415,11 +1461,18 @@ function celebrate(title,detail,major=false){
   }
   receiptTimer=setTimeout(()=>receipt.hidden=true,major?2200:1350);
 }
-function upgradeFeedback(u,before,after,oldRate){
+function exampleSlime(){
+  if(taps.slime&&SL.includes(taps.slime))return taps.slime;
+  let best=SL[0];
+  for(const s of SL)if(s.tier>best.tier)best=s;
+  return best;
+}
+function upgradeFeedback(u,before,after,oldRate,target,oldTap){
   const built=u.pen&&before===0;
   const nextRate=gps();
-  const detail=oldRate>0&&oldRate!==nextRate?fmt(oldRate)+' → '+fmt(nextRate)+' goo/s':u.v(before)+' → '+u.v(after);
-  celebrate(u.n+(built?' unlocked':' · Lv '+after),detail,built);
+  const showTap=u.k==='sq'&&target;
+  const detail=showTap?fmt2(oldTap)+' → '+fmt2(handValue(target))+' goo/tap':oldRate>0&&oldRate!==nextRate?fmt(oldRate)+' → '+fmt(nextRate)+' goo/s':u.v(before)+' → '+u.v(after);
+  celebrate(u.n+(built?' unlocked':' · Lv '+after)+(showTap?' · '+TIERS[target.sp?NT+target.sp-1:target.tier].n:''),detail,built);
   if(!built){
     const top=after%10===0;
     tone(523,784,.12,'sine',.09,.08);tone(1046,1046,.25,'sine',.09,.154);
@@ -1427,15 +1480,15 @@ function upgradeFeedback(u,before,after,oldRate){
   }
   if(built){sNew(u.pen*2);buzz([18,40,24]);}
 }
-function flyGoo(x,y,value,big=false,quiet=false){
+function flyGoo(x,y,value,big=false,quiet=false,hand=false){
   if(SIM||S.opt.rfx||flights.length>=14||value<=0||mOpen||openSheet)return;
   const X=(x-cam.x)*cam.z,Y=(y-cam.y)*cam.z;
   if(X<0||X>W||Y<0||Y>H)return;
   const start=field.getBoundingClientRect(),end=document.querySelector('.gooRow .drop').getBoundingClientRect();
-  for(let i=0;i<(big?4:1);i++){
+  for(let i=0;i<(big?hand?3:4:1)&&flights.length<14;i++){
     const dot=document.createElement('i');dot.className='pearl';document.body.appendChild(dot);
     flights.push({dot,x:X+start.left,y:Y+start.top,dx:end.left+end.width/2,dy:end.top+end.height/2,
-      start:T+.037*i,value:i?0:value,bend:(i%2?-1:1)*(36+i*12),big,quiet});
+      start:T+.037*i,value:i?0:value,bend:(i%2?-1:1)*(36+i*12),big,quiet,hand});
   }
 }
 let pulse,amountAnim;
@@ -1454,9 +1507,10 @@ function updateFeedback(dt){
     const f=flights[i],p=Math.max(0,(T-f.start)/.39);
     if(p>=1||S.opt.rfx||mOpen||openSheet){
       f.dot.remove();flights.splice(i,1);
-      if(p>=1&&f.value&&!S.opt.rfx&&!mOpen&&!openSheet){
+      if(p>=1&&f.value&&!S.opt.rfx&&!mOpen&&!openSheet&&(!f.quiet||performance.now()-taps.at>1000)){
         if(pulse)pulse.cancel();
         pulse=gooEl.animate([{transform:'scale(1)'},{transform:'scale('+(f.big?1.24:1.1)+')',color:'#97ffc8'},{transform:'scale(1)'}],{duration:190});
+        if(f.hand)continue;
         const gain=$('gain');gain.textContent='+'+fmt(f.value);
         if(amountAnim)amountAnim.cancel();
         amountAnim=gain.animate([{opacity:1,transform:'translateY(5px)'},{opacity:1,offset:.64},{opacity:0,transform:'translateY(-6px)'}],{duration:550});
@@ -1941,7 +1995,7 @@ function wantPen(s){var open=[];for(var p=0;p<4;p++)if(penOpen(p))open.push(p);i
   if(s.ps===0){countPens();var lo=open[0];open.forEach(function(p){if(pcnt[p]/penCap(p)<pcnt[lo]/penCap(lo))lo=p;});return lo;}
   if(s.ps===4&&s.bud&&budMap[s.bud])return budMap[s.bud].pn;
   return Math.random()<0.3?open[(Math.random()*open.length)|0]:-1;}
-function poke(s){s.asleep=false;s.awake=50+Math.random()*70;const beforeHeart=hearts(s);s.bd+=1;bondFeedback(s,beforeHeart);s.s=0.4;addText(s.x,s.y-rad(s.tier)*2,'!',0.8,'#ff8a00',20);var v=squishVal(s)*2;addGoo(v);flyGoo(s.x,s.y,v);buzz(7);sPoke();qProg('poke',1);achInc('poke');}
+function poke(s){s.asleep=false;s.awake=50+Math.random()*70;const beforeHeart=hearts(s);s.bd+=1;bondFeedback(s,beforeHeart);var v=safe(handValue(s)*2);addGoo(v);manualPress(s,v);qProg('poke',1);achInc('poke');}
 // ---------- Auto-buy and bulk purchases ----------
 var abT=0;
 function autoBuyTick(){if(!S.feat.autobuy)return;if(S.ab.adopt){var g=0;while(g++<5&&freePen(0)>=0&&S.goo>=buyCost())buySlime();}
@@ -2536,7 +2590,7 @@ function buildShop(){
     var lockedPens=UPS.filter(function(u){return !featUp(u);}).length;if(lockedPens)h+='<div class="note">❓ '+lockedPens+' more pen'+(lockedPens>1?'s':'')+' to discover as you merge higher tiers</div>';
     h+='<div class="note">👥 Crowd bonus: +'+Math.round((crowdMult()-1)*100)+'% goo ('+SL.length+' slimes, +3% each)</div>';}
   $('shopList').innerHTML=h;
-  $('shopList').querySelectorAll('.bb[data-k]').forEach(function(b){b.addEventListener('click',function(){var n=S.buyN===1?1:S.buyN===10?10:'max';const u=upByK(b.dataset.k),l=lvl(u.k),rate=gps();if(buyUpN(u.k,n)){upgradeFeedback(u,l,lvl(u.k),rate);buildShop();updUI();}});});
+  $('shopList').querySelectorAll('.bb[data-k]').forEach(function(b){b.addEventListener('click',function(){var n=S.buyN===1?1:S.buyN===10?10:'max';const u=upByK(b.dataset.k),l=lvl(u.k),rate=gps(),target=u.k==='sq'?exampleSlime():null,oldTap=target?handValue(target):0;if(buyUpN(u.k,n)){upgradeFeedback(u,l,lvl(u.k),rate,target,oldTap);buildShop();updUI();}});});
   $('shopList').querySelectorAll('.chip[data-n]').forEach(function(b){b.addEventListener('click',function(){S.buyN=+b.dataset.n;sBuy();buildShop();updUI();});});
   var a1=$('abA');if(a1)a1.addEventListener('click',function(){S.ab.adopt=!S.ab.adopt;this.classList.toggle('on',S.ab.adopt);sBuy();save();});
   var a2=$('abU');if(a2)a2.addEventListener('click',function(){S.ab.up=!S.ab.up;this.classList.toggle('on',S.ab.up);sBuy();save();});
@@ -2726,6 +2780,7 @@ function buildProf(){var s=profS;if(!s)return;var P=PERS[s.ps],h=hearts(s),nb=10
     '<div class="hearts">'+'♥'.repeat(h)+'<span>'+'♡'.repeat(5-h)+'</span></div>'+(h<5?'<div class="qb"><div style="width:'+Math.round(100*(s.bd-pb)/(nb-pb))+'%"></div></div><small>Tap, poke and cure it to grow your bond (+4% goo per ♥)</small>':'<small>Best friends forever</small>')+'</div></div>';
   x+='<div class="nmrow"><input id="nmI" maxlength="14" placeholder="Give it a name" value="'+(s.nm?esc(s.nm):'')+'" autocomplete="off"><button class="chip" id="nmR">🎲</button><button class="bb" id="nmOk">'+(s.nm?'Rename':'Name')+'</button></div>';
   x+='<div class="row sm">'+P.i+' <b>'+P.n+'</b><span class="pd2">'+P.d+'</span></div>';
+  x+='<div class="row sm">👆 <b>'+fmt2(handValue(s))+' goo per tap</b><span class="pd2">Includes the farm bonus</span></div>';
   x+='<div class="row sm">💧 Makes <b>'+fmt(prod)+'/s</b> in the '+PENS[s.pn].icon+' '+PENS[s.pn].n+'</div>';
   if(s.mu)x+='<div class="row sm">🧬 <b>'+MUT[s.mu].n+' mutant</b><span class="pd2">'+MUT[s.mu].d+' for this slime. It keeps its mutation when merged'+(s.nm?' and when you ascend':' (name it to keep it through Ascension too)')+'. All your mutants together add +'+Math.round(mutX*100)+'% goo'+(mutX>=MUT_CAP-0.001?' (the max)':' (max +'+Math.round(MUT_CAP*100)+'%)')+'</span></div>';
   x+='<div class="row sm">💞 Buddy: <b>'+(bud?slimeName(bud):'none yet')+'</b>'+(bud&&s.budIn?' <span class="pd2">together: +10% goo</span>':'')+'</div>';
@@ -2774,7 +2829,10 @@ function buildSet(){
 function statsBreakdown(){var r=[['🐾 Slimes (base)',fmt(gpsBase())+'/s'],['💧 Goo Boost','×'+fmt2(gooMult())],['👑 Royal Jelly','×'+fmt2(rjMult())],['👥 Crowd ('+SL.length+')','×'+fmt2(crowdMult())],['🌠 Stardust','×'+fmt2(sdMult())]];
   if(dvOn())r.push(['👄 Devourer','×'+fmt2(devMult())]);if(frenzyT>0)r.push(['🔥 Frenzy','×'+FRENZY]);var bm2=blessMult();if(bm2!==1)r.push(['🕯️ Blessings/curses','×'+fmt2(bm2)]);var em=evMult();if(em!==1)r.push(['⚠️ Trouble','×'+fmt2(em)]);
   var pc=[0,0,0,0,0];SL.forEach(function(s){pc[s.pn]+=TG[s.tier]*slimeMult(s);});var tot=gpsBase()||1;
-  var t='';r.forEach(function(x){t+=x[0]+': <b>'+x[1]+'</b><br>';});t+='= <b>'+fmt(gps())+' goo/s</b><br>By pen: '+PENS.map(function(p,i){return penOpen(i)?p.icon+' '+Math.round(100*pc[i]/tot)+'%':'';}).filter(Boolean).join(' · ')+'<br>Per tap: <b>'+fmt(squishVal({tier:Math.max(0,S.maxRun-1),sh:0,pn:0,sp:0}))+'</b> on a '+TIERS[Math.max(0,S.maxRun-1)].n;return t;}
+  var t='';r.forEach(function(x){t+=x[0]+': <b>'+x[1]+'</b><br>';});t+='= <b>'+fmt(gps())+' goo/s</b><br>By pen: '+PENS.map(function(p,i){return penOpen(i)?p.icon+' '+Math.round(100*pc[i]/tot)+'%':'';}).filter(Boolean).join(' · ');const target=exampleSlime();
+  if(target)t+='<br>Per tap: <b>'+fmt2(handValue(target))+'</b> on '+TIERS[target.sp?NT+target.sp-1:target.tier].n+
+    '<br>Double squish value + '+HAND_SECONDS+' seconds of farm output at your Tap Power, including average auto-taps. The Flower Bed triples the farm bonus too.';
+  return t;}
 function a2hsTip(){var ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);S.opt.a2hs=true;save();
   queueModal(function(){showModal('<div style="font-size:54px">📲</div><h2>Play it like an app</h2>'+(ios?'<p>In Safari tap the <b>Share</b> button <span style="font-size:20px">⬆️</span>, then <b>Add to Home Screen</b>.</p>':'<p>Open your browser menu and choose <b>Add to Home screen</b> / <b>Install app</b>.</p>')+'<p>It opens full-screen and your save stays on this device.</p><button class="mbtn" id="mOk">Got it</button>',{mOk:null});});}
 function exportSave(){save();var raw='';try{raw=localStorage.getItem(KEY)||'';}catch(e){}var code='SF1:'+btoa(unescape(encodeURIComponent(raw)));
@@ -2931,8 +2989,113 @@ function load(){
   S=fresh();S.wn=3;SL=[];spawnSlime(0,false,0);spawnSlime(0,false,0);return false;
 }
 const guide={last:null,heroKey:-1,bond:null,until:0};
+// A phrase is a visual and musical grouping of taps, never a payout multiplier.
+// Manual earnings are credited before this runs. The counter only adds them up.
+const taps={at:-Infinity,count:0,value:0,slime:null,accent:0};
+const pearlRow=$('pearls');
+let punch=null;
+function clearTaps(){
+  taps.at=-Infinity;taps.count=0;taps.value=0;taps.slime=null;
+  setC('goal','tapping',false);setC('goal','goldBeat',false);guide.paintedAt=null;
+}
+function tapSound(type,n){
+  if(!okSnd())return;
+  const i=(n-1)%5,bar=Math.floor((n-1)/5)%4;
+  const f=scaleNotes[i+[0,2,1,3][bar]];
+  // A small pitch drift on the rubbery attack, with the tuned voice above it.
+  const rubber=(type>=15?210:type>=8?260:315)*(1+i*.055)*(.975+.05*Math.random());
+  tone(rubber*1.42,rubber*.42,.097,'sine',.235);
+  tone(rubber*.7,rubber*2.32,.066,'sine',.11,.013);
+  noise(.039,1900,540,1.5,.062);
+  tone(f,f,.165,'sine',.14,.023);
+  tone(f*2.01,f*2,.095,'sine',.046,.03);
+  if(i===4){
+    tone(f*.5,f*.5,.26,'triangle',.089,.03);
+    tone(f*1.5,f*1.5,.24,'sine',.103,.07);
+    if(n%10===0)tone(f*2,f*2,.31,'sine',.08,.114);
+  }
+}
+function manualPress(s,v){
+  const now=performance.now(),type=s.sp?NT+s.sp-1:s.tier;
+  if(now-taps.at>1350)clearTaps();
+  const n=++taps.count,accent=n%10===0?2:n%5===0?1:0;
+  taps.at=now;taps.value=safe(taps.value+v);taps.slime=s;taps.accent=accent;
+  // Stay within tapping reach between presses. Never interrupt a hop, seek or escape.
+  s.idle=Math.max(s.idle,1.1);
+  s.pressed=T;s.beat=accent;s.side=n%2?1:-1;
+  s.s=.35+.035*accent;s.sv=0;
+  const r=rad(s.tier),cy=s.y-s.z-r*.9,color=TIERS[type].c;
+  flyGoo(s.x,cy,v,!!accent,false,true);
+  // Always show this tap's value, without stacking text under rapid touches.
+  for(const label of texts){
+    if(label.tag==='tap'||label.tag==='auto')label.life=0;
+  }
+  const size=accent?23:19;
+  const above=cy-r*1.45;
+  const labelY=above<cam.y+30/cam.z?s.y+53/cam.z:above;
+  addText(s.x,labelY,'+'+fmt2(v),.7,accent?'#ffdc61':'#efffc2',size/cam.z,'tap',v);
+  if(!S.opt.rfx){
+    burst(s.x,cy,color,leanPaint?3:5,175);
+    if(accent){
+      burst(s.x,cy,'#ffe777',accent===2?9:5,206,true);
+      for(const other of SL){
+        if(other===s||other.pn!==s.pn||other.asleep||other.dragging)continue;
+        const d=Math.hypot(s.x-other.x,s.y-other.y);
+        if(d<155){other.ripple=T+.05+d/950;other.waveSize=(1-d/160)*.1;}
+      }
+    }
+  }
+  if(AC&&AC.state==='suspended'){
+    AC.resume().then(()=>{if(performance.now()-now<120)tapSound(type,n);}).catch(()=>{});
+  }else tapSound(type,n);
+  buzz(accent===2?[10,26,9]:accent?12:6);
+  if(amountAnim)amountAnim.cancel();
+  guideHUD(goal());
+}
+function tapHeader(n){
+  setT('stepTitle',n===1?'1 SQUISH':n+' SQUISHES');
+  setT('goalT','+'+fmt2(taps.value)+' goo');
+  const lit=(n-1)%5+1;
+  for(let j=0;j<5;j++)pearlRow.children[j].classList.toggle('lit',j<lit);
+  setC('goal','goldBeat',!!taps.accent);
+  if(!S.opt.rfx){
+    if(punch)punch.cancel();
+    punch=$('goalT').animate([{transform:'scale(.88)'},{transform:'scale(1.14)',offset:.36},{transform:'none'}],{duration:185});
+  }
+}
+// Expanding puddle and tapered splashes, using the same clock as the jelly spring.
+function splash(g,s,r){
+  const dt=T-s.pressed;
+  if(!(dt>=0&&dt<.34)||s.dragging||S.opt.rfx)return;
+  const a=s.beat||0,p=dt/.34,t=1-(1-p)*(1-p),c=TIERS[s.sp?NT+s.sp-1:s.tier];
+  g.save();g.translate(s.x,s.y-s.z);
+  const radius=r*(1.17+t*(.8+a*.34));
+  g.globalAlpha=.48*(1-p);
+  oval(g,0,0,radius,radius*.32,a?'#ffe46f':c.c);
+  g.lineWidth=1.2+2*(1-p);g.strokeStyle=a?'#ffe566':'#f2fff1';g.globalAlpha=1-p;
+  g.beginPath();g.ellipse(0,0,radius,radius*.32,0,0,Math.PI*2);g.stroke();
+  for(const d of [-1,1]){
+    g.save();g.scale(d,1);g.translate(r*.65,-.08*r);
+    for(let i=0;i<(a?4:3);i++){
+      const x=r*(.57+t*(.65+i*.23+a*.18)),y=-r*(.2+(.6+i*.44)*Math.sin(p*2.55));
+      const w=r*(.14-i*.016)*(1-p*.77);
+      if(a&&i%2){
+        g.fillStyle='#ffef89';star4(g,x,y,w*2.45);
+        g.fillStyle='white';star4(g,x,y,w*1.36);
+      }else{
+        g.save();g.translate(x,y);g.rotate(.72+p);
+        oval(g,0,0,w,w*(1.9-p),c.c);
+        oval(g,-w*.25,-w*.68,w*.38,w*.61,'#fffe');
+        g.restore();
+      }
+    }
+    g.restore();
+  }
+  g.restore();
+}
+
 function springWave(s){
-  guide.last=s;
+  clearTaps();guide.last=s;
   if(S.opt.rfx)return;
   // Delay the reaction by distance from the merge point. No impulse in the simulation.
   for(const other of SL){
@@ -2991,18 +3154,28 @@ function adoptGauge(cost,full){
 }
 function guideHUD(G){
   const chain=comboT>0&&combo>1&&!mOpen&&!!guide.last;
-  const tier=chain?guide.last.tier:S.maxRun;
-  const prestige=G.gold&&!chain;
+  const tapping=!chain&&!mOpen&&!openSheet&&!drag?.moved&&performance.now()-taps.at<1350&&!!taps.slime;
+  const tier=tapping?(taps.slime.sp?NT+taps.slime.sp-1:taps.slime.tier):chain?guide.last.tier:S.maxRun;
+  const prestige=G.gold&&!chain&&!tapping;
+  setC('goal','tapping',tapping);
   setC('goal','prestige',prestige);
   setC('goal','cascade',chain);
   if(!prestige&&tier!==guide.heroKey){
     guide.heroKey=tier;
     paintBadge($('tierArt'),tier);
-    if(!S.opt.rfx)$('tierArt').animate([{transform:'scale(.7)'},{transform:'scale(1.16)'},{transform:'none'}],{duration:280});
+    if(!S.opt.rfx&&!tapping)$('tierArt').animate([{transform:'scale(.7)'},{transform:'scale(1.16)'},{transform:'none'}],{duration:280});
   }
-  const kicker=chain?'✦  '+combo+' MERGES  ✦':prestige?'PRESTIGE':G.t;
-  const line=chain?TIERS[tier].n+'  ·  Chain ×'+combo:prestige?G.t:'Tier '+(tier+1)+'  ·  '+TIERS[tier].n;
-  setT('stepTitle',kicker);setT('goalT',line);
+  if(tapping){
+    if(guide.paintedAt!==taps.at){
+      guide.paintedAt=taps.at;
+      tapHeader(taps.count);
+    }
+  }else{
+    const kicker=chain?'✦  '+combo+' MERGES  ✦':prestige?'PRESTIGE':G.t;
+    const line=chain?TIERS[tier].n+'  ·  Chain ×'+combo:prestige?G.t:'Tier '+(tier+1)+'  ·  '+TIERS[tier].n;
+    setT('stepTitle',kicker);setT('goalT',line);
+    setC('goal','goldBeat',false);guide.paintedAt=null;
+  }
   const fill=chain?comboT/1.6:G.p;
   const w=Math.round(fill*1000)/10;if(w!==lastGoalP){lastGoalP=w;$('goalF').style.width=w+'%';}
   setC('goalF','gold',!chain&&G.gold);
@@ -3076,7 +3249,7 @@ function stopLoop(){running=false;cancelAnimationFrame(rafId);}
 updUI();startLoop();
 setInterval(function(){if(running)saveNow();},5000);
 document.addEventListener('visibilitychange',function(){
-  if(document.hidden){saveNow();stopLoop();}          // fully paused while hidden: no rAF, no work, no threats
+  if(document.hidden){clearTaps();saveNow();stopLoop();}          // fully paused while hidden: no rAF, no work, no threats
   else{var away=(Date.now()-(S.last||Date.now()))/1000;if(away>2)offline(away,60);saveNow();startLoop();updUI();checkUpdate();}});
 window.addEventListener('pagehide',saveNow);
 // ---------- stale-version guard: Safari / Home Screen apps can keep an old copy cached; offer a one-tap update ----------
@@ -3085,7 +3258,7 @@ document.addEventListener('pointerdown',e=>{
     ac();tone(425,323,.041,'sine',.056);buzz(4);
   }
 },true);
-var BUILD='20261223.balance3',updT=0;
+var BUILD='20261223.jelly4',updT=0;
 function checkUpdate(){if(SIM||!window.fetch||location.protocol==='file:'||Date.now()-updT<6e5)return;updT=Date.now();
   fetch(location.pathname+'?vc='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){var m=/var BUILD='([0-9a-z_.-]+)'/.exec(t||'');if(m&&m[1]!==BUILD)showUpd();}).catch(function(){});}
 function showUpd(){if($('updBar'))return;var b=document.createElement('button');b.id='updBar';b.textContent='✨ A new version of Slime Farm is ready · tap to update';b.addEventListener('click',function(){saveNow();noSave=true;location.reload();});document.body.appendChild(b);}
@@ -3155,7 +3328,7 @@ function simPlay(hours,opt){opt=opt||{};ACH_SIM=!opt.noach;
 window.__sf={get S(){return S;},set S(v){S=v;},get SL(){return SL;},get RC(){return RC;},TIERS:TIERS,UPS:UPS,CR:CR,PENS:PENS,FEATS:FEATS,
   tickEco:tickEco,sim:function(sec,step){step=step||0.1;for(var t=0;t<sec;t+=step){tickEco(step);physics(step);raceTick(step);}updUI();},simPlay:simPlay,
   ACH:ACH,achCheck:achCheck,achOnUnlock:achOnUnlock,tickExtra:tickExtra,MUT:MUT,mS:mS,mutRoll:mutRoll,gotMutant:gotMutant,mutReveal:mutReveal,startRush:startRush,get rush(){return rush;},rushTap:rushTap,endRush:endRush,rS:rS,get rushT(){return rushT;},set rushT(v){rushT=v;},jackpotBurp:jackpotBurp,burpRoll:burpRoll,burpFeed:burpFeed,feedDevourer:feedDevourer,regurg:regurg,oddsTxt:oddsTxt,tip1:tip1,BURP_N:BURP_N,mutColHTML:mutColHTML,showWhatsNew2:showWhatsNew2,showWhatsNew3:showWhatsNew3,mutMerge:mutMerge,get mutX(){return mutX;},MUT_CAP:MUT_CAP,get achShow(){return achShow;},snd:{sMutate:sMutate,sRushAppear:sRushAppear,sRushTap:sRushTap,sRushEsc:sRushEsc,sRushDone:sRushDone,sBurpFill:sBurpFill,sJackBurp:sJackBurp,sRegurg:sRegurg,sSting:sSting},get burpSlow(){return burpSlow;},aS:aS,achInc:achInc,achProg:achProg,achScore:achScore,achTitle:achTitle,buildAch:buildAch,get achQ(){return achQ;},get achN(){return S.ach?S.ach.n:0;},
-  save:saveNow,saveReq:save,checkUpdate:checkUpdate,BUILD:BUILD,load:load,gps:gps,gpsBase:gpsBase,buySlime:buySlime,buyUp:buyUp,buyCrown:buyCrown,doMerge:doMerge,ascend:ascend,rebirth:rebirth,canAscend:canAscend,canRebirth:canRebirth,
+  save:saveNow,saveReq:save,checkUpdate:checkUpdate,BUILD:BUILD,load:load,gps:gps,gpsBase:gpsBase,handValue:handValue,buySlime:buySlime,buyUp:buyUp,buyCrown:buyCrown,doMerge:doMerge,ascend:ascend,rebirth:rebirth,canAscend:canAscend,canRebirth:canRebirth,
   allInPlay:allInPlay,gachaBuy:gachaBuy,gachaPull:gachaPull,eggPrice:eggPrice,slotSpin:slotSpin,scBuy:scBuy,scSettle:scSettle,scGrid:scGrid,scPrice:scPrice,giveCard:giveCard,get casTab(){return casTab;},set casTab(v){casTab=v;},finishScratch:finishScratch,RAR:RAR,SYM:SYM,SCT:SCT,GCOL:GCOL,allInP:allInP,slimeBet:slimeBet,slimeBetOk:slimeBetOk,slimeBetP:slimeBetP,donFlip:donFlip,donP:donP,donOffer:donOffer,donEnd:donEnd,get DON(){return DON;},set DON(v){DON=v;},casCap:casCap,casS:casS,buildCasino:buildCasino,rjGain:rjGain,earlyGain:earlyGain,canEarly:canEarly,ascendEarly:ascendEarly,earlyP:earlyP,openLevels:openLevels,sdGain:sdGain,buyCost:buyCost,fmt:fmt,squish:squish,spawn:spawnSlime,crowdMult:crowdMult,penMax:function(){return penMax();},penCap:penCap,penOpen:penOpen,PR:PR,PIT:PIT,ALT:ALT,CAND:CAND,
   newRace:newRace,placeBet:placeBet,cancelBet:cancelBet,enterOwn:enterOwn,startRace:startRace,settleRace:settleRace,raceOdds:raceOdds,betMax:betMax,raceDaily:raceDaily,
   offline:offline,startFrenzy:startFrenzy,spawnGolden:spawnGolden,tapGolden:tapGolden,gold:gold,open:open,closeAll:closeAll,buildShop:buildShop,
