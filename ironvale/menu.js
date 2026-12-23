@@ -137,7 +137,8 @@ function sparks(){
 const companiesOnParade=[
  ['Vanguard',0,1,2,6],['Iron Guard',19,25,9,24],['Firewatch',0,7,28,29],
  ['Wolf Clan',18,31,2,16],['Night Host',17,18,30,20],['Kingsguard',0,25,4,24],
- ['Stormguard',19,8,20,21],['Rangers',8,1,11,26],['Highlanders',7,1,2,5]
+ ['Stormguard',19,8,20,21],['Rangers',8,1,11,26],['Highlanders',7,1,2,5],
+ ['Highguard',33,32,35,37],['Hollowfen',42,41,43,40],['Lantern Watch',44,45,46,47],['Horse Guard',37,35,36,39]
 ];
 function homeArmy(t,army){
  const at=(k,n,x,y=0)=>({k,n,x:t?x:-x,y,t,s:1});
@@ -233,5 +234,11 @@ function installMenu(){
   if(!playing)return titleScreen();
   modal('Main menu',expedition?'<p>Leave this battle? You can resume your campaign from camp.</p>':wave?'<p>Leave the battle and end this survival run?</p>':'<p>Leave the battle? Your sandbox setup will be kept.</p>',[['Stay'],['Main menu',titleScreen]])
  };
- titleScreen(biomes[mapId]?mapId:0)
+ // A featured match is temporary. Returning to Sandbox restores the saved layout.
+ if(new URLSearchParams(location.search).get('battle')==='bannerfall'){
+  document.body.classList.remove('atHome');campaignLabel();
+  exhibition={saved:squads,map:biomes[mapId]?mapId:0};
+  squads=bannerfallArmies();terrain(11);start();paused=true;updateUI();
+  message('Bannerfall · Tap Play')
+ }else titleScreen(biomes[mapId]?mapId:0)
 }

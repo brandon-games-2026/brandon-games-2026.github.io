@@ -5,10 +5,15 @@ const rosters=[
  ['Powder corps',[0,4,4,4,3]],
  ['Highlanders',[1,1,2,2,0]],
  ['Iron host',[5,0,1,4]],
- ['Free company',Array.from({length:32},(_,i)=>i)],['Outriders',[6,6,7,0,2]],
+ ['Free company',[]],['Outriders',[6,6,7,0,2]],
  ['Expedition',[0,8,9,10,11,13,14]],['Steel division',[1,11,12,13,15,15]],
  ['Wild hunt',[16,16,17,18,20,22]],['Rune guard',[1,19,19,20,21,23]],
- ['Border watch',[0,24,25,25,26,27,28]],['Night court',[17,18,28,30,31,31]],['Sun legion',[1,1,19,24,25,29,29]]
+ ['Border watch',[0,24,25,25,26,27,28]],['Night court',[17,18,28,30,31,31]],['Sun legion',[1,1,19,24,25,29,29]],
+ ['Highguard',[32,33,33,34,34,35,36,37,38,39]],
+ ['Hollowfen',[40,41,41,42,42,43,44,45,46,47]],
+ ['Steppe riders',[34,35,36,36,37,37,6]],
+ ['Siege train',[1,9,25,27,32,35,38,39]],
+ ['Marsh raiders',[41,42,43,43,44,46,47]]
 ];
 const tactics=['Advance','Counter','Flank'];
 let wave=null;
@@ -24,9 +29,9 @@ function muster(t,budget,roster,stance=0){
   budget-=costs[k];counts[k]++
  }
  let result=[],x=96;
- for(let k of [5,23,15,6,26,16,17,18,0,19,7,8,31,24,1,25,22,10,9,4,2,28,11,12,13,27,20,21,29,30,3,14]){
+ for(let k of [5,23,15,6,37,40,26,16,17,42,44,18,0,19,33,7,8,31,41,24,32,45,1,25,47,22,10,35,43,46,39,34,36,9,4,2,28,11,12,13,27,20,21,29,30,3,38,14]){
   let n=counts[k];if(!n)continue;
-  let cap=mount(k)?4:huge(k)?5:k===3?6:12,groups=Math.ceil(n/cap),rows=Math.min(groups,k===5?2:3);
+  let cap=mount(k)?4:huge(k)?5:k===3||k===38?6:12,groups=Math.ceil(n/cap),rows=Math.min(groups,k===5?2:3);
   for(let i=0;i<groups;i++){
    let amount=Math.ceil(n/(groups-i)),row=i%rows;
    let offset=row-(Math.min(rows,groups-i+row)-1)/2;
@@ -64,7 +69,7 @@ function survival(){
  }]])
 }
 function nextWave(friends){
- squads=[...friends,...muster(1,Math.min(240,6+wave.number*6),pick([0,1,2,4,6,7,8,9]))];
+ squads=[...friends,...muster(1,Math.min(240,6+wave.number*6),pick([0,1,2,4,6,7,8,9,13,14,15,16,17]))];
  start();message('Last Beacon · Wave '+wave.number)
 }
 function waveResult(survivors){
@@ -78,9 +83,9 @@ function waveResult(survivors){
  }
  const survivorsByType=Array.from({length:names.length},()=>[]);
  for(let u of units)if(!u.t&&u.hp>0)survivorsByType[u.k].push({hp:u.hp,maxHp:u.maxHp,shield:u.shield,outfit:u.outfit});
- let reinforcements=pick([0,1,2,4,6,7,8,9,11,13,24,25,27,28,29,31]),amount=Math.max(2,Math.round(12/costs[reinforcements]));
+ let reinforcements=pick([0,1,2,4,6,7,8,9,11,13,24,25,27,28,29,31,32,33,34,35,36,37,39,40,41,42,43,44,45,46,47]),amount=Math.max(2,Math.round(12/costs[reinforcements]));
  function advance(recruit){
-  if(recruit)for(let j=0;j<Math.min(amount,96-survivors);j++)survivorsByType[reinforcements].push({hp:stats[reinforcements][0],shield:reinforcements===0?58:0});
+  if(recruit)for(let j=0;j<Math.min(amount,96-survivors);j++)survivorsByType[reinforcements].push({hp:stats[reinforcements][0],shield:shieldHP(reinforcements)});
   let roster=[],i=0;
   for(let k of names.keys()){
    let group=survivorsByType[k];
@@ -98,7 +103,7 @@ function intel(u){
  let nearby=0;
  for(let a of units)if(a.hp>0&&a.t!==u.t&&Math.hypot(a.x-u.x,a.y-u.y)<135)nearby++;
  let target=u.target?.hp>0?u.target:null;
- let state=u.dug?'Dug in':u.command==='dig'?'Digging':u.shaken>elapsed?'Regrouping':u.inspired>elapsed?'Inspired':u.sheltered?'In cover':u.stun>0?'Staggered':u.swing>0?'Winding up':u.attack>0?'Attacking':u.command==='hold'?'Holding':u.command==='move'?'Moving':u.waiting?'Waiting':u.flanking?'Flanking':u.momentum>38?'Charging':u.retreat>0?'Falling back':u.walk?'Closing in':u.cd>0&&ranged(u)?'Reloading':'Ready';
+ let state=u.crossing?u.k===44?'Tunneling':'Leaping':u.venomUntil>elapsed?'Poisoned':u.dug?'Dug in':u.command==='dig'?'Digging':u.shaken>elapsed?'Regrouping':u.inspired>elapsed?'Inspired':u.sheltered?'In cover':u.stun>0?'Staggered':u.swing>0?'Winding up':u.attack>0?'Attacking':u.command==='hold'?'Holding':u.command==='move'?'Moving':u.waiting?'Waiting':u.flanking?'Flanking':u.momentum>38?'Charging':u.retreat>0?'Falling back':u.walk?'Closing in':u.cd>0&&ranged(u)?'Reloading':'Ready';
  let shield=shieldHP(u.k)?' · Shield '+Math.ceil(u.shield):'';
  return (u.callsign?u.callsign+' · '+names[u.k]:names[u.k]+' #'+u.id)+' · '+Math.ceil(u.hp)+' HP'+shield+(u.kills?' · '+u.kills+' KO':'')+'\n'+state+(target?' → '+names[target.k]+' #'+target.id:'')+' · '+nearby+' nearby'
 }

@@ -25,7 +25,7 @@ function optionsPanel(direct=false){
 }
 const lessons=[
  ['Start','swords','Choose a battle','Quick battle starts a new random fight. Join battle takes you into the fight on the main menu. Tap the die to change the matchup.','Drag to pan and pinch to zoom. Follow tracks the fighting. Cinema hides the controls and briefly slows big hits at normal speed.'],
- ['Deploy','helm','Build two armies','Open Sandbox. Pick a troop, then tap the left side for Tide or the right for Ember. Use the arrows to browse troop types.','Tap the map name to browse battlefields or the fit button to see the full field. Hold a squad to move or edit it. Save setups in Armies.'],
+ ['Deploy','helm','Build two armies','Open Sandbox. Pick a troop, then tap the left side for Tide or the right for Ember. Use the arrows to browse six groups. Tap ‹ from Vanguard for Hollowfen and again for Highguard.','Tap the map name to browse battlefields or the fit button to see the full field. Hold a squad to move or edit it. Save setups in Armies.'],
  ['Orders','banner','Command your troops','Tap a soldier, then tap the ground to move. Switch between Squad, Solo and Army to choose who follows the order.','Hold keeps troops in place. Dig in protects foot soldiers from ranged fire after a second. Charge sends them after the enemy.'],
  ['Control','fire','Fight as a soldier','Tap a soldier twice or choose Control. Move with the stick or WASD. Hold the attack button or Space to strike. Tap a foe to aim, or the ground to clear your target.','Guard reduces damage. Use the smaller buttons to knock foes back or use a special skill. See Troops for each skill.'],
  ['Campaign','map','March the Long Road','Win five battles with Tide. Choose a route at each fork. Survivors keep their weapons, wounds and kills. Three defeats end the campaign.','Spend supplies at camp to recruit, heal and train troops. Your progress saves in this browser between battles.']
@@ -38,6 +38,7 @@ function guide(page=0){
  for(let b of $('copy').querySelectorAll('[data-page]'))b.onclick=()=>guide(+b.dataset.page)
 }
 function skillHelp(k){
+ if(k>=32)return hostSkills[k-32][1];
  if(k===24)return 'Rally nearby allies for 4s. They recover faster and stop retreating.';
  if(k===27)return 'Build a short wall in front of you to shelter allies from shots.';
  if(k===30)return 'Raise a nearby fallen soldier to fight for you.';
@@ -50,9 +51,9 @@ function skillHelp(k){
 }
 function codex(k){
  const [hp,speed,reach,damage,cd]=stats[k];
- modal(names[k],'<div id="codex"><canvas width="165" height="133"></canvas><div><small>'+companies[k>>3]+' · '+costs[k]+' pts</small><p>'+roles[k]+'</p><b>Skill · '+abilityNames[k]+' · 8s cooldown</b><p>'+skillHelp(k)+'</p><p>'+hp+' HP · '+damage+' base hit<br>'+reach+' reach · '+speed+' speed<br>'+cd+'s recovery</p></div></div>',[['‹',()=>codex((k+31)%32)],['Guide',guide],['›',()=>codex((k+1)%32)]]);
+ modal(names[k],'<div id="codex"><canvas width="165" height="133"></canvas><div><small>'+companies[k>>3]+' · '+costs[k]+' pts</small><p>'+roles[k]+'</p><b>Skill · '+abilityNames[k]+' · 8s cooldown</b><p>'+skillHelp(k)+'</p><p>'+hp+' HP · '+damage+' base hit<br>'+reach+' reach · '+speed+' speed<br>'+cd+'s recovery</p></div></div>',[['‹',()=>codex((k+names.length-1)%names.length)],['Guide',guide],['›',()=>codex((k+1)%names.length)]]);
  const p=$('codex').firstChild.getContext('2d');p.imageSmoothingEnabled=false;
- const z=mount(k)?1.67:2.35;p.drawImage(sprite(k,0,-1,pose.rest),64-36*z,124-71*z,100*z,74*z)
+ const z=mount(k)||k===32?1.67:2.35;p.drawImage(sprite(k,0,-1,pose.rest),64-36*z,124-71*z,100*z,74*z)
 }
 function quickBattle(){
  leaveTitle();exhibition={saved:squads,map:biome};

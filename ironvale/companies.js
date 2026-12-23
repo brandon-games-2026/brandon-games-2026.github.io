@@ -1,5 +1,5 @@
 // Cost, health, speed, reach, damage, recovery, windup, follow-through.
-const companies=['Vanguard','Frontier','Wildlands','Freeblades'];
+const companies=['Vanguard','Frontier','Wildlands','Freeblades','Highguard','Hollowfen'];
 const recruits=[
  ['Duelist','Dodges one light hit every 3s',3,86,77,30,24,.52,.18,.23],
  ['Arbalist','Heavy bolt · pierces shields',4,82,52,260,58,2.25,.38,.34],
@@ -24,14 +24,30 @@ const recruits=[
  ['Firebow','Flaming arrows burn the ground',7,73,49,227,17,2.17,.55,.32],
  ['Sun priest','Heals nearby troops in waves',7,101,43,154,24,1.51,.36,.39],
  ['Gravebinder','Raises fallen soldiers as Risen',10,84,40,184,28,1.8,.51,.39],
- ['Berserker','Twin axes · strikes faster when hurt',5,148,65,32,26,.61,.21,.25]
+ ['Berserker','Twin axes · strikes faster when hurt',5,148,65,32,26,.61,.21,.25],
+ ['Standard bearer','Banner guards allies from missiles',5,136,49,40,24,1.12,.33,.32],
+ ['Greatsword','Wide cuts hit up to three foes',6,140,46,43,49,1.48,.52,.46],
+ ['Sling runner','Stones slow an enemy for 1s',2,58,67,182,15,1.21,.46,.23],
+ ['Javelin hunter','Heavy shafts shatter shields',4,85,59,154,38,1.57,.36,.31],
+ ['Horse archer','Wheels away while shooting',7,108,83,207,24,1.42,.41,.29],
+ ['Winged hussar','Saber charge · knocks foes aside',9,187,95,42,44,1.2,.36,.32],
+ ['Mortar','High shells burst over cover',10,104,26,351,55,4.65,.73,.52],
+ ['Line officer','Pistol · speeds nearby shooters',5,90,49,159,26,1.69,.29,.31],
+ ['Horned breaker','Rushes in and scatters the line',8,219,54,40,48,1.34,.43,.42],
+ ['Marsh jumper','Leaps past the front rank',4,86,66,30,28,.84,.25,.26],
+ ['Crawler','Grabs ankles to slow a foe',2,68,47,29,19,.85,.23,.28],
+ ['Reed stalker','Poison darts deal lingering damage',4,66,61,171,16,1.44,.31,.28],
+ ['Burrower','Tunnels under the enemy line',5,105,48,34,35,1.07,.34,.31],
+ ['Bell keeper','Bell restores shields and resolve',5,142,42,35,33,1.26,.41,.37],
+ ['Lantern wraith','Leeches life with spectral bolts',7,87,57,174,27,1.69,.4,.31],
+ ['Bone drummer','Drum beats speed allied movement',4,89,53,30,19,.87,.2,.22]
 ];
-const shieldHP=k=>k===0?58:k===19?140:0;
+const shieldHP=k=>k===0?58:k===19?140:k===35?34:k===45?65:0;
 const huge=k=>k===5||k===23;
 const armor=k=>k===15||k===23;
-const mount=k=>k===6||k===26||k===15||k===22;
-const scaleOf=k=>k===5?2.05:k===23?1.6:k===15?1.27:k===18?1.13:k===19?.91:1;
-const capOf=k=>huge(k)||k===15?8:k===3||k===22?4:k===6||k===26?2:1;
+const mount=k=>k===6||k===26||k===36||k===37||k===15||k===22;
+const scaleOf=k=>k===5?2.05:k===23?1.6:k===15?1.27:k===18?1.13:k===19?.91:k===40?1.32:k===44?.82:k===41?.88:1;
+const capOf=k=>huge(k)||k===15?8:k===3||k===22||k===38?4:k===6||k===26||k===36||k===37||k===40?2:1;
 const boltColor={20:'#61eaff',21:'#d494ff',22:'#ff7a31',29:'#fff19c',30:'#b4ff57'};
 const effectsPool=[];
 function arc(a,b,color,kind='arc'){

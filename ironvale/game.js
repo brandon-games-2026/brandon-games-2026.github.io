@@ -6,6 +6,7 @@ const stats=[[125,48,25,25,.82],[93,52,44,31,1],[65,45,233,22,1.45],[160,23,365,
 for(const [name,role,cost,hp,speed,range,damage,cd,wind,recover] of recruits){
  names.push(name);roles.push(role);costs.push(cost);stats.push([hp,speed,range,damage,cd]);windTime.push(wind);returnTime.push(recover)
 }
+rosters[4][1]=Array.from(names.keys());
 let W,H,scale,dpr,cam={x:0,y:0,z:1},units=[],squads=[],history=[],shots=[],fx=[],playing=false,paused=false,chosen=null,hero=null,kind=0,shape=0,count=8,elapsed=0,rate=1,ended=false;
 const size=u=>scaleOf(u.k);
 const forms=['Line','Block','Wedge','Loose'],keys={},pad={x:0,y:0},pointers=new Map();
@@ -55,6 +56,7 @@ $('campaign').onclick=companyPanel;
 $('armies').onclick=()=>modal('Armies','<p>Pick a preset below or build matched armies with equal points. Undo restores your last setup.</p>',[
  ['Quick battle',quickBattle],['Saved armies',manageLayouts],
  ['Matched armies',generator],['Survival',survival],
+ ['Bannerfall · 16 new troops',bannerfall],
  ['Ridge charge',()=>loadPreset([
  ...host(0,6,196,2,4,153),...host(0,7,155,1,7,0),...host(0,2,260,1,6,0),
  ...host(1,1,88,2,9,123).map(q=>({...q,stance:1})),...host(1,0,152,1,6,0),...host(1,4,225,2,4,124)
@@ -95,7 +97,7 @@ function reset(){
 function spawn(list){
  for(let q of list){
  let rows=q.s===0?Math.min(q.n,9):q.s===1?Math.ceil(Math.sqrt(q.n*1.5)):q.s===2?q.n:Math.ceil(Math.sqrt(q.n));
- let spread=huge(q.k)?52:mount(q.k)?48:q.s===3?38:q.k===3?36:23;
+ let spread=huge(q.k)?52:mount(q.k)?48:q.s===3?38:q.k===3||q.k===38?36:23;
  for(let j=0;j<q.n;j++){
  let r=j%rows-(rows-1)/2,col=Math.floor(j/rows)-(Math.ceil(q.n/rows)-1)/2;
  let x=q.x+(r%2)*3+Math.sin(j*87+q.x)*4+(q.s===2?(Math.abs(r)-rows/4)*(q.t?1:-1)*19:col*spread*1.22),y=q.y+r*spread+Math.sin(j*49+q.y)*1.5;
@@ -138,10 +140,10 @@ function updateUI(){
  if(chosen)$('cmdTitle').textContent=intel(chosen);
  if(hero){
   $('skill').textContent=hero.skill>elapsed?(hero.skill-elapsed).toFixed(1):abilityNames[hero.k];
-  $('skill').disabled=hero.skill>elapsed||paused;
+  $('skill').disabled=hero.skill>elapsed||paused||!!hero.crossing;
   let label=hero.shield?'Bash':hero.k===15?'Ram':huge(hero.k)?'Stomp':hero.k===16||hero.k===22?'Pounce':'Kick';
   $('special').textContent=hero.special>0?hero.special.toFixed(1):label;
-  $('special').disabled=hero.special>0||paused;
+  $('special').disabled=hero.special>0||paused||!!hero.crossing;
   $('block').textContent=hero.shield?'Block':'Guard'
  }
  $('tip').textContent=!playing?'Tap to deploy · Hold a squad to edit':hero?(hero.callsign||names[hero.k])+'  '+Math.ceil(hero.hp)+' HP'+(hero.shield?' · '+Math.ceil(hero.shield)+' shield':''):chosen?'Tap ground to move '+(single?'one fighter':ordersAll?'army':'squad'):wave?'Wave '+wave.number+' · Defend Tide':'Tap a soldier to command'
@@ -168,7 +170,7 @@ function quantity(){return Math.ceil(count/capOf(kind))}
 let previewStart=-Infinity;
 function drawIcon(k,canvas,state=pose.rest,frame=-1){
  const p=canvas.getContext('2d');p.imageSmoothingEnabled=false;
- const z=[1.07,.99,1.15,1.1,1.12,.97,.65,1.07,1.04,1.1,1.03,1.13,1,1.14,1,.83,1.02,1.18,1.03,1.04,.94,.94,.84,1,.87,.96,.7,1,.99,.92,.92,.94][k],x=[21,12,23,16,20,21,20,21,22,22,22,20,18,23,17,21,30,21,21,21,23,23,26,23,21,12,25,21,22,21,21,21][k];
+ const z=[1.07,.99,1.15,1.1,1.12,.97,.65,1.07,1.04,1.1,1.03,1.13,1,1.14,1,.83,1.02,1.18,1.03,1.04,.94,.94,.84,1,.87,.96,.7,1,.99,.92,.92,.94,.78,.99,1.02,.97,.73,.69,1.1,1.02,.98,1.14,1.2,1.08,1.1,.99,1.04,1.08][k],x=[21,12,23,16,20,21,20,21,22,22,22,20,18,23,17,21,30,21,21,21,23,23,26,23,21,12,25,21,22,21,21,21,30,18,25,23,26,25,19,21,18,22,25,19,22,22,23,23][k];
  p.clearRect(0,0,56,56);
  p.drawImage(sprite(k,0,frame,state),x-36*z,54-71*z,100*z,74*z)
 }
@@ -191,13 +193,13 @@ function toolbar(){
  $('form').textContent=['▥','▦','⋀','⠿'][shape]+'  '+forms[shape]+'  ›'
 }
 for(let i=0;i<names.length;i++){
- let b=document.createElement('button');b.id='u'+i;b.title=roles[i];b.innerHTML='<canvas width="56" height="56"></canvas><div>'+(['Guard','Spear','Archer','Cannon','Musket','Titan','Lancer','Axeman','Duelist','Arbalist','Grenade','Rifle','MG','Medic','Sniper','Tank','Wolf','Risen','Orc','Warden','Frost','Tempest','Drake','Golem','Captain','Halberd','Dragoon','Engineer','Firebow','Priest','Binder','Berserk'][i])+'<small>'+roles[i]+'</small></div>';
+ let b=document.createElement('button');b.id='u'+i;b.title=roles[i];b.innerHTML='<canvas width="56" height="56"></canvas><div>'+(['Guard','Spear','Archer','Cannon','Musket','Titan','Lancer','Axeman','Duelist','Arbalist','Grenade','Rifle','MG','Medic','Sniper','Tank','Wolf','Risen','Orc','Warden','Frost','Tempest','Drake','Golem','Captain','Halberd','Dragoon','Engineer','Firebow','Priest','Binder','Berserk','Banner','Blade','Slinger','Javelin','Bow rider','Hussar','Mortar','Officer','Breaker','Jumper','Crawler','Stalker','Burrower','Bell','Wraith','Drummer'][i])+'<small>'+roles[i]+'</small></div>';
  drawIcon(i,b.firstChild);
  b.onclick=()=>{
   drawIcon(kind,$('u'+kind).firstChild);kind=i;previewStart=performance.now();toolbar();message(names[i]+' · '+roles[i])};$('units').append(b)
 }
 function switchGroup(dir){
- const target=(kind-(kind%8)+dir*8+32)%32;
+ const target=(kind-(kind%8)+dir*8+names.length)%names.length;
  drawIcon(kind,$('u'+kind).firstChild);kind=target;previewStart=performance.now();
  toolbar();$('msg').hidden=true
 }
@@ -238,7 +240,7 @@ $('movieExit').onclick=()=>film(false);
 $('moviePause').onclick=()=>$('pause').click();
 $('follow').onclick=()=>{view=null;if(tracking)fit();else{tracking=true;chosen=null}updateUI()}
 $('special').onclick=()=>{
- if(!hero||hero.special>0||paused||ended)return;
+ if(!hero||hero.special>0||paused||ended||hero.crossing)return;
  if(!shove(hero))message('Move closer')
  updateUI()
 }
@@ -349,7 +351,7 @@ const grid=new Map();
 function separate(dt){
  grid.clear();
  for(let u of units){
-  if(u.hp<=0||u.air>7)continue;
+  if(u.hp<=0||u.air>7||u.crossing)continue;
   let cell=Math.floor(u.x/52)+64*Math.floor(u.y/52);
   for(let j=-64;j<=64;j+=64)for(let i=-1;i<=1;i++){
    let group=grid.get(cell+i+j);if(!group)continue;
@@ -432,6 +434,7 @@ function fighter(u,time){
  if(!u.dead&&u.inspired>elapsed){
   g.fillStyle=gold;for(let j=0;j<3;j++)g.fillRect(-10+j*9,-8-((time*.024+j*11)%31),2,3)
  }
+ if(u.crossing&&u.hp>0)crossingPose(u);
  if(u.air){
   g.translate(0,-alt/s);
   if(!u.dead){
@@ -440,6 +443,9 @@ function fighter(u,time){
  }
  if(!u.dead){
   if(u.banner)banner(u,time);
+  if(u.k===46)g.translate(0,-3-2*Math.sin(elapsed*5+u.id));
+  if(u.hobbled>elapsed||u.snared>elapsed)ellipse(0,-3,10,3,"#ffe193",true);
+  if(u.venomUntil>elapsed)ellipse(0,-34,2,2,"#bdff47");
   if(u.frozen>elapsed){ellipse(0,0,16,5,'#90eaff99');glow(0,-16,29,'#62daff9b')}
   if(u.k===18&&u.hp<76)glow(0,-22,31,'#ff5c2aac');
   if(u.k===22)g.translate(0,-6-3*Math.sin(time*.006+u.id));
@@ -448,14 +454,14 @@ function fighter(u,time){
    g.fillStyle=ink;g.fillRect(-6,-h-6,13,12);
    g.fillStyle=gold;g.fillRect(-4,-h,9,4);for(let i=-4;i<=4;i+=4)g.fillRect(i-1,-h-3,2,5)
   }
-  if(u===hero){g.fillStyle='#ffe380';for(let i=0;i<5;i++)g.fillRect(-5+i,-(u.k===15?50:mount(u.k)?69:u.k===20||u.k===21?65:54)+i,10-2*i,1)}
+  if(u===hero){g.fillStyle='#ffe380';for(let i=0;i<5;i++)g.fillRect(-5+i,-(u.k===32?75:u.k===15?50:mount(u.k)?69:u.k===20||u.k===21?65:54)+i,10-2*i,1)}
   bodyMotion(u,state);
-  if([0,5,7,8,18,19,23,24,31].includes(u.k)&&(state===pose.swing||state===pose.hit||state===pose.pass))sweep(u,aim)
+  if([0,5,7,8,18,19,23,24,31,33,37,40,44].includes(u.k)&&(state===pose.swing||state===pose.hit||state===pose.pass))sweep(u,aim)
  }else fallPose(u);
- g.drawImage(sprite(u.k,u.t,u.k===22&&!u.dead?Math.floor(time*.012+u.id)%8:u.walk&&!u.dead?Math.floor(u.step):-1,state,u.variant,!!shieldHP(u.k)&&!u.shield,u.outfit,u.style,aim),-36,-71);
+ g.drawImage(sprite(u.k,u.t,u.k===22&&!u.dead?Math.floor(time*.012+u.id)%8:u.walk&&!u.dead?Math.floor(u.step):-1,state,u.variant,!!shieldHP(u.k)&&!u.shield,u.outfit,u.style,aim,!u.walk&&!u.dead&&(u.k===32||u.k===47)?Math.floor(time*.009+u.id)%8:0),-36,-71);
  g.restore();
  if(u.hp>0&&(u===hero||u===chosen)){
-  let h=(u.k===15?43:mount(u.k)?62:u.k===20||u.k===21?58:47)*s+alt;
+  let h=(u.k===32?67:u.k===15?43:mount(u.k)?62:u.k===20||u.k===21?58:47)*s+alt;
   g.fillStyle=ink;g.fillRect(x-12*s,y-h,24*s,4*s);g.fillStyle=colors[u.t];g.fillRect(x-11*s,y-h+s,22*s*clamp(u.hp/u.maxHp,0,1),2*s)
  }
 }
@@ -506,7 +512,8 @@ function effects(){
   let [x,y,z]=toScreen(s.x+(s.tx-s.x)*t,s.y+(s.ty-s.y)*t);
   if(z<=0)continue;
   y-=h*z;
-  if(s.u.k===22||s.u.k===28){glow(x,y,20*z,'#ff6b27df');ellipse(x,y,5*z,4*z,'#fff0a2')}
+  if(s.shaft)drawShaft(s,x,y,z);
+  else if(s.u.k===22||s.u.k===28){glow(x,y,20*z,'#ff6b27df');ellipse(x,y,5*z,4*z,'#fff0a2')}
   else if(s.u.k===10){ellipse(x,y,4*z,4*z,ink);glow(x,y-4*z,7*z,'#ffbf54ff')}
   else if(s.cannon)ellipse(x,y,3*z,2*z,ink);
   else {

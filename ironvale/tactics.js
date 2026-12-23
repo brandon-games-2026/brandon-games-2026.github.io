@@ -1,8 +1,8 @@
 // Battlefield cover is evaluated along the shot direction. The protected side matters.
 let works=[],fields=[],ordersAll=false,armySide=0,report=[],fallen=[],lastCall=-10;
 const braceWeapon=k=>k===1||k===25;
-const horse=k=>k===6||k===26;
-const disciplined=k=>k===17||k===23||k===15||k===22;
+const horse=k=>k===6||k===26||k===36||k===37;
+const disciplined=k=>k===17||k===23||k===15||k===22||k===42||k===46;
 const coverable=k=>!huge(k)&&!mount(k)&&k!==16;
 const abilityNames=['Rush','Thrust','Volley','Shell','Volley','Quake','Rush','Cleave','Lunge','Volley','Bomb','Frag','Barrage','Heal','Snipe','Shell','Leap','Frenzy','Rage','Rush','Freeze','Storm','Flare','Quake','Rally','Thrust','Burst','Build','Flare','Heal','Raise','Frenzy'];
 function initField(){
@@ -101,6 +101,7 @@ function tacticalStep(u,dt){
   u.digTime+=dt;u.dug=u.digTime>=1.1;
   if(u.dug)u.pressure=0
  }else{u.dug=false;u.digTime=0}
+ if(u.support<=elapsed&&(u.k===32||u.k===39||u.k===45||u.k===47))aidHost(u,false);
  if(u!==hero&&u.hp>0){
   if(u.pressure>=68&&!(u.resolve>elapsed)&&!u.command&&u.target){
    u.shaken=elapsed+1.38;u.resolve=elapsed+5;u.swing=0;u.pressure=38;
@@ -167,7 +168,8 @@ function drawWorks(){
 function ability(u){
  if(!u||paused||ended||u.skill>elapsed||u.air||u.stun>0)return;
  const v=nearest(u),d=v?Math.hypot(v.x-u.x,v.y-u.y):Infinity;
- if(u.k===24)rally(u);
+ if(u.k>=32){if(!hostSkill(u,v,d))return}
+ else if(u.k===24)rally(u);
  else if(u.k===27){if(!makeWall(u))return message('Move clear of other walls')}
  else if(u.k===30){if(!resurrect(u))return message('Move near a fallen soldier')}
  else if(u.k===13||u.k===29)healPulse(u);
