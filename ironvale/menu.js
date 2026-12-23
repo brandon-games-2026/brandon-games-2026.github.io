@@ -201,11 +201,11 @@ function titleScreen(initialMap){
  if(biome!==0)terrain(0);
  document.body.classList.add('atHome');
  campaignLabel();
- resize();rollDemo()
+ resize();rollDemo();syncSound()
 }
 function leaveTitle(join=false){
  if(!demo)return;
- const previous=demo;demo=null;
+ const previous=demo;demo=null;syncSound();
  document.body.classList.remove('atHome');
  if(join){
   exhibition={saved:previous.saved,map:previous.map};
@@ -228,7 +228,6 @@ function installMenu(){
  $('prefs').onclick=()=>optionsPanel(true);
  $('join').onclick=()=>leaveTitle(true);
  $('freeze').onclick=()=>{paused=!paused;updateUI()};
- $('volume').onclick=()=>$('audio').click();
  $('shuffle').onclick=rollDemo;
  $('brand').onclick=()=>{
   if(!playing)return titleScreen();

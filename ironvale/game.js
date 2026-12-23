@@ -10,14 +10,11 @@ rosters[4][1]=Array.from(names.keys());
 let W,H,scale,dpr,cam={x:0,y:0,z:1},units=[],squads=[],history=[],shots=[],fx=[],playing=false,paused=false,chosen=null,hero=null,kind=0,shape=0,count=8,elapsed=0,rate=1,ended=false;
 const size=u=>scaleOf(u.k);
 const forms=['Line','Block','Wedge','Loose'],keys={},pad={x:0,y:0},pointers=new Map();
-let sound=readStore('iv.sound',true),ctx;
+
 function beep(freq=300,len=.08,vol=.025,type='triangle'){
  if(!sound||!ctx||demo&&freq!==480)return;
- let o=ctx.createOscillator(),a=ctx.createGain();o.type=type;o.frequency.value=freq;o.frequency.exponentialRampToValueAtTime(freq*.35,ctx.currentTime+len);a.gain.value=vol;a.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+len);o.connect(a);a.connect(ctx.destination);o.start();o.stop(ctx.currentTime+len)
+ let o=ctx.createOscillator(),a=ctx.createGain();o.type=type;o.frequency.value=freq;o.frequency.exponentialRampToValueAtTime(freq*.35,ctx.currentTime+len);a.gain.value=vol;a.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+len);o.connect(a);a.connect(output);o.start();o.stop(ctx.currentTime+len)
 }
-document.addEventListener('pointerdown',e=>{if(!ctx&&window.AudioContext)ctx=new AudioContext();if(ctx?.state==='suspended')ctx.resume();if(e.target.closest('button'))beep(480)},true)
-function soundIcon(){$('audio').innerHTML='<svg viewBox="0 0 24 24"><path d="M2 9H6L12 4V20L6 15H2Z"/><path fill="none" stroke="currentColor" stroke-width="2" d="'+(sound?'M15 8Q19 12 15 16M18 4Q26 12 18 20':'M15 9L22 16M22 9L15 16')+'"/></svg>';$('volume').innerHTML=$('audio').innerHTML;$('volume').setAttribute('aria-pressed',String(sound))}
-$('audio').onclick=()=>{sound=!sound;putStore('iv.sound',sound);soundIcon()};soundIcon()
 function controlZoom(){return clamp(Math.min(5,H/(138*size(hero)),W/(174*size(hero)))/scale,.9,5.6)}
 let backdropDrawn=false;
 function resize(){
@@ -337,8 +334,8 @@ upright.addEventListener('change',checkOrientation);
 
 let noiseBuffer,quietUntil=0;
 function impact(volume,len,frequency){
- if(demo||!sound||!ctx||ctx.currentTime<quietUntil)return;
- quietUntil=ctx.currentTime+.045;
+ if(!sound||ctx?.state!=='running'||ctx.currentTime<quietUntil)return;
+ quietUntil=ctx.currentTime+(demo?.22:.045);
  if(!noiseBuffer){
   noiseBuffer=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
   let data=noiseBuffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=2*rand()-1
@@ -347,7 +344,7 @@ function impact(volume,len,frequency){
  src.buffer=noiseBuffer;filter.type='lowpass';filter.frequency.setValueAtTime(frequency,now);
  filter.frequency.exponentialRampToValueAtTime(100,now+len);
  gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.001,now+len);
- src.connect(filter);filter.connect(gain);gain.connect(ctx.destination);src.start();src.stop(now+len)
+ src.connect(filter);filter.connect(gain);gain.connect(demo?farField:output);src.start();src.stop(now+len)
 }
 function particles(x,y,h,n,col,power=1){
  for(let i=0;i<n&&fx.length<560;i++)fx.push({x,y,h,vx:(rand()-.5)*133*power,vy:(rand()-.5)*65,vh:rand()*86*power,life:.19+rand()*.31,col,size:1+rand()*2.7})
@@ -671,4 +668,4 @@ function loop(now){
  if(!playing&&previewStart>-Infinity)previewTroop(now);
  soundtrack();draw(now);requestAnimationFrame(loop)
 }
-installMenu();checkOrientation();requestAnimationFrame(loop)
+installSound();installMenu();checkOrientation();requestAnimationFrame(loop)

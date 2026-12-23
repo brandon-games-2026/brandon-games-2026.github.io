@@ -1,4 +1,4 @@
-const settings=Object.assign({morale:true,barricades:false,music:false,shake:true,chatter:true},readStore('iv.settings',{}));
+const settings=Object.assign({morale:true,barricades:false,music:false,menuMusic:true,shake:true,chatter:true},readStore('iv.settings',{}));
 let slots=readStore('iv.layouts',[null,null,null]),selectedLayout=null;
 function manageLayouts(){
  const html=slots.map((s,i)=>'<div class="saveRow"><span>'+(s?biomes[s.map]+' · '+s.list.reduce((n,q)=>n+q.n,0)+' units':'Slot '+(i+1)+' · Empty')+'</span><button data-save="'+i+'">Save</button><button data-load="'+i+'" '+(s?'':'disabled')+'>Load</button></div>').join('');
@@ -13,13 +13,13 @@ function manageLayouts(){
  }
 }
 function optionsPanel(direct=false,page=0){
- const options=[['morale','Morale','Troops under pressure may fall back.'],['barricades','Field cover','Start with barricades on both sides.'],['chatter','Battle cries','Show what soldiers say.'],['shake','Camera shake','Shake the view on heavy hits.'],['music','Music','Play the battle soundtrack.']];
+ const options=[['morale','Morale','Troops under pressure may fall back.'],['barricades','Field cover','Start with barricades on both sides.'],['chatter','Battle cries','Show what soldiers say.'],['shake','Camera shake','Shake the view on heavy hits.'],['menuMusic','Menu music','Play the main theme.'],['music','Battle music','Play music during battles.']];
  const html=options.map(([id,label,help],i)=>(i===0?'<small>Sandbox rules</small>':i===2?'<small>Sound & display</small>':'')+'<button class="toggle" data-option="'+id+'" role="switch" aria-checked="'+!!settings[id]+'"><span>'+label+'<em>'+help+'</em></span><b>'+(settings[id]?'On':'Off')+'</b></button>').join('');
  modal('Settings','<div id="preferences">'+html+'</div>',[['Back',direct?null:()=>guide(page)]]);
  for(let b of $('copy').querySelectorAll('[data-option]'))b.onclick=()=>{
   const id=b.dataset.option;settings[id]=!settings[id];putStore('iv.settings',settings);
   if(id==='barricades'&&!playing)initField();
-  if(id==='music'&&settings.music){sound=true;putStore('iv.sound',sound);soundIcon()}
+  if(id==='music'||id==='menuMusic'){if(settings[id])setSound(true);else syncSound()}
   b.setAttribute('aria-checked',String(settings[id]));b.lastChild.textContent=settings[id]?'On':'Off'
  }
 }
@@ -110,13 +110,13 @@ function showReport(back){
 // Small modal-scale score. The tempo follows the action without feeding back into combat RNG.
 let nextBeat=0,barStep=0;
 function soundtrack(){
- if(!ctx||!sound||!settings.music||paused||ended||!playing||!$('veil').hidden||document.hidden)return;
+ if(demo||!ctx||!sound||!settings.music||paused||ended||!playing||!$('veil').hidden||document.hidden)return;
  const now=ctx.currentTime;if(nextBeat>now)return;
  const step=barStep++%32,base=[110,87.31,98,82.41][step>>3];nextBeat=now+.26;
  function note(frequency,duration,volume,shape){
   const osc=ctx.createOscillator(),env=ctx.createGain();osc.type=shape;osc.frequency.value=frequency;
   env.gain.setValueAtTime(.0001,now);env.gain.exponentialRampToValueAtTime(volume,now+.015);
-  env.gain.exponentialRampToValueAtTime(.0001,now+duration);osc.connect(env);env.connect(ctx.destination);osc.start(now);osc.stop(now+duration)
+  env.gain.exponentialRampToValueAtTime(.0001,now+duration);osc.connect(env);env.connect(output);osc.start(now);osc.stop(now+duration)
  }
  if(!(step%4)){note(base,1.26,.055,'triangle');note(base*1.5,.78,.023,'sine')}
  if([0,3,4,6].includes(step%8))note(base*[2,2.5,3,4,3,2,2.5,3][step%8],.49,.027,'triangle');

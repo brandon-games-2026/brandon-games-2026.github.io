@@ -45,17 +45,17 @@ function drawDust(){
 }
 // Decaying partials give blocks a different sound from a body hit or a shot.
 function clang(x,heavy){
- if(!sound||!ctx||demo||ctx.currentTime<lastRing+.105)return;
+ if(!sound||ctx?.state!=='running'||ctx.currentTime<lastRing+(demo?.32:.105))return;
  const now=ctx.currentTime;lastRing=now;
  const freq=(heavy?337:675)+Math.abs((x*31)%176);
- const pan=ctx.createStereoPanner?.();
- if(pan){pan.pan.value=clamp((x-cam.x)*cam.z*scale/W*1.5,-.84,.84);pan.connect(ctx.destination)}
+ const mix=demo?farField:output,pan=ctx.createStereoPanner?.();
+ if(pan){pan.pan.value=clamp((x-cam.x)*cam.z*scale/W*1.5,-.84,.84);pan.connect(mix)}
  for(const ratio of [1,1.48,2.71]){
   const o=ctx.createOscillator(),gain=ctx.createGain();
   o.frequency.value=freq*ratio;
   gain.gain.setValueAtTime((heavy?.038:.023)/ratio,now);
   gain.gain.exponentialRampToValueAtTime(.0001,now+.34/ratio);
-  o.connect(gain);gain.connect(pan||ctx.destination);o.start(now);o.stop(now+.36)
+  o.connect(gain);gain.connect(pan||mix);o.start(now);o.stop(now+.36)
  }
 }
 // Plant the front foot on a block and check the attacker's stride. A hard

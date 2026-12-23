@@ -409,3 +409,10 @@ small{font-size:11px;letter-spacing:1.15px;font-weight:720}
  body:has(#field.historical) #score{width:min(52vw,342px);left:50%}
  body:has(#field.historical) #score .row{white-space:nowrap;font-size:clamp(10px,2.1vw,14px)}
 }
+
+#movie #volume:has(span){aspect-ratio:auto;width:auto;height:clamp(38px,10.4dvh,50px);padding-inline:11px;color:var(--gold);border-color:#dba853}
+#volume span{font-size:clamp(12px,3.5dvh,16px)}
+@media(max-height:400px){
+ #preferences .toggle{min-height:clamp(29px,9.3dvh,36px);margin-top:3px}
+ #preferences small{margin:3px 0 2px}
+}
