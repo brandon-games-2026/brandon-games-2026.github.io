@@ -130,3 +130,64 @@ aside *{touch-action:pan-y}
  #choices button{font-size:12px;padding:3px}
  #cmd:not([hidden])~#msg{font-size:10px}
 }
+/* Eight silhouettes with equal hit areas. */
+#units{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#units button{flex-direction:column;gap:0;justify-content:center;padding:3px;font-size:14px}
+#units small{display:none}
+#units canvas{width:46px;height:46px}
+#choices:has(button:nth-child(9)) button:last-child{grid-column:1/-1}
+#cmd{width:355px}
+#cmd button{flex:1;padding-inline:5px}
+@media(orientation:portrait){
+ #units{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #units button{padding:2px;font-size:12px}
+ #units canvas{width:36px;height:36px}
+ #cmd button{padding-inline:3px;font-size:12px}
+}
+@media(orientation:portrait) and (max-height:680px){
+ #units canvas{width:28px;height:28px}
+ aside{gap:5px;padding:6px}
+ #cmd button{font-size:11px}
+}
+@media(orientation:landscape) and (max-height:825px){
+ #units button{padding:1px}#units canvas{width:39px;height:39px}
+}
+@media(orientation:landscape) and (max-height:610px){
+ #units canvas{width:32px;height:32px}
+}
+@media(orientation:landscape) and (max-height:550px){
+ #units{gap:3px}
+ #units button{flex-direction:row;justify-content:flex-start;font-size:10px;min-height:37px}
+ #units canvas{width:30px;height:30px}
+ #cmd{width:290px}
+ #cmd button{font-size:12px;padding:3px}
+}
+@media(orientation:landscape) and (max-height:359px){
+ #units canvas{width:24px;height:24px}
+ aside{gap:3px;padding-block:3px}
+ #units button{min-height:28px}
+ #choices:has(button:nth-child(9)) button{min-height:30px}
+}
+
+#rotate{
+ position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;
+ justify-content:center;text-align:center;background:radial-gradient(ellipse at center,#25362f,#111715 68%);
+ padding:20px;color:var(--text)
+}
+#rotate div{font-size:clamp(25px,8vw,40px);letter-spacing:3px;color:var(--gold);text-shadow:3px 4px #0b100d}
+#rotate canvas{width:min(80vw,345px);image-rendering:pixelated;margin:16px 0 8px}
+#rotate h1{margin:0;font:normal clamp(19px,6vw,28px) pixel,monospace}
+#rotate p{max-width:255px;margin:12px 0;color:#cccfbd;font-size:16px}
+
+@media(orientation:landscape) and (max-height:550px) and (min-width:650px){
+ aside{width:198px}
+ #units button{font-size:11px}
+}
+@media(orientation:landscape) and (max-height:380px){
+ #units button{min-height:31px}
+ #units canvas{width:26px;height:26px}
+}
+@media(orientation:landscape) and (max-height:340px){
+ #units button{min-height:28px}
+ #units canvas{width:24px;height:24px}
+}

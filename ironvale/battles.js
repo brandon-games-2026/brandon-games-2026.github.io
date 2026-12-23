@@ -1,30 +1,30 @@
 // Army generation uses points per fighter. Every roster includes a two-point unit.
-const costs=[2,2,2,6,3,30];
+const costs=[2,2,2,6,3,30,7,3];
 const rosters=[
  ['Vanguard',[0,0,0,1,1,2]],
  ['Powder corps',[0,4,4,4,3]],
  ['Highlanders',[1,1,2,2,0]],
  ['Iron host',[5,0,1,4]],
- ['Free company',[0,1,2,3,4,5]]
+ ['Free company',[0,1,2,3,4,5,6,7]],['Outriders',[6,6,7,0,2]]
 ];
 const tactics=['Advance','Counter','Flank'];
 let wave=null;
 function pick(list){return list[Math.floor(rand()*list.length)]}
 function muster(t,budget,roster,stance=0){
- let choices=rosters[roster][1],counts=[0,0,0,0,0,0];
+ let choices=rosters[roster][1],counts=names.map(()=>0);
  while(budget>0){
   let k=roster===3&&!counts[5]&&budget>=32?5:pick(choices.filter(i=>costs[i]<=budget&&costs[i]!==budget-1));
   budget-=costs[k];counts[k]++
  }
  let result=[],x=96;
- for(let k of [5,0,1,4,2,3]){
+ for(let k of [5,6,0,7,1,4,2,3]){
   let n=counts[k];if(!n)continue;
-  let cap=k===5?5:k===3?6:12,groups=Math.ceil(n/cap),rows=Math.min(groups,k===5?2:3);
+  let cap=k===6?4:k===5?5:k===3?6:12,groups=Math.ceil(n/cap),rows=Math.min(groups,k===5?2:3);
   for(let i=0;i<groups;i++){
    let amount=Math.ceil(n/(groups-i)),row=i%rows;
    let offset=row-(Math.min(rows,groups-i+row)-1)/2;
    result.push({t,k,n:amount,x:(t?1:-1)*x,y:offset*137,s:1,stance});
-   n-=amount;if(row===rows-1||i===groups-1)x+=k===5?89:74
+   n-=amount;if(row===rows-1||i===groups-1)x+=k===5||k===6?98:74
   }
  }
  if(x>455)for(let q of result)q.x*=440/x;
@@ -66,16 +66,16 @@ function waveResult(survivors){
   modal('BEACON LOST','<p>You held for '+(n-1)+' waves. Best on this device · '+best+'</p>',[['Deploy',deploy],['Retry',()=>{deploy();survival()}]]);return
  }
  const survivorsByType=Array.from({length:names.length},()=>[]);
- for(let u of units)if(!u.t&&u.hp>0)survivorsByType[u.k].push({hp:u.hp,shield:u.shield});
+ for(let u of units)if(!u.t&&u.hp>0)survivorsByType[u.k].push({hp:u.hp,maxHp:u.maxHp,shield:u.shield});
  let reinforcements=pick([0,1,2,4]),amount=reinforcements===4?3:5;
  function advance(recruit){
   if(recruit)for(let j=0;j<Math.min(amount,96-survivors);j++)survivorsByType[reinforcements].push({hp:stats[reinforcements][0],shield:reinforcements===0?58:0});
   let roster=[],i=0;
-  for(let k of [0,1,4,2,3,5]){
+  for(let k of [0,1,4,2,3,5,6,7]){
    let group=survivorsByType[k];
    while(group.length){
     let veterans=group.splice(0,10);
-    if(!recruit||survivors>=96)for(let v of veterans){v.hp=Math.min(stats[k][0],v.hp+55);if(k===0)v.shield=58}
+    if(!recruit||survivors>=96)for(let v of veterans){v.hp=Math.min(v.maxHp??stats[k][0],v.hp+55);if(k===0)v.shield=58}
     roster.push({t:0,k,x:-96-Math.floor(i/3)*90,y:[0,-121,121][i%3],s:1,n:veterans.length,veterans});i++
    }
   }
@@ -87,7 +87,7 @@ function intel(u){
  let nearby=0;
  for(let a of units)if(a.hp>0&&a.t!==u.t&&Math.hypot(a.x-u.x,a.y-u.y)<135)nearby++;
  let target=u.target?.hp>0?u.target:null;
- let state=u.stun>0?'Staggered':u.swing>0?'Winding up':u.attack>0?'Attacking':u.q.order?.hold?'Holding':u.goal&&u.q.order?'Moving':u.waiting?'Waiting':u.flanking?'Flanking':u.walk?'Closing in':u.cd>0&&u.k>=2&&u.k<=4?'Reloading':'Ready';
+ let state=u.stun>0?'Staggered':u.swing>0?'Winding up':u.attack>0?'Attacking':u.command==='hold'?'Holding':u.command==='move'?'Moving':u.waiting?'Waiting':u.flanking?'Flanking':u.momentum>38?'Charging':u.retreat>0?'Falling back':u.walk?'Closing in':u.cd>0&&u.k>=2&&u.k<=4?'Reloading':'Ready';
  let shield=u.k===0?' · Shield '+Math.ceil(u.shield):'';
  return names[u.k]+' #'+u.id+' · '+Math.ceil(u.hp)+' HP'+shield+'\n'+state+(target?' → '+names[target.k]+' #'+target.id:'')+' · '+nearby+' nearby'
 }
