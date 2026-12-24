@@ -477,7 +477,7 @@ function operation(i=progress.at){
  draft=gesture=null;units=[];towers=[];barriers=[];serial=0;wave=i%tourSize+1
  chooseMap(missions[i%tourSize])
  main.classList.add('campaign');$('forge').setAttribute('aria-label','Workshop')
- $('field').setAttribute('aria-label',mission.name+'. Drag guns and barriers to move. Select Aim to point a gun. Tap during battle to fire a missile.')
+ $('field').setAttribute('aria-label',mission.name+'. Drag guns and barriers to move. Select Aim. Drag a gold edge to resize or the center to rotate. Tap during battle to fire a missile.')
  let plan=progress.plans[i]||progress.plans[i-tourSize]||[]
  for(let t of plan)if(inventory(t.type)>0){
   const id=t.type==='bow'&&Number.isInteger(t.rig)&&t.rig>=0&&t.rig<rigCount()&&!towers.some(a=>a.rig===t.rig)?t.rig:nextRig()
@@ -643,7 +643,7 @@ function operationMenu(){
  let battle=mode==='battle'
  let guide=battle?
   [['Fire missile','Tap the map to strike a spot or use Fire missile to target a crowd.'],['Aim precisely','Hold the map to slow time. Slide to aim and release to fire. Slide outside to cancel.']]:
-  [['Place','Tap the map to preview, then Deploy. Quick drop saves direct drags from the rack or map on release. Drag back off the map to cancel. In Move, slide Fine move for small adjustments.'],['Barriers','Place two free barriers on a road. Drag to move, rotate to steer, then check the arrows. Tap a barrier to edit or remove it. Shots pass over them.'],['Build','Open My turrets to recruit Scouts or fit a role to each gun. Ranks carry between maps.'],['Aim','Select a gun and tap Aim. Point on the map and use the slider to set arc width. Focus adds 30% damage. Auto covers 360°.'],['Change target','Tap a deployed gun and open Details to set priority or upgrade it. Drag directly to move. Undo reverses layout changes before launch.']]
+  [['Place','Tap the map to preview, then Deploy. Quick drop saves direct drags from the rack or map on release. Drag back off the map to cancel. In Move, slide Fine move for small adjustments.'],['Barriers','Place two free barriers on a road. Drag to move, rotate to steer, then check the arrows. Tap a barrier to edit or remove it. Shots pass over them.'],['Build','Open My turrets to recruit Scouts or fit a role to each gun. Ranks carry between maps.'],['Aim','Select a gun and tap Aim. Drag either gold edge to change just that side. Drag the center sight or tap a target to rotate. The slider adjusts both sides. Focus adds 30% damage. Auto covers 360°.'],['Change target','Tap a deployed gun and open Details to set priority or upgrade it. Drag directly to move. Undo reverses layout changes before launch.']]
  guide.push(['Camera','Pinch to zoom. Pan with two fingers. Tap Fit to reset.'])
  let help='<details class="guide"><summary>How to play</summary><p>Keep the gate above zero. Kills earn parts even on a loss.</p>'+guide.map(([title,text])=>'<p><strong>'+title+'</strong> '+text+'</p>').join('')+'</details>'
  let actions=battle?btn('Restart battle','restartBattle'):draft?btn('Cancel placement','discard'):btn('Maps & survival','maps')+btn('Campaign saves','saves')+btn('Clear layout','clearPlan','returnGun',!towers.length&&!barriers.length)

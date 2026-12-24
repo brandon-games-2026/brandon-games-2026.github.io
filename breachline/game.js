@@ -175,7 +175,7 @@ function updatePosition(){
  dropStatus()
  const tip=$('tips')
  tip.classList.toggle('error',!!note)
- const text=note||(!d.placed?'Tap the map to position your gun':quickPlacement()?'Release on the map':editTool==='aim'?'Point on map · Slide to set width':'Tap a spot or slide Fine move')
+ const text=note||(!d.placed?'Tap the map to position your gun':quickPlacement()?'Release on the map':editTool==='aim'?'Drag gold edges · Tap to aim':'Tap a spot or slide Fine move')
  if(tip.textContent!==text)tip.textContent=text
  dirty=true
 }
@@ -188,14 +188,18 @@ function updateArc(){
  $('focus').setAttribute('aria-pressed',String(!d.focus))
  $('focus').textContent='Auto 360°'
  $('focus').disabled=!d.focus
- $('angle').value=d.arc
- fillTrack($('angle'))
  $('angle').disabled=!d.focus
  $('arcWidth').hidden=!aiming
  fine.hidden=aiming
+ syncArcReadout()
+ updatePosition()
+}
+function syncArcReadout(){
+ const d=draft
+ arcControl.value=d.arc
+ fillTrack(arcControl)
  $('arcWidth').firstChild.textContent=d.arc+'°'
  $('editing').querySelector('small').textContent=Math.round(range(d))+' range · '+(d.focus?d.arc+'° · +30%':'Auto')
- updatePosition()
 }
 function useTool(tool){
  if(!draft||draft.type==='barrier')return
@@ -538,7 +542,9 @@ field.onpointerdown=e=>{
  const pick=!draft&&!aim&&(!campaign||mode==='ready')?pickTower(p):-1
  const base=draft?.placed?draft:wall||towers[pick]
  const grabbed=base&&(!draft||Math.hypot((p.x-base.x)*sx,(p.y-base.y)*sy)*zoom<25)
- gesture={id:e.pointerId,start:p,wall,pick,before:draft&&{...draft},
+ const grip=draft?.placed&&draft.type!=='barrier'&&editTool==='aim'?grabArc(draft,p):null
+ if(grip)dirty=true
+ gesture={id:e.pointerId,start:p,wall,pick,grip,before:draft&&{...draft},
   offset:grabbed?{x:base.x-p.x,y:base.y-p.y}:null}
 }
 // Restore the preview from pointer-down on interruption or out-of-bounds drop.
@@ -609,6 +615,13 @@ function drag(e){
  }
  if(trial&&mode==='battle'||aim)return
  const moved=Math.hypot((p.x-g.start.x)*sx,(p.y-g.start.y)*sy)*zoom
+ if(g.grip&&draft&&editTool==='aim'){
+  if(g.active||moved>=3){
+   g.active=true
+   return adjustArc(g,p)
+  }
+  if(e.type!=='pointerup'||g.grip.onTab)return
+ }
  const threshold=e.pointerType==='touch'&&!draft?12:7
  if(!g.active&&moved<threshold&&e.type!=='pointerup')return
  if(moved>=threshold)g.active=true
@@ -700,6 +713,7 @@ function release(e){
  if(pinch)ignoreTap=performance.now()+350
  if(gesture?.id===e.pointerId){
  const g=gesture,wasDragging=g.active
+ if(g.grip)dirty=true
  if(e.type==='pointerup'){
  drag(e)
  if(wasDragging||g.active||g.dropped||g.lifted){ignoreTap=performance.now()+240;skipClick=true}
@@ -729,7 +743,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearGameTo
 function init(){
  campaign=false;skill=meta.skills;mission=null;resetView();chooseMap(null)
  main.classList.remove('campaign','fighting')
- $('field').setAttribute('aria-label','Red Basin. Tap to build. Drag to move. Select Aim to point the gun.')
+ $('field').setAttribute('aria-label','Red Basin. Tap to build. Drag to move. Select Aim. Drag a gold edge to resize or the center to rotate.')
  $('forge').disabled=false;$('forge').setAttribute('aria-label','Tech lab')
  for(let b of $('rack').children){
  let [name,cost]=kinds[b.dataset.gun]
@@ -1132,7 +1146,114 @@ function chain(t,a,d,fork=false){
 }
 // One angular test for both the range overlay and target acquisition.
 function halfArc(t){return t.arc*Math.PI/360}
-function handle(t){return range(t)*.78}
+// Lay out and hit-test in CSS pixels. The map scales independently on
+// each axis, while the touch targets should stay the same size on screen.
+function aimControls(t){
+ const x=width/2+panX+(t.x-210)*sx*zoom,y=height/2+panY+(t.y-300)*sy*zoom
+ const reach=range(t)
+ const grips=[-1,1,0].map(side=>{
+  const a=t.facing+side*halfArc(t)
+  const u=Math.sin(a)*sx*zoom*reach,v=-Math.cos(a)*sy*zoom*reach
+  const len=Math.hypot(u,v),dx=u/len,dy=v/len
+  // Slide the grip down its rail when the arc runs off the screen.
+  const limit=Math.min(dx<0?(x-16)/-dx:dx?(width-16-x)/dx:Infinity,
+   dy<0?(y-16)/-dy:dy?(height-49-y)/dy:Infinity)
+  const dist=Math.max(0,Math.min(limit,side?Math.max(64,len):Math.max(30,len*.6)))
+  return {side,dx,dy,len,dist,x:dx*dist,y:dy*dist}
+ })
+ // Fan out the two tabs on narrow arcs, leaving the true range visible.
+ const [left,right,center]=grips
+ const spread=Math.hypot(right.dx-left.dx,right.dy-left.dy)
+ const gap=Math.max(0,22-spread*Math.min(left.dist,right.dist)/2)
+ const fits=(u,v)=>x+u>=15&&x+u<=width-15&&y+v>=15&&y+v<=height-46&&
+  (zoom<=1.01||x+u<width-70||y+v>72)
+ for(const h of [left,right]){
+  h.x+=h.side*gap*(right.dx-left.dx)/spread
+  h.y+=h.side*gap*(right.dy-left.dy)/spread
+  // At a map corner, put an otherwise unreachable tab in the closest
+  // free space beside the turret and lead back to the real boundary.
+  const free=(u,v)=>fits(u,v)&&(h===left||Math.hypot(left.x-u,left.y-v)>=36)
+  if(Math.hypot(h.x,h.y)>=35&&free(h.x,h.y))continue
+  let best=Infinity,tx=h.x,ty=h.y
+  const angle=Math.atan2(h.dy,h.dx)
+  for(let i=0;i<24;i++){
+   const a=angle+h.side*i*tau/24,u=44*Math.cos(a),v=44*Math.sin(a)
+   const score=Math.hypot(u-h.x,v-h.y)
+   if(score<best&&free(u,v)){best=score;tx=u;ty=v}
+  }
+  h.x=tx;h.y=ty
+ }
+ center.hidden=center.dist<26||!fits(center.x,center.y)||[left,right].some(h=>Math.hypot(h.x-center.x,h.y-center.y)<25)
+ return {x,y,grips}
+}
+function grabArc(t,p){
+ const u=(p.x-t.x)*sx*zoom,v=(p.y-t.y)*sy*zoom
+ if(Math.hypot(u,v)<17)return null
+ let best=Infinity,hit=null
+ for(const h of aimControls(t).grips){
+  const along=u*h.dx+v*h.dy
+  const across=Math.abs(u*h.dy-v*h.dx)
+  const distance=h.hidden?Infinity:Math.hypot(h.x-u,h.y-v)
+  // Prefer a direct hit on a tab. Between tabs, pick the nearest ray.
+  const rail=along>=24&&along<=h.len+7&&across<14
+  const score=Math.min(distance<=24?distance:Infinity,rail?across+10:Infinity)
+  if(score<best){
+   best=score
+   hit={side:h.side,onTab:distance<14||(rail&&across<5),previous:Math.atan2(p.x-t.x,t.y-p.y),width:t.arc}
+  }
+ }
+ return hit
+}
+function adjustArc(g,p){
+ const grip=g.grip,u=p.x-draft.x,v=draft.y-p.y
+ if(Math.hypot(u*sx,v*sy)*zoom<14){grip.previous=null;return}
+ const angle=Math.atan2(u,v),delta=angle-(grip.previous??angle)
+ grip.previous=angle
+ // Incremental angles keep the initial finger offset, cross south cleanly
+ // and let the player pull back immediately after reaching either stop.
+ const turn=Math.atan2(Math.sin(delta),Math.cos(delta))
+ if(grip.side){
+  grip.width=Math.max(+arcControl.min,Math.min(+arcControl.max,grip.width+turn*grip.side*180/Math.PI))
+  const arc=Math.round(grip.width)
+  if(arc===draft.arc)return
+  draft.arc=arc
+  draft.facing=g.before.facing+grip.side*(halfArc(draft)-halfArc(g.before))
+  syncArcReadout()
+ }else draft.facing+=turn
+ draft.angle=draft.facing
+ dirty=true
+}
+function drawAimControls(t){
+ const {x,y,grips}=aimControls(t),selected=gesture?.grip?.side
+ c.save()
+ c.setTransform(ratio,0,0,ratio,x*ratio,y*ratio)
+ for(const h of grips){
+  if(h.hidden)continue
+  const active=selected===h.side
+  const color=h.side?'#ffcb65':'#76ffe3',dark='#081c2b'
+  if(h.side){
+   const d=Math.min(h.dist,h.len)
+   const rail=[h.dx*Math.min(18,d),h.dy*Math.min(18,d),h.dx*d,h.dy*d,h.x,h.y]
+   line(rail,dark,active?5:3.5)
+   line(rail,active?'#fff4bd':color,active?3:1.7)
+  }
+  local(h.x,h.y,active?1.16:1,()=>{
+   if(active)oval(0,0,17,17,color+'55',color,1.4)
+   if(h.side){
+    oval(0,0,11.5,11.5,active?'#fff4bd':color,dark,2.4)
+    for(const i of [-2,2])line([i,-4,i,4],dark,2)
+   }else{
+    oval(0,0,10,10,dark,color,2)
+    oval(0,0,3,3,color)
+    for(const s of [-1,1]){
+     line([0,s*8,0,s*13],color,2)
+     line([s*8,0,s*13,0],color,2)
+    }
+   }
+  },Math.atan2(h.dx,-h.dy))
+ }
+ c.restore()
+}
 function insideSector(t,u,v){
  return !t.focus||u*Math.sin(t.facing)-v*Math.cos(t.facing)>=Math.cos(halfArc(t))*Math.sqrt(u*u+v*v)
 }
@@ -1156,12 +1277,6 @@ function coverage(t,active){
  }
  c.setLineDash([3,4]);line([0,-20,0,-r+5],edge,1);c.setLineDash([])
  path([-5,-r+8,0,-r-2,5,-r+8],edge)
- let h=-handle(t)
- if(editTool==='aim'){
- oval(0,h,9,9,'#0a3138a0',edge,1.6)
- line([-13,h,-5,h],edge,1.4);line([5,h,13,h],edge,1.4)
- line([0,h-13,0,h-5],edge,1.4);line([0,h+5,0,h+13],edge,1.4)
- }
  }
  oval(0,0,18,18,'#13282188',edge,1.4)
  oval(0,0,22,22,null,edge,.65)
@@ -2026,6 +2141,7 @@ function render(now,dt){
  grad.addColorStop(1-edge/(420+edge*2),'#080f1300');grad.addColorStop(1,'#080f13d4')
  c.fillStyle=grad;c.fillRect(-edge,0,420+2*edge,600)
  }
+ if(draft?.placed&&draft.type!=='barrier'&&editTool==='aim')drawAimControls(draft)
 }
 let last=0,acc=0,lastUI=0
 function frame(now){

@@ -10,7 +10,7 @@ Quick drop is on by default for campaign guns. Drag a deployed turret or its car
 
 Tap a turret to edit it. Tap a new spot or slide the Fine move pad to adjust its position without covering the gun. Tap the pad arrows to nudge one step. Tap Deploy for a new turret or Apply for an edit. Cancel keeps the original layout. Recall returns the turret to the rack. Before launch, Undo reverses up to 12 layout changes on this map, including barrier edits. Upgrades and purchases stay with you.
 
-A Scout starts with a light single barrel and tracks in all directions. Select Aim and tap a target or drag to focus on a lane for 30% more damage. Adjust the arc width with the slider. Move keeps the direction and width you chose. Auto 360° restores full coverage.
+A Scout starts with a light single barrel and tracks in all directions. Select Aim to focus on a lane for 30% more damage. Drag either gold edge to adjust that side while the other stays fixed. Drag the center sight or tap a target to rotate the whole arc. Use the slider to widen or narrow both sides together. Move keeps the direction and width you chose. Auto 360° restores full coverage.
 
 Each operation gives you two free barriers. Tap Barriers and then a road, or drag from the button. Rotate turns the barrier 30° at a time. The slider adjusts it in 5° steps. Mint arrows preview local movement once you stop dragging. Crowd pressure can shift the stream during battle. Keep the center on the road and leave a passable lane to the gate.
 
@@ -42,7 +42,7 @@ Tap a deployed gun, open Details and choose which targets to prioritize. You can
 
 ## Weapons and testing
 
-Tap Range during planning, choose Firing range in a turret’s Details, or open a specialist blueprint to try it. Pick a turret, reposition it, adjust its arc, then tap Test fire. The 12-second test repeats the same incoming stream with your current upgrades. Trials do not cost parts, award loot or overwrite your layout. Use the slider to adjust width without changing the bearing. Tap Auto 360° to switch to automatic tracking. The results panel for each operation has a Weapon kills breakdown.
+Tap Range during planning, choose Firing range in a turret’s Details, or open a specialist blueprint to try it. Pick a turret, reposition it, adjust its arc, then tap Test fire. The 12-second test repeats the same incoming stream with your current upgrades. Trials do not cost parts, award loot or overwrite your layout. Drag the gold grips to line up each edge with the lane, or use the slider to adjust width without changing the bearing. Tap Auto 360° to switch to automatic tracking. The results panel for each operation has a Weapon kills breakdown.
 
 | Weapon | Placement | Unlock |
 | --- | --- | --- |
@@ -82,7 +82,7 @@ Hold the Red Basin gate for ten waves. The top bar tracks gate health, credits a
 
 Select a weapon from the bottom row and tap the battlefield, or drag the weapon onto the map. Tap again elsewhere to adjust its position. Build on high ground or in the path of the horde. Leave room between bases and a route to the gate. Placement pauses combat until you deploy or cancel.
 
-Tap Aim, then tap or drag on the map to point its adjustable firing sector. Focused weapons deal 30% extra damage. Tap Auto 360° to switch to 360° tracking. The free starting cannon, mortars and Tesla coils start in 360° mode. New cannons, flamethrowers, railguns and lasers start focused.
+Tap Aim and drag either gold edge to adjust the firing sector. Tap a target or drag the center sight to turn the sector. Focused weapons deal 30% extra damage. Tap Auto 360° to switch to 360° tracking. The free starting cannon, mortars and Tesla coils start in 360° mode. New cannons, flamethrowers, railguns and lasers start focused.
 
 Tap a deployed weapon to move or aim it for free, upgrade it or sell it for 75% of what you spent. You can reposition the starting cannon too.
 
