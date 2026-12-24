@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang=en><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#10171a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Breachline"><title>Breachline • Operations</title>
-<link rel=stylesheet href="style.css?v=14">
+<meta name="theme-color" content="#0b1727"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Breachline"><title>Breachline • Operations</title>
+<link rel=stylesheet href="style.css?v=15">
 <main>
 <header>
 <div class="crest"><i data-art="crest"></i> Breachline</div>
-<div id="wave"><span></span><div id="meter"></div></div>
-<div class="stat"><i data-art="heart"></i><span id="hp"></span></div>
-<div class="stat"><i data-art="coin"></i><span id="gold"></span></div>
+<div id="wave"><span></span><small id="missionInfo"></small><div id="meter"></div></div>
+<div class="stat" id="gate"><i data-art="heart"></i><span id="hp"></span><small>Gate</small></div>
+<div class="stat"><i data-art="coin"></i><span id="gold"></span><small>Kills</small></div>
 <div class="flex"></div>
 <button id="forge" aria-label="Tech lab"><i data-art="gem"></i><span id="gems"></span><small>Tech</small></button>
 <button id="speed" aria-label="Change battle speed">1×</button>
@@ -27,7 +27,13 @@
 <button id="range">Range</button>
 <button id="exitTrial">Exit range</button>
 <button id="start"></button>
+<div id="combat">
+ <div id="remaining"><div><span>Horde left</span><strong></strong></div><div class="track"></div>
+ <small><span><span id="inbound"></span> inbound</span><span><span id="activeUnits"></span> on field</span></small></div>
+ <button id="missile"><span>Fire missile</span><small>Target a crowd</small></button>
+</div>
 <div id="placement" hidden>
+<div id="editing"><i></i><span></span><small></small></div>
 <button id="cancel">Cancel</button>
 <div id="sector"><button id="focus"></button><input id="angle" type="range" min="12" max="150" aria-label="Firing arc in degrees"></div>
 <button id="deploy" class="credits">Deploy</button>
@@ -35,5 +41,5 @@
 </footer>
 <div id="shade" hidden><article></article></div>
 </main>
-<script src="art.js?v=14"></script><script src="flow.js?v=14"></script><script src="campaign.js?v=14"></script><script src="workshop.js?v=14"></script><script src="game.js?v=14"></script>
+<script src="art.js?v=15"></script><script src="flow.js?v=15"></script><script src="campaign.js?v=15"></script><script src="workshop.js?v=15"></script><script src="game.js?v=15"></script>
 </html>

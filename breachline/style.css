@@ -431,3 +431,213 @@ article.lab{--panel:221px;--head:62px;position:relative;isolation:isolate;width:
  .caption h3{font-size:19px}
  #inspector p{font-size:12.5px}
 }
+
+/* Operations HUD. Keep every build control off the play surface and
+   reserve the same footer space for the rack and the aim controls. */
+#combat,#missionInfo,.stat small{display:none}
+main{--navy:#0a1424;--slate:#182b42;--line:#344e69;--pale:#a7bfd9;--mint:#74f0cb}
+main.operations>header,main.operations>footer{background:linear-gradient(135deg,#102138,var(--navy));border-color:#435973;color:#edf5ff}
+.operations button:not(.lab button),article:not(.lab) button{border-radius:9px}
+.operations header button,.operations #placement button:not(#deploy),.operations #fit{background:var(--slate);border-color:var(--line)}
+.operations #wave{font-size:clamp(15px,4.1vw,21px);line-height:1.1;text-transform:none}
+.operations #missionInfo,.operations .stat small,.operations #forge small{display:block;font:600 11px/1.1 system-ui;color:var(--pale);letter-spacing:0;text-transform:none}
+.operations #missionInfo{margin-top:4px}
+.operations #gate small{position:absolute;width:1px;overflow:hidden;clip-path:inset(100%)}
+.operations .stat,.operations #forge{display:grid;grid-template-columns:auto auto;gap:2px 4px;font-size:19px;line-height:1.05}
+.operations .stat small,.operations #forge small,.operations #gate #meter{grid-column:1/-1;text-align:center}
+.operations .stat:has(#gold):before,.operations #forge small:after{display:none}
+.operations .stat:has(#gold){grid-template-columns:1fr;text-align:center}
+.operations #gate{color:var(--mint)}
+.operations #gate.danger,.operations #gate.danger i{color:#ff927c}
+.operations #gate #meter{margin:4px 0 0;height:5px;background:#364860}
+.operations #gate #meter:after{background:currentColor}
+.operations #forge{min-width:48px;color:#91d9ff}
+
+.operations.fighting #forge{opacity:1;background:none;border-color:transparent}
+.operations #pause{gap:5px}
+.operations:not(.fighting) #pause{flex-direction:column;gap:4px}
+.operations:not(.fighting) #pause b,.operations:not(.fighting) #pause:after{content:'';width:18px;height:2px;background:currentColor}
+.operations #support{display:contents}
+.operations.planning #support,.operations.fighting #support,.operations.fighting #start{display:none}
+.operations #support button,.operations #range,.operations:not(.planning):not(.fighting) #start{
+ width:100%;height:100%;flex-direction:row;gap:5px;line-height:1;letter-spacing:.1px;font-size:16px;text-transform:none}
+.operations #support button,.operations #range{padding:1px;background:var(--slate);color:#e2f1ff;border-color:var(--line)}
+.operations #support i,.operations #support svg,.operations #range svg,.operations #start svg{width:20px;height:20px;flex:none}
+.operations #support svg,.operations #range svg,.operations #fire i{color:#8cd7ff}
+.operations #ice i{display:none}
+.operations #fire:not([data-ready="0"]):after{content:attr(data-ready);position:absolute;right:-3px;top:-5px;min-width:18px;padding:0 2px;background:var(--mint);color:#112436;font:800 11px/18px system-ui;border-radius:10px;box-shadow:0 0 0 2px var(--navy)}
+.operations #start small{display:block;margin-top:3px;font-size:12px;letter-spacing:.3px}
+.operations #start,.operations #deploy,article:not(.lab) .credits,.operations #missile{background:linear-gradient(#ffda84,#ffb13e);border:1px solid #ffdc96;color:#211b14;box-shadow:inset 0 1px #fff5,0 3px 8px #03081144}
+.operations #rack button{color:#f1f6ff;background:linear-gradient(155deg,#283d52,#172538);border:1px solid var(--line);border-radius:8px}
+.operations #rack button small{color:var(--mint);font-size:12px;text-transform:none}
+.operations #rack button:not(.unavailable){border-color:#69ddbf;background:linear-gradient(155deg,#174644,#122e36)}
+.operations #rack button.unavailable{background:#101e31;color:#bfd1e7}
+.operations #rack button.unavailable small{color:#99b0ca}
+.operations #rack button.placed i,.operations #rack button.buyable i{opacity:1;filter:none}
+.operations #rack button.buyable{border-color:#ffbf58}
+.operations #rack button.buyable small,.operations #rack button.placed small{color:#ffcd7f}
+.operations #tips,.operations #toast{max-width:98%;background:#091528ee;color:#f2f6ff;border-radius:8px;font:600 13px/1.25 system-ui;text-transform:none;box-shadow:0 2px 5px #08122355}
+.operations.planning #tips.error{color:#ff9981}
+.operations.fighting #combat{width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;text-transform:none;padding-inline:5px}
+#remaining{flex:1;color:#b8cee8;font-size:15px}
+#remaining>div:first-child,.scoreHead,.earnings{display:flex;justify-content:space-between;align-items:center}
+#remaining strong{font-size:19px;color:white}
+#remaining small{font-size:13px}
+#remaining small>span+span:before{content:' · '}
+.track{height:6px;border-radius:8px;background:#30465f;overflow:hidden;margin:3px 0 2px}
+.track:before{content:'';display:block;height:100%;background:var(--mint);width:var(--p)}
+#remaining .track:before{background:#ff916b}
+.operations #missile{flex:1;max-width:240px;height:57px;flex-direction:column;gap:0;line-height:1.15;font-size:19px;text-transform:none;overflow:hidden}
+#missile small{font-size:13px}
+.operations #missile:disabled{opacity:1;background:#203752;color:white;border-color:#47627d}
+#missile:disabled:after{content:'';position:absolute;bottom:0;left:0;height:4px;width:var(--p);background:var(--gold)}
+@media(orientation:portrait),(min-height:541px){
+ main.operations:not(.fighting){--row:64px;--bar:48px;--gap:5px}
+ main.operations:not(.planning):not(.fighting) footer{
+  grid-template-columns:repeat(15,minmax(0,1fr));grid-template-rows:var(--row) var(--row) var(--bar);gap:var(--gap)}
+ main.operations #rack button{grid-column:span 3;height:100%;font-size:14px}
+ main.operations #ice,main.operations #range{grid-column:span 3;grid-row:3}
+ main.operations #fire{grid-column:span 4;grid-row:3}
+ main.operations:not(.planning):not(.fighting) #start{grid-column:11/16;grid-row:3;font-size:18px}
+ main.operations.planning #placement{height:calc(2 * (var(--row) + var(--gap)) + var(--bar));max-width:620px;gap:9px}
+ main.operations #sector{justify-content:center;gap:6px}
+ main.operations #sector #focus{flex:0 0 62px}
+ main.operations #placement button{width:100%;font-size:18px;text-transform:none}
+ 
+ @media(max-width:640px){
+  .operations #support button,.operations #range{flex-direction:column;gap:2px;font-size:14px}
+  main.operations #rack button{font-size:13px}
+  main.operations #rack button i{height:33px;width:38px}
+  .operations #start svg{width:16px}
+  .operations #tips{bottom:4px;padding:5px 8px}
+  .operations header{justify-content:space-between}
+  .operations .flex{display:none}
+ }
+ @media(max-height:730px){
+  main.operations:not(.fighting){--row:56px;--bar:44px;--gap:3px}
+  main.operations #rack button i{height:28px}
+ }
+ @media(max-width:365px){
+  .operations #missionInfo{font-size:10px}
+  .operations #start svg{display:none}
+  .operations #tips{font-size:12px;bottom:3px;padding:4px 7px}
+ }
+ @media(min-width:700px){
+  main.operations #rack button{font-size:17px}
+  main.operations #rack button small{font-size:15px}
+  .operations #support button,.operations #range{font-size:18px}
+  .operations #tips{font-size:15px}
+ }
+}
+@media(orientation:landscape) and (max-height:540px){
+ main.operations:not(.planning):not(.fighting) footer{grid-template-rows:repeat(5,minmax(0,1fr)) 44px 44px}
+ .operations header{width:74px;gap:7px}
+ .operations #missionInfo{font-size:10px}
+ .operations #wave{font-size:14px}
+ .operations #support button,.operations #range{font-size:13px;flex-direction:column;gap:1px}
+ main.operations:not(.planning):not(.fighting) #start{grid-column:2;grid-row:7;font-size:14px}
+ .operations #start svg{display:none}
+ main.operations #range{grid-row:7}
+ .operations #rack button{font-size:11px}
+ .operations #rack button small,.operations #start small{font-size:10px}
+ .operations.fighting #combat{width:109px;flex-direction:column;justify-content:center}
+ #remaining,.operations #missile{width:100%;flex:none}
+ #remaining small>span{display:block}
+ #remaining small>span+span:before{content:none}
+ .operations #tips{font-size:12px;bottom:3px;padding:4px 7px}
+ @media(max-height:368px){
+  .operations #rack button i{width:20px;height:25px}
+  .operations #rack button{font-size:10px;letter-spacing:0}
+  .operations header{gap:2px}
+ }
+}
+
+/* Operation menus and after-action report */
+.operations #ice>svg{display:block}
+#shade:not(:has(.lab)){background:#050c19bc}
+article:not(.lab){background:linear-gradient(155deg,#182c44 0,#0b1729 58%);border:1px solid #496685;box-shadow:0 14px 42px #02050a88;width:min(100%,416px);border-radius:18px;color:#eef6ff;text-align:left;padding:16px;touch-action:pan-y}
+article:not(.lab) h2{font-size:27px;color:white;letter-spacing:.35px;line-height:1.1;margin:0 0 12px}
+article:not(.lab) p{color:#cbdcec;font-size:14px}
+article:not(.lab) button{background:var(--slate);border:1px solid var(--line);font-size:18px;line-height:1.1;min-height:47px}
+article:not(.lab) button:active,.operations footer button:active{filter:brightness(1.32)}
+article:not(.lab) button:disabled{opacity:.72}
+article:not(.lab) .desc small{color:var(--pale)}
+article:not(.lab) button:is(.selected,[aria-pressed=true]){background:#133b40;color:var(--mint);outline:none;border-color:#5ce4bb}
+article:not(.lab) button.returnGun{color:#ffab98}
+article:not(.lab) .choices{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}
+.choices button{flex:1 1 42%;margin:0;gap:4px}
+.choices button svg{width:18px;height:18px}
+.end .choices button{flex:1;padding:4px;font-size:16px}
+.tower .choices+p{margin:8px 0 12px}
+.gunCard,.score,.guide,.tally{border-radius:10px;background:#0a1525;border:1px solid #2d4866}
+.gunCard{font:500 14px/1.35 system-ui}
+.gunCard small{font:16px barlow;color:var(--mint)}
+.gunCard i{width:68px;height:68px}
+.eyebrow{font:700 12px system-ui;letter-spacing:1px;text-transform:uppercase;color:var(--pale)}
+.guide,.tally{margin:9px 0;color:#def1ff;padding:0}
+.guide p{padding:0 12px}
+.guide summary,.tally summary{line-height:1.25;font-size:17px;cursor:pointer;min-height:44px;padding:11px 12px;text-align:left}
+.tally div{border-color:var(--line);padding:2px 12px}
+.score{padding:12px}
+.scoreHead{font-size:16px;color:#c3d6eb}
+.scoreHead em{color:var(--mint)}
+.percent{font-size:34px;line-height:1.2;margin-top:4px}
+.percent small{font-size:17px}
+.score .track{height:8px;margin:4px 0 9px}
+.earnings{justify-content:flex-start;gap:6px;color:#91dbff;font-size:22px;margin-top:10px}
+.earnings i{width:24px;height:24px}
+.earnings small{margin-left:auto;color:var(--pale);font-size:16px}
+article.maps .tourBar{background:#0a1525;border-radius:9px}
+article.maps .tourBar button{font-size:24px}
+article.maps .tourBar+p{font-size:13px;color:var(--pale)}
+article.maps button:disabled em{color:#bdcee0}
+article.maps .selected em{color:var(--mint)}
+article.maps .desc{font-size:18px}
+@media(max-width:365px),(max-height:730px){
+ article:not(.lab){padding:11px}
+ article:not(.lab) button{font-size:16px;min-height:44px;padding:5px}
+ article:not(.lab) h2{font-size:23px;margin-bottom:9px}
+ .gunCard i{width:53px;height:53px}
+ article:not(.lab) p{font-size:13px}
+}
+#editing{display:none}
+@media(orientation:portrait),(min-height:541px){
+ main.operations.planning #placement{display:grid;grid-template-columns:1fr 1.7fr 1fr;grid-template-rows:45px 1fr;gap:0 8px}
+ .operations #editing{display:flex;align-items:center;justify-content:center;gap:6px;text-transform:none;grid-column:1/-1;line-height:1;font-size:18px}
+ #editing i{width:37px;height:37px}
+ #editing small{font-size:15px;color:var(--mint)}
+ .operations #sector{max-height:122px}
+ @media(max-height:730px){
+  main.operations.planning #placement{grid-template-rows:36px 1fr}
+  main.operations #sector #focus{flex-basis:48px}
+  #editing small{font-size:13px}
+ }
+}
+@media(max-height:730px){
+ .operations #tips{bottom:3px;padding:4px 7px;font-size:12px}
+}
+@media(max-width:365px){
+ .operations #wave{font-size:14px}
+ .operations #missionInfo{font-size:9px}
+ .operations .stat,.operations #forge{font-size:16px;gap:3px}
+ .operations #forge{min-width:42px}
+ .operations #start{padding:1px}
+}
+/* Compact counters and actions for short or narrow screens. */
+.operations #fire:not([data-ready="0"]):after{right:0;top:-3px}
+.guide summary,.tally summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:4px}
+.guide summary::-webkit-details-marker,.tally summary::-webkit-details-marker{display:none}
+.guide summary:after,.tally summary:after{content:'+';color:var(--mint);font:500 21px/1 system-ui}
+.guide[open] summary:after,.tally[open] summary:after{content:'−'}
+@media(orientation:landscape) and (max-height:540px){
+ .operations #forge{padding-inline:2px;font-size:15px;gap:2px}
+ .operations #forge i{width:16px;height:16px}
+ main.operations:not(.planning):not(.fighting) #start{font-size:13px;padding:0;letter-spacing:0}
+ .operations #start small{margin-top:1px;font-size:10px;line-height:1;letter-spacing:0}
+ .operations #missionInfo{font-size:9px}
+}
+@media(max-width:376px){
+ .operations #forge i{display:none}
+ .operations #forge{grid-template-columns:1fr;text-align:center;justify-items:center;padding-inline:3px}
+ .operations #gate i{width:15px}
+}

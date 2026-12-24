@@ -83,6 +83,15 @@ function placeUI(){
  if(!draft)return
  let d=draft,fee=kinds[d.type][1]
  $('tips').hidden=false
+ if(campaign&&!trial){
+  let strip=$('editing')
+  if(strip.dataset.type!==d.type){
+   strip.dataset.type=d.type
+   strip.querySelector('i').style.backgroundImage=$('rack').querySelector('[data-gun="'+d.type+'"] i').style.backgroundImage
+   strip.querySelector('span').textContent=kinds[d.type][0]
+  }
+  strip.querySelector('small').textContent=Math.round(range(d))+' range · '+(d.focus?'Focused +30% damage':'All directions')
+ }
  let error=d.placed&&towers.some(t=>t!==edit&&Math.hypot(t.x-d.x,t.y-d.y)<31)
  let note=error?'Too close to another weapon':!d.placed?'Tap anywhere on the map to position':d.focus?'Tap to move • Drag farther for a tighter arc':'Tap to move • Tracks in every direction'
  $('tips').className=error?'error':''
@@ -324,10 +333,27 @@ field.onclick=e=>{
  plan('bow',p)
 }
 document.addEventListener('pointermove',drag)
+// Quick fire uses the same flight time, damage and cooldown as manual fire.
+// Only scan when pressed, and lead a dense group by its current movement.
+function missileFlight(){return .32-.04*rank('fire_mod0')}
+function reloadTime(){return 1.6/(1+.15*rank('reload'))}
+$('missile').onclick=()=>{
+ if(!campaign||trial||mode!=='battle'||modal||crosshair||cd.fire>0)return
+ let target,highest=-1
+ for(let a of units){
+  if(a.hp<=0||a.y<0)continue
+  let k=cellAt(a.x,a.y)
+  let density=2*pop[k]+pop[k-1]+pop[k+1]+pop[k-cols]+pop[k+cols]
+  if(density>highest){target=a;highest=density}
+ }
+ if(!target)return notify('Waiting for enemies')
+ let time=missileFlight()
+ launchMissile({x:Math.max(0,Math.min(420,target.x+target.vx*time)),y:Math.max(0,Math.min(529,target.y+target.vy*time))})
+}
 function launchMissile(p){
  if(p.x<0||p.x>420||p.y<0||p.y>540||cd.fire>0||modal||mode!=='battle'||trial)return
- rockets.push({...p,age:0,flight:.32-.04*rank('fire_mod0')})
- cd.fire=1.6/(1+.15*rank('reload'));play(2);ui()
+ rockets.push({...p,age:0,flight:missileFlight()})
+ cd.fire=reloadTime();play(2);ui()
 }
 function release(e){
  if(pinch)ignoreTap=performance.now()+350
@@ -408,10 +434,35 @@ function prepare(){
  towers.forEach(t=>{if(t){t.shatters=t.spreads=t.volley=0;t.burst=0;t.fired=-10;t.beam=null;t.score=t.assists=0;t.round=0;t.sweep=0;t.direction=t.x%2<1?1:-1;t.timer=0;t.lock=null;t.scan=0;t.jet=null;t.ignite=0;t.angle=t.facing}})
  ui()
 }
+// Keep the existing controls (and their listeners) when switching modes.
+function syncHUD(){
+ const ops=campaign&&!trial
+ if(ops!==main.classList.contains('operations')){
+  main.classList.toggle('operations',ops)
+  if(ops){
+   $('gate').append($('meter'))
+   $('forge').querySelector('small').textContent='Parts'
+   $('rack').after($('support'))
+   $('range').insertAdjacentHTML('afterbegin',workshop.svg('reach'))
+   $('ice').insertAdjacentHTML('afterbegin',workshop.svg('map'))
+  }else{
+   $('wave').append($('meter'))
+   $('forge').querySelector('small').textContent='Tech'
+   $('gold').nextElementSibling.textContent='Kills'
+   $('fire').removeAttribute('aria-label')
+   field.parentNode.append($('support'))
+   $('range').querySelector('svg').remove()
+   $('ice').querySelector(':scope > svg').remove()
+  }
+ }
+ $('pause').setAttribute('aria-label',mode==='battle'?'Pause':'Menu')
+}
 function ui(){
+ syncHUD()
  main.classList.toggle('fighting',campaign&&!trial&&mode==='battle')
  $('hp').textContent=hp
  $('speed').textContent=rate+'×'
+ $('gate').classList.toggle('danger',campaign&&hp<=(50+25*rank('fort'))*.25)
  $('meter').style.setProperty('--p',100*(campaign?hp/(50+25*rank('fort')):1-(units.length+waiting)/total)+'%')
  $('start').className=mode==='ready'?'':'active'
  if(campaign)briefing()
@@ -449,7 +500,14 @@ function towerMenu(i){
  let [name,cost,desc]=kinds[a.type],fee=upgrade(a)
  let hint=['Use the standard firing pattern','Intercept the leading enemy','Aim for crowded stretches of road','Prioritize enemies with the most health']
  let order=btn('<span class="desc">Target · '+orders[a.priority||0]+'<small>'+hint[a.priority||0]+'</small></span>›','priority')
- if(campaign)return show('tower',name,'<p>'+desc+'<br>'+Math.round(range(a))+' range · '+(a.focus?a.arc+'° arc':'360° tracking')+'</p>'+order+btn('Move or aim','move','credits')+btn('View upgrade branch','research-'+(a.type==='bow'?'guns':a.type))+btn('Return to rack','sell')+btn('Try in firing range','test-'+a.type)+cancel())
+ if(campaign){
+  let active=a.priority||0
+  if(a.focus&&['bow','flame'].includes(a.type))hint[0]='Sweep back and forth across the arc'
+  let choices=orders.map((title,n)=>'<button data-action="target-'+n+'" aria-pressed="'+(n===active)+'">'+(n===active?workshop.svg('check'):'')+title+'</button>').join('')
+  let summary=weaponSummary(a,Math.round(range(a))+' range · '+(a.focus?a.arc+'° arc · +30% power':'360° tracking'))
+  return show('tower',name,summary+'<div class="eyebrow">Target priority</div><div class="choices">'+choices+'</div><p>'+hint[active]+'</p>'+
+   btn('Move or aim','move','credits')+'<div class="choices">'+btn('Upgrades','research-'+(a.type==='bow'?'guns':a.type))+btn('Firing range','test-'+a.type)+btn('Return to rack','sell','returnGun')+btn('Done','back')+'</div>')
+ }
  s='<p>'+desc+'<br>Range '+Math.round(range(a))+' • '+gold+' credits</p>'
  if(a.level<3)s+=option(a.type,'Upgrade to level '+(a.level+1),'More damage, shots and range',fee,'upgrade',gold<fee)
  else s+='<p>Fully upgraded</p>'
@@ -484,7 +542,13 @@ panel.onclick=e=>{
  else if(k==='reset')init()
  else if(k==='forge')forge()
  else{
- if(k==='priority'){a.sweep=0;a.priority=((a.priority||0)+1)%orders.length;a.lock=null;a.scan=0;remember();towerMenu(selected);return}
+ if(k==='priority'||k.startsWith('target-')){
+  a.sweep=0;a.priority=k==='priority'?((a.priority||0)+1)%orders.length:+k.slice(7)
+  a.lock=null;a.scan=0;remember()
+  let top=panel.scrollTop
+  towerMenu(selected);panel.scrollTop=top
+  return
+ }
  if(k==='move'){closePanel();plan(a.type,null,a);return}
  if(k==='sell'){
  if(!installLayout(towers.filter(t=>t!==a)))return
@@ -500,7 +564,8 @@ $('speed').onclick=()=>{rate=rate===1?2:1;ui()}
 $('start').onclick=()=>{
  if(trial)return trialAction()
  if(mode==='ready'){
- if(campaign&&!towers.length)return notify('Place a weapon first')
+ if(campaign&&!towers.length)return plan('bow')
+ if(campaign)notify('Tap the map to fire · Hold to aim')
  mode='battle';play(0);ui()}
  else pause()
 }

@@ -2,6 +2,8 @@
 // This view shares their purchase rules and only owns selection and camera.
 const workshop=(()=>{
  const glyphs={
+  map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
+  play:'M6 3l14 9-14 9z',
   home:'M3 10V3h7M14 3h7v7M21 14v7h-7M10 21H3v-7M9 12h6M12 9v6',
   back:'M15 5l-7 7 7 7',next:'M9 5l7 7-7 7',plus:'M5 12h14M12 5v14',minus:'M5 12h14',
   branches:'M12 21V9M5 6v5l7 5 7-5V6M3 2h4v4H3zM17 2h4v4h-4zM10 5h4v4h-4z',
@@ -355,6 +357,6 @@ const workshop=(()=>{
   stage.querySelector('[aria-pressed=true]').classList.add('bought')
   $('inspector').querySelector('.workNote').textContent='Installed · '+label(focus)+'  '+rankOf(focus)+' / '+focus[4]
  }
- return {open,action}
+ return {open,action,svg}
 })()
 function lab(id){workshop.open(id)}

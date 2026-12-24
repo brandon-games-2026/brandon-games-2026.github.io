@@ -255,29 +255,51 @@ function setMission(){
  create(x,y,0);waiting--
  }
 }
+function earnedParts(){return Math.ceil(kills/18*(1+.2*rank('bonus')))}
+function battleHUD(){
+ let left=units.length+waiting
+ let bar=$('remaining'),button=$('missile')
+ bar.querySelector('strong').textContent=left.toLocaleString()
+ bar.style.setProperty('--p',100*left/total+'%')
+ $('inbound').textContent=waiting
+ $('activeUnits').textContent=units.length
+ button.disabled=cd.fire>0
+ button.style.setProperty('--p',100*(1-cd.fire/reloadTime())+'%')
+ button.querySelector('span').textContent=cd.fire>0?'Reload '+(Math.ceil(cd.fire*10)/10).toFixed(1)+'s':'Fire missile'
+ button.querySelector('small').textContent=cd.fire>0?'Charging':'Target a crowd'
+}
 function briefing(){
  if(trial)return rangeUI()
- let i=progress.at
- $('wave').firstElementChild.textContent=(mission.tier?'T'+(mission.tier+1)+'·':'')+(i%tourSize+1)+' · '+mission.name
- $('gold').textContent=kills
- $('gems').textContent=progress.parts
- $('forge').className=nodes.some(available)?'selected':''
- $('forge').disabled=mode==='battle'
- $('start').innerHTML=mode!=='battle'?'<span>Launch</span><small>'+total+' hostiles</small>':'<span>'+waiting+'<small>Inbound</small></span><span>'+units.length+'<small>On field</small></span><span class="charge">'+(cd.fire>0?cd.fire.toFixed(1)+'s':'Ready')+'<small>Hold to aim missile</small></span>'
+ let i=progress.at,battle=mode==='battle'
+ $('wave').firstElementChild.textContent=mission.name
+ $('missionInfo').textContent=tours[mission.tier||0][0]+' · '+(i%tourSize+1)+'/'+tourSize
+ $('gold').textContent=mode==='ready'?(progress.records[i]||0):kills
+ $('gold').nextElementSibling.textContent=mode==='ready'?'Best':'Kills'
+ $('gems').textContent=battle?'+'+earnedParts():progress.parts
+ $('forge').disabled=battle
+ $('forge').setAttribute('aria-label',battle?earnedParts()+' parts earned':'Workshop, '+progress.parts+' parts')
  $('tips').hidden=mode!=='ready'
- $('tips').textContent=towers.length?'Drag a gun to aim • Tap for options':'Tap to place • Drag to aim'
- $('fire').disabled=mode!=='ready'
- $('fire').lastChild.nodeValue='Workshop'
+ $('fire').disabled=$('ice').disabled=mode!=='ready'
+ if(battle)return battleHUD()
+ $('fire').className=''
+ let ready=nodes.filter(available).length
+ $('forge').className=''
+ $('fire').lastChild.nodeValue='Upgrades'
+ $('fire').dataset.ready=ready
+ $('fire').setAttribute('aria-label','Upgrades, '+ready+' affordable')
  $('ice').lastChild.nodeValue='Maps'
- $('ice').disabled=mode==='battle'
  $('ice').className=''
- if(mode==='battle')return
+ $('start').innerHTML=workshop.svg(towers.length?'play':'plus')+'<span>'+(towers.length?'Launch':'Place cannon')+'<small>'+total.toLocaleString()+' enemies</small></span>'
+ let next=Object.keys(names).find(canPlace)
+ $('tips').textContent=!towers.length?'Defend the gate · Tap to place a cannon':next?'Tap to place '+names[next]+' · Drag a gun to aim':'Tap a gun for options · Drag it to aim'
  for(let b of $('rack').children){
- let type=b.dataset.gun,n=inventory(type)
- let unlock=nodes.find(p=>p[0]===type)
- let label=n?n+' left':towers.some(t=>t.type===type)?'Placed':unlock&&available(unlock)?'Unlock':'Locked'
- b.lastElementChild.textContent=label
- b.setAttribute('aria-label',kinds[type][0]+' '+label)
+  let type=b.dataset.gun,n=inventory(type)
+  let unlock=nodes.find(p=>p[0]===type)
+  let label=n?n+' ready':towers.some(t=>t.type===type)?'Placed':available(unlock)?'Unlock':unlock[6]?'License':priceOf(unlock)+' parts'
+  b.lastElementChild.textContent=label
+  b.classList.toggle('buyable',label==='Unlock')
+  b.classList.toggle('placed',label==='Placed')
+  b.setAttribute('aria-label',kinds[type][0]+' '+label)
  }
 }
 // Each tour revisits the same five routes. Original saves use slots 0–4.
@@ -303,14 +325,15 @@ function unlocked(slot){return slot===0||!!progress.clear[slot-1]}
 function tourPrize(slot){return Math.floor(slot/tourSize)*(80+20*(slot%tourSize))}
 function maps(page=Math.floor(progress.at/tourSize)){
  let offset=page*tourSize,t=tours[page],s='<div class="tourBar">'+
-  btn('‹','tour-'+(page-1),'',page===0)+'<div>'+t[0]+'<small>Tour '+(page+1)+' / '+tours.length+'</small></div>'+
-  btn('›','tour-'+(page+1),'',page===tours.length-1)+'</div>'
- let hint=unlocked(offset)?t[6]:('Finish '+tours[page-1][0]+' to unlock this tour.')
+  btn('<span aria-label="Previous tour">‹</span>','tour-'+(page-1),'',page===0)+'<div>'+t[0]+'<small>Tour '+(page+1)+' / '+tours.length+'</small></div>'+
+  btn('<span aria-label="Next tour">›</span>','tour-'+(page+1),'',page===tours.length-1)+'</div>'
+ let cleared=progress.clear.slice(offset,offset+tourSize).filter(Boolean).length
+ let hint=unlocked(offset)?cleared+' / '+tourSize+' held · '+(page?t[6]:'Win to unlock the next map'):('Finish '+tours[page-1][0]+' to unlock this tour.')
  s+='<p>'+hint+'</p>'
  missions.forEach((base,i)=>{
  let slot=offset+i,m=scenario(slot),open=unlocked(slot)
  let preview='<span class="preview" style="background-position:'+i*25+'% center"></span>'
- let status=progress.perfect[slot]?'Perfect':progress.clear[slot]?'Held':open?'Best '+(progress.records[slot]||0):'Locked'
+ let status=progress.perfect[slot]?'Perfect':progress.clear[slot]?'Held':open?(progress.records[slot]?'Best '+progress.records[slot]:slot===progress.at?'Current':'Open'):'Locked'
  let prize=tourPrize(slot)
  let bonus=!progress.clear[slot]&&prize?' · +'+prize+' parts':''
  s+=btn(preview+'<span class="desc">'+(i+1)+' · '+m.name+'<small>'+m.count+' enemies'+bonus+'</small></span><em>'+status+'</em>','op-'+slot,slot===progress.at?'selected':'',!open)
@@ -320,29 +343,61 @@ function maps(page=Math.floor(progress.at/tourSize)){
 function finishOperation(win){
  const i=progress.at
  const firstWin=win&&!progress.clear[i],prize=firstWin?tourPrize(i):0
- const parts=prize+(kills?Math.ceil(kills/18*(1+.2*rank('bonus'))):0)
+ const parts=prize+earnedParts(),previous=progress.records[i]||0
  const unlock=win&&!progress.clear[i],perfect=win&&kills===total&&!progress.perfect[i]
  if(unlock)progress.clear[i]=true
  if(perfect)progress.perfect[i]=true
  progress.parts+=parts;progress.records[i]=Math.max(progress.records[i]||0,kills)
- report={win,parts,unlock:unlock&&i<tourSize,perfect:perfect&&i<tourSize,prize}
+ report={win,parts,previous,unlock:unlock&&i<tourSize,perfect:perfect&&i<tourSize,prize}
  mode='end';persist();ui();resultsPanel()
 }
 function resultsPanel(){
- let {win,parts,unlock,perfect,prize}=report
- let s='<p>'+mission.name+' · '+kills+' / '+total+' eliminated<br>'+breaches+' reached the gate</p><div class="payout">+'+parts+' parts'+(prize?'<br><small>Includes '+prize+' first-win parts</small>':'')+(unlock?'<br><span class="clear">+1 weapon license</span>':'')+(perfect?'<br><span class="perfect">+1 perfect medal</span>':'')+'</div>'
+ let {win,parts,unlock,perfect,prize,previous}=report
+ let ratio=kills===total?100:Math.min(99.9,Math.round(1000*kills/total)/10)
+ let record=kills>previous&&previous?'New best · +'+(kills-previous):'Best · '+progress.records[progress.at]
+ let s='<div class="score"><div class="scoreHead"><span>'+mission.name+'</span><em>'+record+'</em></div>'+
+  '<div class="percent">'+ratio+'% <small>eliminated</small></div><div class="track" style="--p:'+ratio+'%"></div>'+
+  '<div class="scoreHead"><span>'+kills+' / '+total+' kills</span><span>'+breaches+' reached the gate</span></div></div>'+
+  '<div class="earnings">'+pic('gem')+'+'+parts+' parts <small>'+progress.parts+' available</small></div>'+
+  (prize?'<small>Includes '+prize+' first-win parts</small>':'')+(unlock?'<div class="clear">+1 weapon license</div>':'')+(perfect?'<div class="perfect">+1 perfect medal</div>':'')
  s+=gunStats()
- if(!win)s+='<p>Your layout is saved. '+(inventory('bow')?'Deploy your spare cannons.':available(nodes[0])?'Buy an extra cannon in the workshop.':'Try a narrow sweep along a straight lane.')+'</p>'
- s+=btn('Workshop · '+progress.parts+' parts','lab',nodes.some(available)?'credits':'')
+ let action='retry',label='Edit & retry',upgrade=nodes[0]
  if(win&&progress.at<missions.length*tours.length-1){
   let next=progress.at+1
-  s+=btn('Next · '+(next%tourSize?scenario(next).name:tours[next/tourSize][0]+' tour'),'op-'+next,'credits')
+  action='op-'+next
+  label='Next · '+(next%tourSize?scenario(next).name:tours[next/tourSize][0]+' tour')
+ }else if(!win){
+  let spare=Object.keys(names).find(canPlace)
+  let idle=towers.find(t=>!t.score&&!t.assists&&t.type!=='frost')
+  let tip=spare?'Place your spare '+names[spare].toLowerCase()+' before the next run.':'Aim down a long lane for more hits per sweep.'
+  if(!spare&&idle){
+   let number=towers.filter(t=>t.type===idle.type).indexOf(idle)+1
+   tip=names[idle.type]+' '+number+' scored no kills. '+(idle.focus?'Aim along the road or try 360° tracking.':'Move it closer to the first bend.')
+  }else if(!spare&&available(upgrade)){
+   tip='Add another cannon to cover the next bend.'
+   label='View extra cannon · '+priceOf(upgrade)+' parts'
+   action='research-guns'
+  }else if(!spare&&rank('guns')<upgrade[4]){
+   let gap=priceOf(upgrade)-progress.parts
+   tip='Earn '+gap+' more '+(gap===1?'part':'parts')+' for another cannon. Kills count even on a loss.'
+  }
+  s+='<p class="advice">'+tip+'</p>'
  }
- show('end',win?(kills===total?'Perfect defense':'Gate held'):'Gate breached',s+btn('Retry layout','retry')+btn('Maps','maps'))
+ s+=btn(label,action,'credits')+'<div class="choices">'+(action!=='retry'?btn('Edit & retry','retry'):'')+btn('Workshop','lab')+btn('Maps','maps')+'</div>'
+ show('end',win?(kills===total?'Perfect defense':'Gate held'):'Gate breached',s)
 }
 function operationMenu(){
- if(trial)return show('pause','Firing range','<p>Compare each turret against the same 12-second wave. Trials use your current upgrades and earn no rewards.</p>'+btn('Resume','back','credits')+btn('Sound '+(meta.mute?'off':'on'),'mute')+btn('Exit range','exitTrial'))
- show('pause',mission.name,'<p>Drag a gun outward to narrow its sweep. Tap it to move it, return it to the rack or change its target priority. Tap to launch a missile or hold to slow time and release to fire. Drag outside the map to cancel. Pinch to zoom and drag with two fingers to pan.</p>'+btn('Resume','back','credits')+btn('Sound '+(meta.mute?'off':'on'),'mute')+btn('Retry layout','retry')+(mode==='ready'?btn('Maps & survival','maps')+btn('Clear layout','clearPlan'):'')+btn('Game library','library'))
+ if(trial)return show('pause','Firing range','<p>Test each turret against the same 12-second wave. Trials use your upgrades and earn no rewards.</p>'+btn('Resume','back','credits')+btn('Sound '+(meta.mute?'off':'on'),'mute')+btn('Exit range','exitTrial'))
+ let battle=mode==='battle'
+ let guide=battle?
+  [['Fire missile','Tap the map to strike a spot or use Fire missile to target a crowd.'],['Aim precisely','Hold the map to slow time. Slide to aim and release to fire. Slide outside to cancel.']]:
+  [['Place','Tap the map or drag a gun from the rack. Tap Deploy to save it.'],['Aim','Drag from a gun to aim. A focused arc adds 30% damage. Tap the angle to switch to full coverage.'],['Change target','Tap a deployed gun to choose a priority, move it or return it to the rack.']]
+ guide.push(['Camera','Pinch to zoom. Pan with two fingers. Tap Fit to reset.'])
+ let help='<details class="guide"><summary>How to play</summary>'+guide.map(([title,text])=>'<p><strong>'+title+'</strong> '+text+'</p>').join('')+'</details>'
+ let objective='<p>Keep the gate above zero against '+total.toLocaleString()+' enemies. Earn parts for kills even if the gate falls.</p>'
+ let actions=battle?btn('Restart battle','retry'):btn('Maps & survival','maps')+btn('Clear layout','clearPlan','returnGun',!towers.length)
+ show('pause',mission.name+(battle?' · Paused':''),objective+btn(battle?'Resume battle':'Back to map','back','credits')+help+
+  '<div class="choices">'+btn('Sound '+(meta.mute?'off':'on'),'mute')+actions+btn('Game library','library')+'</div>')
 }
 function purchase(p){
  if(!p[6])progress.parts-=priceOf(p)
@@ -403,7 +458,7 @@ function advanceSupport(dt){
  let damage=(4+rank('power'))*damageFactor('fire')
  let before=kills,n=blast(p.x,p.y,radius,damage,true)
  if(rank('fire_echo'))later(.55,()=>blast(p.x,p.y,radius,damage*.65,true))
- if(kills-before>=12&&rank('fire_refund'))cd.fire=Math.max(0,cd.fire-.35*1.6/(1+.15*rank('reload')))
+ if(kills-before>=12&&rank('fire_refund'))cd.fire=Math.max(0,cd.fire-.35*reloadTime())
  if(rank('salvo'))for(let side of [-1,1])n+=blast(p.x+side*radius,p.y,.7*radius,4*damageFactor('fire'),true)
  if(n)effects.push({x:p.x,y:p.y,r:radius,color:'#ffe198',max:.3,life:.3})
  play(3)
@@ -494,16 +549,20 @@ function trialAction(){
  testGun(towers[0].type,true)
  mode='battle';play(0);ui()
 }
+function weaponSummary(gun,info){
+ return '<div class="gunCard">'+pic(gun.type)+'<div>'+kinds[gun.type][2]+'<small>'+info+'</small></div></div>'
+}
 function gunCard(type){
- let [title,,desc]=kinds[type],owned=inventory(type)>0||towers.some(t=>t.type===type)
+ let [title]=kinds[type],owned=inventory(type)>0||towers.some(t=>t.type===type)
  let p=nodes.find(n=>n[0]===type)
- let s='<div class="gunCard">'+pic(type)+'<div>'+desc+'<small>Range '+Math.round(range(weapon(type,0,0)))+'</small></div></div>'
- s+=btn('Try in firing range','test-'+type,'credits')
+ let gun=weapon(type,0,0)
+ let s=weaponSummary(gun,Math.round(range(gun))+' range · '+(gun.focus?gun.arc+'° arc':'360° tracking'))
  if(!owned&&p){
- let cost=p[6]?'1 weapon license':priceOf(p)+' parts'
- s+=btn('Unlock · '+cost,'unlock-'+type,'',!available(p))
- if(!available(p))s+='<p>'+(p[6]?'Win a new map for a license.':'Earn parts from kills, even on a loss.')+'</p>'
- }else if(!inventory(type))s+='<p>All deployed. Tap one on the map to change its position.</p>'
+  let cost=p[6]?'1 weapon license':priceOf(p)+' parts'
+  if(available(p))s+=btn('Unlock & place · '+cost,'unlock-'+type,'credits')
+  else s+='<p>'+(p[6]?'Win a new Standard map to earn a weapon license.':'You have '+progress.parts+' of '+cost+'. Kills earn parts even on a loss.')+'</p>'
+ }else if(!inventory(type))s+='<p>All deployed. Tap a gun on the map to edit it.</p>'
+ s+=btn('Try in firing range','test-'+type,!owned&&available(p)?'':'credits')
  show('gun',title,s+btn('View upgrade branch','research-'+(type==='bow'?'guns':type))+cancel())
 }
 function gunStats(){
@@ -515,5 +574,7 @@ function gunStats(){
  })
  let other=kills-lines.reduce((sum,t)=>sum+t[1],0)
  if(other)lines.push(['Missiles & blasts',other,'fire'])
- return '<details class="tally"><summary>Weapon kills</summary>'+lines.map(([name,n,k])=>'<div>'+pic(k)+'<span>'+name+'</span><strong>'+n+'</strong></div>').join('')+'</details>'
+ lines.sort((a,b)=>b[1]-a[1])
+ let lead=lines[0]
+ return '<details class="tally"><summary>'+(lead&&lead[1]?'Most kills · '+lead[0]+' ('+lead[1]+')':'Weapon kills')+'</summary>'+lines.map(([name,n,k])=>'<div>'+pic(k)+'<span>'+name+'</span><strong>'+n+'</strong></div>').join('')+'</details>'
 }
