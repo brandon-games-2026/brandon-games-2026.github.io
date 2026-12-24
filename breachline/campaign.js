@@ -36,7 +36,12 @@ let progress
 try{progress=readCampaign(slot)}catch{progress=newCampaign()}
 let campaign=true,mission,report,rockets=[],secondary=[],breaches=0
 function persist(){
- try{localStorage.setItem(slotKey(slot),JSON.stringify(progress));return true}catch{return false}
+ try{
+  // Opening an empty slot must not recreate a deleted save.
+  if(!campaignStarted(progress)&&localStorage.getItem(slotKey(slot))===null)return true
+  localStorage.setItem(slotKey(slot),JSON.stringify(progress))
+  return true
+ }catch{return false}
 }
 function rank(key){return campaign?progress.perks[key]||0:0}
 // A numbered turret belongs to the player. Plans store only where it is
@@ -75,15 +80,57 @@ function ensureRoster(){
  progress.rigs=Array.from({length:rigCount()},()=>veteran?{path:'rapid',mk:3}:{...basicRig})
 }
 ensureRoster()
-function saveMenu(){
+function campaignStarted(p){
+ return !!(p.at||p.parts||p.clear.some(Boolean)||p.perfect.some(Boolean)||p.records.some(Boolean)||
+  p.plans.some(plan=>plan?.length)||p.barriers?.some(plan=>plan?.length)||
+  Object.values(p.perks).some(Boolean)||p.rigs?.some(r=>r.mk))
+}
+function campaignSummary(p){
+ const held=p.clear.filter(Boolean).length
+ return (1+(p.perks.guns||0))+' / 5 turrets · '+held+(held===1?' map':' maps')+' held · '+p.parts+(p.parts===1?' part':' parts')
+}
+function saveMenu(message=''){
  const other=3-slot
  let alt
- try{alt=readCampaign(other)}catch{return notify('Cannot open the other save')}
- const summary=p=>p.rigs||p.plans.length||p.parts?
-  (1+(p.perks.guns||0))+' / 5 turrets · '+p.clear.filter(Boolean).length+' maps held · '+p.parts+' parts':'New campaign · One Scout'
+ try{alt=readCampaign(other)}catch{message='Cannot open Campaign '+other+' on this device.'}
+ function row(n,p){
+  const current=n===slot,started=campaignStarted(p)
+  const action=current?'Playing':started?'Continue':'Start'
+  const detail=started?campaignSummary(p):'New campaign · One Scout'
+  const remove=started?'<button class="erase" aria-label="Delete Campaign '+n+'" data-action="delete-'+n+'">Delete</button>':''
+  return '<div class="saveRow">'+btn('Campaign '+n+' · '+action+'<small>'+detail+'</small>',current?'back':'slot-'+n,current?'selected':'')+remove+'</div>'
+ }
  show('saves','Campaign saves','<p>Each campaign keeps its own turrets, upgrades and maps on this device.</p>'+
-  btn('Campaign '+slot+' · Playing<small>'+summary(progress)+'</small>','back','selected')+
-  btn((alt.rigs?'Continue':'Start')+' campaign '+other+'<small>'+summary(alt)+'</small>','slot-'+other,'credits')+cancel())
+  row(slot,progress)+(alt?row(other,alt):'')+
+  (message?'<p role="status">'+message+'</p>':'')+cancel(),saveMenu)
+}
+function deleteCampaign(n,confirmed){
+ if(![1,2].includes(n)||!campaign||trial||draft||mode!=='ready')return
+ if(modal!==(confirmed?'erase':'saves'))return
+ const active=n===slot
+ try{
+  const data=active?progress:readCampaign(n)
+  if(!campaignStarted(data))return
+  if(!confirmed){
+   return show('erase','Delete Campaign '+n+'?',
+    '<p>'+campaignSummary(data)+'</p><p>This permanently erases the turrets, upgrades, parts, layouts and records in Campaign '+n+'. '+
+    (active?'You’ll restart on Dogleg with one Scout. ':'')+'Campaign '+(3-n)+' and Survival are safe.</p>'+
+    btn('Keep campaign','back','credits')+btn('Delete Campaign '+n,'erase-'+n,'erase'))
+  }
+  localStorage.removeItem(slotKey(n))
+ }catch{
+  if(confirmed)backMenu()
+  return saveMenu('Could not delete Campaign '+n+'. Check browser storage.')
+ }
+ if(active){
+  progress=newCampaign()
+  ensureRoster()
+  operation()
+  notify('Campaign '+n+' deleted · Fresh start')
+ }else{
+  backMenu()
+  saveMenu('Campaign '+n+' deleted')
+ }
 }
 function switchCampaign(n){
  if(n!==3-slot||mode!=='ready'||trial||!persist())return notify('Cannot switch saves')
@@ -639,7 +686,7 @@ function resultsPanel(){
  show('end',win?(kills===total?'Perfect defense':'Gate held'):'Gate breached',s,resultsPanel)
 }
 function operationMenu(){
- if(trial)return show('pause','Firing range','<p>Test each turret against the same 12-second wave. Trials use your upgrades and earn no rewards.</p>'+btn('Resume','back','credits')+btn('Sound '+(meta.mute?'off':'on'),'mute')+btn('Exit range','exitTrial'))
+ if(trial)return show('pause','Firing range','<p>Test each turret against the same 12-second wave. Trials use your upgrades and earn no rewards.</p>'+btn('Resume','back','credits')+audioSwitches()+btn('Exit range','exitTrial'))
  let battle=mode==='battle'
  let guide=battle?
   [['Fire missile','Tap the map to strike a spot or use Fire missile to target a crowd.'],['Aim precisely','Hold the map to slow time. Slide to aim and release to fire. Slide outside to cancel.']]:
@@ -650,7 +697,7 @@ function operationMenu(){
  show('pause',battle?'Battle paused':'Game menu',
   '<div class="pauseSummary">'+mission.name+'<small>'+total.toLocaleString()+' enemies · Campaign '+slot+'</small></div>'+
   btn(battle?'Resume battle':draft?'Resume placement':'Back to map','back','credits')+
-  '<div class="choices">'+btn('Sound '+(meta.mute?'off':'on'),'mute')+actions+'</div>'+
+  audioSwitches()+'<div class="choices">'+actions+'</div>'+
   (!battle&&!draft?'<button class="dropSetting" data-action="quickDrop" role="switch" aria-checked="'+meta.quickDrop+'"><span>Quick drop<small>'+(meta.quickDrop?'Drag to deploy. Tap to preview.':'Confirm every placement.')+'</small></span><i></i></button>':'')+
   help+btn('Game library','library','libraryExit'),operationMenu)
 }
@@ -676,6 +723,8 @@ function missionAction(k){
  else if(k==='lab')lab()
  else if(k==='maps')maps()
  else if(k==='saves')saveMenu()
+ else if(k.startsWith('delete-'))deleteCampaign(+k.slice(7),false)
+ else if(k.startsWith('erase-'))deleteCampaign(+k.slice(6),true)
  else if(k.startsWith('slot-'))switchCampaign(+k.slice(5))
  else if(k.startsWith('wall-')){closePanel();planBarrier(barriers[+k.slice(5)])}
  else if(k==='clearPlan')show('confirm','Remove all guns and barriers?',btn('Clear layout','clearYes','returnGun')+cancel())

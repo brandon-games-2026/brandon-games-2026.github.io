@@ -2,6 +2,8 @@
 
 A portrait-first tower defense prototype for a modern mobile browser. Serve this directory as static files or run python -m http.server from inside it. No build step or external assets are required.
 
+Music starts on load or with your first touch if your browser requires it. Open the menu to toggle Music and Effects separately. Music pauses when the game is in the background. Both settings are saved on this device.
+
 ## Operations
 
 Start on Dogleg with a single Scout. Drag a turret from the rack and release to deploy. Drag it back off the map to cancel. For a preview, tap a bend or tap a turret card and then a spot on the map. You can put a turret on a road or high ground. Leave space between bases and keep a route to the gate open.
@@ -24,7 +26,7 @@ Even a defeat pays at least 2 parts if you score a kill. Before Recovery upgrade
 
 On portrait phones, swipe down on a menu title to go back one level. In the Workshop, use Back at the bottom or the arrow at the top.
 
-Open the planning menu and choose Campaign saves to switch between two local campaigns. Your original progress stays in Campaign 1. Older saves with purchases or a cleared map start with Mk 3 Repeaters in place of their autocannons. Existing specialist unlocks are retained. The game stores layouts, upgrades and results in breachlineOps1 and breachlineOps2. Reloading returns to planning.
+Open the planning menu and choose Campaign saves to switch between two local campaigns. To erase a campaign, tap Delete beside its name and confirm the campaign number. Deleting the active campaign starts you on Dogleg with one Scout. The other campaign, Survival and sound settings stay intact. Older saves with purchases or a cleared map start with Mk 3 Repeaters in place of their autocannons. Existing specialist unlocks are retained. The game stores layouts, upgrades and results in breachlineOps1 and breachlineOps2. Reloading returns to planning.
 
 | Operation | Enemies |
 | --- | ---: |
@@ -88,7 +90,7 @@ Tap a deployed weapon to move or aim it for free, upgrade it or sell it for 75% 
 
 Airstrike slows time as you aim. Tap the map to send seven bombs along a vertical strip. Cryo slows all hostiles for 4.5 seconds. Both abilities recharge during combat and reset at the next wave.
 
-Tech cores, research, your best cleared wave and the sound setting stay in this browser's local storage. Reloading starts a fresh run. The supply drop applies when starting a run or purchased before the first wave.
+Tech cores, research, your best cleared wave and the audio settings stay in this browser's local storage. Reloading starts a fresh run. The supply drop applies when starting a run or purchased before the first wave.
 
 ## How the horde moves
 
@@ -102,4 +104,4 @@ Wave ten sends 13,500 enemies over the course of the wave. Reinforcements wait w
 
 Dogleg winds through pine forest, Frost line splits around a snowbound radar dish, Copper run crosses a quarry, Fault line skirts lava vents, and Red Basin cuts through sandstone mesas. Each background is drawn once on map change using the same outlines as the collision map. Scenery is decorative and does not block your guns. Enemy sprites use eight headings and two strides, with separate poses for frozen and hit units. Scorch marks and fallen equipment accumulate on a shared ground layer and fade during each wave. Starting a new wave clears the layer. Smoke and flashes use pre-rendered frames, and at most 192 moving debris pieces are active at once.
 
-Barlow Condensed is bundled under the SIL Open Font License. See Barlow-license.txt. The numbered MP3s are original sound effects generated with Sound.
+Barlow Condensed is bundled under the SIL Open Font License. See Barlow-license.txt. The numbered MP3s are original sound effects generated with Sound. Watchpost is an original instrumental generated with Sound and edited into a continuous background loop.

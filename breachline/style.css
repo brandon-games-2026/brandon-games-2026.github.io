@@ -890,8 +890,6 @@ article.arsenal .armed,article:not(.lab) button.tuneRig{background:#163d43;color
   #roster #lineup button{font-size:12px}
  }
 }
-article.saves button:not(:last-child){flex-direction:column;gap:4px;padding:12px}
-article.saves small{font:500 13px system-ui}
 .operations.fighting #tips{color:var(--mint);background:#0b1f2ef5;border:1px solid #346576}
 @media(prefers-reduced-motion:no-preference){
  .garage .rankMarks .filled:not(:has(+.filled)){animation:rankLight .35s ease-out}
@@ -1154,3 +1152,13 @@ main>header button>*,main>footer button>*,.menuTop button>*{pointer-events:none}
  .operations:not(.fighting) #start span{line-height:1}
  .operations:not(.fighting) #start small{font-size:10px;margin-top:1px}
 }
+
+article.pause .audioSettings .dropSetting{padding:8px 12px;min-width:0;gap:5px}
+article.pause .audioSettings .dropSetting i{width:42px;height:24px}
+.audioSettings .dropSetting i:after{width:18px;height:18px}
+.saveRow{display:flex;gap:9px;margin-bottom:10px}
+article.saves .saveRow button{margin:0}
+.saveRow button:first-child{flex:1;flex-direction:column;align-items:flex-start;gap:5px;padding:12px;text-align:left}
+.saveRow small{font:500 13px/1.4 system-ui}
+article.saves button.erase{width:72px;font-size:16px;background:#241f2d;border-color:#7d474c;color:#ffb2a4}
+article.erase button.erase{background:#762e36;border-color:#ec827a;color:white}

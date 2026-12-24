@@ -38,7 +38,36 @@ function enableAudio(){
  if(mixer.state!=='running')mixer.resume().catch(()=>{})
  }catch{}
 }
-document.addEventListener('click',enableAudio,true)
+// Stream the loop separately so a long track never needs a decoded Web
+// Audio buffer alongside the battlefield. The mix level is baked in for iOS.
+meta.music??=!meta.mute
+const music=new Audio()
+music.preload='none'
+music.loop=true
+music.src='watchpost.mp3'
+function syncMusic(){
+ if(!meta.music||document.hidden){
+  music.pause()
+ }else if(music.paused){
+  // Safari may require a real touch before audible playback can begin.
+  music.play().catch(()=>{})
+ }
+}
+function audioSwitches(){
+ const toggle=(id,label,on)=>'<button class="dropSetting" role="switch" aria-checked="'+on+'" data-action="'+id+'">'+label+'<i></i></button>'
+ return '<div class="choices audioSettings">'+toggle('music','Music',meta.music)+toggle('mute','Effects',!meta.mute)+'</div>'
+}
+function unlockSound(){
+ syncMusic()
+ enableAudio()
+}
+document.addEventListener('pointerdown',unlockSound,true)
+document.addEventListener('touchend',unlockSound,{capture:true,passive:true})
+document.addEventListener('click',unlockSound,true)
+document.addEventListener('visibilitychange',syncMusic)
+window.addEventListener('pagehide',()=>music.pause())
+window.addEventListener('pageshow',syncMusic)
+syncMusic()
 function play(i){
  if(meta.mute||performance.now()-lastSound[i]<[100,85,400,210,190,220,870,540,170][i])return
  lastSound[i]=performance.now()
@@ -960,7 +989,7 @@ function forge(){lab()}
 function pause(){
  crosshair=null;aim='';ui()
  if(campaign)return operationMenu()
- show('pause','Breachline','<p>Red Basin • Best wave cleared '+meta.best+'/10</p><p>Hold the gate for 10 waves. Pick a weapon and tap the map. Select Aim and tap a target to focus fire for 30% more damage, or switch to 360° tracking. Tap a deployed weapon to move, aim or upgrade it. Airstrike sweeps vertically through your target. Cryo slows the entire horde.</p>'+btn('Resume','back','credits')+btn('Sound '+(meta.mute?'off':'on'),'mute')+btn('Restart run','ask')+btn('Operations','operations')+btn('Game library','library'),pause)
+ show('pause','Breachline','<p>Red Basin • Best wave cleared '+meta.best+'/10</p><p>Hold the gate for 10 waves. Pick a weapon and tap the map. Select Aim and tap a target to focus fire for 30% more damage, or switch to 360° tracking. Tap a deployed weapon to move, aim or upgrade it. Airstrike sweeps vertically through your target. Cryo slows the entire horde.</p>'+btn('Resume','back','credits')+audioSwitches()+btn('Restart run','ask')+btn('Operations','operations')+btn('Game library','library'),pause)
 }
 function results(win){
  if(campaign)return finishOperation(win)
@@ -983,7 +1012,12 @@ panel.onclick=e=>{
  if(missionAction(k))return
  if(k==='ask')show('confirm','Abandon run?','<p>Keep your tech cores and start again at wave 1.</p>'+btn('Restart','reset','credits')+cancel())
  else if(k==='quickDrop'){meta.quickDrop=!meta.quickDrop;save();operationMenu()}
- else if(k==='mute'){meta.mute=!meta.mute;save();play(0);pause()}
+ else if(k==='music'||k==='mute'){
+  if(k==='music'){meta.music=!meta.music;syncMusic()}
+  else{meta.mute=!meta.mute;play(0)}
+  b.setAttribute('aria-checked',String(k==='music'?meta.music:!meta.mute))
+  save()
+ }
  else if(k==='library')location.assign('https://brandon-games-2026.github.io/')
  else if(k==='reset')init()
  else if(k==='forge')forge()
