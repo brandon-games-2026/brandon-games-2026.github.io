@@ -47,10 +47,10 @@ function rank(key){return campaign?progress.perks[key]||0:0}
 // A numbered turret belongs to the player. Plans store only where it is
 // deployed, so moving it, changing maps and retrying keep its upgrades.
 const routes={
- basic:{name:'Scout',color:'#acc5da',note:'Light single barrel. Spend 2 parts to choose a role.',rate:[4.4],damage:[1.63],reach:[102]},
- rapid:{name:'Repeater',color:'#ffcf60',note:'Twin barrels. Cover a bend with rapid bursts.',rate:[7.5,10,13,16.5,20],damage:[1.92,2,2.15,2.45,2.8],reach:[110,116,123,130,138]},
- spike:{name:'Lancer',color:'#72e6ff',note:'Heavy piercing rounds. Aim down a long straight.',rate:[2.7,3.2,3.8,4.4,5.1],damage:[3.1,3.6,4.4,5.1,6],reach:[144,157,170,184,200],pierce:[3,4,5,6,8]},
- shell:{name:'Flak',color:'#ff906b',note:'Explosive shells. Target packed groups at a choke point.',rate:[1.35,1.6,1.9,2.2,2.55],damage:[2.1,2.35,2.65,3.1,3.6],reach:[103,108,115,121,128],blast:[7,8.5,10,11.5,13]}
+ basic:{name:'Scout',color:'#acc5da',note:'Every fifth shot ricochets to a nearby enemy.',rate:[4.4],damage:[1.63],reach:[102]},
+ rapid:{name:'Repeater',color:'#ffcf60',note:'Twin barrels gain speed and up to 22% damage as they fire.',rate:[7.5,10,13,16.5,20],damage:[1.92,2,2.15,2.45,2.8],reach:[110,116,123,130,138]},
+ spike:{name:'Lancer',color:'#72e6ff',note:'Lines up a column. Every third shot fires a piercing beam.',rate:[2.7,3.2,3.8,4.4,5.1],damage:[3.1,3.6,4.4,5.1,6],reach:[144,157,170,184,200],pierce:[3,4,5,6,8]},
+ shell:{name:'Flak',color:'#ff906b',note:'Shells burst into a fan of shrapnel on impact.',rate:[1.15,1.3,1.47,1.75,2.12],damage:[2.1,2.35,2.65,3.1,3.6],reach:[103,108,115,121,128],blast:[7,8,9,10.5,12]}
 }
 const rigPrices=[2,7,18,48,130],recruitPrices=[5,12,35,90]
 const basicRig={path:'basic',mk:0}
@@ -417,6 +417,12 @@ function specialistMenu(){
  }).join('')
  show('arsenal','Specialists','<p>'+(progress.clear[0]?'Tap a ready gun to deploy it, or a placed gun to move it.':'Win Dogleg to open specialist blueprints. Try any weapon in the range.')+'</p><div class="specialKits">'+cards+'</div>'+cancel(),specialistMenu)
 }
+function signature(path,mk){
+ if(path==='rapid')return mk===5?'Triple burst finish':mk>=3?'Twin burst finish':'Spins up as it fires'
+ if(path==='spike')return (mk===5?'Heavy beam':mk>=3?'Wide beam':'Beam')+' every 3 shots'
+ if(path==='shell')return (mk===5?9:mk>=3?7:5)+' shards on impact'
+ return 'Ricochet every 5 shots'
+}
 function garage(id,notice=''){
  const count=rigCount(),hire=id===count
  const head='<div class="fleetHead"><span>My turrets</span><em>'+pic('gem')+progress.parts+' parts</em></div>'
@@ -436,18 +442,20 @@ function garage(id,notice=''){
   s+='<div class="unitHead" style="--accent:'+spec.color+'">'+thumbnail(current)+'<span>'+serialName(id)+' · '+routes[current.path].name+'<small>'+rigRank(current)+' · '+record+'</small></span>'+
    '<div class="rankMarks">'+rigPrices.map((_,k)=>'<u class="'+(k<mk?'filled':'')+'"></u>').join('')+'</div></div>'
   const preview=mk||1
-  s+='<div class="fleetHint">'+(notice||(mk?'Switch roles for free. Keep your rank.':'Choose a role · '+buttonCost(fee)+' each'))+'</div>'
+  s+='<div class="fleetHint">'+(notice||(mk?'Switch roles for free. Keep your rank.':'Choose a role for '+buttonCost(fee)+' · Switch free'))+'</div>'
   for(let path of ['rapid','spike','shell']){
-   const r={path,mk:preview},p=routes[path],a=rigStats(r),active=current.path===path
-   let feature=path==='shell'?a.blast+' splash radius':path==='spike'?'Pierces '+a.pierce:'Rapid bursts'
+   const r={path,mk:preview},p=routes[path],active=current.path===path
+   let feature=signature(path,preview)
    let tag=active?'Equipped':mk?'Switch':buttonCost(fee)
-   let content=thumbnail(r)+'<span>'+p.name+'<small>'+a.rate+'/s · '+feature+'</small></span><em>'+tag+'</em>'
+   let content=thumbnail(r)+'<span>'+p.name+'<small>'+feature+'</small></span><em>'+tag+'</em>'
    s+=btn(content,'equip-'+id+'-'+path+'-'+mk,'route '+path+(active?' active':''),active||(!mk&&!rigReady(id)))
   }
+  if(mode==='ready'&&!draft)s+=btn(workshop.svg('play')+'Try roles for free','compare-'+id,'compareRoles')
   if(mk&&fee!=null){
    const a=rigStats({path:current.path,mk:mk+1})
    const bonus=current.path==='spike'?' · '+a.pierce+' targets':current.path==='shell'?' · '+a.blast+' splash':''
-   const change=spec.rate+' → '+a.rate+' shots/s · '+spec.damage+' → '+a.damage+' damage<br>'+spec.reach+' → '+a.reach+' range'+bonus
+   const unlock=mk===2||mk===4?'<br><strong>'+signature(current.path,mk+1)+'</strong>':''
+   const change=spec.rate+' → '+a.rate+' shots/s · '+spec.damage+' → '+a.damage+' damage<br>'+spec.reach+' → '+a.reach+' range'+bonus+unlock
    s+='<div class="fleetHint">'+change+'</div>'+btn('Upgrade to Mk '+(mk+1)+' · '+buttonCost(fee),'raise-'+id+'-'+mk,'credits',!rigReady(id))
   }
   if(mk===rigPrices.length)s+='<div class="fleetHint">Max rank · '+spec.damage+' damage · '+spec.reach+' range</div>'
@@ -713,6 +721,13 @@ function missionAction(k){
  if(!campaign)return false
  if(rigAction(k))return true
  if(k.startsWith('test-'))testGun(k.slice(5),false,towers[selected]?.rig??0)
+ else if(k.startsWith('compare-')&&mode==='ready'&&!draft&&!trial&&modal==='garage'){
+  const id=+k.slice(8)
+  testGun('bow',false,id)
+  rangeReturn.garage=id
+  if(!towers[0].build.mk)tryRole('rapid',1)
+  else trialAction()
+ }
  else if(k==='exitTrial')leaveRange()
  else if(k.startsWith('unlock-')){
  let id=k.slice(7),p=nodes.find(n=>n[0]===id)
@@ -838,7 +853,38 @@ function leaveRange(){
   editTool=tool
  }
  ui()
+ if(saved.garage!=null)garage(saved.garage)
  if(blueprint){specialistMenu();gunCard(blueprint)}
+}
+// A test build belongs only to the range tower, never to progress.rigs.
+function tryRole(path,mk){
+ if(!trial||draft||!towers[0].build||pointers.size)return
+ towers[0].build=rigStats({path,mk:path==='basic'?0:mk})
+ mode='ready'
+ trialAction()
+}
+function roleStrip(t){
+ const bar=$('roleStrip')
+ bar.hidden=!t.build
+ if(!t.build)return
+ // Keep the range controls clear of guns placed near the south gate.
+ bar.classList.toggle('north',t.y>=430)
+ const {path,mk}=t.build
+ const key=path+mk
+ if(bar.dataset.key===key)return
+ bar.dataset.key=key
+ const tier=mk||1
+ bar.innerHTML=Object.entries(routes).map(([k,v])=>
+  '<button data-role="'+k+'" style="--tone:'+v.color+'" aria-pressed="'+(k===path)+'">'+
+  thumbnail({path:k,mk:k==='basic'?0:tier})+v.name+'</button>').join('')+
+  '<button data-role="rank" aria-label="Change test rank" '+(mk?'':'disabled')+'>'+(mk?'Mk '+mk+' ↻':'Stock')+'</button>'
+}
+$('roleStrip').onclick=e=>{
+ const key=e.target.closest('button')?.dataset.role
+ if(!trial||!key||!towers[0].build)return
+ const {path,mk}=towers[0].build
+ if(key==='rank')tryRole(path,mk%5+1)
+ else tryRole(key,mk||1)
 }
 function testGun(type,keep=false,id=0){
  if(!trial)rangeReturn={blueprint:modal==='gun'?type:null,from:towers.indexOf(draft?.original),plan:draft,tool:editTool,camera:[zoom,panX,panY],history:layoutHistory.slice()}
@@ -852,7 +898,10 @@ function testGun(type,keep=false,id=0){
   const source=rangeReturn.plan
   gun.focus=source.focus;gun.arc=source.arc;gun.facing=gun.angle=source.facing;gun.priority=source.priority
  }
- if(keep&&last){gun.focus=last.focus;gun.arc=last.arc;gun.priority=last.priority}
+ if(keep&&last){
+  if(last.build)gun.build=last.build
+  gun.focus=last.focus;gun.arc=last.arc;gun.priority=last.priority
+ }
  if(!installLayout([gun]))installLayout([weapon(type,286,220)])
  main.classList.add('trial')
  if(!last)resetView()
@@ -860,22 +909,24 @@ function testGun(type,keep=false,id=0){
 }
 function rangeUI(){
  let t=towers[0]
- $('wave').firstElementChild.textContent='Test · '+(t.build?rigName(t.rig):names[t.type])
+ roleStrip(t)
+ $('missionInfo').textContent=''
+ $('wave').firstElementChild.textContent='Test · '+(t.build?routes[t.build.path].name:names[t.type])
  $('gold').textContent=kills
  $('forge').disabled=true;$('forge').className=''
  $('tips').hidden=mode==='battle'
- $('tips').textContent=mode==='end'?kills+' kills • Try another gun':previousTrial||(t.build?routes[t.build.path].note:kinds[t.type][2])
+ $('tips').textContent=mode==='end'?previousTrial:t.build?signature(t.build.path,t.build.mk):kinds[t.type][2]
  $('start').innerHTML=mode==='ready'?'<span>Test fire</span><small>12 sec</small>':mode==='battle'?'<span>'+Math.ceil(12-clock)+'s</span><small>Stop</small>':'<span>Retest</span><small>'+kills+' kills</small>'
  $('start').className=''
  for(let b of $('rack').children){
  let key=b.dataset.gun
- b.lastElementChild.textContent=key===t.type?'Testing':'Try'
+ b.lastElementChild.textContent=key==='bow'?'Roles':key===t.type?'Testing':'Try'
  b.setAttribute('aria-label','Test '+kinds[key][0])
  }
 }
 function stopTrial(){
  mode='end';clock=Math.min(clock,12)
- previousTrial=(towers[0].build?rigName(towers[0].rig):names[towers[0].type])+' • '+kills+' kills in '+clock.toFixed(1)+'s'
+ previousTrial=(towers[0].build?routes[towers[0].build.path].name+' '+rigRank(towers[0].build):names[towers[0].type])+' • '+kills+' kills in '+clock.toFixed(1)+'s'
  ui()
 }
 function trialAction(){

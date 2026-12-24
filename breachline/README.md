@@ -18,7 +18,7 @@ Each operation gives you two free barriers. Tap Barriers and then a road, or dra
 
 Try a diagonal barrier on the inside of Dogleg’s first bend to push the horde toward a turret on the outside. Barriers stop enemies from walking through them while shots pass over. Tap one to edit or remove it between attempts. Each map saves its barriers with its guns. Clear layout returns both to your inventory.
 
-Open My turrets to manage each numbered Scout. Spend 2 parts for a first role, then 7, 18, 48 and 130 to advance to Mk 5. Switch roles for free between attempts. Each turret keeps its own rank across roles, maps and layouts. Recruit four more Scouts for 5, 12, 35 and 90 parts. Each starts at stock rank and benefits from shared research. The Workshop and the rack offer the same purchases.
+Open My turrets to manage each numbered Scout. Tap Try roles for free to compare builds before spending parts. Tap a role to start its 12-second test or tap Mk to cycle ranks. Moving or aiming a test gun affects only the range. Spend 2 parts for a first role, then 7, 18, 48 and 130 to advance to Mk 5. Switch roles for free between attempts. Each turret keeps its own rank across roles, maps and layouts. Recruit four more Scouts for 5, 12, 35 and 90 parts. Each starts at stock rank and benefits from shared research. The Workshop and the rack offer the same purchases.
 
 Pinch to zoom and use two fingers to pan. Tap Fit to reset the camera. Launch locks the layout for that attempt. Tap ahead of a group to fire a missile. Hold to slow time and preview the blast, slide to aim, then release to fire. Tap Fire missile to strike a crowd automatically. Both ways of firing use the same missile and cooldown. The battle HUD shows remaining enemies, gate health and the parts earned so far. Tap the pause button to review the controls.
 
@@ -38,9 +38,11 @@ Open the planning menu and choose Campaign saves to switch between two local cam
 
 Clear Red Basin to open Veteran. Elite, Siege and Onslaught follow in order. Each tour revisits the same five routes with larger, faster and tougher hordes. The final Onslaught operation sends 21,160 attackers. New tours start with your previous layout for each map and save edits and records separately. Later first wins include a bonus of 80 to 640 parts. You can replay any unlocked operation to earn more parts.
 
-By default, focused cannons and flamethrowers sweep back and forth even when the lane empties. Keep the sweep narrow to fire along a lane or widen it to cover a junction. Switching to automatic tracking trades damage for flexibility. Burning enemies continue taking damage after leaving the flame. A new hit refreshes the burn. Mortars lead dense groups and Tesla coils chain through nearby enemies.
+By default, focused Scouts, Repeaters and flamethrowers sweep back and forth even when the lane empties. Keep the sweep narrow to fire along a lane or widen it to cover a junction. Switching to automatic tracking trades damage for flexibility. Burning enemies continue taking damage after leaving the flame. A new hit refreshes the burn. Mortars lead dense groups and Tesla coils chain through nearby enemies.
 
-Tap a deployed gun, open Details and choose which targets to prioritize. You can focus on the enemy closest to the gate, the densest pack or the strongest enemy. Tap Back to placement and Apply to save the change. The current firing arc still applies. Choosing a priority makes focused cannons and flamethrowers track a target within that arc. Default restores their sweep. Operations save each turret’s priority alongside its position and aim.
+Tap a deployed gun, open Details and choose which targets to prioritize. You can focus on the enemy closest to the gate, the densest pack or the strongest enemy. Tap Back to placement and Apply to save the change. The current firing arc still applies. Choosing a priority makes sweeping guns track a target inside that arc. Default restores their sweep. Lancers look for a column and Flak prefers dense packs within the arc. Operations save each turret’s priority alongside its position and aim.
+
+At Mk 3 and Mk 5, Repeaters finish a fully spun-up burst with two and then three rounds. Lancers fire wider beams. Flak shells throw five shards at first, seven at Mk 3 and nine at Mk 5. The small bars under guns show the Repeater’s spin or progress toward the next Scout bounce or Lancer beam.
 
 ## Weapons and testing
 
@@ -48,10 +50,10 @@ Tap Range during planning, choose Firing range in a turret’s Details, or open 
 
 | Weapon | Placement | Unlock |
 | --- | --- | --- |
-| Scout | Cover a bend with automatic tracking | Starting turret |
-| Repeater | Fire rapid bursts around a bend | Scout role |
-| Lancer | Pierce a column along a straight lane | Scout role |
-| Flak | Hit a cluster with explosive shells | Scout role |
+| Scout | Every fifth shot can bounce to another enemy nearby | Starting turret |
+| Repeater | Keep firing at a bend to build speed and up to 22% extra damage | Scout role |
+| Lancer | Every third shot sends a charged beam down the column | Scout role |
+| Flak | Aim into a pack to send a fan of shrapnel through the ranks behind it | Scout role |
 | Canister gun | Fire a wide fan into a close corner | 6 parts |
 | Flamethrower | Burn through a choke point and leave time for the burn to work | 1 license |
 | Mortar | Aim ahead of a packed group and scatter survivors | 1 license |

@@ -47,7 +47,75 @@ function oct(x,y,r,f,b,w=1){
 }
 // Different mount profiles stay identifiable at battle scale.
 const trim={frost:'#76fffa',saw:'#ff9f21',pod:'#ff8256',scatter:'#fca66b',rail:'#60ccff',laser:'#fe486e',bow:'#ffcc68',flame:'#ff7040',bomb:'#bccd94',arc:'#65e9ff'}
-function tower(type,level,a,recoil=0,build=null){
+// The cradle stays planted. Only the barrel assembly slides on its rails.
+function scoutHead(b,kick,state){
+ const {path:role,mk,color}=b,dark='#091321',steel='#708694',light='#d5ebec'
+ const heat=state?.heat||0,heavy=mk>=3,elite=mk===5
+ const warm=heat>.82?'#fff3ab':color
+ const coil=(state?.volley||0)%3
+ for(const s of [-1,1]){
+  if(heavy){
+   path([s*5,7,s*14,6,s*16,-4,s*12,-11,s*6,-9],dark,dark,2)
+   path([s*8,4,s*13,3,s*14,-4,s*11,-10,s*7,-8],steel)
+   line([s*13,1,s*14,-4,s*11,-9],color,2)
+   if(elite)line([s*9,6,s*13,5],light,1.7)
+  }
+ }
+ if(role==='rapid'){
+  for(const s of [-1,1]){
+   const x=s*4.1,y=(state?.side||0)*s>0?kick:0,h=heavy?26:23
+   box(x-3,-h+y,6,h,1,dark,dark,1)
+   line([x-1,-h+1+y,x-1,-7+y],light,1.7)
+   line([x+1,-h+1+y,x+1,-7+y],steel,1.3)
+   box(x-3.1,-h+y,6.2,5,1,'#354253',dark,1.2)
+   line([x-2,-h+3+y,x+2,-h+3+y],warm,1.6)
+   if(elite)line([x-2,-h+6+y,x+2,-h+6+y],warm,1.4)
+   box(s*9-3,-8,6,15,2,'#704621',dark,1.5)
+   for(let i=0;i<5;i++)line([s*7,-6+2.6*i,s*11,-6+2.6*i],i<heat*5?'#fff5be':'#ffb138',1.6)
+  }
+ }else if(role==='spike'){
+  const h=heavy?31:28
+  path([0,-h-1+kick,6,-11,4,2,-4,2,-6,-11],'#102c43',dark,2)
+  line([0,-h+kick,0,-5],coil===2?'#fff':color,2.1)
+  for(const s of [-1,1]){
+   path([s*2,-h+kick,s*5,-h+4+kick,s*6,-6,s*2,-6],steel,dark,1.15)
+   line([s*3,-h+4+kick,s*4,-10],light,1)
+   for(let i=0;i<(elite?5:3);i++)line([s*3,-11-i*3,s*6,-12-i*3],color,1.5)
+   path([s*4,-6,s*10,-15,s*10,5,s*5,9],'#245372',dark,1.4)
+   line([s*9,-10,s*9,1],coil>= (s>0?2:1)?'#edffff':color,2)
+  }
+ }else if(role==='shell'){
+  box(-6,-20+kick,12,17,2,'#bf502e',dark,1.7)
+  box(-8,-20+kick,16,7,2,'#364651',dark,1.8)
+  oval(0,-19+kick,7.2,2.8,'#180f19','#e0eddd',1.1)
+  line([-6,-14+kick,6,-14+kick],color,2.2)
+  if(elite)line([-6,-10+kick,6,-10+kick],light,1.5)
+  for(const s of [-1,1]){
+   box(s*9-3.5,-9,7,17,2,'#6d3021',dark,1.5)
+   for(let j=0;j<3;j++)oval(s*9,-5+5*j,2.5,2.5,'#ff7036','#ffcd86',.9)
+  }
+ }else{
+  box(-2.8,-20+kick,5.6,18,1,'#536a76',dark,1.4)
+  line([-1,-19+kick,-1,-5],light,1.3)
+  box(-3.8,-20+kick,7.6,4,1,dark)
+  line([-2.5,-18+kick,2.5,-18+kick],color,1.5)
+  box(4,-7,4,10,1,'#b98b4e',dark,1.3)
+  line([-7,-5,-7,-13],dark,1.4)
+  oval(-7,-13,1.3,1.3,'#ff7356')
+ }
+ const body=role==='shell'?'#b9492d':role==='rapid'?'#ac6e20':role==='spike'?'#246882':'#546a72'
+ path([-7,-4,-4,-8,4,-8,7,-4,7,5,4,9,-4,9,-7,5],body,dark,1.6)
+ line([-6,2,-6,-4,-3,-7,3,-7],light,1.25)
+ box(-4.5,-4,9,8,2,dark)
+ if(role==='spike'){
+  path([0,-4,3,0,0,4,-3,0],coil===2?'white':color)
+ }else{
+  for(let y of [-2,1])line([-2.5,y,2.5,y],warm,1.4)
+ }
+ line([-3,6,3,6],color,2)
+ if(elite)line([-3,9,0,11,3,9],color,1.8)
+}
+function tower(type,level,a,recoil=0,build=null,state=null){
  const accent=build?.color||trim[type],dark='#101717'
  oval(2,4,16,14,'#19191383')
  oct(0,1,13,'#323832','#151916',1.4)
@@ -58,23 +126,9 @@ function tower(type,level,a,recoil=0,build=null){
  }
  oval(0,0,10.3,10.3,'#202520','#101611',.9)
  local(0,0,1,()=>{
+ if(build)return scoutHead(build,recoil,state)
  c.translate(0,recoil)
- if(build&&build.path!=='rapid'){
-  const spike=build.path==='spike',shell=build.path==='shell'
-  let length=spike?27:shell?17:19,w=spike?3.6:shell?5.2:2.15
-  box(-w,-length,2*w,length,1,'#4f6065',dark,1)
-  line([-w*.5,-length+1,-w*.5,-6],'#c6d7d4',1)
-  box(-w-1,-length-.5,2*w+2,4,1,'#16212e',dark,1)
-  line([-w,-length+2,w,-length+2],accent,1.35)
-  if(spike){
-   for(let i of [-1,1])for(let j=0;j<5;j++)line([i*2,-9-j*2.7,i*4,-9-j*2.7],accent,1.2)
-   line([0,-25,0,-7],'#91f8ff',1.1)
-  }
-  if(shell){
-   box(-7,-10,14,4,1,'#b64f2d',dark,1)
-   for(let i of [-1,1])for(let j=0;j<3;j++)oval(i*8,-3+j*4,2,2,accent,dark,1)
-  }
- }else if(type==='bow'){
+ if(type==='bow'){
  for(let side of [-1,1]){
  let x=side*3.1
  box(x-1.6,-22,3.2,18,.6,'#505b56',dark,1)
@@ -179,7 +233,7 @@ function tower(type,level,a,recoil=0,build=null){
  },a)
  let marks=build?build.mk:level
  for(let j=0;j<marks;j++)box((j-(marks-1)/2)*4-1.5,10,3,2,0,build?accent:'#fff2bb')
- if(build&&marks>=3)for(let i of [-1,1])line([i*11,-5,i*11,5],accent,1.6)
+
 }
 function cargo(x,y,w,h,col,ang=0){
  local(x,y,1,()=>{

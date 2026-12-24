@@ -24,7 +24,7 @@ try{Object.assign(meta,JSON.parse(localStorage.getItem('breachline1')))}catch{}
 function save(){try{localStorage.setItem('breachline1',JSON.stringify(meta))}catch{}}
 const noSkills=[0,0,0,0,0,0]
 let skill=noSkills
-const sounds=[0,1,2,3,4,5,6,7,8].map(i=>new Audio(i+'.mp3')),lastSound=sounds.map(()=>-1200)
+const sounds=[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>new Audio(i+'.mp3')),lastSound=sounds.map(()=>-1200)
 // Decode the bundled effects on a user gesture for Safari audio playback.
 let mixer,clips=[]
 function enableAudio(){
@@ -69,9 +69,9 @@ window.addEventListener('pagehide',()=>music.pause())
 window.addEventListener('pageshow',syncMusic)
 syncMusic()
 function play(i){
- if(meta.mute||performance.now()-lastSound[i]<[100,85,400,210,190,220,870,540,170][i])return
+ if(meta.mute||performance.now()-lastSound[i]<[100,85,400,210,190,220,870,540,170,55,145,160][i])return
  lastSound[i]=performance.now()
- const volume=[.66,.34,.54,.48,.22,.18,.26,.082,.19][i]
+ const volume=[.66,.34,.54,.48,.22,.18,.26,.082,.19,.22,.19,.26][i]
  if(clips[i]&&mixer.state==='running'){
  let source=mixer.createBufferSource(),gain=mixer.createGain()
  source.buffer=clips[i];source.playbackRate.value=1+.045*Math.sin(clock*41+i);gain.gain.value=volume;source.connect(gain);gain.connect(mixer.destination);source.start()
@@ -179,11 +179,11 @@ function placeUI(){
  if(draft.type==='barrier')return barrierUI()
  const d=draft,strip=$('editing')
  $('tips').hidden=false
- let key=d.build?d.rig+d.build.path+d.build.mk:d.type
+ let key=d.build?(trial?'test':'unit')+d.rig+d.build.path+d.build.mk:d.type
  if(strip.dataset.type!==key){
   strip.dataset.type=key
   strip.querySelector('i').style.backgroundImage=d.build?'url('+rigImage(d.build)+')':$('rack').querySelector('[data-gun="'+d.type+'"] i').style.backgroundImage
-  strip.querySelector('span').textContent=d.build?rigName(d.rig):kinds[d.type][0]
+  strip.querySelector('span').textContent=d.build?(trial?routes[d.build.path].name:rigName(d.rig)):kinds[d.type][0]
  }
  $('inspectUnit').hidden=!edit||trial||!campaign
  $('recall').hidden=!edit||!campaign||trial
@@ -460,7 +460,7 @@ function commitGun(){
  const {x,y,type,focus,facing,arc,original}=draft
  let cost=original||campaign?0:kinds[type][1]
  let updated={...(original||weapon(type,x,y,cost)),x,y,focus,facing,arc,angle:facing,sweep:0,jet:null,beam:null,ignite:0}
- if(draft.build)loadRig(updated,draft.rig)
+ if(draft.build){updated.rig=draft.rig;updated.build=draft.build}
  updated.priority=draft.priority
  let layout=original?towers.map(t=>t===original?updated:t):[...towers,updated]
  if(!storeLayout(layout))return notify('Leave a route through the pass')
@@ -825,7 +825,7 @@ function prepare(){
  create(u,v,wave>1&&roll()<.19?1:0);waiting--
  }
  }
- towers.forEach(t=>{if(t){t.shatters=t.spreads=t.volley=0;t.burst=0;t.fired=-10;t.beam=null;t.score=t.assists=0;t.round=0;t.sweep=0;t.direction=t.x%2<1?1:-1;t.timer=0;t.lock=null;t.scan=0;t.jet=null;t.ignite=0;t.angle=t.facing}})
+ towers.forEach(t=>{if(t){t.shatters=t.spreads=t.volley=0;t.burst=0;t.heat=0;t.side=0;t.fired=-10;t.beam=null;t.score=t.assists=0;t.round=0;t.sweep=0;t.direction=t.x%2<1?1:-1;t.timer=0;t.lock=null;t.scan=0;t.jet=null;t.ignite=0;t.angle=t.facing}})
  ui()
 }
 // Keep the existing controls (and their listeners) when switching modes.
@@ -968,7 +968,9 @@ function towerMenu(i){
  if(campaign){
   if(a.build)name=rigName(a.rig)+' · '+rigRank(a.build)
   let active=a.priority||0
-  if(a.focus&&['bow','flame'].includes(a.type))hint[0]='Sweep back and forth across the arc'
+  if(a.build?.path==='spike')hint[0]='Line up the longest column'
+  else if(a.build?.path==='shell')hint[0]='Aim for packs near the front'
+  else if(a.focus&&['bow','flame'].includes(a.type))hint[0]='Sweep back and forth across the arc'
   let choices=orders.map((title,n)=>'<button data-action="target-'+n+'" aria-pressed="'+(n===active)+'">'+(n===active?workshop.svg('check'):'')+title+'</button>').join('')
   let summary=weaponSummary(a,Math.round(range(a))+' range · '+(a.focus?a.arc+'° arc · +30% power':'360° tracking'))
   const tech=btn(a.build?'Shared upgrades':'Upgrades','research-'+(a.type==='bow'?'guns':a.type))
@@ -1406,9 +1408,24 @@ function drawJet(t){
 }
 const recoilStrength={saw:4,pod:3,frost:1,rail:5,bomb:4,scatter:4,bow:2}
 function previewAngle(t,now){
- if(!t.focus||t.priority||!['bow','flame'].includes(t.type))return t.facing
+ if(!sweeps(t))return t.facing
  let limit=halfArc(t),travel=(now*.001*(t.type==='bow'?1.85:.94))%(4*limit)
  return t.facing+limit-Math.abs(travel-2*limit)
+}
+function drawCycle(t){
+ const {path,color}=t.build
+ if(path==='rapid'||path==='spike'||path==='basic'){
+  const n=path==='spike'?3:5
+  const value=path==='rapid'?Math.floor(t.heat*n):(t.volley%n)
+  if(value<=0)return
+  const w=22/n
+  box(t.x-12,t.y+12,24,5,2,'#09121dec')
+  for(let i=0;i<n;i++)box(t.x-10.5+i*w,t.y+13,w-1,3,.45,i<value?color:'#38444d')
+  if(path==='spike'&&value===2){
+   const u=Math.sin(t.angle),v=-Math.cos(t.angle)
+   sprite(ion,t.x+21*u,t.y+21*v,15)
+  }
+ }
 }
 function mounts(now){
  if(campaign&&mode==='ready'&&!draft){
@@ -1427,19 +1444,20 @@ function mounts(now){
  for(let t of towers){
  if(t===draft?.original)continue
  if(t.jet)drawJet(t)
- let kick=recoilStrength[t.type]||0
+ let kick=t.build?.path==='shell'?5:t.build?.path==='spike'?4:recoilStrength[t.type]||0
  let recoil=Math.max(0,kick-(clock-(t.fired??-10))*24)
- local(t.x,t.y,.88,()=>tower(t.type,t.level,mode==='ready'?previewAngle(t,now):t.angle,recoil,t.build))
+ local(t.x,t.y,.88,()=>tower(t.type,t.level,mode==='ready'?previewAngle(t,now):t.angle,recoil,t.build,t))
+ if(t.build&&mode==='battle')drawCycle(t)
  if(t.build&&mode==='ready'&&!draft){
   box(t.x-9,t.y+12,18,11,3,'#0a1826',t.build.color,.85)
   c.fillStyle=t.build.color;c.font='10px barlow';c.textAlign='center';c.fillText(serialName(t.rig),t.x,t.y+21)
  }
- if(mode==='battle'&&t.timer>0&&t.cycle>.4){
+ if(mode==='battle'&&t.timer>0&&t.cycle>.4&&(!t.build||t.build.path==='shell')){
  let charge=1-t.timer/t.cycle
  c.beginPath();c.arc(t.x,t.y,14,.65,2.49)
  c.lineWidth=2.5;c.strokeStyle='#171f24';c.stroke()
  c.beginPath();c.arc(t.x,t.y,14,.65,.65+charge*1.84)
- c.lineWidth=1.6;c.strokeStyle=trim[t.type];c.stroke()
+ c.lineWidth=1.6;c.strokeStyle=t.build?.color||trim[t.type];c.stroke()
  if(t.type==='rail'&&charge>.65)sprite(ion,t.x+19*Math.sin(t.angle),t.y-19*Math.cos(t.angle),32*(charge-.65))
  }
  }
@@ -1491,8 +1509,8 @@ function railTarget(t,r){
  return target
 }
 function acquire(t,r){
- if(t.type==='rail'&&!t.priority)return railTarget(t,r)
- let target=null,best=Infinity,bomb=['bomb','pod','frost'].includes(t.type),u0=Math.sin(t.angle),v0=-Math.cos(t.angle)
+ if((t.type==='rail'||t.build?.path==='spike')&&!t.priority)return railTarget(t,r)
+ let target=null,best=Infinity,bomb=t.build?.path==='shell'||['bomb','pod','frost'].includes(t.type),u0=Math.sin(t.angle),v0=-Math.cos(t.angle)
  nearby(t.x,t.y,r,(a,u,v,s,k)=>{
  if(!insideSector(t,u,v))return
  // Prefer the advancing edge but avoid whipping the barrel across the
@@ -1608,12 +1626,18 @@ function drawRocket(p){
  },Math.atan2(x-a,b-y))
 }
 function bladeSpeed(){return 254+30*rank('saw_mod1')}
+function sweeps(t){
+ return t.focus&&!t.priority&&(t.type==='flame'||t.type==='bow'&&t.build?.path!=='spike'&&t.build?.path!=='shell')
+}
 function attack(t,dt){
  t.timer-=dt;t.ignite=0
  const k=t.type,bow=k==='bow',mortar=k==='bomb',rail=k==='rail',laser=k==='laser',flame=k==='flame'
- const sweep=t.focus&&!t.priority&&(bow||flame),r=range(t),l=t.level
+ const sweep=sweeps(t),r=range(t),l=t.level
+ const config=t.build,role=config?.path,rapid=role==='rapid'
+ const charged=role==='spike'&&t.volley%3===2
+ if(rapid&&clock-t.fired>.38)t.heat=Math.max(0,t.heat-dt*1.75)
  const power=campaign?1+.2*rank('power'):(1+.15*skill[0])*(1+.48*(l-1))
- const d=power*(t.focus?1.3:1)*(campaign?damageFactor(k):1)
+ const d=power*(t.focus?1.3:1)*(campaign?damageFactor(k):1)*(rapid?1+.22*t.heat:1)
  const cadence=1+.14*(l-1)
  if(sweep)traverse(t,dt)
  if(laser&&t.beam){
@@ -1628,7 +1652,7 @@ function attack(t,dt){
   a=t.lock=acquire(t,r);t.scan=clock+(sweep?.13:.17)
   if(!a){t.timer=Math.max(t.timer,0);t.burst=0;return}
  }
- let travel=k==='saw'?Math.hypot(a.x-t.x,a.y-t.y)/bladeSpeed():mortar?.44-.05*rank('bomb_mod0'):rail?.035:bow||k==='scatter'?Math.sqrt((a.x-t.x)**2+(a.y-t.y)**2)/580:0
+ let travel=charged?0:k==='saw'?Math.hypot(a.x-t.x,a.y-t.y)/bladeSpeed():mortar?.44-.05*rank('bomb_mod0'):rail?.035:bow||k==='scatter'?Math.sqrt((a.x-t.x)**2+(a.y-t.y)**2)/580:0
  let tx=a.x+a.vx*travel,ty=a.y+a.vy*travel
  let error=0
  if(!sweep){
@@ -1644,9 +1668,9 @@ function attack(t,dt){
  }
  if(t.timer>0||error>.06)return
  const u=Math.sin(t.angle),v=-Math.cos(t.angle)
- const config=t.build
- const side=bow&&(!config||config.path==='rapid')?(t.side=t.side>0?-2.4:2.4):0
- const length=rail?23:mortar?14:bow?18:16
+ const spacing=rapid?3.6:2.4
+ const side=bow&&(!config||rapid)?(t.side=t.side>0?-spacing:spacing):0
+ const length=rail?23:mortar?14:role==='spike'?24:rapid?20:bow?17:16
  let x=t.x+u*length-side*v,y=t.y+v*length+side*u
  t.fired=clock;t.volley++
  let interval
@@ -1662,15 +1686,15 @@ function attack(t,dt){
  }else if(k==='pod'){
   salvo(t,a,r,d);interval=2.32/(1+.12*rank('guidance'));play(2)
  }else if(bow){
-  const rapid=config?.path==='rapid'
   t.burst=rapid?(t.burst+1)%(4+rank('bow_mod1')):t.volley%4
   interval=.041
   if(config){
-   const cycle=1/config.rate
+   if(rapid)t.heat=Math.min(1,t.heat+.125)
+   const cycle=1/(config.rate*(rapid?1+t.heat*(config.mk>=3?.4:.31):1))
    const burst=rapid?(t.burst?.73:1.81):1/(1+.05*rank('bow_mod1'))
    interval=cycle*burst/(1+.18*rank('rpm'))
   }
-  play(1)
+  play(rapid?9:role==='spike'?10:role==='shell'?11:1)
  }else if(mortar){
   let len=Math.min(r,Math.hypot(tx-t.x,ty-t.y))
   tx=t.x+u*len;ty=t.y+v*len
@@ -1694,18 +1718,32 @@ function attack(t,dt){
  t.cycle=interval/cadence
  t.timer=Math.max(-dt*.99,t.timer)+t.cycle
  if(k==='arc'||k==='pod'||k==='frost'||k==='saw'||laser)return
- effects.push({x,y,tx:x+u*8,ty:y+v*8,life:.082,max:.082,color:'#ffc750',width:bow?2.8:5,angle:t.angle})
+ effects.push({x,y,tx:x+u*8,ty:y+v*8,life:.082,max:.082,color:'#ffc750',role,width:charged?6:role==='shell'?5:bow?2.8:5,angle:t.angle})
  if(mortar||rail)return
- const count=bow?1+(!t.burst?rank('bow_twin'):0):11+rank('pellets')*2
+ if(config&&!reduceMotion.matches&&(role!=='rapid'||t.volley%2)){
+  const eject=rapid?-1:1
+  effects.push({case:true,x:t.x-7*v*eject,y:t.y+7*u*eject,dx:-v*eject*16-u*7,dy:u*eject*16-v*7,
+   life:.27,max:.27,size:role==='shell'?2.6:1.55})
+ }
+ // Every third Lancer volley discharges instantly through the file.
+ // Keep the existing ammo upgrades on the charged shot, too.
+ const finisher=rapid&&config.mk>=3&&!t.burst&&t.heat>=1
+ const count=bow?1+(!t.burst?rank('bow_twin'):0)+(finisher?(config.mk===5?2:1):0):11+rank('pellets')*2
  if(!bow&&rank('scatter_slug'))shots.push({owner:t,pellet:true,x,y,u,v,range:r-16,d:5*d,pierce:8,seen:[]})
  const extraFan=!bow&&rank('scatter_fan')&&t.volley%3===0
  let incendiary=bow&&rank('tracer')&&++t.round%5===0
  for(let i=0;i<count*(extraFan?2:1);i++){
   let spread=bow?0:((i%count)/(count-1)-.5)*(i>=count?.52:1)*(t.focus?Math.min(t.arc*Math.PI/180,.92):.92)
-  let angle=bow?confined(t,t.angle+(i?.038:0)):confined(t,t.angle+spread)
+  const offset=finisher&&i?(i%2?1:-1)*(.10+.03*(i-1))*(t.side>0?1:-1):i?.038:0
+  let angle=bow?confined(t,t.angle+offset):confined(t,t.angle+spread)
+  if(charged){
+   const width=config.mk===5?4.6:config.mk>=3?3.5:2.6
+   lance(t,angle,r,config.damage*d*1.2,width,config.pierce+rank('pierce')+2,'spike',incendiary)
+   continue
+  }
   shots.push({owner:t,incendiary,pellet:!bow,x:t.x+u*10-side*v,y:t.y+v*10+side*u,
    u:Math.sin(angle),v:-Math.cos(angle),range:r-10,d:bow?(config?.damage||1.92)*d:2.65*d,
-   path:config?.path,flak:config?.blast,
+   path:role,flak:config?.blast,bankShot:role==='basic'&&t.volley%5===0,
    pierce:bow?(campaign?config.pierce+rank('pierce'):2+l):2+rank('scatter_mod0'),seen:[],explosive:bow&&rank('bow_blast')&&t.volley%8===0})
  }
 }
@@ -1713,7 +1751,7 @@ function attack(t,dt){
 // along the ray instead of checking the entire horde at every frame.
 const beamHits=[]
 let beamSerial=0
-function lance(t,angle,r,d,width,limit,kind){
+function lance(t,angle,r,d,width,limit,kind,incendiary=false){
  let u=Math.sin(angle),v=-Math.cos(angle),len=r,id=++beamSerial
  beamHits.length=0
  function collect(a){
@@ -1724,11 +1762,17 @@ function lance(t,angle,r,d,width,limit,kind){
   a.along=z;beamHits.push(a)
  }
  for(let s=12;s<=r+10;s+=20)nearby(t.x+s*u,t.y+s*v,16,collect)
- if(beamHits.length>limit)beamHits.sort((a,b)=>a.along-b.along)
+ if(kind==='spike'||beamHits.length>limit)beamHits.sort((a,b)=>a.along-b.along)
  let n=Math.min(limit,beamHits.length)
+ const impact=d
  for(let i=0;i<n;i++){
   let a=beamHits[i]
+  if(incendiary)ignite(a,t,1.5,d*.65)
   hit(a,d,kind,u,v,t)
+  if(kind==='spike'){
+   shove(a,u,v,74+8*rank('bow_shock'))
+   d*=.87+.04*rank('bow_mod0')
+  }
   if(kind==='rail')shove(a,u,v,90+12*rank('rail_kick'))
   if(kind==='laser'&&rank('laser_scorch'))ignite(a,t,1,d*3)
   if(i<3)effects.push({x:a.x,y:a.y,tx:a.x+u*3,ty:a.y+v*3,life:.074,max:.074,color:'#ff9635',width:1.8})
@@ -1739,7 +1783,11 @@ function lance(t,angle,r,d,width,limit,kind){
   for(let i=1;i<n;i++)if(beamHits[i].along>last.along)last=beamHits[i]
   blast(last.x,last.y,22,d*.55,false,t)
  }
- let life=kind==='rail'?.22:.056
+ if(n&&kind==='spike'&&rank('bow_blast')&&t.volley%8===0){
+  const a=beamHits[0]
+  blast(a.x,a.y,14,impact*.75,false,t)
+ }
+ let life=kind==='rail'?.22:kind==='spike'?.18:.056
  effects.push({beam:kind,x:t.x+u*15,y:t.y+v*15,tx:t.x+u*len,ty:t.y+v*len,life,max:life})
 }
 function cut(t,dt,r,d){
@@ -1756,6 +1804,31 @@ function cut(t,dt,r,d){
 // A swept segment avoids tunneling through a thin rank at 30 Hz. Resolve
 // intersections front to back and never damage a survivor twice per shot.
 const contacts=[]
+// Secondary rounds go through the same swept collision test as normal
+// shots. They cannot split again, and never inherit the parent's blast.
+function splinter(p,a){
+ const t=p.owner,flak=p.path==='shell',mk=t.build.mk
+ if(flak){
+  const count=mk===5?9:mk>=3?7:5
+  const angle=Math.atan2(p.u,-p.v)
+  for(let i=0;i<count;i++){
+   const dir=angle+(i/(count-1)-.5)*2.65
+   shots.push({owner:t,shard:true,x:a.x,y:a.y,u:Math.sin(dir),v:-Math.cos(dir),
+    range:p.flak+(mk>=3?19:14),d:p.d*(mk===5?.74:.56),pierce:1,seen:[a.id]})
+  }
+ }else{
+  // A Scout banks its fifth shot into one nearby enemy.
+  let next,best=Infinity
+  nearby(a.x,a.y,42,(b,u,v,s)=>{
+   if(b!==a&&s<best&&!p.seen.includes(b.id)&&insideSector(t,b.x-t.x,b.y-t.y)){best=s;next=b}
+  })
+  if(!next||best<.01)return
+  const len=Math.sqrt(best)
+  effects.push({x:a.x,y:a.y,r:8,life:.15,max:.15,bankRing:true})
+  shots.push({owner:t,path:'basic',bank:true,x:a.x,y:a.y,u:(next.x-a.x)/len,v:(next.y-a.y)/len,
+   range:Math.min(42,len+6),d:p.d,pierce:1,seen:[a.id]})
+ }
+}
 function advanceShots(dt){
  let keep=0
  for(let p of shots){
@@ -1779,7 +1852,7 @@ function advanceShots(dt){
   play(3);continue
  }
  }else{
- let travel=Math.min(p.range,575*dt)
+ let travel=Math.min(p.range,(p.shard?285:575)*dt)
  contacts.length=0
  nearby(p.x+p.u*travel*.5,p.y+p.v*travel*.5,travel*.5+6,a=>{
  let x=a.x-p.x,y=a.y-p.y,along=x*p.u+y*p.v
@@ -1793,7 +1866,10 @@ function advanceShots(dt){
  let pointBlank=p.pellet&&(a.x-p.owner.x)**2+(a.y-p.owner.y)**2<=45*45
  hit(a,p.d*(pointBlank?1+.12*rank('scatter_close'):1),p.incendiary?'fire':'round',p.u,p.v,p.owner)
  shove(a,p.u,p.v,p.pellet?64+10*rank('scatter_impact'):36+8*rank('bow_shock'));p.seen.push(a.id)
- if(p.flak&&p.seen.length===1)blast(a.x,a.y,p.flak,p.d*.9,false,p.owner)
+ if(p.seen.length===1){
+  if(p.flak)blast(a.x,a.y,p.flak,p.d*.84,false,p.owner)
+  if(p.flak||p.bankShot)splinter(p,a)
+ }
  if(p.explosive&&p.seen.length===1)blast(a.x,a.y,14,p.d*.75,false,p.owner)
  if(p.seen.length===1&&(!p.pellet||a.id%3===0)){
  effects.push({x:a.x,y:a.y,tx:a.x+p.u*4,ty:a.y+p.v*4,life:.12,max:.12,color:'#ff9635',width:1.8})
@@ -1802,7 +1878,7 @@ function advanceShots(dt){
  if(!--p.pierce){travel=a.along;break}
  }
  let x=p.x+p.u*travel,y=p.y+p.v*travel
- effects.push({x:p.x,y:p.y,tx:x,ty:y,life:.093,max:.093,pellet:p.pellet,color:'#fff1a9',path:p.path,incendiary:p.incendiary,width:1.25})
+ effects.push({x:p.x,y:p.y,tx:x,ty:y,life:.093,max:.093,shard:p.shard,bank:p.bank,pellet:p.pellet,color:'#fff1a9',path:p.path,incendiary:p.incendiary,width:1.25})
  p.x=x;p.y=y;p.range-=travel
  if(!p.pierce||p.range<=0)continue
  }
@@ -2098,7 +2174,15 @@ function render(now,dt){
  }
  for(let p of effects){
  let f=p.life/p.max;c.globalAlpha=Math.max(0,f)
- if(p.frost){
+ if(p.case){
+ const q=1-f,x=p.x+p.dx*q,y=p.y+p.dy*q
+ c.globalAlpha=.48*f
+ oval(x,y,2,1,'#312016')
+ c.globalAlpha=Math.min(1,2*f)
+ local(x,y-33*q*f,p.size,()=>box(-1,-.5,2,1,.2,'#ffdd83','#653619',.42),q*11)
+ }else if(p.bankRing){
+ oval(p.x,p.y,p.r*(1-f),p.r*(1-f),null,'#82ffff',1.8)
+ }else if(p.frost){
  let r=p.r*(1-f*f*f)
  if(f>.6)line([p.x,p.y,p.tx,p.ty],'#adffff',2.4)
  oval(p.tx,p.ty,r,r,'#62edff45','#d9ffff',1.7)
@@ -2106,6 +2190,17 @@ function render(now,dt){
   let u=Math.cos(j*tau/9),v=Math.sin(j*tau/9)
   line([p.tx+u*r*.76,p.ty+v*r*.76,p.tx+u*r,p.ty+v*r],'#f0ffff',1.9)
  }
+ }else if(p.beam==='spike'){
+ const shaft=[p.x,p.y,p.tx,p.ty]
+ line(shaft,'#023b7388',9*f)
+ line(shaft,'#28eaff',5*f)
+ line(shaft,'#f0ffff',2*f)
+ const u=p.tx-p.x,v=p.ty-p.y
+ for(let j=0;j<3;j++){
+  const d=(j+.95-f*.74)/3
+  local(p.x+u*d,p.y+v*d,1,()=>oval(0,0,6*f,2*f,null,'#9cffff',1.3),Math.atan2(-u,v))
+ }
+ sprite(ion,p.tx,p.ty,27*f)
  }else if(p.beam){
  let rail=p.beam==='rail'
  let ray=[p.x,p.y,p.tx,p.ty]
@@ -2141,15 +2236,17 @@ function render(now,dt){
  let shot=p.color==='#fff1a9',spark=p.color==='#ff9635'
  if(shot){
  // A short hot streak moves with the leading edge of the round.
- let x=p.tx+(p.x-p.tx)*.48,y=p.ty+(p.y-p.ty)*.48
- let streak=p.path==='spike'?'#55e6ff':p.path==='shell'?'#ff682f':p.incendiary?'#ff5522':'#ffad3f70'
+ let tail=(p.shard||p.path) ? .88 : .48
+ let x=p.tx+(p.x-p.tx)*tail,y=p.ty+(p.y-p.ty)*tail
+ let streak=p.shard?'#ff5717':p.bank?'#88f7ff':p.incendiary?'#ff5522':
+  p.path==='rapid'?'#ff9a14':p.path==='spike'?'#55e6ff':p.path==='shell'?'#ff682f':'#ffad3f70'
  line([x,y,p.tx,p.ty],streak,p.path==='shell'?5:p.path==='spike'?3.6:p.incendiary?3.8:p.pellet?1.6:3.2)
  line([x,y,p.tx,p.ty],'#fffad0',p.pellet?.8:1.25)
  }else{
  if(!spark){
  local(p.x,p.y,1,()=>{
- sprite(hot,0,-4,17+2*p.width)
- path([-2,0,-5,-6,-1,-4,0,-14,2,-4,5,-8,2,0],'#ffefb3')
+ sprite(p.role==='spike'?ion:hot,0,-4,17+2*p.width)
+ path([-2,0,-5,-6,-1,-4,0,-14,2,-4,5,-8,2,0],p.role==='spike'?'#c2fcff':'#ffefb3')
  },p.angle)
  }else sprite(hot,p.tx,p.ty,10)
  line([p.x,p.y,p.tx,p.ty],'#fffbd7',spark?1.25:1.45)
