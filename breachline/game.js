@@ -455,6 +455,18 @@ function flameStrip(start,end,scale,fill){
  for(let i=end;i>=start;i--)c.lineTo(ribbonX[i]-scale*halfX[i],ribbonY[i]-scale*halfY[i])
  c.closePath();c.fillStyle=fill;c.fill()
 }
+// Scatter the tips independently of their travel distance. Cache the
+// pattern so rendering never advances the simulation's random stream.
+const flameSpecks=Array.from({length:16},(_,frame)=>{
+ let seed=frame+17
+ function next(){
+ seed=(Math.imul(seed,1664525)+1013904223)>>>0
+ return seed/4294967296
+ }
+ return Array.from({length:44},(_,n)=>({
+ phase:next(),side:2*(n+next())/44-1,length:1+next()*4
+ }))
+})
 function drawJet(t){
  let span=(range(t)-10)/jetLength,jet=t.jet
  c.save();c.translate(t.x,t.y)
@@ -470,23 +482,23 @@ function drawJet(t){
  halfX[j]=-w*y;halfY[j]=w*x
  }
  flameStrip(start,k,1.24,'#ff912e4a')
- flameStrip(start,k,1,'#ffbe54df')
- flameStrip(start,k,.86,'#ffedb9')
- flameStrip(start,k,.55,'#fff8d9')
+ flameStrip(start,k,1,'#ffa93280')
+ flameStrip(start,k,.86,'#ffdd91a0')
+ flameStrip(start,k,.42,'#fff8d9ca')
  // Each packet carries its own seed from the nozzle to the leading edge.
  for(let j=start;j<k;j++){
  let f=jet[j],end=j===k-1
  c.beginPath()
- for(let n=0;n<(end?31:6);n++){
- let phase=(f.frame*17+n*73)%101/101
- let lateral=((n*37+f.frame*13)%83/41-1)*(end?1.04:1.25)
- let d=10+(j+(end?.77+.51*phase:phase))*span
- let side=(d-7)*.19*lateral
- let x=d*f.x-side*f.y,y=d*f.y+side*f.x,r=1+phase*4
+ let pattern=flameSpecks[f.frame]
+ for(let n=0;n<pattern.length;n+=end?1:2){
+ let speck=pattern[n]
+ let d=10+(j+speck.phase*(end?1.34:1))*span
+ let side=(d-7)*.226*speck.side
+ let x=d*f.x-side*f.y,y=d*f.y+side*f.x,r=speck.length
  c.moveTo(x,y);c.lineTo(x+r*f.x,y+r*f.y)
  }
- c.lineCap='round';c.lineWidth=end?2.5:1.5
- c.strokeStyle=end?'#ffeeb5de':'#fff3c29e';c.stroke()
+ c.lineCap='round';c.lineWidth=end?2:1.5
+ c.strokeStyle=end?'#ffebbedd':'#fff3c8cc';c.stroke()
  }
  }
  c.restore()
