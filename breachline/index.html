@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang=en><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0b1727"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Breachline"><title>Breachline • Operations</title>
-<link rel=stylesheet href="style.css?v=19">
+<link rel=stylesheet href="style.css?v=20">
 <main>
 <header>
 <div class="crest"><i data-art="crest"></i> Breachline</div>
@@ -25,6 +25,7 @@
 </div>
 </section>
 <footer>
+<div id="dropZone" hidden><i></i><strong></strong><span>Drag back here to cancel</span></div>
 <div id="roster"></div><div id="rack"></div>
 <button id="range">Range</button>
 <button id="exitTrial">Exit range</button>
@@ -40,6 +41,7 @@
 <button id="cancel">Cancel</button>
 <div id="sector">
 <button id="moveUnit">Move</button><button id="aimUnit">Aim</button><button id="focus"></button>
+<button id="fine" aria-label="Fine move. Slide to adjust position or tap an arrow to nudge." hidden></button>
 <div id="arcWidth"><span></span><input id="angle" type="range" min="12" max="150" aria-label="Firing arc in degrees"></div></div>
 <div id="railControls">
 <button id="rotateRail" aria-label="Rotate barrier 30 degrees"></button>
@@ -50,7 +52,8 @@
 <button id="deploy" class="credits">Deploy</button></div>
 </div>
 </footer>
+<div id="carry" hidden aria-hidden="true"></div>
 <div id="shade" hidden><article role="dialog" aria-modal="true" aria-labelledby="menuTitle"></article></div>
 </main>
-<script src="art.js?v=19"></script><script src="flow.js?v=19"></script><script src="campaign.js?v=19"></script><script src="workshop.js?v=19"></script><script src="game.js?v=19"></script>
+<script src="art.js?v=20"></script><script src="flow.js?v=20"></script><script src="campaign.js?v=20"></script><script src="workshop.js?v=20"></script><script src="game.js?v=20"></script>
 </html>

@@ -946,10 +946,10 @@ article.saves small{font:500 13px system-ui}
 #undo{position:absolute;left:9px;top:9px;height:44px;padding:0 11px;background:#0b1b30ec;border:1px solid #60809e;color:white;font-size:16px;text-transform:none;gap:6px}
 #undo svg,#sector button svg,.menuTop svg{width:19px;height:19px;flex:none}
 #loupe{position:absolute;width:100px;height:100px;left:10px;top:10px;border:3px solid var(--mint);background:#101d2d;border-radius:50%;box-shadow:0 3px 14px #05121e99;pointer-events:none;z-index:2}
-#loupe.rightSide{right:10px;left:auto}
+
 main:has(#loupe:not([hidden])) #fit{visibility:hidden}
 .operations #toast{white-space:normal;width:max-content}
-.operations:has(#undo:not([hidden])) #toast{top:57px}
+
 #recall,.barricading #recall{display:none}
 main.placingGun.planning #placement{display:grid;min-width:0;align-items:stretch;gap:6px;grid-template-columns:minmax(80px,1fr) minmax(0,1.8fr) minmax(85px,1fr);grid-template-rows:46px minmax(44px,1fr) minmax(48px,1fr);text-transform:none}
 main.placingGun.planning #placement button{height:100%;min-height:0}
@@ -970,8 +970,7 @@ main.placingGun #placement #sector #focus{height:100%;grid-area:2/3;font-size:16
 main.placingGun #placement #sector button[aria-pressed=true]:not(#focus){background:#113e44;color:var(--mint);border-color:#60d8bd;box-shadow:inset 0 -3px #5ae3bc;opacity:1}
 .placingGun #arcWidth{min-width:0;display:flex;align-items:center;grid-area:3/2;gap:6px;flex-direction:row;color:var(--mint);font-size:16px;text-align:center}
 main.placingGun #placement #sector #focus:disabled{color:var(--mint);opacity:1;border-color:#417675;background:#19363e}
-.placingGun #arcWidth.auto{color:var(--pale);justify-content:center;font-size:15px}
-.placingGun #arcWidth.auto input{display:none}
+
 .placingGun #sector #angle{min-width:0;width:auto;flex:1;height:100%}
 .placingGun #placement #cancel{grid-area:3/1}
 .placingGun #placement #deploy{grid-area:3/3}
@@ -1060,3 +1059,87 @@ article.end .choices button{flex:1 1 42%;font-size:16px}
  article.arsenal .specialKits button{min-height:86px}
  article.arsenal .specialKits button i{height:36px}
 }
+
+/* Direct drops keep the field in place while the rack becomes a cancel target. */
+#dropZone{
+ position:absolute;inset:0;z-index:3;pointer-events:none;display:flex;flex-direction:column;
+ align-items:center;justify-content:center;gap:6px;background:linear-gradient(125deg,#102941,#0b1a2c);
+ color:var(--mint);text-transform:none;padding:6px 7px calc(6px + env(safe-area-inset-bottom))
+}
+#dropZone:before{content:'';position:absolute;inset:8px 9px calc(8px + env(safe-area-inset-bottom));border-radius:15px;background:#4fffd208;border:1.5px dashed currentColor;opacity:.5}
+#dropZone i{width:58px;height:58px;filter:drop-shadow(0 3px 4px #040d19aa)}
+#dropZone strong{color:inherit;font-size:23px}
+#dropZone span{font:500 13px/1.3 system-ui;color:#bed4eb}
+#dropZone.invalid{color:#ffaf96;background:linear-gradient(120deg,#39252b,#131b32)}
+main:has(#dropZone:not([hidden])) #tips:not(.error){visibility:hidden}
+#loupe{left:0;top:0;box-shadow:0 0 0 2px #09202d,0 5px 14px #0008;will-change:transform}
+#loupe.invalid{border-color:#ff876b}
+main.placingGun #placement #fine{
+ grid-area:3/2;display:flex;align-items:center;justify-content:space-between;gap:0;padding:0 5px;
+ color:#cae9ff;background:linear-gradient(110deg,#102139,#1c3651,#102139);
+ border:1px dashed #557e9c;font-size:15px;touch-action:none;cursor:move
+}
+#fine svg{width:19px;color:#81d6ff}
+#fine span{display:flex;flex-direction:column;align-items:center;gap:3px}
+#fine span:before,#fine span:after{content:'';border:solid #81d6ff;border-width:2px 2px 0 0;width:6px;height:6px;transform:rotate(-45deg)}
+#fine span:after{transform:rotate(135deg)}
+main.placingGun #placement #fine:active{border-style:solid;background:#235176}
+main.placingGun #placement #fine:disabled{opacity:.45}
+main.placingGun #arcWidth span{min-width:31px;font-variant-numeric:tabular-nums}
+#sector #angle,#railControls #railAngle{appearance:none;-webkit-appearance:none;background:transparent}
+:is(#angle,#railAngle)::-webkit-slider-runnable-track{height:7px;background:linear-gradient(90deg,#64e6c1 var(--fill),#476079 var(--fill));border-radius:10px}
+:is(#angle,#railAngle)::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:24px;height:24px;margin-top:-8.5px;border-radius:50%;box-shadow:0 2px 6px #020920cc;background:#d7fff5;border:3px solid #54cdb3}
+:is(#angle,#railAngle)::-moz-range-track{height:7px;background:#476079;border-radius:10px}
+:is(#angle,#railAngle)::-moz-range-progress{height:7px;background:#64e6c1}
+:is(#angle,#railAngle)::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#d7fff5;border:3px solid #54cdb3}
+.operations #tips.success{color:var(--mint);border:1px solid #67e8ce88;background:#09222df5}
+.dropPulse{pointer-events:none;position:absolute;width:38px;height:38px;margin:-19px 0 0 -19px;border:3px solid #94ffe1;border-radius:50%;animation:land .32s ease-out both}
+@keyframes land{from{transform:scale(.65)}to{opacity:0;transform:scale(1.9)}}
+article.pause button.dropSetting{padding:10px 14px;justify-content:space-between;text-align:left}
+.dropSetting small{display:block;font:500 13px/1.35 system-ui;color:#c5d8ed;margin-top:2px}
+.dropSetting i{flex:none;width:46px;height:28px;border-radius:18px;background:#405874;padding:3px}
+.dropSetting i:after{content:'';display:block;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 3px #0005}
+.dropSetting[aria-checked=true] i{background:#33b695}
+.dropSetting[aria-checked=true] i:after{transform:translateX(18px)}
+@media(orientation:landscape) and (max-height:540px){
+ main.placingGun #placement #fine{grid-area:5/1/6/3}
+ #dropZone{padding:0 15px;text-align:center}
+ #dropZone strong{line-height:1.15;font-size:19px}
+ #dropZone span{font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ button:not(.perk):not(#fine):not(.upgradeRow):active:enabled{scale:.97}
+ .dropSetting i:after{transition:transform .12s}
+ .operations #tips.success{animation:ack .16s ease-out}
+ @keyframes ack{from{opacity:.15;bottom:0}}
+}
+
+/* The empty strip below the gate keeps Undo within reach. */
+#undo{top:auto;left:auto;right:7px;bottom:5px;padding-inline:12px;background:#11253bf5;color:#cbe9ff;box-shadow:0 2px 7px #0004}
+.operations #tips:has(~#undo:not([hidden])){max-width:calc(100% - 112px);left:calc(50% - 43px);bottom:10px}
+.operations #tips.success:has(~#undo:not([hidden])){border-color:#68e7c7;color:#9afce0}
+@media(max-height:730px){
+ #undo{bottom:2px;right:4px}
+ .operations #tips:has(~#undo:not([hidden])){bottom:6px}
+}
+@media(max-width:560px) and (orientation:portrait){
+ article:not(.lab):not(.end) .menuTop{touch-action:none;padding-top:13px}
+ article:not(.lab):not(.end) .menuTop:before{
+  content:'';position:absolute;top:6px;left:50%;transform:translateX(-50%);
+  height:4px;width:38px;border-radius:6px;background:#6583a0
+ }
+ article:not(.lab):not(.end){scroll-padding-top:72px}
+ #libraryTabs{padding-inline:5px;gap:2px}
+ #libraryTabs button{font-size:clamp(12px,3.65vw,15px);min-width:0;letter-spacing:0}
+ #libraryTabs .dockBack{color:#d2ebff;flex:.84;background:#1a344d;border-color:#405c76}
+}
+@media(min-width:561px),(orientation:landscape){
+ #libraryTabs button.dockBack{display:none}
+}
+#carry{
+ position:fixed;left:0;top:0;display:grid;place-items:center;pointer-events:none;
+ height:56px;width:56px;border-radius:17px;z-index:4;color:#ffc674;
+ background:linear-gradient(145deg,#264259,#0c1e37);border:2px solid #86f6d2;
+ box-shadow:0 5px 14px #020b1aaa
+}
+#carry i,#carry svg{width:46px;height:46px}

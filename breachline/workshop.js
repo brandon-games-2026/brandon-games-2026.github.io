@@ -177,7 +177,7 @@ const workshop=(()=>{
    '<nav id="libraryTabs" aria-label="Workshop views">'+
     (campaign?btn(svg('cases')+'Weapons','weapons'):'')+
     btn(svg('rows')+'Upgrades','list')+btn(svg('power')+'<span id="readyLabel"></span>','affordable')+
-    btn(svg('branches')+'Full tree','atlas')+'</nav>'+
+    btn(svg('branches')+'Full tree','atlas')+btn(svg('back')+'Back','back','dockBack')+'</nav>'+
    '<div id="sheetShade" hidden></div><div id="details" hidden>'+
    '<div id="grip" aria-hidden="true"></div><div id="contextArt"></div><div id="inspector" aria-live="polite"></div><div id="related"></div>'+iconButton('close','dismiss','Close details')+'</div>')
   panel.classList.add('catalogue')

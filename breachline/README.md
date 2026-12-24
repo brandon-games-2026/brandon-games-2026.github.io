@@ -4,9 +4,11 @@ A portrait-first tower defense prototype for a modern mobile browser. Serve this
 
 ## Operations
 
-Start on Dogleg with a single Scout. Tap a bend or drag a turret from the rack, then tap Deploy. You can put a turret on a road or high ground. Leave space between bases and keep a route to the gate open.
+Start on Dogleg with a single Scout. Drag a turret from the rack and release to deploy. Drag it back off the map to cancel. For a preview, tap a bend or tap a turret card and then a spot on the map. You can put a turret on a road or high ground. Leave space between bases and keep a route to the gate open.
 
-Drag a deployed turret or its card to move it. You can also tap the turret, then tap its destination. A ghost marks the old position. Tap Apply to save or Cancel to keep the original. Recall returns the turret to the rack. Before launch, Undo reverses up to 12 layout changes on this map, including barrier edits. Upgrades and purchases stay with you.
+Quick drop is on by default for campaign guns. Drag a deployed turret or its card to move it in one gesture. A ghost marks the old position. Invalid drops open a preview without saving. Turn Quick drop off in the game menu to confirm every move. Barriers, survival and the firing range always use previews.
+
+Tap a turret to edit it. Tap a new spot or slide the Fine move pad to adjust its position without covering the gun. Tap the pad arrows to nudge one step. Tap Deploy for a new turret or Apply for an edit. Cancel keeps the original layout. Recall returns the turret to the rack. Before launch, Undo reverses up to 12 layout changes on this map, including barrier edits. Upgrades and purchases stay with you.
 
 A Scout starts with a light single barrel and tracks in all directions. Select Aim and tap a target or drag to focus on a lane for 30% more damage. Adjust the arc width with the slider. Move keeps the direction and width you chose. Auto 360° restores full coverage.
 
@@ -19,6 +21,8 @@ Open My turrets to manage each numbered Scout. Spend 2 parts for a first role, t
 Pinch to zoom and use two fingers to pan. Tap Fit to reset the camera. Launch locks the layout for that attempt. Tap ahead of a group to fire a missile. Hold to slow time and preview the blast, slide to aim, then release to fire. Tap Fire missile to strike a crowd automatically. Both ways of firing use the same missile and cooldown. The battle HUD shows remaining enemies, gate health and the parts earned so far. Tap the pause button to review the controls.
 
 Even a defeat pays at least 2 parts if you score a kill. Before Recovery upgrades you earn one part per 22 kills on Dogleg or 18 elsewhere, rounded up and subject to that minimum. Open the results breakdown to compare guns. Winning Dogleg opens specialist blueprints. Each Standard map awards one weapon license on its first win and a medal on its first perfect clear.
+
+On portrait phones, swipe down on a menu title to go back one level. In the Workshop, use Back at the bottom or the arrow at the top.
 
 Open the planning menu and choose Campaign saves to switch between two local campaigns. Your original progress stays in Campaign 1. Older saves with purchases or a cleared map start with Mk 3 Repeaters in place of their autocannons. Existing specialist unlocks are retained. The game stores layouts, upgrades and results in breachlineOps1 and breachlineOps2. Reloading returns to planning.
 

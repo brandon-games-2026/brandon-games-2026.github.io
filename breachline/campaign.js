@@ -334,15 +334,13 @@ function renderRoster(){
  const tool=box.querySelector('.railTool')
  tool.onpointerdown=e=>{
   if(!e.isPrimary||pointers.size||e.button!==0||barriers.length>=railLimit||draft)return
-  gesture={card:'barrier',id:e.pointerId}
-  tool.setPointerCapture(e.pointerId)
+  grabCard(e,'barrier')
  }
  for(let b of box.querySelectorAll('[data-rig]')){
   const id=+b.dataset.rig
   b.onpointerdown=e=>{
    if(!e.isPrimary||pointers.size||e.button!==0||draft)return
-   gesture={card:'bow',rig:id,id:e.pointerId}
-   b.setPointerCapture(e.pointerId)
+   grabCard(e,'bow',id)
   }
  }
  box.onclick=e=>{
@@ -550,7 +548,7 @@ function briefing(){
  $('ice').className=''
  const id=nextRig()
  $('start').innerHTML=workshop.svg(towers.length?'play':'plus')+'<span>'+(towers.length?'Launch':'Place '+routes[rigAt(id).path].name)+'<small>'+total.toLocaleString()+' enemies</small></span>'
- $('tips').textContent=!towers.length?'Tap a bend or drag a turret onto the map':id>=0?'Tap to place '+rigName(id)+' · Drag a gun to move':'Drag to move · Tap a gun to aim or upgrade'
+ $('tips').textContent=!towers.length?(meta.quickDrop?'Drag to deploy · Tap to preview':'Drag or tap to preview'):id>=0?'Tap to place '+rigName(id):'Tap to edit · Drag to move'
  renderRoster()
 }
 // Each tour revisits the same five routes. Original saves use slots 0–4.
@@ -645,7 +643,7 @@ function operationMenu(){
  let battle=mode==='battle'
  let guide=battle?
   [['Fire missile','Tap the map to strike a spot or use Fire missile to target a crowd.'],['Aim precisely','Hold the map to slow time. Slide to aim and release to fire. Slide outside to cancel.']]:
-  [['Place','Tap a bend or drag a turret from the rack. Tap Deploy to save it.'],['Barriers','Place two free barriers on a road. Drag to move, rotate to steer, then check the arrows. Tap a barrier to edit or remove it. Shots pass over them.'],['Build','Open My turrets to recruit Scouts or fit a role to each gun. Ranks carry between maps.'],['Aim','Select a gun and tap Aim. Point on the map and use the slider to set arc width. Focus adds 30% damage. Auto covers 360°.'],['Change target','Tap a deployed gun and open Details to set priority or upgrade it. Drag directly to move. Undo reverses layout changes before launch.']]
+  [['Place','Tap the map to preview, then Deploy. Quick drop saves direct drags from the rack or map on release. Drag back off the map to cancel. In Move, slide Fine move for small adjustments.'],['Barriers','Place two free barriers on a road. Drag to move, rotate to steer, then check the arrows. Tap a barrier to edit or remove it. Shots pass over them.'],['Build','Open My turrets to recruit Scouts or fit a role to each gun. Ranks carry between maps.'],['Aim','Select a gun and tap Aim. Point on the map and use the slider to set arc width. Focus adds 30% damage. Auto covers 360°.'],['Change target','Tap a deployed gun and open Details to set priority or upgrade it. Drag directly to move. Undo reverses layout changes before launch.']]
  guide.push(['Camera','Pinch to zoom. Pan with two fingers. Tap Fit to reset.'])
  let help='<details class="guide"><summary>How to play</summary><p>Keep the gate above zero. Kills earn parts even on a loss.</p>'+guide.map(([title,text])=>'<p><strong>'+title+'</strong> '+text+'</p>').join('')+'</details>'
  let actions=battle?btn('Restart battle','restartBattle'):draft?btn('Cancel placement','discard'):btn('Maps & survival','maps')+btn('Campaign saves','saves')+btn('Clear layout','clearPlan','returnGun',!towers.length&&!barriers.length)
@@ -653,6 +651,7 @@ function operationMenu(){
   '<div class="pauseSummary">'+mission.name+'<small>'+total.toLocaleString()+' enemies · Campaign '+slot+'</small></div>'+
   btn(battle?'Resume battle':draft?'Resume placement':'Back to map','back','credits')+
   '<div class="choices">'+btn('Sound '+(meta.mute?'off':'on'),'mute')+actions+'</div>'+
+  (!battle&&!draft?'<button class="dropSetting" data-action="quickDrop" role="switch" aria-checked="'+meta.quickDrop+'"><span>Quick drop<small>'+(meta.quickDrop?'Drag to deploy. Tap to preview.':'Confirm every placement.')+'</small></span><i></i></button>':'')+
   help+btn('Game library','library','libraryExit'),operationMenu)
 }
 function purchase(p){
