@@ -2,6 +2,7 @@
 // This view shares their purchase rules and only owns selection and camera.
 const workshop=(()=>{
  const glyphs={
+  forgeTool:'M4 20l-1-3 9-9a6 6 0 0 1 7-6l-4 4 3 3 4-4a6 6 0 0 1-7 7l-9 9z',
   rows:'M3 5h2m5 0h11M3 12h2m5 0h11M3 19h2m5 0h11',
   cases:'M3 8h18v12H3zM8 8V4h8v4M3 13h18M8 12v3M16 12v3',
   down:'M5 9l7 7 7-7',
@@ -49,10 +50,10 @@ const workshop=(()=>{
  const earn={parts:'Earn parts for kills, even in a defeat.',clear:'Win a new Standard map to earn a license.',perfect:'Stop every enemy on a Standard map to earn a medal.',cores:'Clear waves or defeat 900 enemies to earn cores.'}
  // Each tuple is a stat name, its starting value, gain per rank and suffix.
  const stats={
-  guns:['Cannons',1,1],rpm:['Fire rate',100,18,'%'],pierce:['Targets per round',1,1],pellets:['Pellets',11,2],
+  guns:['Scout turrets',1,1],rpm:['Fire rate',100,18,'%'],pierce:['Extra targets',0,1],pellets:['Pellets',11,2],
   bore:['Targets per shot',18,6],magnet:['Charge rate',100,12,'%'],lens:['Beam duration',.64,.12,'s'],prism:['Beam width',5,1.3],
   drift:['Pulse radius',28,3],brittle:['Bonus damage',35,10,'%'],teeth:['Targets per pass',12,3],return:['Return damage',100,30,'%'],
-  payload:['Rockets',3,1],guidance:['Reload rate',100,12,'%'],radius:['Blast radius',22,4],reload:['Reload rate',100,15,'%'],salvo:['Impacts',1,2],
+  payload:['Rockets',3,1],guidance:['Reload rate',100,12,'%'],radius:['Blast radius',11,4],reload:['Reload rate',100,15,'%'],salvo:['Impacts',1,2],
   jets:['Torches',1,1],burn:['Burn time',.46,.6,'s'],tubes:['Mortars',1,1],shell:['Shell radius',22,3],coils:['Coils',1,1],jump:['Chain targets',10,4],
   power:['Turret damage',100,20,'%'],reach:['Range',100,7,'%'],bonus:['Salvage',100,20,'%'],volatile:['Detonation chance',0,2,'%'],
   fort:['Gate health',50,25],scope:['Extra range',0,20],surge:['Slow time',1.4,1,'s'],
@@ -60,7 +61,7 @@ const workshop=(()=>{
   tech3:['Recharge rate',100,15,'%'],tech4:['Blast radius',100,10,'%'],tech5:['Turret range',100,6,'%']
  }
  const tips={
-  guns:'Deploy an additional autocannon on every map.',rpm:'Shorten the pause between rounds and bursts.',
+  guns:'Recruit a stock Scout. Pick its own role in My turrets.',rpm:'Shorten the pause between rounds and bursts.',
   tech0:'Raise damage for every survival turret.',tech2:'Reinforce the gate in this run and future runs.',tech4:'Widen the blast of mortars, rockets and airstrikes.',tech5:'Increase the effective range of every turret.',
   prism:'Catch more enemies along both edges of the laser.',brittle:'Other weapons deal more damage to enemies exposed by Frost.',
   bonus:'Collect extra parts after every operation, including defeats.',power:'Boost every turret and add 1 damage to command missiles.',
@@ -114,6 +115,7 @@ const workshop=(()=>{
   extent={x:Math.max(...data.map(p=>Math.abs(p.x)))+51,y:Math.max(...data.map(p=>Math.abs(p.y)))+54}
  }
  function state(p){
+  if(campaign&&needsVictory(p))return 'gated'
   if(rankOf(p)>=p[4])return 'maxed'
   if(p.parent&&rankOf(p.parent)<required(p))return 'locked'
   return can(p)?'ready':'open'
@@ -136,7 +138,7 @@ const workshop=(()=>{
   build()
   sections=campaign?branches.map(([group,title])=>({group,title,items:data.filter(p=>p.category===title)})):
    [{group:'crest',title:'Survival',items:data}]
-  focus=byId[id]||byId[campaign?lastChoice:lastTech]||data.find(can)||data[0]
+  focus=byId[id]||byId[campaign?lastChoice:lastTech]||(campaign&&readyRigs().length?byId.guns:data.find(can))||data[0]
   scrollPositions=new Map()
   openList(!!byId[id])
  }
@@ -196,7 +198,7 @@ const workshop=(()=>{
  function directory(){
   return '<div class="shelfTitle">Weapons & systems<small>'+owned(data)+' / '+rankTotal(data)+' ranks</small></div>'+
    '<div class="shelf">'+sections.map((s,i)=>{
-    let n=s.items.filter(can).length
+    let n=s.items.filter(can).length+(s.group==='bow'?readyRigs().length:0)
     return btn(pic(s.group)+'<span>'+s.title+'<small>'+owned(s.items)+' / '+rankTotal(s.items)+' ranks</small>'+progressBar(s.items)+'</span>'+
      (n?'<em>'+n+' ready</em>':''),'group-'+i,s===section?'current':'')
    }).join('')+'</div>'
@@ -204,7 +206,7 @@ const workshop=(()=>{
  function upgradeRow(p){
   let s=state(p),n=rankOf(p),full=s==='maxed',locked=s==='locked'
   const parent=locked?label(p.parent)+(p.parent[4]>1?' rank '+required(p):''):''
-  let caption=tab==='affordable'?(p.unlock?'Weapon unlock':p.category):locked?'Needs '+parent:full?'Fully upgraded':p.unlock?'Weapon unlock':'Rank '+n+' / '+p[4]
+  let caption=s==='gated'?'Win Dogleg':tab==='affordable'?(p.unlock?'Weapon unlock':p.category):locked?'Needs '+parent:full?'Fully upgraded':p.unlock?'Weapon unlock':'Rank '+n+' / '+p[4]
   let icon=tab==='affordable'&&campaign?pic(sectionOf(p).group):art(p)
   let price=full?svg('check')+'Max':token(p.money)+cost(p)
   let name=label(p)+', '+caption+(full?'':', '+cost(p)+' '+currencyNames[p.money])
@@ -215,21 +217,33 @@ const workshop=(()=>{
  function groupRows(title,items){
   return items.length?'<div class="groupLabel">'+title+'</div>'+items.map(upgradeRow).join(''):''
  }
+ function readyRigs(){return campaign?rosterIds().filter(rigReady):[]}
+ function turretLinks(ids){
+  return ids.map(id=>btn(thumbnail(rigAt(id))+'<span class="rowName">'+rigName(id)+'<small>'+(rigAt(id).mk?'Upgrade to Mk '+(rigAt(id).mk+1):'Choose a role')+'</small></span><span class="rowPrice">'+token('parts')+rigPrice(id)+'</span>'+svg('next'),'unit-'+id,'upgradeRow '+(rigReady(id)?'ready':''))).join('')
+ }
  function listContent(){
   if(tab==='weapons')return directory()
   if(tab==='affordable'){
-   const title='<div class="shelfTitle">Ready to upgrade<small>'+ready.length+' available</small></div>'
+   const title='<div class="shelfTitle">Ready to upgrade<small>'+(ready.length+readyRigs().length)+' available</small></div>'+turretLinks(readyRigs())
+   if(!ready.length&&readyRigs().length)return title
    if(!ready.length){
-    let complete=data.every(p=>state(p)==='maxed')
+    let complete=data.every(p=>state(p)==='maxed')&&(!campaign||rosterIds().every(id=>!rigPrice(id)))
     let next=data.filter(p=>state(p)==='open'&&p.money===(campaign?'parts':'cores')).sort((a,b)=>cost(a)-cost(b))[0]
     let tip=campaign?'Earn parts for kills, even on a loss. Win Standard maps for licenses and stop every enemy for medals.':earn.cores
     let action=next?btn('View '+label(next)+' · Need '+amount(cost(next)-funds(next.money),next.money),'suggest-'+next[0]):btn('Browse upgrades','list')
+    if(campaign){
+     const id=rosterIds().filter(i=>rigPrice(i)).sort((a,b)=>rigPrice(a)-rigPrice(b))[0]
+     if(id!=null&&(!next||rigPrice(id)<=cost(next)))action=btn('View '+rigName(id)+' · Need '+amount(rigPrice(id)-progress.parts,'parts'),'unit-'+id)
+    }
     return title+'<div class="noFunds">'+svg(complete?'check':'bonus')+'<h3>'+(complete?'All upgrades complete':'Nothing affordable yet')+'</h3>'+(complete?'':'<p>'+tip+'</p>')+action+'</div>'
    }
    return title+(campaign?['parts','clear','perfect']:['cores']).map(k=>groupRows(currencyNames[k],ready.filter(p=>p.money===k).sort((a,b)=>cost(a)-cost(b)))).join('')
   }
   const items=section.items,base=items.filter(p=>!advanced.has(p[0]))
-  let html=banner()+groupRows('Core upgrades',base)
+  let guns=campaign&&section.group==='bow'
+  let html=banner()
+  if(guns&&rosterIds().some(id=>rigPrice(id)!=null))html+='<div class="groupLabel">My turrets</div>'+turretLinks(rosterIds().filter(id=>rigPrice(id)!=null))
+  html+=groupRows(guns?'Shared upgrades':'Core upgrades',base)
   for(let lane of [0,1]){
    let path=items.filter(p=>advanced.get(p[0])?.lane===lane)
    if(path.length)html+=groupRows(label(path[0])+' path',path)
@@ -247,7 +261,7 @@ const workshop=(()=>{
  }
  function renderList(){
   updateWallet()
-  $('readyLabel').textContent='Ready · '+ready.length
+  $('readyLabel').textContent='Ready · '+(ready.length+readyRigs().length)
   for(let b of $('libraryTabs').children)b.setAttribute('aria-pressed',b.dataset.action===tab)
   const el=$('catalog')
   el.innerHTML='<div class="catalogBody">'+listContent()+'</div>'
@@ -380,7 +394,7 @@ const workshop=(()=>{
   }
   let stat=advanced.get(p[0])?.metric||stats[p[0]],value=i=>stat?Number((stat[1]+i*stat[2]).toFixed(2))+(stat[3]||''):i?'On':'Off'
   let detail=p.unlock?kinds[p[0]][2]:tips[p[0]]||p[2]
-  if(p[0]==='pierce')detail='Each extra hit keeps '+(79+4*rank('bow_mod0'))+'% of the previous hit’s damage.'
+  if(p[0]==='pierce')detail='Pierce an extra target at '+(79+4*rank('bow_mod0'))+'% damage, or '+(87+4*rank('bow_mod0'))+'% for Lancers.'
   let statLine=p.unlock?'Weapon':stat?stat[0]:'Incendiary'
   if(p.unlock)value=i=>i?'Unlocked':'Locked'
   let priceTag=token(k)+amount(cost(p),k)
@@ -398,6 +412,7 @@ const workshop=(()=>{
    if(!full&&!locked&&gap>0)name='Short by '+gap
    if(!full&&!locked&&gap<=0&&child&&state(child)!=='locked')note='Permanent upgrade'
   }
+  if(s==='gated'){note='Win Dogleg to open specialist blueprints.';name='Locked'}
   $('inspector').style.setProperty('--tone',p.color)
   $('inspector').innerHTML='<div class="infoTop"><div class="infoImage">'+art(p)+'</div><div class="caption"><small>'+(p.unlock?'Weapon unlock':p.category+(p.mastery?' · Mastery':''))+'</small><h3>'+label(p)+'</h3></div>'+
    '<div class="levels">'+(full?'MAX':n+' / '+p[4])+'<div>'+Array.from({length:p[4]},(_,i)=>'<span class="'+(i<n?'on':'')+'"></span>').join('')+'</div></div></div>'+

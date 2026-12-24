@@ -817,3 +817,89 @@ article.lab.catalogue{
  #details .infoTop{padding-top:7px}
  #details button[data-action=dismiss]{top:16px}
 }
+
+/* Numbered field turrets replace the specialist catalog on the planning HUD. */
+#roster,main.operations:not(.planning):not(.fighting) #rack{display:none}
+main.operations:not(.planning):not(.fighting) #roster{
+ grid-area:1/1/3/-1;display:grid;grid-template-rows:1.35fr 1fr;gap:5px;min-height:0;height:100%}
+#lineup,.armoryTools,.fleetTabs,.fleetHead,.fleetHead em,.unitHead,.rankMarks{display:flex;align-items:center;gap:5px}
+#lineup,.armoryTools{align-items:stretch;min-height:0}
+#roster button{flex:1;min-width:0;min-height:0;padding:2px 4px;background:#14263d;border-color:#35516d;text-align:left;text-transform:none;font-size:17px;line-height:1.06}
+#roster button small,.specialKits small,.unitHead small,.route small{display:block;color:#adcae4;font-size:13px;margin-top:3px}
+#roster .chassis{touch-action:none;color:var(--accent);border-color:var(--accent);background:linear-gradient(110deg,#1d3950,#112336);box-shadow:inset 0 -3px var(--accent)}
+#roster .chassis.inUse{background:#112035;box-shadow:none;border-color:#354f68}
+#roster .chassis:not(.inUse) small,.enough small,#roster .enough small{color:var(--mint)}
+#roster .recruit{border-style:dashed}
+#roster .enough{border-color:#52cbae;background:#143a40}
+#roster svg,.fleetTabs svg{width:22px;height:22px;color:#9edbff;flex:none}
+.turretArt{width:54px;height:54px;filter:drop-shadow(0 3px 2px #020b13aa)}
+#roster .chassis span{white-space:nowrap}
+#roster button:active{filter:brightness(1.35)}
+#roster .armoryTools button{gap:10px;font-size:16px}
+#roster .armoryTools small{margin-top:1px}
+article.garage:not(.lab){background:linear-gradient(150deg,#18324d,#09172b 65%)}
+.fleetHead{justify-content:space-between}
+.fleetHead em{font-size:19px;color:#8fd8ff}
+.fleetHead i{height:23px;width:23px}
+.fleetTabs{margin-bottom:10px}
+article.garage .fleetTabs button{flex:1;min-width:0;padding:3px 1px;margin:0;flex-direction:column;gap:0;font-size:14px}
+.fleetTabs .turretArt{width:35px;height:35px}
+.unitHead{padding:10px;gap:12px;border-radius:12px;border:1px solid #46637d;background:radial-gradient(circle at left,#224867,#10223a 75%);font-size:24px;color:var(--accent,#d7ebff)}
+.unitHead small{font:500 13px system-ui}
+.unitHead .turretArt{height:72px;width:72px}
+.rankMarks{margin-left:auto;gap:3px}
+.rankMarks u{display:block;width:8px;height:19px;transform:skew(-12deg);border-radius:2px;background:#344d68}
+.rankMarks .filled{background:var(--accent)}
+.fleetHint{text-align:center;font:500 13px/1.3 system-ui;color:#c8def4;margin:11px 0 5px}
+article.garage .route{gap:10px;padding:6px 10px;justify-content:flex-start;text-align:left;line-height:1.15}
+article.garage .route:disabled{opacity:1}
+.route.rapid{--kit:#ffcf60}.route.spike{--kit:#72e6ff}.route.shell{--kit:#ff906b}
+.route .turretArt{width:47px;height:47px}
+.route span{color:var(--kit)}
+.route em{margin-left:auto;font-size:16px;color:var(--mint)}
+.route:disabled:not(.active) em{color:#a7bdd4}
+article.garage .route.active{border-color:var(--kit);background:#0c192a}
+.route.active em{color:var(--kit)}
+.specialKits{display:grid;gap:5px;grid-template-columns:repeat(3,minmax(0,1fr))}
+article.arsenal .specialKits button{flex-direction:column;gap:3px;line-height:1;margin:0}
+article.arsenal .armed,article:not(.lab) button.tuneRig{background:#163d43;color:var(--mint);border-color:#42af96}
+.arsenal .armed small{color:var(--mint)}
+#catalog .upgradeRow .turretArt{width:46px;height:46px}
+@media(max-width:675px){
+ #roster .many button{flex-direction:column;gap:0;text-align:center;font-size:13px;padding:0}
+ #roster .many .turretArt{width:32px;height:32px}
+ #roster .many button small{font-size:11px;margin:1px 0 3px;letter-spacing:0}
+}
+@media(max-width:370px){
+ #roster .many button{font-size:12px}
+ #roster .many .turretArt{height:27px}
+ .rankMarks u{width:5px}
+ .unitHead{font-size:20px}
+ .unitHead .turretArt{width:55px;height:55px}
+ .route small,.unitHead small{font-size:12px}
+ article.garage .route{gap:6px;padding:4px 6px}
+ .route .turretArt{width:39px;height:39px}
+ .route em{font-size:14px}
+}
+@media(orientation:landscape) and (max-height:540px){
+ main.operations:not(.planning):not(.fighting) #roster{grid-area:1/1/6/3;grid-template-rows:minmax(0,1fr) 48px;gap:3px}
+ #lineup{flex-direction:column;gap:3px}
+ #roster #lineup button{flex-direction:row;text-align:left;gap:3px;font-size:14px;line-height:1}
+ #roster #lineup .turretArt{width:34px;height:34px}
+ #roster #lineup small{font-size:11px;margin:1px}
+ #roster .armoryTools button{flex-direction:column;text-align:center;padding:0;font-size:12px;gap:2px}
+ #roster .armoryTools svg{display:none}
+ #roster .armoryTools button small{font-size:11px}
+ #roster .armoryTools{gap:3px}
+ @media(max-height:350px){
+  #roster #lineup .turretArt{width:26px;height:26px}
+  #roster #lineup button{font-size:12px}
+ }
+}
+article.saves button:not(:last-child){flex-direction:column;gap:4px;padding:12px}
+article.saves small{font:500 13px system-ui}
+.operations.fighting #tips{color:var(--mint);background:#0b1f2ef5;border:1px solid #346576}
+@media(prefers-reduced-motion:no-preference){
+ .garage .rankMarks .filled:not(:has(+.filled)){animation:rankLight .35s ease-out}
+ @keyframes rankLight{from{background:white;box-shadow:0 0 14px var(--accent)}}
+}

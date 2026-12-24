@@ -4,11 +4,15 @@ A portrait-first tower defense prototype for a modern mobile browser. Serve this
 
 ## Operations
 
-Start on Dogleg with one autocannon. Tap the map or drag a weapon from the rack to position it. The cyan sight adjusts the direction and angle of the firing sector. Drag farther from the base to narrow the arc, then tap Deploy. Tap a deployed gun to move it, choose a targeting priority or return it to the rack. The rack shows weapon availability and unlock costs. The Upgrades badge counts affordable upgrades. Drag directly from an existing gun to adjust its aim. Check the other sectors for gaps. Guns can sit on roads or high ground as long as their bases do not overlap or seal off the gate.
+Start on Dogleg with a single Scout. Tap a bend or drag the turret from the rack, then tap Deploy. A Scout starts with a light single barrel and tracks in all directions. Drag from its base to focus on a lane for 30% more damage. Drag farther to narrow the arc. Tap a deployed gun to reposition it, change its target priority, upgrade it or return it to the rack. Place guns on roads or high ground without overlapping bases or sealing off the gate.
+
+Open My turrets to manage each numbered Scout. Spend 2 parts for a first role, then 7, 18, 48 and 130 to advance to Mk 5. Switch roles for free between attempts. Each turret keeps its own rank across roles, maps and layouts. Recruit four more Scouts for 5, 12, 35 and 90 parts. Each starts at stock rank and benefits from shared research. The Workshop and the rack offer the same purchases.
 
 Pinch to zoom and use two fingers to pan. Tap Fit to reset the camera. Launch locks the layout for that attempt. Tap ahead of a group to fire a missile. Hold to slow time and preview the blast, slide to aim, then release to fire. Tap Fire missile to strike a crowd automatically. Both ways of firing use the same missile and cooldown. The battle HUD shows remaining enemies, gate health and the parts earned so far. Tap the pause button to review the controls.
 
-Kills earn parts at the end of each attempt, including defeats. Open the kill breakdown to compare weapons and see your best score. The extra cannon suggestion opens its Workshop upgrade for review. Purchases are permanent. In Standard, the first victory on each map awards a weapon license and opens the next map. A perfect clear awards a medal for special upgrades. Each license and medal can be earned once. The game saves purchases, results and the last deployed layout per map in local storage under breachlineOps1. Reloading returns you to planning.
+Even a defeat pays at least 2 parts if you score a kill. Before Recovery upgrades you earn one part per 22 kills on Dogleg or 18 elsewhere, rounded up and subject to that minimum. Open the results breakdown to compare guns. Winning Dogleg opens specialist blueprints. Each Standard map awards one weapon license on its first win and a medal on its first perfect clear.
+
+Open the planning menu and choose Campaign saves to switch between two local campaigns. Your original progress stays in Campaign 1. Older saves with purchases or a cleared map start with Mk 3 Repeaters in place of their autocannons. Existing specialist unlocks are retained. The game stores layouts, upgrades and results in breachlineOps1 and breachlineOps2. Reloading returns to planning.
 
 | Operation | Enemies |
 | --- | ---: |
@@ -26,11 +30,14 @@ Tap a deployed gun and cycle Target to prioritize the enemy closest to the gate,
 
 ## Weapons and testing
 
-Tap Range during planning or tap a locked weapon to try it. Pick a turret, reposition it, adjust its arc, then tap Test fire. The 12-second test repeats the same incoming stream with your current upgrades. Trials do not cost parts, award loot or overwrite your layout. Use the slider to adjust width without changing the bearing. Tap the degree readout to switch to automatic tracking. The results panel for each operation has a Weapon kills breakdown.
+Tap Range during planning, choose Firing range on a turret, or open a specialist blueprint to try it. Pick a turret, reposition it, adjust its arc, then tap Test fire. The 12-second test repeats the same incoming stream with your current upgrades. Trials do not cost parts, award loot or overwrite your layout. Use the slider to adjust width without changing the bearing. Tap the degree readout to switch to automatic tracking. The results panel for each operation has a Weapon kills breakdown.
 
 | Weapon | Placement | Unlock |
 | --- | --- | --- |
-| Autocannon | Sweep a straight lane with four-round bursts | Starting weapon |
+| Scout | Cover a bend with automatic tracking | Starting turret |
+| Repeater | Fire rapid bursts around a bend | Scout role |
+| Lancer | Pierce a column along a straight lane | Scout role |
+| Flak | Hit a cluster with explosive shells | Scout role |
 | Canister gun | Fire a wide fan into a close corner | 6 parts |
 | Flamethrower | Burn through a choke point and leave time for the burn to work | 1 license |
 | Mortar | Aim ahead of a packed group and scatter survivors | 1 license |
@@ -45,7 +52,7 @@ A frost pulse exposes enemies for 1.8 seconds, up to 2.8 with Permafrost. All ot
 
 ## Workshop
 
-Open Upgrades to browse 128 permanent campaign upgrades with 404 ranks. Tap Weapons or the weapon banner to switch weapons and see your progress. Ready lists affordable purchases by currency and price. When funds are low, it points to the cheapest available parts upgrade.
+Open Upgrades to browse 128 shared campaign upgrades with 404 ranks, plus each Scout’s individual ranks. Tap Weapons or the weapon banner to switch weapons and see your progress. Ready lists affordable purchases by currency and price. When funds are low, it points to the cheapest available parts upgrade.
 
 Tap a row to compare the current effect with the next rank. View requirement takes you to the upgrade you need. Only the separate Upgrade or Unlock button spends currency. On a phone, swipe down from the detail header, tap outside it or use the close button to return to the list. Wide screens show details alongside the list.
 
@@ -53,7 +60,7 @@ Each of the ten turrets and the command missile has two specialization paths. In
 
 Full tree opens the optional map. Drag to pan and pinch to zoom. Tap the center control between − and + to fit the full tree. Tap List to inspect the selected upgrade in the catalog. The Survival tech lab uses a separate set of six upgrades paid for with tech cores.
 
-Overcharge adds 20% damage per rank. Each cannon penetration retains 79% of the previous hit’s damage in operations.
+Overcharge adds 20% damage per rank. Lancer rounds retain 87% damage per penetration. Other Scout rounds retain 79% before Jacketed cores.
 
 ## Survival
 

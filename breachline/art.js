@@ -47,8 +47,8 @@ function oct(x,y,r,f,b,w=1){
 }
 // Different mount profiles stay identifiable at battle scale.
 const trim={frost:'#76fffa',saw:'#ff9f21',pod:'#ff8256',scatter:'#fca66b',rail:'#60ccff',laser:'#fe486e',bow:'#ffcc68',flame:'#ff7040',bomb:'#bccd94',arc:'#65e9ff'}
-function tower(type,level,a,recoil=0){
- const accent=trim[type],dark='#101717'
+function tower(type,level,a,recoil=0,build=null){
+ const accent=build?.color||trim[type],dark='#101717'
  oval(2,4,16,14,'#19191383')
  oct(0,1,13,'#323832','#151916',1.4)
  oct(0,-.5,12,'#687164','#a2a797',.8)
@@ -59,7 +59,22 @@ function tower(type,level,a,recoil=0){
  oval(0,0,10.3,10.3,'#202520','#101611',.9)
  local(0,0,1,()=>{
  c.translate(0,recoil)
- if(type==='bow'){
+ if(build&&build.path!=='rapid'){
+  const spike=build.path==='spike',shell=build.path==='shell'
+  let length=spike?27:shell?17:19,w=spike?3.6:shell?5.2:2.15
+  box(-w,-length,2*w,length,1,'#4f6065',dark,1)
+  line([-w*.5,-length+1,-w*.5,-6],'#c6d7d4',1)
+  box(-w-1,-length-.5,2*w+2,4,1,'#16212e',dark,1)
+  line([-w,-length+2,w,-length+2],accent,1.35)
+  if(spike){
+   for(let i of [-1,1])for(let j=0;j<5;j++)line([i*2,-9-j*2.7,i*4,-9-j*2.7],accent,1.2)
+   line([0,-25,0,-7],'#91f8ff',1.1)
+  }
+  if(shell){
+   box(-7,-10,14,4,1,'#b64f2d',dark,1)
+   for(let i of [-1,1])for(let j=0;j<3;j++)oval(i*8,-3+j*4,2,2,accent,dark,1)
+  }
+ }else if(type==='bow'){
  for(let side of [-1,1]){
  let x=side*3.1
  box(x-1.6,-22,3.2,18,.6,'#505b56',dark,1)
@@ -162,7 +177,9 @@ function tower(type,level,a,recoil=0){
  for(let j=0;j<3;j++)line([-3,j*1.6-1,3,j*1.6-1],'#171d1a',1)
  line([-3,5,3,5],accent,1.6)
  },a)
- for(let j=0;j<level;j++)box((j-(level-1)/2)*4-1.5,10,3,2,0,'#fff2bb')
+ let marks=build?build.mk:level
+ for(let j=0;j<marks;j++)box((j-(marks-1)/2)*4-1.5,10,3,2,0,build?accent:'#fff2bb')
+ if(build&&marks>=3)for(let i of [-1,1])line([i*11,-5,i*11,5],accent,1.6)
 }
 function cargo(x,y,w,h,col,ang=0){
  local(x,y,1,()=>{

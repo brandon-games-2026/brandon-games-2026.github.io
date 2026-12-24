@@ -64,7 +64,7 @@ function canPlace(type){return campaign?inventory(type)>0:gold>=kinds[type][1]}
 function directional(k){return ['bow','flame','rail','laser','saw'].includes(k)}
 function weapon(type,x,y,paid=0){
  let facing=Math.atan2((210-x)*.65,Math.max(32,y*.53))
- return {type,x,y,paid,angle:facing,facing,arc:campaign?({bow:32,rail:18,flame:42,laser:38,saw:24}[type]||54):90,focus:directional(type),priority:0,volley:0,shatters:0,spreads:0,round:0,score:0,assists:0,level:1,timer:0,scan:0}
+ return loadRig({type,x,y,paid,angle:facing,facing,arc:campaign?({bow:32,rail:18,flame:42,laser:38,saw:24}[type]||54):90,focus:directional(type)&&!(campaign&&type==='bow'),priority:0,volley:0,shatters:0,spreads:0,round:0,score:0,assists:0,burst:0,level:1,timer:0,scan:0},campaign&&type==='bow'?Math.max(0,nextRig()):0)
 }
 function placeUI(){
  dirty=true
@@ -85,7 +85,14 @@ function placeUI(){
  $('tips').hidden=false
  if(campaign&&!trial){
   let strip=$('editing')
-  if(strip.dataset.type!==d.type){
+  if(d.build){
+   const key=d.rig+d.build.path+d.build.mk
+   if(strip.dataset.type!==key){
+    strip.dataset.type=key
+    strip.querySelector('i').style.backgroundImage='url('+rigImage(d.build)+')'
+    strip.querySelector('span').textContent=rigName(d.rig)
+   }
+  }else if(strip.dataset.type!==d.type){
    strip.dataset.type=d.type
    strip.querySelector('i').style.backgroundImage=$('rack').querySelector('[data-gun="'+d.type+'"] i').style.backgroundImage
    strip.querySelector('span').textContent=kinds[d.type][0]
@@ -103,7 +110,7 @@ function placeUI(){
 function updateArc(){
  dirty=true
  const d=draft
- const label=d.focus?d.arc+'° '+(!d.priority&&(d.type==='bow'||d.type==='flame')?'sweep':'focus')+'<small>'+(campaign?'Tap for 360°':'+30% power')+'</small>':'360°<small>Auto track</small>'
+ const label=d.focus?d.arc+'° '+(!d.priority&&(d.type==='bow'||d.type==='flame')?'sweep':'focus')+'<small>'+(campaign?'Tap for 360°':'+30% power')+'</small>':'360°<small>Tap to focus</small>'
  const button=$('focus')
  if(button.dataset.label!==label){
   button.dataset.label=label;button.innerHTML=label
@@ -112,7 +119,7 @@ function updateArc(){
  $('angle').value=d.arc
  $('angle').disabled=!d.focus
 }
-function plan(type,at,original=null){
+function plan(type,at,original=null,rig){
  aim=''
  if(original)draft={...original,original,placed:true}
  else if(draft){
@@ -120,6 +127,7 @@ function plan(type,at,original=null){
  if(!draft.custom)draft.focus=directional(type)
  }
  else draft={...weapon(type,210,270),placed:false}
+ if(rig!=null)loadRig(draft,rig)
  if(at)setPosition(at)
  ui()
 }
@@ -178,7 +186,7 @@ arcControl.onpointerup=arcControl.onpointercancel=arcControl.onlostpointercaptur
  if(e.type==='pointerup')slideArc(e)
  if(arcDrag?.id===e.pointerId)arcDrag=null
 }
-$('range').onclick=()=>testGun(towers[0]?.type||'bow')
+$('range').onclick=()=>testGun(towers[0]?.type||'bow',false,towers[0]?.rig??0)
 $('exitTrial').onclick=()=>operation()
 $('cancel').onclick=discard
 $('focus').onclick=()=>{draft.focus=!draft.focus;draft.custom=true;placeUI()}
@@ -187,6 +195,7 @@ $('deploy').onclick=()=>{
  const {x,y,type,focus,facing,arc,original}=draft
  let cost=original||campaign?0:kinds[type][1]
  let updated={...(original||weapon(type,x,y,cost)),x,y,focus,facing,arc,angle:facing,sweep:0,jet:null,beam:null,ignite:0}
+ if(draft.build)loadRig(updated,draft.rig)
  let layout=original?towers.map(t=>t===original?updated:t):[...towers,updated]
  if(!installLayout(layout))return notify('Leave a route through the pass')
  gold-=cost;remember();discard();play(0);burst(x,y,21,'#ffcf69')
@@ -271,7 +280,7 @@ function drag(e){
  if(crosshair){crosshair=p;return}
  if(g.card){
  if(!g.active&&(p.y<0||p.y>600||p.x<0||p.x>420))return
- if(!g.active){selectWeapon(g.card);g.active=true;resize();p=mapPoint(e)}
+ if(!g.active){if(g.rig!=null)plan('bow',null,null,g.rig);else selectWeapon(g.card);g.active=true;resize();p=mapPoint(e)}
  if(draft)setPosition(p)
  return
  }
@@ -327,7 +336,7 @@ field.onclick=e=>{
  if(pick>=0)return towerMenu(pick)
  if(campaign){
  let type=Object.keys(names).find(canPlace)
- return type?plan(type,p):notify('Tap a gun to move it or open the workshop')
+ return type?plan(type,p):notify('Tap a gun to upgrade or move it')
  }
  if(gold<70)return notify('Need 70 credits to build')
  plan('bow',p)
@@ -336,7 +345,7 @@ document.addEventListener('pointermove',drag)
 // Quick fire uses the same flight time, damage and cooldown as manual fire.
 // Only scan when pressed, and lead a dense group by its current movement.
 function missileFlight(){return .32-.04*rank('fire_mod0')}
-function reloadTime(){return 1.6/(1+.15*rank('reload'))}
+function reloadTime(){return 3.2/(1+.15*rank('reload'))}
 $('missile').onclick=()=>{
  if(!campaign||trial||mode!=='battle'||modal||crosshair||cd.fire>0)return
  let target,highest=-1
@@ -501,12 +510,13 @@ function towerMenu(i){
  let hint=['Use the standard firing pattern','Intercept the leading enemy','Aim for crowded stretches of road','Prioritize enemies with the most health']
  let order=btn('<span class="desc">Target · '+orders[a.priority||0]+'<small>'+hint[a.priority||0]+'</small></span>›','priority')
  if(campaign){
+  if(a.build)name=rigName(a.rig)+' · '+rigRank(a.build)
   let active=a.priority||0
   if(a.focus&&['bow','flame'].includes(a.type))hint[0]='Sweep back and forth across the arc'
   let choices=orders.map((title,n)=>'<button data-action="target-'+n+'" aria-pressed="'+(n===active)+'">'+(n===active?workshop.svg('check'):'')+title+'</button>').join('')
   let summary=weaponSummary(a,Math.round(range(a))+' range · '+(a.focus?a.arc+'° arc · +30% power':'360° tracking'))
-  return show('tower',name,summary+'<div class="eyebrow">Target priority</div><div class="choices">'+choices+'</div><p>'+hint[active]+'</p>'+
-   btn('Move or aim','move','credits')+'<div class="choices">'+btn('Upgrades','research-'+(a.type==='bow'?'guns':a.type))+btn('Firing range','test-'+a.type)+btn('Return to rack','sell','returnGun')+btn('Done','back')+'</div>')
+  return show('tower',name,summary+(a.build?btn('Upgrade or change role','unit-'+a.rig,'tuneRig'):'')+'<div class="eyebrow">Target priority</div><div class="choices">'+choices+'</div><p>'+hint[active]+'</p>'+
+   btn('Move or aim','move','credits')+'<div class="choices">'+btn(a.build?'Shared tech':'Upgrades','research-'+(a.type==='bow'?'guns':a.type))+btn('Firing range','test-'+a.type)+btn('Return to rack','sell','returnGun')+btn('Done','back')+'</div>')
  }
  s='<p>'+desc+'<br>Range '+Math.round(range(a))+' • '+gold+' credits</p>'
  if(a.level<3)s+=option(a.type,'Upgrade to level '+(a.level+1),'More damage, shots and range',fee,'upgrade',gold<fee)
@@ -528,10 +538,11 @@ function results(win){
 }
 function reward(n){earned+=n;meta.gems+=n;save()}
 function upgrade(t){return Math.floor(kinds[t.type][1]*(t.level===1?1.15:1.9))}
-function range(t){return kinds[t.type][3]*(1+.06*skill[5]+.07*rank('reach'))+8*(t.level-1)+6*rank(t.type+'_range')+(t.type==='bow'?20*rank('scope'):0)}
+function range(t){return (t.build?.reach||kinds[t.type][3])*(1+.06*skill[5]+.07*rank('reach'))+8*(t.level-1)+6*rank(t.type+'_range')+(t.type==='bow'?20*rank('scope'):0)}
 panel.onclick=e=>{
  let b=e.target.closest('button');if(!b||b.disabled)return
  let k=b.dataset.action,a=towers[selected]
+ if(modal==='lab'&&k?.startsWith('unit-')){garage(+k.slice(5));return}
  if(modal==='lab'){
   if(k!=='back'){workshop.action(k);return}
   if(workshop.back())return
@@ -704,7 +715,7 @@ function insideSector(t,u,v){
 }
 function coverage(t,active){
  let r=range(t),dir=t.facing-Math.PI/2
- let edge=active&&$('deploy').disabled?'#ff6c52':active?'#83ffdf':trim[t.type]
+ let edge=active&&$('deploy').disabled?'#ff6c52':active?'#83ffdf':t.build?.color||trim[t.type]
  c.save()
  c.translate(t.x,t.y)
  c.beginPath()
@@ -844,7 +855,11 @@ function mounts(now){
  if(t.jet)drawJet(t)
  let kick=recoilStrength[t.type]||0
  let recoil=Math.max(0,kick-(clock-(t.fired??-10))*24)
- local(t.x,t.y,.88,()=>tower(t.type,t.level,mode==='ready'?previewAngle(t,now):t.angle,recoil))
+ local(t.x,t.y,.88,()=>tower(t.type,t.level,mode==='ready'?previewAngle(t,now):t.angle,recoil,t.build))
+ if(t.build&&mode==='ready'&&!draft){
+  box(t.x-9,t.y+12,18,11,3,'#0a1826',t.build.color,.85)
+  c.fillStyle=t.build.color;c.font='10px barlow';c.textAlign='center';c.fillText(serialName(t.rig),t.x,t.y+21)
+ }
  if(mode==='battle'&&t.timer>0&&t.cycle>.4){
  let charge=1-t.timer/t.cycle
  c.beginPath();c.arc(t.x,t.y,14,.65,2.49)
@@ -860,7 +875,7 @@ function mounts(now){
  for(let t of towers)if(t!==draft.original)oval(t.x,t.y,30,30,'#ff634016','#ffb27d91',1)
  if(draft.placed){
  coverage(draft,true)
- local(draft.x,draft.y,.88,()=>tower(draft.type,draft.level,previewAngle(draft,now)))
+ local(draft.x,draft.y,.88,()=>tower(draft.type,draft.level,previewAngle(draft,now),0,draft.build))
  }
 }
 // Compare aligned files in narrow angle bins. Choose an actual target
@@ -1035,7 +1050,8 @@ function attack(t,dt){
  }
  if(t.timer>0||error>.06)return
  const u=Math.sin(t.angle),v=-Math.cos(t.angle)
- const side=bow?(t.side=t.side>0?-2.4:2.4):0
+ const config=t.build
+ const side=bow&&(!config||config.path==='rapid')?(t.side=t.side>0?-2.4:2.4):0
  const length=rail?23:mortar?14:bow?18:16
  let x=t.x+u*length-side*v,y=t.y+v*length+side*u
  t.fired=clock;t.volley++
@@ -1052,9 +1068,14 @@ function attack(t,dt){
  }else if(k==='pod'){
   salvo(t,a,r,d);interval=2.32/(1+.12*rank('guidance'));play(2)
  }else if(bow){
-  // Longer belts extend the burst before the feed pause.
-  t.burst=((t.burst||0)+1)%(4+rank('bow_mod1'))
-  interval=campaign?(t.burst?.05:.118)/(1+.18*rank('rpm')):.041
+  const rapid=config?.path==='rapid'
+  t.burst=rapid?(t.burst+1)%(4+rank('bow_mod1')):t.volley%4
+  interval=.041
+  if(config){
+   const cycle=1/config.rate
+   const burst=rapid?(t.burst?.73:1.81):1/(1+.05*rank('bow_mod1'))
+   interval=cycle*burst/(1+.18*rank('rpm'))
+  }
   play(1)
  }else if(mortar){
   let len=Math.min(r,Math.hypot(tx-t.x,ty-t.y))
@@ -1089,8 +1110,9 @@ function attack(t,dt){
   let spread=bow?0:((i%count)/(count-1)-.5)*(i>=count?.52:1)*(t.focus?Math.min(t.arc*Math.PI/180,.92):.92)
   let angle=bow?confined(t,t.angle+(i?.038:0)):confined(t,t.angle+spread)
   shots.push({owner:t,incendiary,pellet:!bow,x:t.x+u*10-side*v,y:t.y+v*10+side*u,
-   u:Math.sin(angle),v:-Math.cos(angle),range:r-10,d:bow?1.92*d:2.65*d,
-   pierce:bow?(campaign?1+rank('pierce'):2+l):2+rank('scatter_mod0'),seen:[],explosive:bow&&rank('bow_blast')&&t.volley%8===0})
+   u:Math.sin(angle),v:-Math.cos(angle),range:r-10,d:bow?(config?.damage||1.92)*d:2.65*d,
+   path:config?.path,flak:config?.blast,
+   pierce:bow?(campaign?config.pierce+rank('pierce'):2+l):2+rank('scatter_mod0'),seen:[],explosive:bow&&rank('bow_blast')&&t.volley%8===0})
  }
 }
 // Evaluate a beam as a line of finite width. Sample a corridor of cells
@@ -1177,15 +1199,16 @@ function advanceShots(dt){
  let pointBlank=p.pellet&&(a.x-p.owner.x)**2+(a.y-p.owner.y)**2<=45*45
  hit(a,p.d*(pointBlank?1+.12*rank('scatter_close'):1),p.incendiary?'fire':'round',p.u,p.v,p.owner)
  shove(a,p.u,p.v,p.pellet?64+10*rank('scatter_impact'):36+8*rank('bow_shock'));p.seen.push(a.id)
+ if(p.flak&&p.seen.length===1)blast(a.x,a.y,p.flak,p.d*.9,false,p.owner)
  if(p.explosive&&p.seen.length===1)blast(a.x,a.y,14,p.d*.75,false,p.owner)
  if(p.seen.length===1&&(!p.pellet||a.id%3===0)){
  effects.push({x:a.x,y:a.y,tx:a.x+p.u*4,ty:a.y+p.v*4,life:.12,max:.12,color:'#ff9635',width:1.8})
  }
- if(campaign&&!p.pellet)p.d*=.79+.04*rank('bow_mod0')
+ if(campaign&&!p.pellet)p.d*=(p.path==='spike'?.87:.79)+.04*rank('bow_mod0')
  if(!--p.pierce){travel=a.along;break}
  }
  let x=p.x+p.u*travel,y=p.y+p.v*travel
- effects.push({x:p.x,y:p.y,tx:x,ty:y,life:.093,max:.093,pellet:p.pellet,color:'#fff1a9',incendiary:p.incendiary,width:1.25})
+ effects.push({x:p.x,y:p.y,tx:x,ty:y,life:.093,max:.093,pellet:p.pellet,color:'#fff1a9',path:p.path,incendiary:p.incendiary,width:1.25})
  p.x=x;p.y=y;p.range-=travel
  if(!p.pierce||p.range<=0)continue
  }
@@ -1525,7 +1548,8 @@ function render(now,dt){
  if(shot){
  // A short hot streak moves with the leading edge of the round.
  let x=p.tx+(p.x-p.tx)*.48,y=p.ty+(p.y-p.ty)*.48
- line([x,y,p.tx,p.ty],p.incendiary?'#ff5522':'#ffad3f70',p.incendiary?3.8:p.pellet?1.6:3.2)
+ let streak=p.path==='spike'?'#55e6ff':p.path==='shell'?'#ff682f':p.incendiary?'#ff5522':'#ffad3f70'
+ line([x,y,p.tx,p.ty],streak,p.path==='shell'?5:p.path==='spike'?3.6:p.incendiary?3.8:p.pellet?1.6:3.2)
  line([x,y,p.tx,p.ty],'#fffad0',p.pellet?.8:1.25)
  }else{
  if(!spark){
