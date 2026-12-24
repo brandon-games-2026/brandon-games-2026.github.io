@@ -380,7 +380,7 @@ function blast(x,y,r,d,air=false){
  shove(a,u,v,impulse)
  }
  })
- detonate(x,y,r)
+ detonate(x,y,r,air)
  return n
 }
 function chain(t,a,d){
@@ -425,18 +425,6 @@ function coverage(t,active){
 // A stream takes six physics ticks to cross its range. Each section keeps
 // its launch direction so a moving barrel leaves a curved trail of heat.
 const jetLength=6
-const flamePuffs=Array.from({length:16},()=>imageOf(48,44,2,()=>{
- gradient(21,['#ffffcde8','#ffda8496','#ff902000'])
- for(let i=0;i<55;i++){
- let x=(rand()-.5)*35,y=(rand()-.5)*18,r=rand()*2.5+1
- oval(x,y,r,r+3,'#ffb94b90')
- }
- for(let i=0;i<82;i++){
- let x=(rand()-.5)*32,y=(rand()-.5)*15,r=rand()*1.85+.75
- oval(x,y,r,r+3.65,Math.abs(x)<10?'#fff8cfed':'#ffe1a2de')
- }
- for(let i=0;i<18;i++)oval((rand()-.5)*40,-4-rand()*13,.8,rand()*2,'#ffdf94')
-}))
 function advanceJet(t,dt){
  let jet=t.jet
  if(!jet&&!t.ignite)return
@@ -457,28 +445,51 @@ function advanceJet(t,dt){
  hit(a,dt*f.power*(3.15+.4*t.level)*(1.12-.32*len/r),'fire',f.x,f.y)
  })
 }
+// Join the traveling sections at shared edges. This preserves the bend
+// during a sweep without drawing separate balls of fire along the stream.
+const ribbonX=new Float32Array(jetLength+1),ribbonY=ribbonX.slice()
+const halfX=ribbonX.slice(),halfY=ribbonX.slice()
+function flameStrip(start,end,scale,fill){
+ c.beginPath()
+ for(let i=start;i<=end;i++)c.lineTo(ribbonX[i]+scale*halfX[i],ribbonY[i]+scale*halfY[i])
+ for(let i=end;i>=start;i--)c.lineTo(ribbonX[i]-scale*halfX[i],ribbonY[i]-scale*halfY[i])
+ c.closePath();c.fillStyle=fill;c.fill()
+}
 function drawJet(t){
- let r=range(t),span=(r-10)/jetLength
- for(let k=jetLength-1;k>=0;k--){
- let f=t.jet[k]
- if(!f)continue
- let d=10+(k+.5)*span,x=t.x+f.x*d,y=t.y+f.y*d
- let w=d*.52+2.5,h=span*2.33
- // Bridge consecutive sections so a turning jet forms a continuous ribbon.
- let previous=t.jet[k-1]
- if(previous){
- let px=t.x+previous.x*(d-span),py=t.y+previous.y*(d-span)
- line([x,y,px,py],'#ffb34299',d*.34)
- line([x,y,px,py],'#fff3cb',d*.25)
+ let span=(range(t)-10)/jetLength,jet=t.jet
+ c.save();c.translate(t.x,t.y)
+ for(let k=0;k<jetLength;){
+ if(!jet[k]){k++;continue}
+ let start=k
+ while(k<jetLength&&jet[k])k++
+ for(let j=start;j<=k;j++){
+ let a=jet[j===start?j:j-1],b=jet[j===k?j-1:j]
+ let x=(a.x+b.x)*.5,y=(a.y+b.y)*.5,d=10+j*span
+ let w=Math.max(1.35,(d-10)*.218)+.45*Math.sin(4.7*a.frame+j)
+ ribbonX[j]=d*x;ribbonY[j]=d*y
+ halfX[j]=-w*y;halfY[j]=w*x
  }
- local(x,y,1,()=>{
- c.globalAlpha=.84
- c.drawImage(flamePuffs[(f.frame+k*3)&15],-w*.5,-h*.5,w,h)
- },f.angle)
+ flameStrip(start,k,1.24,'#ff912e4a')
+ flameStrip(start,k,1,'#ffbe54df')
+ flameStrip(start,k,.86,'#ffedb9')
+ flameStrip(start,k,.55,'#fff8d9')
+ // Each packet carries its own seed from the nozzle to the leading edge.
+ for(let j=start;j<k;j++){
+ let f=jet[j],end=j===k-1
+ c.beginPath()
+ for(let n=0;n<(end?31:6);n++){
+ let phase=(f.frame*17+n*73)%101/101
+ let lateral=((n*37+f.frame*13)%83/41-1)*(end?1.04:1.25)
+ let d=10+(j+(end?.77+.51*phase:phase))*span
+ let side=(d-7)*.19*lateral
+ let x=d*f.x-side*f.y,y=d*f.y+side*f.x,r=1+phase*4
+ c.moveTo(x,y);c.lineTo(x+r*f.x,y+r*f.y)
  }
- if(t.jet[0]){
- line([t.x,t.y,t.x+t.jet[0].x*16,t.y+t.jet[0].y*16],'#fffeec',2.4)
+ c.lineCap='round';c.lineWidth=end?2.5:1.5
+ c.strokeStyle=end?'#ffeeb5de':'#fff3c29e';c.stroke()
  }
+ }
+ c.restore()
 }
 function mounts(){
  if(mode==='ready'||draft){
@@ -620,7 +631,7 @@ function step(dt){
  play(3);p.index++
  if(p.index===7)notify('Airstrike • '+p.hits+' hits')
  }
- if(p.time>2.15)strike=null
+ if(p.time>1.92)strike=null
  }
  for(let t of towers)if(t){
  attack(t,dt)
@@ -790,9 +801,10 @@ const shellFrames=Array.from({length:26},(_,j)=>imageOf(144,144,1,()=>{
  }
  c.globalAlpha=1
 }))
-function detonate(x,y,r){
+function detonate(x,y,r,air=false){
  stamp(crater,x,y,r*2.75)
- effects.push({blast:true,x,y,r,life:1.04,max:1.04})
+ let duration=air?.66:1.04
+ effects.push({blast:true,x,y,r,air,life:duration,max:duration})
 }
 let sx,sy,ratio,width,height
 function resize(){
@@ -842,12 +854,12 @@ function render(now,dt){
  // marked strip to the front. Thin exhaust trails mark the flight path.
  for(let j=1;j<13;j++){
  if(time<j*.035)continue
- let y=150-(time-j*.035)*250
+ let y=132-(time-j*.035)*295
  c.globalAlpha=(1-j/13)*.46
  sprite(plume[j%3],Math.sin(j*7)*1.3,y,5+j*1.25)
  }
  c.globalAlpha=1
- c.translate(0,150-time*250)
+ c.translate(0,132-time*295)
  c.scale(.74,.74)
  path([0,-25,4,-16,5,-5,27,8,27,13,4,8,4,18,10,23,10,26,0,23,-10,26,-10,23,-4,18,-4,8,-27,13,-27,8,-5,-5,-4,-16],'#3a4548','#1c2224',1.4)
  line([-2,-16,-2,14],'#afb6a8',1.7)
@@ -865,8 +877,18 @@ function render(now,dt){
  let f=p.life/p.max;c.globalAlpha=Math.max(0,f)
  if(p.blast){
  let size=p.r*3.1
- c.globalAlpha=1
+ c.globalAlpha=p.air?Math.min(1,f*1.25):1
  sprite(shellFrames[Math.min(25,Math.floor((1-f)*26))],p.x,p.y,size)
+ if(p.air&&f>.61){
+ // A short cluster of hot cores, followed by a fast clearing dust cloud.
+ let q=(1-f)/.39
+ c.globalAlpha=1-q*q
+ for(let i=-1;i<=1;i++){
+ let x=p.x+i*p.r*.46,y=p.y+Math.sin(p.y+i*4)*7
+ sprite(hot,x,y,p.r*1.7)
+ oval(x,y,p.r*(.23+q*.15),p.r*(.24+q*.13),'#fff8d8')
+ }
+ }
  }else if(p.width){
  if(p.color==='#98faff'){
  let x=(p.x+p.tx)*.5,y=(p.y+p.ty)*.5
