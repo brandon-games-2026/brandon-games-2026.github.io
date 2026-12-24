@@ -839,6 +839,8 @@ function ui(){
 const phoneSheet=matchMedia('(max-width:560px) and (orientation:portrait)')
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
 function sheetHandle(header){
+ // Claim the header swipe so a following button tap won't stop a native fling.
+ header.addEventListener('touchmove',holdGameTouch,{passive:false})
  let pull=null
  header.onpointerdown=e=>{
   if(!phoneSheet.matches||!e.isPrimary||e.button!==0||e.target.closest('button'))return

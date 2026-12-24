@@ -1143,3 +1143,14 @@ article.pause button.dropSetting{padding:10px 14px;justify-content:space-between
  box-shadow:0 5px 14px #020b1aaa
 }
 #carry i,#carry svg{width:46px;height:46px}
+/* Keep icon hit testing on the button, even during press feedback. */
+main>header button>*,main>footer button>*,.menuTop button>*{pointer-events:none}
+@media(max-width:410px),(orientation:landscape) and (max-height:540px){
+ main.operations:not(.planning):not(.fighting) #start{font-size:clamp(13px,4.3vw,17px);white-space:nowrap;padding:1px}
+ main.operations:not(.planning):not(.fighting) #start small{font-size:11px;letter-spacing:0}
+}
+@media(orientation:landscape) and (max-height:540px){
+ main.operations:not(.planning):not(.fighting) #start{font-size:13px;white-space:normal}
+ .operations:not(.fighting) #start span{line-height:1}
+ .operations:not(.fighting) #start small{font-size:10px;margin-top:1px}
+}
