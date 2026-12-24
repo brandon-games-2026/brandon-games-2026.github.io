@@ -6,10 +6,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#1b1530">
+<meta name="theme-color" content="#07132b">
 <meta name="format-detection" content="telephone=no">
-<title>THE HORDE</title>
-  <script type="module" crossorigin src="./assets/index-CVtgIjfV.js"></script>
+<title>The Horde · Crown Rush</title>
+<meta name="description" content="Command a slime horde. Draw loops around five knights, steal crowns and evolve your swarm.">
+  <script type="module" crossorigin src="./lobby.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/CanvasPool-DMjA8GIF.js">
   <link rel="modulepreload" crossorigin href="./assets/canvasUtils-8WAulICR.js">
   <link rel="modulepreload" crossorigin href="./assets/init-DFsiOxk2.js">
@@ -17,19 +18,20 @@
   <link rel="modulepreload" crossorigin href="./assets/getTextureBatchBindGroup-CB_rmm0A.js">
   <link rel="modulepreload" crossorigin href="./assets/CanvasRenderer-DuR4r56R.js">
   <link rel="stylesheet" crossorigin href="./assets/index-CIxuURGZ.css">
+<link rel="stylesheet" href="night.css"><link rel="icon" href="slime.svg"><link rel="preload" href="moon.webp" as="image">
 </head>
-<body>
+<body class="home">
 <div id="game"></div>
 <div id="hud">
   <div class="row top">
-    <div id="hRound">Round 1/5</div>
+    <button id="stop" aria-label="Pause"><svg width="12" height="14"><path fill="white" d="M0 0h4v14H0zM8 0h4v14H8z"/></svg></button><div id="hRound">Round 1/5</div>
     <div id="hTimer">0:30</div>
     <div id="hHearts">♥♥♥</div>
   </div>
   <div class="row hero">
-    <div id="hHeroName">Knight <b id="hHeroLv">Lv 1</b></div>
+    <div id="hHeroName"><span id="foe">Knight</span> <b id="hHeroLv">Lv 1</b></div>
     <div class="bar hp"><i id="hHp"></i><span id="hShield"></span></div>
-    <div id="hPot">🧪2</div>
+    <div id="hPot">0</div>
   </div>
   <div class="row souls">
     <div class="lbl">Souls</div>
@@ -42,10 +44,40 @@
 <div id="logo">THE HORDE</div>
 <div id="fx"></div>
 <div id="banner"></div>
-<div id="bottom"><span id="hordeCount">Horde 0</span><span id="mutIcons"></span></div>
+<div id="bottom"><span id="hordeCount">Horde 0</span><div id="ink">Line <meter min="0" max="1" value="1"></meter></div><span id="mutIcons"></span></div>
 <div id="cards"></div>
 <div id="end"></div>
-<div id="pause"><div>Paused<br><small>Tap to keep playing</small></div></div>
 <div id="fps"></div>
-</body>
-</html>
+<div id="crown" hidden><svg viewBox="0 0 52 44"><path d="M8 36 3 9 17 19 26 3 35 19 49 9 44 36Z" fill="#ffbd26" stroke="#231037" stroke-width="5" stroke-linejoin="round"/><path d="M9 26 5 12 17 21 26 6 35 21 47 12 43 26ZM10 31H42V35H10Z" fill="#fff180"/><path d="M26 17l5 6-5 6-5-6" fill="#fd3150"/></svg></div>
+<section id="pause">
+ <div class="panel"><h2>Paused</h2><p id="brief"></p>
+ <button class="action" id="resume">Resume</button>
+ <button class="minor audio"></button><button class="minor quit">End run</button></div>
+</section>
+<main id="lobby">
+ <nav>
+ <a href="../"><svg viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></svg> Games</a>
+ <button id="records" aria-label="Records"><svg viewBox="0 0 24 24"><path d="M6 3h12v5q0 7-6 7T6 8V3M6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v5m-5 1h10"/></svg></button>
+ <button class="audio" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="wave" d="M16 8q4 4 0 8m3-11q6 7 0 14"/><path class="mute" d="M16 9l6 6m0-6-6 6"/></svg></button>
+ </nav>
+ <div id="start">
+ <h1 aria-label="The Horde">
+ <svg viewBox="0 0 540 248" aria-hidden="true">
+ <defs>
+ <linearGradient id="goo" x2="0" y2="1"><stop stop-color="#f1ff84"/><stop offset=".47" stop-color="#bcff21"/><stop offset="1" stop-color="#75d500"/></linearGradient>
+ <g id="word"><text x="270" y="201" text-anchor="middle" font-size="173" textLength="515" lengthAdjust="spacingAndGlyphs">HORDE</text>
+ <path d="M28 197q10 0 10 17c0 22 13 19 13 1q0-19 12-19m70-2q9 3 9 14c0 14 11 14 11 0q0-10 9-13m222 1q10 0 10 14c0 24 15 21 15 0q0-12 10-16m55 3q9 0 9 9c0 12 10 12 10 0q0-10 10-10"/></g>
+ </defs>
+ <g stroke="#041126" stroke-linejoin="round" paint-order="stroke" stroke-width="14">
+ <text x="270" y="75" text-anchor="middle" font-size="86" fill="#fff8d9">THE</text>
+ <path fill="#a6f71c" d="M169 40L75 52 169 60ZM371 40L465 52 371 60Z"/>
+ <use href="#word" transform="translate(0 10)" fill="#286317"/><use href="#word" fill="#468c09"/></g>
+ <use href="#word" fill="#377913" y="7"/><use href="#word" fill="url(#goo)"/>
+ </svg></h1>
+ <p>You’re the slimes. Crush the knights.</p>
+ <button class="action" id="play"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 4Q5 1 8 3L21 11Q22 12 21 13L8 21Q5 23 5 20Z"/></svg> Play</button>
+ <button class="minor" id="guide"><span>?</span> How to play</button>
+ </div>
+ <dialog id="sheet" class="panel"><button id="close" aria-label="Close">×</button><div id="content"></div></dialog>
+</main>
+</body></html>
