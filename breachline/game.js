@@ -89,8 +89,17 @@ function placeUI(){
  $('tips').textContent=note
  deploy.disabled=!d.placed||error||(!edit&&!canPlace(d.type))
  deploy.innerHTML=edit?'Apply':campaign?'Deploy':'Deploy<small>'+fee+' credits</small>'
- $('focus').innerHTML=d.focus?d.arc+'° '+(!d.priority&&(d.type==='bow'||d.type==='flame')?'sweep':'focus')+'<small>'+(campaign?'Tap for 360°':'+30% power')+'</small>':'360°<small>Auto track</small>'
- $('focus').setAttribute('aria-pressed',String(d.focus))
+ updateArc()
+}
+function updateArc(){
+ dirty=true
+ const d=draft
+ const label=d.focus?d.arc+'° '+(!d.priority&&(d.type==='bow'||d.type==='flame')?'sweep':'focus')+'<small>'+(campaign?'Tap for 360°':'+30% power')+'</small>':'360°<small>Auto track</small>'
+ const button=$('focus')
+ if(button.dataset.label!==label){
+  button.dataset.label=label;button.innerHTML=label
+ }
+ button.setAttribute('aria-pressed',String(d.focus))
  $('angle').value=d.arc
  $('angle').disabled=!d.focus
 }
@@ -133,7 +142,33 @@ function discard(){
  draft=gesture=null
  ui()
 }
-$('angle').oninput=()=>{draft.arc=+$('angle').value;draft.custom=true;placeUI()}
+// Use the same captured gesture for the whole slider drag, including
+// when a finger strays above or below the track. Keep native keyboard input.
+const arcControl=$('angle')
+let arcDrag=null
+arcControl.oninput=()=>{
+ if(!draft)return
+ draft.arc=+arcControl.value;draft.custom=true;updateArc()
+}
+function slideArc(e){
+ if(arcDrag?.id!==e.pointerId||!draft)return
+ let fraction=Math.max(0,Math.min(1,(e.clientX-arcDrag.x)/arcDrag.width))
+ arcControl.value=Math.round(+arcControl.min+fraction*(arcControl.max-arcControl.min))
+ arcControl.oninput()
+}
+arcControl.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0||arcControl.disabled||!draft||gesture||pinch)return
+ e.preventDefault()
+ let r=arcControl.getBoundingClientRect()
+ arcDrag={id:e.pointerId,x:r.left+9,width:r.width-18}
+ arcControl.setPointerCapture(e.pointerId)
+ slideArc(e)
+}
+arcControl.onpointermove=slideArc
+arcControl.onpointerup=arcControl.onpointercancel=arcControl.onlostpointercapture=e=>{
+ if(e.type==='pointerup')slideArc(e)
+ if(arcDrag?.id===e.pointerId)arcDrag=null
+}
 $('range').onclick=()=>testGun(towers[0]?.type||'bow')
 $('exitTrial').onclick=()=>operation()
 $('cancel').onclick=discard
@@ -172,9 +207,18 @@ function spread(){
  let [a,b]=pointers.values(),r=field.getBoundingClientRect()
  return {x:(a.clientX+b.clientX-r.left*2-width)/2,y:(a.clientY+b.clientY-r.top*2-height)/2,d:Math.max(5,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))}
 }
+// Keep a drag owned by its starting surface, even across the HUD. Do not
+// intercept menu scrolling or the Workshop's independent gesture handlers.
+function holdGameTouch(e){
+ if(e.cancelable)e.preventDefault()
+}
+for(const surface of main.querySelectorAll(':scope > header,:scope > section,:scope > footer')){
+ surface.addEventListener('touchmove',holdGameTouch,{passive:false})
+ surface.addEventListener('gesturestart',holdGameTouch,{passive:false})
+}
 for(let b of $('rack').children){
  b.onpointerdown=e=>{
- if(!e.isPrimary||b.disabled||trial||!canPlace(b.dataset.gun))return
+ if(pointers.size||!e.isPrimary||b.disabled||trial||!canPlace(b.dataset.gun))return
  gesture={card:b.dataset.gun,id:e.pointerId}
  b.setPointerCapture(e.pointerId)
  }
@@ -187,6 +231,8 @@ for(let b of $('rack').children){
 }
 field.onpointerdown=e=>{
  if(modal||e.button!==0)return
+ // Two fingers can start a camera gesture before the one-finger drag commits.
+ if(arcDrag||gesture?.card||gesture?.active||pointers.size>=2)return
  field.setPointerCapture(e.pointerId)
  pointers.set(e.pointerId,e)
  if(pointers.size>1){
@@ -200,6 +246,7 @@ field.onpointerdown=e=>{
 }
 function drag(e){
  if(pointers.has(e.pointerId))pointers.set(e.pointerId,e)
+ else if(gesture?.id!==e.pointerId)return
  if(pinch&&pointers.size>=2){
  let s=spread()
  zoom=Math.max(1,Math.min(3.5,pinch.zoom*s.d/pinch.d))
@@ -221,6 +268,10 @@ function drag(e){
  }
  let moved=Math.hypot((p.x-g.start.x)*sx,(p.y-g.start.y)*sy)*zoom
  if(trial&&mode==='battle')return
+ // Touch screens often send a tiny move before the intended aiming stroke.
+ // Keep the original anchor until the drag threshold or a tap release.
+ if(!g.active&&moved<=9&&e.type!=='pointerup')return
+ if(moved>9)g.active=true
  if(trial&&!draft&&moved>9){
  if(mode==='end')testGun(towers[0].type,true)
  let t=towers[0];plan(t.type,g.pick<0?g.start:null,t);g.rotate=true
@@ -239,10 +290,13 @@ function drag(e){
  }
  if(!g.rotate){setPosition(p);return}
  let u=p.x-draft.x,v=draft.y-p.y,d=Math.hypot(u,v)
- if(moved<4||d*zoom*Math.min(sx,sy)<10)return
+ if(!g.active||d*zoom*Math.min(sx,sy)<10)return
+ let wasFocused=draft.focus
  draft.facing=draft.angle=Math.atan2(u,v)
  draft.arc=Math.round(12+138*(1-Math.min(1,d/range(draft)))**1.65)
- draft.focus=draft.custom=true;placeUI()
+ draft.focus=draft.custom=true
+ if(wasFocused)updateArc()
+ else placeUI()
 }
 field.onclick=e=>{
  if(draft||modal||performance.now()<ignoreTap)return
@@ -289,6 +343,12 @@ function release(e){
 }
 document.addEventListener('pointerup',release)
 document.addEventListener('pointercancel',release)
+field.addEventListener('lostpointercapture',release)
+function clearGameTouches(){
+ pointers.clear();arcDrag=pinch=gesture=crosshair=null
+}
+window.addEventListener('blur',clearGameTouches)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearGameTouches()})
 function init(){
  campaign=false;skill=meta.skills;mission=null;resetView();chooseMap(null)
  main.classList.remove('campaign','fighting')
