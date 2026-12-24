@@ -17,7 +17,51 @@ function terrainMask(){
  return mask.slice()
 }
 const ground=terrainMask()
-function navigation(layout){
+const steps8=[1,-1,W,-W,W+1,W-1,1-W,-1-W]
+// A low rail blocks footsteps but leaves every firing line open.
+// Its rounded ends let approaching ranks slide around either side.
+const railHalf=15,railRadius=6,railLimit=2
+let barriers=[]
+function railDist(b,x,y){
+ const u=Math.cos(b.angle),v=Math.sin(b.angle)
+ x-=b.x;y-=b.y
+ const t=Math.max(-railHalf,Math.min(railHalf,x*u+y*v))
+ return Math.hypot(x-u*t,y-v*t)
+}
+function railError(b,others,layout){
+ if(!Number.isFinite(b.angle)||!(b.x>=24&&b.x<=396&&b.y>=65&&b.y<=495&&ground[index(b.x,b.y)]))return 'Place the center on the road, away from the entry and gate'
+ if(layout.some(t=>railDist(b,t.x,t.y)<24))return 'Leave more space around the turret'
+ // Closest points of non-crossing segments include at least one end.
+ for(const a of others){
+  for(const [s,t] of [[a,b],[b,a]])for(const d of [-railHalf,0,railHalf]){
+   if(railDist(t,s.x+d*Math.cos(s.angle),s.y+d*Math.sin(s.angle))<25)return 'Leave a gap between barriers'
+  }
+ }
+ return ''
+}
+// Check for a continuous lane with room for several bodies abreast.
+// Only used when placing objects, never per enemy or simulation step.
+const passage=new Uint8Array(N),flood=new Int32Array(N)
+function hasPassage(mask){
+ passage.fill(0)
+ for(let j=0;j<N;j++)if(mask[j]>1)passage[j]=1
+ let first=0,last=0
+ const start=index(210,-40)
+ flood[last++]=start;passage[start]=0
+ while(first<last){
+  const i=flood[first++]
+  if(i>=index(0,536))return true
+  for(let k=0;k<4;k++){
+   const j=i+steps8[k]
+   if(passage[j]){passage[j]=0;flood[last++]=j}
+  }
+ }
+ return false
+}
+const liveField={mask,dist,dx,dy}
+const previewField={mask:new Uint8Array(N),dist:new Float32Array(N),dx:new Float32Array(N),dy:new Float32Array(N)}
+function navigation(layout,rails=[],field=liveField){
+ const {mask,dist,dx,dy}=field
  mask.set(ground);dist.fill(1e6)
  // A concrete mounting ring becomes part of the terrain. Leave a soft
  // shoulder so the field turns before a unit touches the emplacement.
@@ -28,13 +72,23 @@ function navigation(layout){
  if(mask[j]&&s<18*18)mask[j]=s<14*14?0:1
  }
  }
- const steps=[1,-1,W,-W,W+1,W-1,-W+1,-W-1],q=[],queued=new Uint8Array(N)
+ for(const b of rails){
+  for(let v=Math.floor(b.y/2)-14;v<=Math.floor(b.y/2)+14;v++)
+  for(let u=Math.max(0,Math.floor(b.x/2)-14);u<=Math.min(W-1,Math.floor(b.x/2)+14);u++){
+   const j=u+(v+35)*W
+   if(!mask[j])continue
+   const d=railDist(b,2*u+1,2*v+1)
+   if(d<railRadius+6)mask[j]=d<railRadius?0:1
+  }
+ }
+ if(rails.length&&!hasPassage(mask))return false
+ const q=[],queued=new Uint8Array(N)
  for(let x=179;x<242;x+=2){let j=index(x,544);q.push(j);dist[j]=0}
  for(let k=0;k<q.length;k++){
  let j=q[k];queued[j]=0
  for(let u=0;u<8;u++){
- let n=j+steps[u]
- if(!mask[n]||(u>=4&&(!mask[j+(u%2===0?1:-1)]||!mask[j+Math.sign(steps[u])*W])))continue
+ let n=j+steps8[u]
+ if(!mask[n]||(u>=4&&(!mask[j+(u%2===0?1:-1)]||!mask[j+Math.sign(steps8[u])*W])))continue
  let d=dist[j]+(u<4?1:1.4142)*(mask[n]===1?1.65:1)
  if(dist[n]>d+.0001){dist[n]=d;if(!queued[n]){q.push(n);queued[n]=1}}
  }
@@ -78,7 +132,6 @@ function measureDrift(){
 const potential=new Float32Array(cells), queue=new Int32Array(cells), pending=new Uint8Array(cells)
 const ux=new Float32Array(cells),uy=new Float32Array(cells)
 const offsets=[1,-1,cols,-cols,cols+1,cols-1,1-cols,-1-cols]
-const steps8=[1,-1,W,-W,W+1,W-1,1-W,-1-W]
 let refresh=0
 function refreshRoads(){
  ux.fill(0);uy.fill(0);open.fill(0)
@@ -90,9 +143,10 @@ function refreshRoads(){
 refreshRoads()
 // Commit the layout only if the entrance and all existing ranks still
 // have a route. A base built in a swarm displaces nearby bodies locally.
-function installLayout(layout){
+function installLayout(layout,rails=barriers){
+ if(rails.length>railLimit||rails.some((b,i)=>railError(b,rails.slice(0,i),layout)))return false
  const moved=[]
- let valid=navigation(layout)
+ let valid=navigation(layout,rails)
  if(valid)for(let a of units){
  if(roadAt(a.x,a.y))continue
  let x,y,best=24*24
@@ -103,9 +157,9 @@ function installLayout(layout){
  if(x===undefined){valid=false;break}
  moved.push({a,x,y})
  }
- if(!valid){navigation(towers);return false}
+ if(!valid){navigation(towers,barriers);return false}
  for(let {a,x,y} of moved){a.x=a.x0=x;a.y=a.y0=y}
- towers=layout
+ towers=layout;barriers=rails
  for(let t of towers){t.lock=null;t.scan=0}
  refreshRoads()
  return true

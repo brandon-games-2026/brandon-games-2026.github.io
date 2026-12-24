@@ -71,6 +71,7 @@ function placeUI(){
  let edit=draft?.original,deploy=$('deploy')
  main.classList.toggle('planning',!!draft)
  main.classList.toggle('moving',!!edit)
+ main.classList.toggle('barricading',draft?.type==='barrier')
  $('placement').hidden=!draft
  $('tips').className=''
  for(let b of $('rack').children){
@@ -81,6 +82,7 @@ function placeUI(){
  b.classList.toggle('selected',draft?.type===k)
  }
  if(!draft)return
+ if(draft.type==='barrier')return barrierUI()
  let d=draft,fee=kinds[d.type][1]
  $('tips').hidden=false
  if(campaign&&!trial){
@@ -100,7 +102,9 @@ function placeUI(){
   strip.querySelector('small').textContent=Math.round(range(d))+' range · '+(d.focus?'Focused +30% damage':'All directions')
  }
  let error=d.placed&&towers.some(t=>t!==edit&&Math.hypot(t.x-d.x,t.y-d.y)<31)
- let note=error?'Too close to another weapon':!d.placed?'Tap anywhere on the map to position':d.focus?'Tap to move • Drag farther for a tighter arc':'Tap to move • Tracks in every direction'
+ const nearRail=d.placed&&barriers.some(b=>railDist(b,d.x,d.y)<24)
+ error||=nearRail
+ let note=nearRail?'Leave more space around the barrier':error?'Too close to another weapon':!d.placed?'Tap anywhere on the map to position':d.focus?'Tap to move • Drag farther for a tighter arc':'Tap to move • Tracks in every direction'
  $('tips').className=error?'error':''
  $('tips').textContent=note
  deploy.disabled=!d.placed||error||(!edit&&!canPlace(d.type))
@@ -119,6 +123,72 @@ function updateArc(){
  $('angle').value=d.arc
  $('angle').disabled=!d.focus
 }
+// Keep barrier edits separate from the live field until Apply. The touch
+// target extends beyond the short rail, yielding to a closer gun.
+function pickBarrier(p){
+ let best=null,range=Math.max(10,20/(zoom*Math.min(sx,sy)))
+ const gun=towers[pickTower(p)]
+ if(gun)range=Math.min(range,Math.hypot(gun.x-p.x,gun.y-p.y))
+ for(const b of barriers){
+  const d=railDist(b,p.x,p.y)
+  if(d<range){best=b;range=d}
+ }
+ return best
+}
+function planBarrier(original=null){
+ if(!campaign||trial||mode!=='ready'||draft||(!original&&barriers.length>=railLimit))return
+ draft={type:'barrier',x:0,y:0,angle:0,...original,original,placed:!!original}
+ ui()
+}
+function proposedRails(d,remove=false){
+ const {x,y,angle}=d,b={x,y,angle}
+ if(remove)return barriers.filter(a=>a!==d.original)
+ return d.original?barriers.map(a=>a===d.original?b:a):[...barriers,b]
+}
+let flowDelay
+function barrierUI(){
+ const d=draft,edit=d.original
+ const degrees=Math.round(d.angle*180/Math.PI)
+ $('railAngle').value=degrees
+ $('rotateRail').innerHTML='Rotate ↻<small>'+degrees+'°</small>'
+ $('railInfo').firstChild.textContent='Barrier '+(edit?barriers.indexOf(edit)+1:barriers.length+1)+' / '+railLimit
+ $('deploy').textContent=edit?'Apply':'Place'
+ const tips=$('tips')
+ tips.hidden=false
+ const error=d.placed&&railError(d,barriers.filter(a=>a!==edit),towers)
+ $('deploy').disabled=!d.placed||!!error
+ tips.className=error?'error':''
+ tips.textContent=error||(!d.placed?'Tap a road to steer the horde':'Drag to move · Rotate to steer')
+ clearTimeout(flowDelay)
+ d.preview=false;dirty=true
+ if(!d.placed||error)return
+ // Coalesce moves. A second field keeps previewing and canceling side
+ // effect free, even if the proposed layout would close the pass.
+ flowDelay=setTimeout(()=>{
+  if(draft!==d)return
+  d.preview=navigation(towers,proposedRails(d),previewField)
+  if(!d.preview){
+   tips.textContent='Leave a wider route to the gate'
+   tips.className='error';$('deploy').disabled=true
+  }
+  dirty=true
+ },80)
+}
+function commitBarrier(remove=false){
+ const d=draft
+ if(!installLayout(towers,proposedRails(d,remove)))return notify('Leave a wider route to the gate')
+ remember();discard();play(0)
+}
+$('rotateRail').onclick=()=>{
+ draft.angle=(Math.round(draft.angle*180/Math.PI)+30)%180*Math.PI/180
+ barrierUI()
+}
+$('railAngle').oninput=()=>{
+ if(draft?.type!=='barrier')return
+ draft.angle=+$('railAngle').value*Math.PI/180
+ barrierUI()
+}
+$('removeRail').onclick=()=>commitBarrier(true)
 function plan(type,at,original=null,rig){
  aim=''
  if(original)draft={...original,original,placed:true}
@@ -150,6 +220,10 @@ function laneBearing(t){
 }
 function setPosition({x,y}){
  let d=draft
+ if(d.type==='barrier'){
+  d.x=Math.round(x);d.y=Math.round(y);d.placed=true
+  return barrierUI()
+ }
  d.x=Math.max(18,Math.min(402,x));d.y=Math.max(19,Math.min(514,y))
  if(!d.custom&&!d.original)d.facing=campaign&&d.focus?laneBearing(d):Math.atan2((210-d.x)*.65,Math.max(32,d.y*.53))
  d.angle=d.facing;d.placed=true
@@ -167,24 +241,26 @@ arcControl.oninput=()=>{
  if(!draft)return
  draft.arc=+arcControl.value;draft.custom=true;updateArc()
 }
-function slideArc(e){
- if(arcDrag?.id!==e.pointerId||!draft)return
- let fraction=Math.max(0,Math.min(1,(e.clientX-arcDrag.x)/arcDrag.width))
- arcControl.value=Math.round(+arcControl.min+fraction*(arcControl.max-arcControl.min))
- arcControl.oninput()
-}
-arcControl.onpointerdown=e=>{
- if(!e.isPrimary||e.button!==0||arcControl.disabled||!draft||gesture||pinch)return
- e.preventDefault()
- let r=arcControl.getBoundingClientRect()
- arcDrag={id:e.pointerId,x:r.left+9,width:r.width-18}
- arcControl.setPointerCapture(e.pointerId)
- slideArc(e)
-}
-arcControl.onpointermove=slideArc
-arcControl.onpointerup=arcControl.onpointercancel=arcControl.onlostpointercapture=e=>{
- if(e.type==='pointerup')slideArc(e)
- if(arcDrag?.id===e.pointerId)arcDrag=null
+for(const slider of [arcControl,$('railAngle')]){
+ const slide=e=>{
+  if(arcDrag?.id!==e.pointerId||!draft)return
+  const fraction=Math.max(0,Math.min(1,(e.clientX-arcDrag.x)/arcDrag.width))
+  slider.value=Math.round(+slider.min+fraction*(slider.max-slider.min))
+  slider.oninput()
+ }
+ slider.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0||slider.disabled||!draft||gesture||pinch||arcDrag)return
+  e.preventDefault()
+  const r=slider.getBoundingClientRect()
+  arcDrag={id:e.pointerId,x:r.left+9,width:r.width-18}
+  slider.setPointerCapture(e.pointerId)
+  slide(e)
+ }
+ slider.onpointermove=slide
+ slider.onpointerup=slider.onpointercancel=slider.onlostpointercapture=e=>{
+  if(e.type==='pointerup')slide(e)
+  if(arcDrag?.id===e.pointerId)arcDrag=null
+ }
 }
 $('range').onclick=()=>testGun(towers[0]?.type||'bow',false,towers[0]?.rig??0)
 $('exitTrial').onclick=()=>operation()
@@ -192,6 +268,7 @@ $('cancel').onclick=discard
 $('focus').onclick=()=>{draft.focus=!draft.focus;draft.custom=true;placeUI()}
 $('deploy').onclick=()=>{
  if(!draft||$('deploy').disabled)return
+ if(draft.type==='barrier')return commitBarrier()
  const {x,y,type,focus,facing,arc,original}=draft
  let cost=original||campaign?0:kinds[type][1]
  let updated={...(original||weapon(type,x,y,cost)),x,y,focus,facing,arc,angle:facing,sweep:0,jet:null,beam:null,ignite:0}
@@ -260,7 +337,8 @@ field.onpointerdown=e=>{
  if(campaign&&!trial&&mode==='battle'&&cd.fire<=0)crosshair=p
  let rotate=draft?.placed&&near(draft.x,draft.y)
  if(draft?.placed&&draft.focus)rotate||=near(draft.x+Math.sin(draft.facing)*handle(draft),draft.y-Math.cos(draft.facing)*handle(draft))
- gesture={id:e.pointerId,rotate,start:p,pick:!draft&&!aim&&(!campaign||mode==='ready')?pickTower(p):-1}
+ const wall=!draft&&campaign&&!trial&&mode==='ready'?pickBarrier(p):null
+ gesture={id:e.pointerId,rotate,start:p,wall,pick:!draft&&!aim&&(!campaign||mode==='ready')?pickTower(p):-1}
 }
 function drag(e){
  if(pointers.has(e.pointerId))pointers.set(e.pointerId,e)
@@ -280,7 +358,12 @@ function drag(e){
  if(crosshair){crosshair=p;return}
  if(g.card){
  if(!g.active&&(p.y<0||p.y>600||p.x<0||p.x>420))return
- if(!g.active){if(g.rig!=null)plan('bow',null,null,g.rig);else selectWeapon(g.card);g.active=true;resize();p=mapPoint(e)}
+ if(!g.active){
+  if(g.card==='barrier')planBarrier()
+  else if(g.rig!=null)plan('bow',null,null,g.rig)
+  else selectWeapon(g.card)
+  g.active=true;resize();p=mapPoint(e)
+ }
  if(draft)setPosition(p)
  return
  }
@@ -290,6 +373,12 @@ function drag(e){
  // Keep the original anchor until the drag threshold or a tap release.
  if(!g.active&&moved<=9&&e.type!=='pointerup')return
  if(moved>9)g.active=true
+ if(!draft&&g.wall&&g.active)planBarrier(g.wall)
+ if(draft?.type==='barrier'){
+  if(!g.active&&draft.placed&&railDist(draft,p.x,p.y)<8)return
+  if(g.active&&g.wall)return setPosition({x:g.wall.x+p.x-g.start.x,y:g.wall.y+p.y-g.start.y})
+  return setPosition(p)
+ }
  if(trial&&!draft&&moved>9){
  if(mode==='end')testGun(towers[0].type,true)
  let t=towers[0];plan(t.type,g.pick<0?g.start:null,t);g.rotate=true
@@ -332,6 +421,8 @@ field.onclick=e=>{
  if(p.x<0||p.x>420)return notify('Target the pass')
  strike={...p,time:0,index:0,hits:0};cd.fire=14/(1+.15*skill[3]);aim='';play(2);ui();return
  }
+ const wall=campaign&&mode==='ready'?pickBarrier(p):null
+ if(wall)return planBarrier(wall)
  let pick=pickTower(p)
  if(pick>=0)return towerMenu(pick)
  if(campaign){
@@ -393,7 +484,7 @@ function init(){
  let [name,cost]=kinds[b.dataset.gun]
  b.lastElementChild.textContent=cost;b.setAttribute('aria-label',name+' '+cost+' credits')
  }
- draft=gesture=null;units=[]
+ draft=gesture=null;units=[];barriers=[]
  installLayout([{...weapon('bow',151,143),focus:false}])
  effects=[];wave=1;hp=150+skill[2]*50;gold=190+skill[1]*30
  kills=earned=0;rate=1;prepare();closePanel()
@@ -869,10 +960,18 @@ function mounts(now){
  if(t.type==='rail'&&charge>.65)sprite(ion,t.x+19*Math.sin(t.angle),t.y-19*Math.cos(t.angle),32*(charge-.65))
  }
  }
+ for(const b of barriers)if(b!==draft?.original)drawBarrier(b,mode==='ready'?barriers.indexOf(b)+1:0)
  if(!draft)return
  c.fillStyle='#06100d35';c.fillRect(0,0,420,600)
  c.setLineDash([6,5]);box(3,3,414,527,4,null,'#f6ffe894',1);c.setLineDash([])
  for(let t of towers)if(t!==draft.original)oval(t.x,t.y,30,30,'#ff634016','#ffb27d91',1)
+ if(draft.type==='barrier'){
+  if(draft.placed){
+   if(draft.preview)drawFlow(draft)
+   drawBarrier(draft,0,$('deploy').disabled?'#ff6852':'#7effd9')
+  }
+  return
+ }
  if(draft.placed){
  coverage(draft,true)
  local(draft.x,draft.y,.88,()=>tower(draft.type,draft.level,previewAngle(draft,now),0,draft.build))

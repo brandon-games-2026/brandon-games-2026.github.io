@@ -317,7 +317,7 @@ function rosterButtons(){
 }
 function renderRoster(){
  const box=$('roster'),next=nextRig()
- const key=JSON.stringify([progress.rigs,rosterIds().map(onField),progress.parts,progress.clear[0],towers.map(t=>t.type),Object.keys(names).map(inventory)])
+ const key=JSON.stringify([barriers.length,progress.rigs,rosterIds().map(onField),progress.parts,progress.clear[0],towers.map(t=>t.type),Object.keys(names).map(inventory)])
  if(box.dataset.key===key)return
  box.dataset.key=key
  const ids=rosterIds()
@@ -329,7 +329,14 @@ function renderRoster(){
  const status=unlocked?(support?support+' ready':'View arsenal'):'Win Dogleg'
  box.innerHTML='<div id="lineup" class="'+(ids.length>2?'many':'')+'">'+rosterButtons()+recruits+'</div>'+
   '<div class="armoryTools">'+btn(workshop.svg('forgeTool')+'<span>My turrets<small>'+(choices?choices+' can upgrade':ids.length+' / 5 owned')+'</small></span>','fleet','myGuns'+(choices?' enough':''))+
+  btn(workshop.svg('railBlock')+'<span>Barriers<small>'+(barriers.length===railLimit?'Edit both':(railLimit-barriers.length)+' left')+'</small></span>','barriers','railTool')+
   btn(workshop.svg('cases')+'<span>Specialists<small>'+status+'</small></span>','specialists')+'</div>'
+ const tool=box.querySelector('.railTool')
+ tool.onpointerdown=e=>{
+  if(!e.isPrimary||pointers.size||e.button!==0||barriers.length>=railLimit||draft)return
+  gesture={card:'barrier',id:e.pointerId}
+  tool.setPointerCapture(e.pointerId)
+ }
  for(let b of box.querySelectorAll('[data-rig]')){
   const id=+b.dataset.rig
   b.onpointerdown=e=>{
@@ -341,6 +348,11 @@ function renderRoster(){
  box.onclick=e=>{
   let b=e.target.closest('button')
   if(!b||modal||draft||mode!=='ready')return
+  if(b.dataset.action==='barriers'){
+   if(barriers.length<railLimit)return planBarrier()
+   return show('barriers','Barriers','<p>Both barriers are in use. Move, rotate or remove either one for free.</p>'+
+    barriers.map((b,i)=>btn('Edit barrier '+(i+1),'wall-'+i)).join('')+cancel())
+  }
   if(b.dataset.action==='fleet')return garage(preferredRig())
   if(b.dataset.action==='recruit')return garage(rigCount())
   if(b.dataset.action==='specialists')return specialistMenu()
@@ -440,6 +452,8 @@ function rigAction(k){
 
 function remember(){
  if(!campaign||trial)return
+ progress.barriers??=[]
+ progress.barriers[progress.at]=barriers
  progress.plans[progress.at]=towers.map(({x,y,type,focus,facing,arc,priority,rig})=>({x,y,type,focus,facing,arc,priority,rig}))
  persist()
 }
@@ -457,16 +471,17 @@ function chooseMap(m){
 function operation(i=progress.at){
  trial=false;previousTrial='';main.classList.remove('trial')
  campaign=true;skill=noSkills;progress.at=i;mission=scenario(i);report=null
- draft=gesture=null;units=[];towers=[];serial=0;wave=i%tourSize+1
+ draft=gesture=null;units=[];towers=[];barriers=[];serial=0;wave=i%tourSize+1
  chooseMap(missions[i%tourSize])
  main.classList.add('campaign');$('forge').setAttribute('aria-label','Workshop')
- $('field').setAttribute('aria-label',mission.name+'. Drag a gun to aim. Tap during battle to fire a missile.')
+ $('field').setAttribute('aria-label',mission.name+'. Drag a gun to aim or a barrier to move. Tap during battle to fire a missile.')
  let plan=progress.plans[i]||progress.plans[i-tourSize]||[]
  for(let t of plan)if(inventory(t.type)>0){
   const id=t.type==='bow'&&Number.isInteger(t.rig)&&t.rig>=0&&t.rig<rigCount()&&!towers.some(a=>a.rig===t.rig)?t.rig:nextRig()
   towers.push(loadRig({...weapon(t.type,t.x,t.y),...t,angle:t.facing},id))
  }
- if(!installLayout(towers))installLayout([])
+ const saved=progress.barriers?.[i]??progress.barriers?.[i-tourSize]??[]
+ if(!installLayout(towers,saved)&&!installLayout(towers,[]))installLayout([],[])
  gold=0;kills=earned=breaches=0;rate=1
  resetView();prepare();closePanel();persist()
 }
@@ -625,11 +640,11 @@ function operationMenu(){
  let battle=mode==='battle'
  let guide=battle?
   [['Fire missile','Tap the map to strike a spot or use Fire missile to target a crowd.'],['Aim precisely','Hold the map to slow time. Slide to aim and release to fire. Slide outside to cancel.']]:
-  [['Place','Tap a bend or drag a turret from the rack. Tap Deploy to save it.'],['Build','Open My turrets to recruit Scouts or fit a role to each gun. Ranks carry between maps.'],['Aim','Drag from a gun to aim. A focused arc adds 30% damage. Tap the angle to switch to full coverage.'],['Change target','Tap a deployed gun to choose a priority, move it or return it to the rack.']]
+  [['Place','Tap a bend or drag a turret from the rack. Tap Deploy to save it.'],['Barriers','Place two free barriers on a road. Drag to move, rotate to steer, then check the arrows. Tap a barrier to edit or remove it. Shots pass over them.'],['Build','Open My turrets to recruit Scouts or fit a role to each gun. Ranks carry between maps.'],['Aim','Drag from a gun to aim. A focused arc adds 30% damage. Tap the angle to switch to full coverage.'],['Change target','Tap a deployed gun to choose a priority, move it or return it to the rack.']]
  guide.push(['Camera','Pinch to zoom. Pan with two fingers. Tap Fit to reset.'])
  let help='<details class="guide"><summary>How to play</summary>'+guide.map(([title,text])=>'<p><strong>'+title+'</strong> '+text+'</p>').join('')+'</details>'
  let objective='<p>Keep the gate above zero against '+total.toLocaleString()+' enemies. Earn parts for kills even if the gate falls.</p>'
- let actions=battle?btn('Restart battle','retry'):btn('Maps & survival','maps')+btn('Campaign saves','saves')+btn('Clear layout','clearPlan','returnGun',!towers.length)
+ let actions=battle?btn('Restart battle','retry'):btn('Maps & survival','maps')+btn('Campaign saves','saves')+btn('Clear layout','clearPlan','returnGun',!towers.length&&!barriers.length)
  show('pause',mission.name+(battle?' · Paused':''),objective+btn(battle?'Resume battle':'Back to map','back','credits')+help+
   '<div class="choices">'+btn('Sound '+(meta.mute?'off':'on'),'mute')+actions+btn('Game library','library')+'</div>')
 }
@@ -654,8 +669,9 @@ function missionAction(k){
  else if(k==='maps')maps()
  else if(k==='saves')saveMenu()
  else if(k.startsWith('slot-'))switchCampaign(+k.slice(5))
- else if(k==='clearPlan')show('confirm','Return all guns to the rack?',btn('Clear layout','clearYes')+cancel())
- else if(k==='clearYes'){installLayout([]);remember();discard();closePanel()}
+ else if(k.startsWith('wall-')){closePanel();planBarrier(barriers[+k.slice(5)])}
+ else if(k==='clearPlan')show('confirm','Remove all guns and barriers?',btn('Clear layout','clearYes')+cancel())
+ else if(k==='clearYes'){installLayout([],[]);remember();discard();closePanel()}
  else if(k==='survival')init()
  else if(k.startsWith('tour-'))maps(+k.slice(5))
  else if(k.startsWith('op-')&&unlocked(+k.slice(3)))operation(+k.slice(3))
@@ -750,7 +766,7 @@ function roll(){
 function testGun(type,keep=false,id=0){
  const last=trial?towers[0]:null
  trial=true;trialSeed=373;mission=missions[0];wave=1
- selected=-1;gesture=draft=null;serial=0;rate=1;units=[];towers=[]
+ selected=-1;gesture=draft=null;serial=0;rate=1;units=[];towers=[];barriers=[]
  kills=breaches=0;chooseMap(mission)
  const gun=loadRig(weapon(type,last?.x??268,last?.y??135),keep?last.rig:id)
  gun.angle=gun.facing=last?.facing??-.28

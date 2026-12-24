@@ -2,6 +2,7 @@
 // This view shares their purchase rules and only owns selection and camera.
 const workshop=(()=>{
  const glyphs={
+  railBlock:'M2 6h20v9H2zM5 15v5M19 15v5M2 12l5-6m-2 9 8-9m-2 9 8-9m-2 9 5-6',
   forgeTool:'M4 20l-1-3 9-9a6 6 0 0 1 7-6l-4 4 3 3 4-4a6 6 0 0 1-7 7l-9 9z',
   rows:'M3 5h2m5 0h11M3 12h2m5 0h11M3 19h2m5 0h11',
   cases:'M3 8h18v12H3zM8 8V4h8v4M3 13h18M8 12v3M16 12v3',

@@ -903,3 +903,47 @@ article.saves small{font:500 13px system-ui}
  .garage .rankMarks .filled:not(:has(+.filled)){animation:rankLight .35s ease-out}
  @keyframes rankLight{from{background:white;box-shadow:0 0 14px var(--accent)}}
 }
+
+/* Barriers use the same footer space as a firing arc. */
+#railControls,#railInfo,#removeRail,.barricading #editing,.barricading #sector{display:none}
+#railActions{display:contents}
+#roster .armoryTools button{gap:6px}
+#roster .armoryTools .railTool{touch-action:none;background:#29303a;border-color:#776345}
+#roster .railTool svg,#roster .railTool small{color:#ffcf77}
+.barricading #railControls{display:flex;flex-direction:column;gap:6px;justify-content:center;min-width:0;width:100%}
+.barricading #railAngle{margin:0;width:100%;height:44px;accent-color:var(--mint);touch-action:none}
+.barricading #railControls #rotateRail{width:100%;min-height:44px;height:54px;flex:none;gap:2px}
+.barricading #rotateRail small{color:var(--mint);font-size:15px}
+.barricading.moving #railActions{display:flex;flex-direction:column-reverse;gap:5px}
+.barricading.moving #railActions button{height:45px;flex:1;min-height:44px}
+.barricading.moving #railActions #removeRail{display:flex;font-size:15px;color:#ffb299}
+@media(orientation:portrait),(min-height:541px){
+ main.operations.barricading #editing{display:none}
+ .barricading #railInfo{display:flex;align-items:center;justify-content:center;gap:10px;grid-column:1/-1;text-transform:none;font-size:18px}
+ #railInfo span{font-size:15px;color:var(--mint)}
+ .barricading #railControls{max-height:100%}
+ .barricading.moving #railActions{align-self:stretch;justify-content:center;max-height:114px}
+ @media(max-width:400px){
+  #roster .armoryTools button{font-size:15px;gap:4px}
+  #roster .armoryTools svg{width:18px}
+  #roster .armoryTools small{font-size:12px}
+ }
+ @media(max-width:355px){
+  #roster .armoryTools svg{display:none}
+  #roster .armoryTools button{text-align:center}
+ }
+ @media(max-height:730px){
+  .barricading #railControls #rotateRail{height:44px}
+  .barricading #railControls{gap:2px}
+ }
+}
+@media(orientation:landscape) and (max-height:540px){
+ #roster .armoryTools{display:grid;grid-template-columns:1fr 1fr 1fr}
+ #roster .armoryTools button{gap:1px;font-size:10px;letter-spacing:0}
+ #roster .armoryTools button small{display:none}
+ #roster .armoryTools button svg{display:block;width:20px}
+ #roster .myGuns span{font-size:0}
+ #roster .myGuns span:before{content:'Turrets';font-size:10px}
+ .barricading #railControls{max-height:100px}
+ .barricading.moving #railActions{width:100%}
+}

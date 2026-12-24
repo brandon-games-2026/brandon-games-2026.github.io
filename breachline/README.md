@@ -6,6 +6,10 @@ A portrait-first tower defense prototype for a modern mobile browser. Serve this
 
 Start on Dogleg with a single Scout. Tap a bend or drag the turret from the rack, then tap Deploy. A Scout starts with a light single barrel and tracks in all directions. Drag from its base to focus on a lane for 30% more damage. Drag farther to narrow the arc. Tap a deployed gun to reposition it, change its target priority, upgrade it or return it to the rack. Place guns on roads or high ground without overlapping bases or sealing off the gate.
 
+Each operation gives you two free barriers. Tap Barriers and then a road, or drag from the button. Rotate turns the barrier 30° at a time. The slider adjusts it in 5° steps. Mint arrows preview local movement once you stop dragging. Crowd pressure can shift the stream during battle. Keep the center on the road and leave a passable lane to the gate.
+
+Try a diagonal barrier on the inside of Dogleg’s first bend to push the horde toward a turret on the outside. Barriers stop enemies from walking through them while shots pass over. Tap one to edit or remove it between attempts. Each map saves its barriers with its guns. Clear layout returns both to your inventory.
+
 Open My turrets to manage each numbered Scout. Spend 2 parts for a first role, then 7, 18, 48 and 130 to advance to Mk 5. Switch roles for free between attempts. Each turret keeps its own rank across roles, maps and layouts. Recruit four more Scouts for 5, 12, 35 and 90 parts. Each starts at stock rank and benefits from shared research. The Workshop and the rack offer the same purchases.
 
 Pinch to zoom and use two fingers to pan. Tap Fit to reset the camera. Launch locks the layout for that attempt. Tap ahead of a group to fire a missile. Hold to slow time and preview the blast, slide to aim, then release to fire. Tap Fire missile to strike a crowd automatically. Both ways of firing use the same missile and cooldown. The battle HUD shows remaining enemies, gate health and the parts earned so far. Tap the pause button to review the controls.

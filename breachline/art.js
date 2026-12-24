@@ -567,3 +567,40 @@ function icons(root=document){
 function imageOf(w,h,s,fn){
  let old=c,a=canvas(w*s,h*s);c=a.getContext('2d');c.scale(s,s);c.translate(w/2,h/2);fn();c=old;return a
 }
+
+// Short armored traffic barrier with steel feet and a striped beam.
+function drawBarrier(b,number,edge){
+ local(b.x,b.y,1,()=>{
+  if(edge)box(-24,-10,48,20,6,edge+'30',edge,1.5)
+  box(-19,-3,40,10,3,'#291e17a6')
+  for(const x of [-15,15]){
+   box(x-3,-6,6,13,1,'#36424a','#101e25',1)
+   line([x-2,-5,x+2,-5],'#bac3bb',1)
+  }
+  box(-19,-4,38,9,1.5,'#3e4644','#161c1f',1.3)
+  box(-18,-3.6,36,6,1,'#ffbc42')
+  for(let x=-17;x<=9;x+=7)path([x,2.5,x+3,2.5,x+7,-3.5,x+4,-3.5],'#242b2d')
+  line([-17,-3.6,17,-3.6],'#ffedab',.95)
+  for(const x of [-17,17])box(x-1.25,-2.8,2.5,5,1,'#fff7da')
+ },b.angle)
+ if(number){
+  const y=b.y+12+Math.abs(Math.sin(b.angle))*14
+  box(b.x-6,y-6,12,12,3,'#1e242b','#ffbd54',.85)
+  c.fillStyle='#ffda88';c.font='10px barlow';c.textAlign='center';c.fillText(number,b.x,y+3.5)
+ }
+}
+// Preview the local downhill direction. Congestion can change this at runtime.
+function drawFlow(b){
+ const {mask,dx,dy}=previewField
+ for(let y=b.y-84;y<=b.y+84;y+=21)for(let x=b.x-84;x<=b.x+84;x+=21){
+  const r=Math.hypot(x-b.x,y-b.y)
+  if(r>85||x<6||x>414||y<6||y>521||railDist(b,x,y)<16)continue
+  let j=index(x,y)
+  if(!mask[j]||towers.some(t=>Math.hypot(t.x-x,t.y-y)<24))continue
+  local(x,y,1,()=>{
+   c.globalAlpha=Math.min(1,(99-r)/35)
+   const mark=[-6,-1.6,0,-1.6,0,-4.5,6,0,0,4.5,0,1.6,-6,1.6]
+   path(mark,'#8fffe6','#093636',1.25)
+  },Math.atan2(dy[j],dx[j]))
+ }
+}
