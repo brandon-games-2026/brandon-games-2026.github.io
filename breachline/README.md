@@ -18,7 +18,9 @@ Kills earn parts at the end of each attempt, including defeats. Buy permanent up
 | Fault line | 3,400 |
 | Red Basin | 6,400 |
 
-Focused cannons and flamethrowers sweep back and forth even when the lane empties. Keep the sweep narrow to fire along a lane or widen it to cover a junction. Switching to automatic tracking trades damage for flexibility. Burning enemies continue taking damage after leaving the flame. A new hit refreshes the burn. Mortars lead dense groups and Tesla coils chain through nearby enemies.
+By default, focused cannons and flamethrowers sweep back and forth even when the lane empties. Keep the sweep narrow to fire along a lane or widen it to cover a junction. Switching to automatic tracking trades damage for flexibility. Burning enemies continue taking damage after leaving the flame. A new hit refreshes the burn. Mortars lead dense groups and Tesla coils chain through nearby enemies.
+
+Tap a deployed gun and cycle Target to prioritize the enemy closest to the gate, the densest pack or the strongest enemy. The current firing arc still applies. Choosing a priority makes focused cannons and flamethrowers track a target within that arc. Default restores their sweep. Operations save each turret’s priority alongside its position and aim.
 
 ## Weapons and testing
 
@@ -33,6 +35,13 @@ Tap Range during planning or tap a locked weapon to try it. Pick a turret, repos
 | Tesla coil | Chain through a crowd and slow stragglers before a second turret | 1 license |
 | Railgun | Line up armored enemies in a long column | 16 parts |
 | Laser | Sweep a continuous beam across a junction | 24 parts |
+| Frost pulse | Slow groups in front of a second weapon and amplify its damage | 8 parts |
+| Saw launcher | Aim along a straight stretch to hit on both passes | 13 parts |
+| Missile rack | Cover a fork with guided rockets that seek separate groups | 22 parts |
+
+A frost pulse exposes enemies for 1.8 seconds. All other attacks deal 35% more damage during that window, up to 55% with Deep freeze. The results tally shows assists separately from kills. The saw can cut through 12 enemies per pass before upgrades. Each rack launches three rockets, up to five with Extra tube. Command missiles still use a separate cooldown.
+
+Use the icons at the top of the workshop to jump between upgrade branches. Overcharge adds 20% damage per rank. Each cannon penetration retains 79% of the previous hit’s damage in operations.
 
 ## Survival
 
@@ -60,6 +69,6 @@ Wave ten sends 13,500 enemies over the course of the wave. Reinforcements wait w
 
 ## Battlefield visuals
 
-The layered sandstone cliffs follow the collision map. Enemy sprites use eight headings and two strides, with separate poses for frozen and hit units. Scorch marks and fallen equipment accumulate on a shared ground layer and fade during each wave. Starting a new wave clears the layer. Smoke and flashes use pre-rendered frames, and at most 192 moving debris pieces are active at once.
+Dogleg winds through pine forest, Frost line splits around a snowbound radar dish, Copper run crosses a quarry, Fault line skirts lava vents, and Red Basin cuts through sandstone mesas. Each background is drawn once on map change using the same outlines as the collision map. Scenery is decorative and does not block your guns. Enemy sprites use eight headings and two strides, with separate poses for frozen and hit units. Scorch marks and fallen equipment accumulate on a shared ground layer and fade during each wave. Starting a new wave clears the layer. Smoke and flashes use pre-rendered frames, and at most 192 moving debris pieces are active at once.
 
 Barlow Condensed is bundled under the SIL Open Font License. See Barlow-license.txt. The numbered MP3s are original sound effects generated with Sound.

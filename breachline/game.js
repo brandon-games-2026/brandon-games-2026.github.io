@@ -1,5 +1,8 @@
 let bg
 const kinds={
+ frost:['Frost pulse',90,'Slow a pack. Other weapons hit it 35% harder.',125],
+ saw:['Saw launcher',110,'Slice through a lane and back. Aim down a straight.',155],
+ pod:['Missile rack',155,'Split a guided salvo across dense groups.',163],
  bow:['Autocannon',70,'Four-round bursts. Aim down a long lane.',136],
  scatter:['Canister gun',80,'A fan of pellets. Cover a close bend.',96],
  rail:['Railgun',130,'Pierces a long file in one shot.',187],
@@ -54,14 +57,14 @@ const panel=document.querySelector('article')
 // A draft never spends credits or changes the live layout. Moving,
 // aiming and changing the weapon all share the same paused preview.
 const main=document.querySelector('main')
-const names={bow:'Cannon',scatter:'Canister',flame:'Flame',bomb:'Mortar',arc:'Tesla',rail:'Railgun',laser:'Laser'}
+const names={bow:'Cannon',scatter:'Canister',flame:'Flame',bomb:'Mortar',arc:'Tesla',rail:'Railgun',laser:'Laser',frost:'Frost',saw:'Saw',pod:'Rockets'}
 let draft=null,gesture=null,dirty=true
 $('rack').innerHTML=Object.entries(names).map(([k,n])=>'<button data-gun="'+k+'" aria-label="'+kinds[k][0]+' '+kinds[k][1]+' credits"><i data-art="'+k+'"></i>'+n+'<small>'+kinds[k][1]+'</small></button>').join('')
 function canPlace(type){return campaign?inventory(type)>0:gold>=kinds[type][1]}
-function directional(k){return ['bow','flame','rail','laser'].includes(k)}
+function directional(k){return ['bow','flame','rail','laser','saw'].includes(k)}
 function weapon(type,x,y,paid=0){
  let facing=Math.atan2((210-x)*.65,Math.max(32,y*.53))
- return {type,x,y,paid,angle:facing,facing,arc:campaign?({bow:32,rail:18,flame:42,laser:38}[type]||54):90,focus:directional(type),round:0,score:0,level:1,timer:0,scan:0}
+ return {type,x,y,paid,angle:facing,facing,arc:campaign?({bow:32,rail:18,flame:42,laser:38,saw:24}[type]||54):90,focus:directional(type),priority:0,round:0,score:0,assists:0,level:1,timer:0,scan:0}
 }
 function placeUI(){
  dirty=true
@@ -86,7 +89,7 @@ function placeUI(){
  $('tips').textContent=note
  deploy.disabled=!d.placed||error||(!edit&&!canPlace(d.type))
  deploy.innerHTML=edit?'Apply':campaign?'Deploy':'Deploy<small>'+fee+' credits</small>'
- $('focus').innerHTML=d.focus?d.arc+'° '+(d.type==='bow'||d.type==='flame'?'sweep':'focus')+'<small>'+(campaign?'Tap for 360°':'+30% power')+'</small>':'360°<small>Auto track</small>'
+ $('focus').innerHTML=d.focus?d.arc+'° '+(!d.priority&&(d.type==='bow'||d.type==='flame')?'sweep':'focus')+'<small>'+(campaign?'Tap for 360°':'+30% power')+'</small>':'360°<small>Auto track</small>'
  $('focus').setAttribute('aria-pressed',String(d.focus))
  $('angle').value=d.arc
  $('angle').disabled=!d.focus
@@ -340,7 +343,7 @@ function prepare(){
  create(u,v,wave>1&&roll()<.19?1:0);waiting--
  }
  }
- towers.forEach(t=>{if(t){t.burst=0;t.fired=-10;t.beam=null;t.score=0;t.round=0;t.sweep=0;t.direction=t.x%2<1?1:-1;t.timer=0;t.lock=null;t.scan=0;t.jet=null;t.ignite=0;t.angle=t.facing}})
+ towers.forEach(t=>{if(t){t.burst=0;t.fired=-10;t.beam=null;t.score=t.assists=0;t.round=0;t.sweep=0;t.direction=t.x%2<1?1:-1;t.timer=0;t.lock=null;t.scan=0;t.jet=null;t.ignite=0;t.angle=t.facing}})
  ui()
 }
 function ui(){
@@ -377,15 +380,18 @@ function btn(label,action,cls='',disabled=false){
 const pic=t=>'<i data-art="'+t+'"></i>'
 const option=(img,name,note,price,action,off=false,money='coin')=>btn(pic(img)+'<span class="desc">'+name+'<small>'+note+'</small></span><span class="price">'+(price==='Max'?'':pic(money))+price+'</span>',action,'',off)
 const cancel=()=>btn('Back','back')
+const orders=['Default','Closest to gate','Densest pack','Strongest']
 function towerMenu(i){
  selected=i;aim='';ui()
  let a=towers[i],s=''
  let [name,cost,desc]=kinds[a.type],fee=upgrade(a)
- if(campaign)return show('tower',name,'<p>'+desc+'<br>'+Math.round(range(a))+' range · '+(a.focus?a.arc+'° arc':'360° tracking')+'</p>'+btn('Move or aim','move','credits')+btn('Return to rack','sell')+btn('Try in firing range','test-'+a.type)+cancel())
+ let hint=['Use the standard firing pattern','Intercept the leading enemy','Aim for crowded stretches of road','Prioritize enemies with the most health']
+ let order=btn('<span class="desc">Target · '+orders[a.priority||0]+'<small>'+hint[a.priority||0]+'</small></span>›','priority')
+ if(campaign)return show('tower',name,'<p>'+desc+'<br>'+Math.round(range(a))+' range · '+(a.focus?a.arc+'° arc':'360° tracking')+'</p>'+order+btn('Move or aim','move','credits')+btn('Return to rack','sell')+btn('Try in firing range','test-'+a.type)+cancel())
  s='<p>'+desc+'<br>Range '+Math.round(range(a))+' • '+gold+' credits</p>'
  if(a.level<3)s+=option(a.type,'Upgrade to level '+(a.level+1),'More damage, shots and range',fee,'upgrade',gold<fee)
  else s+='<p>Fully upgraded</p>'
- show('tower',name+' • Level '+a.level,s+btn('Move or aim','move','credits')+btn('Sell for '+Math.floor(a.paid*.75)+' credits','sell')+cancel())
+ show('tower',name+' • Level '+a.level,s+order+btn('Move or aim','move','credits')+btn('Sell for '+Math.floor(a.paid*.75)+' credits','sell')+cancel())
 }
 const price=i=>2+skill[i]*3
 function canLearn(i){return skill[i]<4&&meta.gems>=price(i)&&(i<3||skill[i-3]>0)}
@@ -430,6 +436,7 @@ panel.onclick=e=>{
  if(i===1&&wave===1&&mode==='ready')gold+=30
  save();play(0);ui();forge()
  }else{
+ if(k==='priority'){a.sweep=0;a.priority=((a.priority||0)+1)%orders.length;a.lock=null;a.scan=0;remember();towerMenu(selected);return}
  if(k==='move'){closePanel();plan(a.type,null,a);return}
  if(k==='sell'){
  if(!installLayout(towers.filter(t=>t!==a)))return
@@ -468,9 +475,12 @@ function burst(x,y,r,color){
 }
 function hit(a,d,kind="round",u=0,v=0,owner=null){
  if(a.hp<=0)return
+ let exposed=a.fragile>clock&&kind!=='frost'
+ if(exposed)d*=1.35+.1*rank('brittle')
  a.hp-=d;a.heat=kind==='fire';a.flash=a.heat?.045:.08
  if(a.hp<=0){
  kills++;waveKills++;if(owner)owner.score++
+ if(exposed&&a.chiller!==owner)a.chiller.assists++
  casualty(a,kind,u,v)
  if(campaign){
  if(rank('volatile')&&a.id%50===17)secondary.push({x:a.x,y:a.y})
@@ -529,7 +539,7 @@ function chain(t,a,d){
  let x=t.x+Math.sin(t.angle)*12,y=t.y-Math.cos(t.angle)*12
  for(let j=0;a&&j<(campaign?10+4*rank('jump'):21+6*t.level);j++){
  effects.push({x,y,tx:a.x,ty:a.y,life:.15,max:.15,color:'#98faff',width:1.15})
- a.pulse=id;hit(a,(campaign?2.35:1.65)*d,"arc",0,0,t);a.chill=1.4+rank('surge');x=a.x;y=a.y
+ a.pulse=id;hit(a,(campaign?2.85:1.65)*d,"arc",0,0,t);a.chill=1.4+rank('surge');x=a.x;y=a.y
  let best=Infinity
  a=null
  const find=(b,u,v,s)=>{if(b.pulse===id)return;let cost=s*(b.hp<b.max?.55:1);if(cost<best){best=cost;a=b}}
@@ -558,7 +568,7 @@ function coverage(t,active){
  if(active){
  c.rotate(t.facing)
  if(t.focus){
- if(t.type==='rail'||t.type==='laser'){
+ if(t.type==='rail'||t.type==='laser'||t.type==='saw'){
  line([0,-20,0,-r],trim[t.type]+'bb',t.type==='rail'?7:5)
  }
  c.setLineDash([3,4]);line([0,-20,0,-r+5],edge,1);c.setLineDash([])
@@ -594,9 +604,9 @@ function advanceJet(t,dt){
  let f=jet[k]
  if(!f||u*f.x+v*f.y<0||Math.abs(u*f.y-v*f.x)>len*.205+1.4||!insideSector(t,u,v))return
  if(campaign){
- a.burn=Math.max(a.burn,.46+.6*rank('burn'));a.flux=1.43*f.power;a.burner=t
+ a.burn=Math.max(a.burn,.46+.6*rank('burn'));a.flux=1.19*f.power;a.burner=t
  }
- hit(a,dt*f.power*((campaign?4.3:3.15)+.4*t.level)*(1.12-.32*len/r),'fire',f.x,f.y,t)
+ hit(a,dt*f.power*((campaign?3.65:3.15)+.4*t.level)*(1.12-.32*len/r),'fire',f.x,f.y,t)
  })
 }
 // Join the traveling sections at shared edges. This preserves the bend
@@ -657,9 +667,9 @@ function drawJet(t){
  }
  c.restore()
 }
-const recoilStrength={rail:5,bomb:4,scatter:4,bow:2}
+const recoilStrength={saw:4,pod:3,frost:1,rail:5,bomb:4,scatter:4,bow:2}
 function previewAngle(t,now){
- if(!t.focus||!['bow','flame'].includes(t.type))return t.facing
+ if(!t.focus||t.priority||!['bow','flame'].includes(t.type))return t.facing
  let limit=halfArc(t),travel=(now*.001*(t.type==='bow'?1.85:.94))%(4*limit)
  return t.facing+limit-Math.abs(travel-2*limit)
 }
@@ -720,14 +730,17 @@ function railTarget(t,r){
  return target
 }
 function acquire(t,r){
- if(t.type==='rail')return railTarget(t,r)
- let target=null,best=Infinity,bomb=t.type==='bomb',u0=Math.sin(t.angle),v0=-Math.cos(t.angle)
+ if(t.type==='rail'&&!t.priority)return railTarget(t,r)
+ let target=null,best=Infinity,bomb=['bomb','pod','frost'].includes(t.type),u0=Math.sin(t.angle),v0=-Math.cos(t.angle)
  nearby(t.x,t.y,r,(a,u,v,s,k)=>{
  if(!insideSector(t,u,v))return
  // Prefer the advancing edge but avoid whipping the barrel across the
  // pass for two equally threatening targets. Mortars prefer packed ranks.
  let score=dist[index(a.x,a.y)]
- if(t.type==='flame')score-=.82*(pop[k]*2+pop[k-1]+pop[k+1]+pop[k-cols]+pop[k+cols])
+ if(t.priority===1)score+=s*.000001 // Break ties by distance to the mount.
+ else if(t.priority===2)score-=12*(pop[k]*2+pop[k-1]+pop[k+1]+pop[k-cols]+pop[k+cols])
+ else if(t.priority===3)score-=10000*a.hp
+ else if(t.type==='flame')score-=.82*(pop[k]*2+pop[k-1]+pop[k+1]+pop[k-cols]+pop[k+cols])
  else if(bomb||t.type==='arc')score-=(bomb?3.8:1.5)*(pop[k]*2+pop[k-1]+pop[k+1]+pop[k-cols]+pop[k+cols])
  else score-=11*(u*u0+v*v0)/(Math.sqrt(s)||1)+(a.t===3?58:0)
  if(score<best){best=score;target=a}
@@ -753,12 +766,90 @@ function confined(t,angle){
  let delta=angle-t.facing
  return t.facing+Math.max(-halfArc(t),Math.min(halfArc(t),Math.atan2(Math.sin(delta),Math.cos(delta))))
 }
+// A volley reserves separate clusters. Lock on at launch, then follow the
+// target until impact or coast to its last position if another gun kills it.
+function salvo(t,a,r,d){
+ let used=[]
+ for(let j=0;j<3+rank('payload');j++){
+  if(j){
+   let best=-Infinity
+   nearby(t.x,t.y,r,(b,u,v,s,k)=>{
+    if(!insideSector(t,u,v))return
+    let score=pop[k]*2+pop[k-1]+pop[k+1]+pop[k-cols]+pop[k+cols]
+    for(let other of used)if((other.x-b.x)**2+(other.y-b.y)**2<25**2)score-=100
+    if(score>best){a=b;best=score}
+   })
+  }
+  used.push(a)
+  let u=Math.sin(t.angle),v=-Math.cos(t.angle),side=j%2?1:-1
+  let x=t.x+u*9-v*side*7,y=t.y+v*9+u*side*7
+  shots.push({owner:t,kind:'rocket',x,y,tx:a.x,ty:a.y,a,side,age:-j*.11,flight:.26+Math.hypot(a.x-x,a.y-y)/540,r:13,d:3.15*d})
+ }
+}
+function frostPulse(t,a,d){
+ let x=a.x,y=a.y,r=28+3*rank('drift')
+ nearby(x,y,r,b=>{
+  let duration=1.8
+  b.chill=Math.max(b.chill,duration)
+  b.fragile=clock+duration;b.chiller=t
+  hit(b,d*1.02,'frost',0,0,t)
+ })
+ effects.push({x:t.x,y:t.y,tx:x,ty:y,r,life:.48,max:.48,frost:true})
+ play(4)
+}
+// Swept blade contact. Each body can take one hit in each direction.
+function spin(p,dt){
+ let distance=Math.min(p.left,dt*254),x=p.x+p.u*distance,y=p.y+p.v*distance
+ nearby((x+p.x)/2,(y+p.y)/2,distance/2+10,(a)=>{
+  if(p.seen.size>=p.limit||p.seen.has(a.id))return
+  let u=a.x-p.x,v=a.y-p.y,k=Math.max(0,Math.min(distance,u*p.u+v*p.v))
+  if((u-p.u*k)**2+(v-p.v*k)**2>(a.r+6)**2)return
+  p.seen.add(a.id)
+  hit(a,p.d*(p.back?1+rank('return')*.3:1),'round',p.u,p.v,p.owner)
+  if(p.seen.size%3===1)effects.push({x:a.x,y:a.y,tx:a.x+3,ty:a.y-2,life:.1,max:.1,color:'#ff9635',width:1})
+ })
+ p.x=x;p.y=y;p.left-=distance
+ if(p.left>0)return true
+ if(p.back)return false
+ p.back=true;p.left=p.length;p.seen.clear();p.u*=-1;p.v*=-1
+ return true
+}
+function drawBlade(p){
+ let trail=[p.x,p.y,p.x-16*p.u,p.y-16*p.v]
+ line(trail,'#ff710959',10);line(trail,'#ffcf73',2)
+ local(p.x,p.y,1,()=>{
+  oval(1,2,8,8,'#24170d77')
+  let points=[]
+  for(let j=0;j<20;j++){let a=tau*j/20,r=j%2?8:5;points.push(r*Math.cos(a),r*Math.sin(a))}
+  path(points,'#ffecb2','#6d330b',1)
+  oval(0,0,4,4,'#3b4351','#ff9c18',1.5)
+  line([-2,0,2,0],'white',1)
+ },clock*23)
+}
+function drawRocket(p){
+ if(p.age<0)return
+ let f=p.age/p.flight
+ let u=p.tx-p.x,v=p.ty-p.y
+ let len=Math.hypot(u,v)||1
+ function at(t){
+  let h=Math.sin(t*Math.PI)
+  return [p.x+u*t-p.side*h*23*v/len,p.y+v*t+h*(p.side*23*u/len-16)]
+ }
+ let [x,y]=at(f),[a,b]=at(f-.1)
+ line([...at(Math.max(0,f-.28)),a,b,x,y],'#37241968',3.8)
+ line([a,b,x,y],'#ffe1b7',2)
+ sprite(hot,a,b,14)
+ local(x,y,1,()=>{
+  path([0,-6,2,-2,2,3,-2,3,-2,-2],'#f8e6c5','#452b21',.9)
+  line([-1,-2,1,-2],'#ee5532',2)
+ },Math.atan2(x-a,b-y))
+}
 function attack(t,dt){
  t.timer-=dt;t.ignite=0
  const k=t.type,bow=k==='bow',mortar=k==='bomb',rail=k==='rail',laser=k==='laser',flame=k==='flame'
- const sweep=t.focus&&(bow||flame),r=range(t),l=t.level
- const power=campaign?1+.25*rank('power'):(1+.15*skill[0])*(1+.48*(l-1))
- const d=power*(t.focus?1.3:campaign?.94:1)
+ const sweep=t.focus&&!t.priority&&(bow||flame),r=range(t),l=t.level
+ const power=campaign?1+.2*rank('power'):(1+.15*skill[0])*(1+.48*(l-1))
+ const d=power*(t.focus?1.3:1)
  const cadence=1+.14*(l-1)
  if(sweep)traverse(t,dt)
  if(laser&&t.beam){
@@ -773,7 +864,7 @@ function attack(t,dt){
   a=t.lock=acquire(t,r);t.scan=clock+(sweep?.13:.17)
   if(!a){t.timer=Math.max(t.timer,0);t.burst=0;return}
  }
- let travel=mortar?.44:rail?.035:bow||k==='scatter'?Math.sqrt((a.x-t.x)**2+(a.y-t.y)**2)/580:0
+ let travel=k==='saw'?Math.hypot(a.x-t.x,a.y-t.y)/254:mortar?.44:rail?.035:bow||k==='scatter'?Math.sqrt((a.x-t.x)**2+(a.y-t.y)**2)/580:0
  let tx=a.x+a.vx*travel,ty=a.y+a.vy*travel
  let error=0
  if(!sweep){
@@ -794,10 +885,18 @@ function attack(t,dt){
  let x=t.x+u*length-side*v,y=t.y+v*length+side*u
  t.fired=clock
  let interval
- if(bow){
+ if(k==='frost'){
+  frostPulse(t,a,d);interval=1.45
+ }else if(k==='saw'){
+  let length=r-12
+  shots.push({owner:t,kind:'saw',x:t.x+12*u,y:t.y+12*v,u,v,left:length,length,limit:12+rank('teeth')*3,d:d*3.12,seen:new Set()})
+  interval=1.26;play(5)
+ }else if(k==='pod'){
+  salvo(t,a,r,d);interval=2.32/(1+.12*rank('guidance'));play(2)
+ }else if(bow){
   // A four-round burst, followed by a brief feed pause.
   t.burst=((t.burst||0)+1)%4
-  interval=campaign?(t.burst?.055:.127)/(1+.18*rank('rpm')):.041
+  interval=campaign?(t.burst?.05:.118)/(1+.18*rank('rpm')):.041
   play(1)
  }else if(mortar){
   let len=Math.min(r,Math.hypot(tx-t.x,ty-t.y))
@@ -806,20 +905,20 @@ function attack(t,dt){
   shots.push({owner:t,x,y,tx,ty,age:0,flight:travel,r:radius,d:(campaign?3.7:2.05)*d})
   interval=campaign?1.43:1.11;play(3)
  }else if(k==='arc'){
-  chain(t,a,d);interval=campaign?.62:.45;play(4)
+  chain(t,a,d);interval=campaign?.55:.45;play(4)
  }else if(rail){
-  interval=1.12/(1+.12*rank('magnet'));play(5)
+  interval=1.02/(1+.12*rank('magnet'));play(5)
   lance(t,t.angle,r,6.8*d,3.8,18+rank('bore')*6,'rail')
  }else if(laser){
   t.beam={age:0,duration:.64+.12*rank('lens'),base:t.angle,sign:t.direction||1}
   t.direction=-t.beam.sign
   cut(t,dt,r,d);interval=t.beam.duration+.78;play(7)
  }else{
-  interval=.46;play(8)
+  interval=.51;play(8)
  }
  t.cycle=interval/cadence
  t.timer=Math.max(-dt*.99,t.timer)+t.cycle
- if(k==='arc'||laser)return
+ if(k==='arc'||k==='pod'||k==='frost'||k==='saw'||laser)return
  effects.push({x,y,tx:x+u*8,ty:y+v*8,life:.082,max:.082,color:'#ffc750',width:bow?2.8:5,angle:t.angle})
  if(mortar||rail)return
  const count=bow?1:11+rank('pellets')*2
@@ -862,7 +961,7 @@ function lance(t,angle,r,d,width,limit,kind){
 function cut(t,dt,r,d){
  let b=t.beam
  b.age+=dt
- let span=t.focus?Math.min(halfArc(t),.35):.32
+ let span=t.focus?Math.min(halfArc(t),.35):.2
  t.angle=confined(t,b.base+b.sign*span*Math.sin(b.age/b.duration*tau))
  lance(t,t.angle,r,d*dt*19,2.5+rank('prism')*.65,32,'laser')
  if(b.age>=b.duration)t.beam=null
@@ -873,6 +972,11 @@ const contacts=[]
 function advanceShots(dt){
  let keep=0
  for(let p of shots){
+ if(p.kind==='saw'){
+  if(spin(p,dt))shots[keep++]=p
+  continue
+ }
+ if(p.kind==='rocket'&&p.a.hp>0&&p.a.y<530){p.tx=p.a.x;p.ty=p.a.y}
  if(p.flight){
  p.age+=dt
  if(p.age>=p.flight){blast(p.tx,p.ty,p.r,p.d,false,p.owner);play(3);continue}
@@ -892,6 +996,7 @@ function advanceShots(dt){
  if(p.seen.length===1&&(!p.pellet||a.id%3===0)){
  effects.push({x:a.x,y:a.y,tx:a.x+p.u*4,ty:a.y+p.v*4,life:.12,max:.12,color:'#ff9635',width:1.8})
  }
+ if(campaign&&!p.pellet)p.d*=.79
  if(!--p.pierce){travel=a.along;break}
  }
  let x=p.x+p.u*travel,y=p.y+p.v*travel
@@ -1129,6 +1234,7 @@ function render(now,dt){
  c.drawImage(bg,1500,100,300,1200,420+k,0,150,600)
  }
  
+ weather(now)
  drawGroundDamage()
  const blend=mode==='battle'?Math.min(1,acc/tick):1
  const marching=mode==='battle'
@@ -1174,7 +1280,10 @@ function render(now,dt){
  for(let d of [-1,1])line([d*12,4,d*12,15],'#212526',4)
  })
  }
- for(let p of shots)if(p.flight){
+ for(let p of shots){
+ if(p.kind==='saw'){drawBlade(p);continue}
+ if(p.kind==='rocket'){drawRocket(p);continue}
+ if(!p.flight)continue
  let f=p.age/p.flight,x=p.x+(p.tx-p.x)*f,y=p.y+(p.ty-p.y)*f
  let h=145*f*(1-f)
  c.globalAlpha=.36+.35*f
@@ -1187,7 +1296,15 @@ function render(now,dt){
  }
  for(let p of effects){
  let f=p.life/p.max;c.globalAlpha=Math.max(0,f)
- if(p.beam){
+ if(p.frost){
+ let r=p.r*(1-f*f*f)
+ if(f>.6)line([p.x,p.y,p.tx,p.ty],'#adffff',2.4)
+ oval(p.tx,p.ty,r,r,'#62edff45','#d9ffff',1.7)
+ for(let j=0;j<9;j++){
+  let u=Math.cos(j*tau/9),v=Math.sin(j*tau/9)
+  line([p.tx+u*r*.76,p.ty+v*r*.76,p.tx+u*r,p.ty+v*r],'#f0ffff',1.9)
+ }
+ }else if(p.beam){
  let rail=p.beam==='rail'
  let ray=[p.x,p.y,p.tx,p.ty]
  c.globalAlpha=Math.min(1,f*1.3)

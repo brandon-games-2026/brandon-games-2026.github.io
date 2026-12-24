@@ -2,18 +2,18 @@
 // The last operation uses the original survival map.
 const basin=[perimeter,mesas]
 const missions=[
- {name:'Dogleg',count:400,rate:34,speed:49,life:1.5,colors:[[201,168,110],[170,138,87],[100,101,54],[65,64,37],[45,42,28]],
+ {name:'Dogleg',count:400,rate:34,speed:49,life:1.5,
  map:[[73,-100,348,-100,348,65,380,97,380,184,354,210,152,210,139,223,139,272,152,285,312,285,344,317,344,401,277,468,277,555,139,555,139,441,233,373,143,373,55,337,46,311,46,155,82,119,252,119,252,98,114,98,73,57],[]]},
- {name:'Frost line',count:850,rate:63,speed:53,life:2.25,colors:[[172,195,195],[131,159,167],[79,103,117],[50,73,93],[27,41,48]],
+ {name:'Frost line',count:850,rate:63,speed:53,life:2.25,
  map:[[73,-100,348,-100,348,63,391,106,391,211,328,274,328,332,370,374,370,421,277,485,277,555,139,555,139,480,42,402,42,326,107,261,35,189,35,110,73,72],[
  [106,139,136,109,268,109,308,149,308,174,236,246,235,324,270,375,212,418,136,367,136,351,197,290,197,226,106,157]
  ]]},
- {name:'Copper run',count:1700,rate:118,speed:54,life:3.1,
+ {name:'Copper run',count:1700,rate:118,speed:54,life:3.4,
  map:[[73,-100,348,-100,348,38,399,89,399,198,356,241,178,241,178,263,362,263,401,302,401,386,277,484,277,555,139,555,139,448,256,356,68,356,23,311,23,182,61,144,231,144,231,124,100,124,73,97],[
  [103,194,141,171,306,171,320,145,331,168,304,199,147,199,103,235],
  [109,290,302,290,341,323,338,347,307,319,138,319]
  ]]},
- {name:'Fault line',count:3400,rate:230,speed:52,life:4.4,colors:[[181,165,137],[142,121,102],[92,72,79],[57,38,46],[35,26,27]],
+ {name:'Fault line',count:3400,rate:230,speed:52,life:4.95,
  map:[[73,-100,348,-100,348,52,401,105,401,191,340,252,400,312,400,404,277,477,277,555,139,555,139,477,21,408,21,321,85,257,21,193,21,115,73,63],[
  [97,114,131,80,194,80,194,163,148,209,97,158],
  [237,95,256,76,313,133,313,161,248,226,217,195,237,175],
@@ -21,7 +21,7 @@ const missions=[
  [95,344,123,316,141,337,141,380,187,426,152,426,95,386],
  [263,306,290,306,328,344,328,371,249,428,235,414,275,374,275,352,250,327]
  ]]},
- {name:'Red Basin',count:6400,rate:380,speed:47,life:5.5,map:basin}
+ {name:'Red Basin',count:6400,rate:380,speed:47,life:6.35,map:basin}
 ]
 let progress={at:0,parts:0,clear:[],perfect:[],plans:[],perks:{},records:[]}
 try{Object.assign(progress,JSON.parse(localStorage.getItem('breachlineOps1')))}catch{}
@@ -32,7 +32,7 @@ const branches=[
  ['bow','Autocannon',[
  ['guns','Extra cannon','Field one more cannon',4,4],
  ['rpm','Feed belts','Fire 18% faster',5,5,'guns'],
- ['pierce','Tungsten','Pierce one more target',12,3,'rpm'],
+ ['pierce','Tungsten','Pierce one more target at 79% damage',12,3,'rpm'],
  ['tracer','Incendiary rounds','Every fifth shot ignites its targets',1,1,'pierce','perfect']]],
  ['scatter','Canister gun',[
  ['scatter','Canister kit','Unlock a close-range turret',6,1],
@@ -45,7 +45,19 @@ const branches=[
  ['laser','Laser array','Unlock a cutting beam',24,1],
  ['lens','Cooling fins','Extend each beam by 0.12s',12,3,'laser'],
  ['prism','Beam expander','Widen the cutting beam',14,3,'laser']]],
- ['fire','Missiles',[
+ ['frost','Frost pulse',[
+ ['frost','Cold front','Chill a group and expose it to follow-up hits',8,1],
+ ['drift','Ice fog','Increase pulse radius by 3',8,3,'frost'],
+ ['brittle','Deep freeze','Frost vulnerability +10 percentage points',14,2,'frost']]],
+ ['saw','Saw launcher',[
+ ['saw','Buzz saw','Cut through a lane twice',13,1],
+ ['teeth','Carbide edge','Cut 3 more enemies on each pass',9,3,'saw'],
+ ['return','Reverse drive','Add 30% damage on the return pass',12,2,'saw']]],
+ ['pod','Missile rack',[
+ ['pod','Ripple fire','Strike separate groups in a single volley',22,1],
+ ['payload','Extra tube','Add one rocket to each salvo',14,2,'pod'],
+ ['guidance','Fast reload','Reload the rack 12% faster',15,3,'pod']]],
+ ['fire','Command missiles',[
  ['radius','Warhead','Blast radius +4',3,4],
  ['reload','Quick load','Reload 15% faster',5,5,'radius'],
  ['salvo','Cluster','Two extra impacts per launch',1,1,'reload','perfect']]],
@@ -56,13 +68,13 @@ const branches=[
  ['bomb','Mortar',[
  ['bomb','Siege kit','Unlock a mortar',1,1,null,'clear'],
  ['tubes','Extra mortar','Field one more mortar',20,2,'bomb'],
- ['shell','Shrapnel','Shell radius +4',12,3,'bomb']]],
+ ['shell','Shrapnel','Shell radius +3',12,3,'bomb']]],
  ['arc','Tesla coil',[
  ['arc','Induction','Unlock a Tesla coil',1,1,null,'clear'],
  ['coils','Extra coil','Field one more coil',18,2,'arc'],
  ['jump','High voltage','Chain to 4 more targets',10,4,'arc']]],
  ['gem','Field systems',[
- ['power','Overcharge','Turret damage +25%',6,8],
+ ['power','Overcharge','Turret damage +20%',6,8],
  ['reach','Optics','Turret range +7%',6,4,'power'],
  ['bonus','Recovery','Salvage +20% per attempt',4,4],
  ['volatile','Unstable armor','2% of enemies explode on death',1,1,null,'perfect'],
@@ -81,12 +93,12 @@ function available(p){
  return rank(p[0])<p[4]&&(!p[5]||rank(p[5]))&&balance(p[6]||'parts')>=priceOf(p)
 }
 function inventory(type){
- const max={scatter:rank('scatter'),rail:rank('rail'),laser:rank('laser'),bow:1+rank('guns'),flame:rank('flame')+rank('jets'),bomb:rank('bomb')+rank('tubes'),arc:rank('arc')+rank('coils')}[type]
+ const max={pod:rank("pod"),saw:rank("saw"),frost:rank("frost"),scatter:rank('scatter'),rail:rank('rail'),laser:rank('laser'),bow:1+rank('guns'),flame:rank('flame')+rank('jets'),bomb:rank('bomb')+rank('tubes'),arc:rank('arc')+rank('coils')}[type]
  return max-towers.filter(t=>t.type===type).length
 }
 function remember(){
  if(!campaign||trial)return
- progress.plans[progress.at]=towers.map(({x,y,type,focus,facing,arc})=>({x,y,type,focus,facing,arc}))
+ progress.plans[progress.at]=towers.map(({x,y,type,focus,facing,arc,priority})=>({x,y,type,focus,facing,arc,priority}))
  persist()
 }
 function chooseMap(m){
@@ -94,7 +106,10 @@ function chooseMap(m){
  if(bg&&outline===perimeter)return
  perimeter=outline;mesas=islands
  mask.fill(0);ground.set(terrainMask());seed=179
- bg=terrain(m?.colors)
+ // Release the previous canvas backing store before allocating the next
+ // map, especially on iOS where canvases share a memory budget.
+ if(bg)bg.width=bg.height=1
+ bg=terrain(m?missions.indexOf(m):4)
  clipGround()
 }
 function operation(i=progress.at){
@@ -149,8 +164,9 @@ function lab(){
  let scroll=modal==='lab'?panel.scrollTop:0
  let s='<div class="wallet">'+['parts','clear','perfect'].map(k=>'<span class="'+k+'">'+balance(k)+' '+currency[k]+'</span>').join('')+'</div>'
  s+='<p>Kills earn parts. The first win on each map grants a weapon license. Stop every enemy for a medal.</p>'
+ s+='<nav class="labNav" aria-label="Workshop sections">'+branches.map(([k,name])=>'<button aria-label="'+name+'" data-action="find-'+k+'">'+pic(k)+'</button>').join('')+'</nav>'
  for(let [image,name,tree] of branches){
- s+='<section class="branch">'+pic(image)+'<h3>'+name+'</h3>'
+ s+='<section class="branch" id="branch-'+image+'">'+pic(image)+'<h3>'+name+'</h3>'
  for(let p of tree){
  let [id,title,desc,,max,need,key='parts']=p
  let locked=need&&!rank(need),full=rank(id)>=max
@@ -167,8 +183,7 @@ function maps(){
  let s=''
  missions.forEach((m,i)=>{
  let open=!i||progress.clear[i-1]
- let poly=a=>'<polygon points="'+a.join(' ')+'"/>'
- let preview='<svg viewBox="0 0 420 555" width="43" height="54" aria-hidden="true"><rect width="420" height="555" rx="24" fill="#475450"/><g fill="#efd9a2">'+poly(m.map[0])+'</g><g fill="#475450">'+m.map[1].map(poly).join('')+'</g></svg>'
+ let preview='<span class="preview" style="background-position:'+i*25+'% center"></span>'
  let status=progress.perfect[i]?'Perfect':progress.clear[i]?'Held':open?'Best '+(progress.records[i]||0):'Locked'
  s+=btn(preview+'<span class="desc">'+(i+1)+' · '+m.name+'<small>'+m.count+' enemies</small></span><em>'+status+'</em>','op-'+i,i===progress.at?'selected':'',!open)
  })
@@ -195,7 +210,7 @@ function resultsPanel(){
 }
 function operationMenu(){
  if(trial)return show('pause','Firing range','<p>Compare each turret against the same 12-second wave. Trials use your current upgrades and earn no rewards.</p>'+btn('Resume','back','credits')+btn('Sound '+(meta.mute?'off':'on'),'mute')+btn('Exit range','exitTrial'))
- show('pause',mission.name,'<p>Drag a gun outward to narrow its sweep. Tap it to move or remove it. Tap to launch a missile or hold to slow time and release to fire. Drag outside the map to cancel. Pinch to zoom and drag with two fingers to pan.</p>'+btn('Resume','back','credits')+btn('Sound '+(meta.mute?'off':'on'),'mute')+btn('Retry layout','retry')+(mode==='ready'?btn('Maps & survival','maps')+btn('Clear layout','clearPlan'):'')+btn('Game library','library'))
+ show('pause',mission.name,'<p>Drag a gun outward to narrow its sweep. Tap it to move it, return it to the rack or change its target priority. Tap to launch a missile or hold to slow time and release to fire. Drag outside the map to cancel. Pinch to zoom and drag with two fingers to pan.</p>'+btn('Resume','back','credits')+btn('Sound '+(meta.mute?'off':'on'),'mute')+btn('Retry layout','retry')+(mode==='ready'?btn('Maps & survival','maps')+btn('Clear layout','clearPlan'):'')+btn('Game library','library'))
 }
 function purchase(p){
  if(!p[6])progress.parts-=priceOf(p)
@@ -218,7 +233,10 @@ function missionAction(k){
  else if(k==='clearYes'){installLayout([]);remember();discard();closePanel()}
  else if(k==='survival')init()
  else if(k.startsWith('op-'))operation(+k.slice(3))
- else if(k.startsWith('buy-')){
+ else if(k.startsWith('find-')){
+  let branch=$('branch-'+k.slice(5))
+  panel.scrollTop+=branch.getBoundingClientRect().top-panel.getBoundingClientRect().top-59
+ }else if(k.startsWith('buy-')){
  let p=nodes.find(n=>n[0]===k.slice(4))
  if(!p||!available(p))return true
  purchase(p);ui();lab()
@@ -298,7 +316,7 @@ function rangeUI(){
  $('gold').textContent=kills
  $('forge').disabled=true;$('forge').className=''
  $('tips').hidden=mode==='battle'
- $('tips').textContent=mode==='end'?kills+' kills • Try another gun':previousTrial||'Drag to aim • Tap to move'
+ $('tips').textContent=mode==='end'?kills+' kills • Try another gun':previousTrial||kinds[t.type][2]
  $('start').innerHTML=mode==='ready'?'<span>Test fire</span><small>12 sec</small>':mode==='battle'?'<span>'+Math.ceil(12-clock)+'s</span><small>Stop</small>':'<span>Retest</span><small>'+kills+' kills</small>'
  $('start').className=''
  for(let b of $('rack').children){
@@ -335,7 +353,8 @@ function gunStats(){
  let counts={}
  let lines=towers.map(t=>{
  counts[t.type]=(counts[t.type]||0)+1
- return [names[t.type]+' '+counts[t.type],t.score||0,t.type]
+ let assists=t.assists?' · '+t.assists+' assists':''
+ return [names[t.type]+' '+counts[t.type]+assists,t.score||0,t.type]
  })
  let other=kills-lines.reduce((sum,t)=>sum+t[1],0)
  if(other)lines.push(['Missiles & blasts',other,'fire'])

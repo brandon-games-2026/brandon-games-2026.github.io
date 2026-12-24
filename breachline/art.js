@@ -46,7 +46,7 @@ function oct(x,y,r,f,b,w=1){
  path([x-k,y-r,x+k,y-r,x+r,y-k,x+r,y+k,x+k,y+r,x-k,y+r,x-r,y+k,x-r,y-k],f,b,w)
 }
 // Different mount profiles stay identifiable at battle scale.
-const trim={scatter:'#fca66b',rail:'#60ccff',laser:'#fe486e',bow:'#ffcc68',flame:'#ff7040',bomb:'#bccd94',arc:'#65e9ff'}
+const trim={frost:'#76fffa',saw:'#ff9f21',pod:'#ff8256',scatter:'#fca66b',rail:'#60ccff',laser:'#fe486e',bow:'#ffcc68',flame:'#ff7040',bomb:'#bccd94',arc:'#65e9ff'}
 function tower(type,level,a,recoil=0){
  const accent=trim[type],dark='#101717'
  oval(2,4,16,14,'#19191383')
@@ -69,6 +69,37 @@ function tower(type,level,a,recoil=0){
  box(side*7-2,-6,4,12,1,'#485149',dark,1)
  for(let j=-4;j<=4;j+=2)line([side*7-1.3,j,side*7+1.3,j],accent,1.15)
  }
+ }else if(type==='frost'){
+ for(let i of [-1,1]){
+  path([i*3,-6,i*6,-21,i*10,-18,i*9,5,i*4,6],'#395d76',dark,1)
+  for(let j=0;j<4;j++)line([i*6,-7-j*3,i*9,-7-j*3],accent,1.5)
+ }
+ oval(0,-13,6,6,'#278bc6','#122d4b',1.5)
+ path([0,-20,4,-13,0,-6,-4,-13],accent,'#f7ffff',1)
+ line([0,-16,0,-12],'#fff',2)
+ }else if(type==='pod'){
+ for(let i of [-1,1]){
+  box(i*6-5,-16,10,23,1,'#687269',dark,1.2)
+  box(i*6-4,-15,8,17,1,'#292e31',dark,1)
+  for(let j=0;j<3;j++){
+   oval(i*6,-12+j*5.3,2.9,2.8,'#a04422','#d7dcba',.7)
+   oval(i*6-.6,-13+j*5.3,1.6,1.6,accent)
+  }
+  line([i*3,4,i*9,4],accent,2)
+ }
+ }else if(type==='saw'){
+ for(let i of [-1,1]){
+  box(i*8-2,-15,4,19,1,'#595c5e',dark,1)
+  line([i*8,-13,i*8,-5],accent,2)
+ }
+ let pts=[]
+ for(let j=0;j<20;j++){
+  let a=j*tau/20,r=j%2?10:6
+  pts.push(Math.cos(a)*r,Math.sin(a)*r-13)
+ }
+ path(pts,'#f0e7d7',dark,1)
+ oval(0,-13,5,5,'#303741',accent,2)
+ oval(0,-13,1.8,1.8,'#b9cbd5')
  }else if(type==='rail'){
  path([-8,4,-8,-9,-5,-15,5,-15,8,-9,8,4],'#314051',dark,1)
  for(let i of [-1,1]){
@@ -141,128 +172,313 @@ function cargo(x,y,w,h,col,ang=0){
  line([0,h,0,0,w,0],'#ffe9b977',.7)
  },ang)
 }
-function base(){
- for(let i of [-1,1]){
- for(let j=0;j<10;j++){
- let x=211+i*(38+j*14)
- box(x-6,549,14,12,1,'#4b5049','#25241f',1)
- box(x-6,547,13,7,1,'#8f9384','#2b3131',1)
- line([x-4,548,x+4,548],'#d2c8a7',1)
- }
- for(let j=0;j<3;j++)cargo(205+i*74+j*4,566+j*10,21,9,['#8b5539','#8c8c75','#455658'][j])
- oct(210+i*31,548,13,'#5e6b68','#24231c')
- oct(210+i*31,548,9,'#323d3e','#b9baa0')
- for(let j=0;j<5;j++)line([204+i*31,544+j*2,216+i*31,544+j*2],'#171f21',1)
- line([202+i*31,538,218+i*31,538],'#38e4d2',1.8)
- }
- box(190,535,40,55,0,'#514f43','#222b26')
- for(let j=0;j<8;j++)line([191+j*5,541,195+j*5,536],j%2?'#ffd462':'#151b1b',3)
- for(let j=0;j<6;j++)line([192,545+j*2.5,228,545+j*2.5],'#282923',1.4)
- oct(210,570,21,'#232b2b','#121919')
- oct(210,568,18,'#73827e','#bdbda7')
- oct(210,568,13,'#273335','#384343')
- oct(210,568,10,'#183c41','#49ded3')
- line([205,570,210,564,215,570],'#74fff2',2)
-}
-// The cliffs follow the navigation polygons. A chamfer distance map gives
-// them broken ledges without changing the walkable area.
-function terrain(colors){
- const w=1800,h=1400,bg=canvas(w,h)
+// Bake the landscape once per operation. Only the weather and signal lights
+// are dynamic. The outlines and the placement mask share the same source.
+const biomes=[
+ // road, shoulder, turf, shadow, cliff, ledge, rim, accent
+ ['#e2bd81','#b68851','#719744','#293b2b','#62553a','#a18554','#afc754','#3c713b'],
+ ['#c9e4eb','#8ab5d3','#e2f5fc','#173452','#326088','#56a6bf','#faffff','#86c5e8'],
+ ['#d6a56c','#ab6940','#925b3c','#281e24','#583833','#b0613b','#fca65b','#63372e'],
+ ['#ada0a3','#78616a','#493949','#241926','#342837','#704151','#b76854','#271f30'],
+ ['#efc281','#c7864c','#c66a3e','#4e2926','#813724','#b44a25','#ffa853','#a34127']
+]
+let climate=0
+function terrain(id){
+ climate=id
+ const forest=id===0,ice=id===1,mine=id===2,lava=id===3,desert=id===4
+ const [sand,edge,top,shade,wall,stripe,rim,dark]=biomes[id]
+ const bg=canvas(1800,1400)
  c=bg.getContext('2d',{willReadFrequently:true});c.scale(2,2);c.translate(240,50)
- roads(0)
- const data=c.getImageData(0,0,w,h),rgba=data.data
- const rock=new Uint8Array(w*h),depth=new Uint8Array(w*h).fill(100)
- for(let i=0;i<rock.length;i++)rock[i]=rgba[i*4+3]<128?1:0
- for(let i=w+1;i<rock.length-w-1;i++){
- if(rock[i]!==rock[i-1]||rock[i]!==rock[i-w]||rock[i]!==rock[i+1]||rock[i]!==rock[i+w])depth[i]=0
- else depth[i]=Math.min(depth[i-1]+3,depth[i-w]+3,depth[i-w-1]+4,depth[i-w+1]+4,100)
+ let pick=a=>a[Math.floor(rand()*a.length)]
+ const lane=new Path2D(),land=new Path2D()
+ for(let a of [perimeter,...mesas]){
+  lane.moveTo(a[0],a[1])
+  for(let i=0;i<a.length;i+=2){
+   let x=a[i],y=a[i+1],u=a[(i+2)%a.length]-x,v=a[(i+3)%a.length]-y
+   let d=Math.hypot(u,v)
+   for(let t=4;t<d-2;t+=3+rand()*5){
+    let f=mine?0:(rand()-.5)*(forest?5:3)
+    lane.lineTo(x+(u*t-v*f)/d,y+(v*t+u*f)/d)
+   }
+   lane.lineTo(x+u,y+v)
+  }
+  lane.closePath()
  }
- for(let i=rock.length-w-2;i>w;i--){
- depth[i]=Math.min(depth[i],depth[i+1]+3,depth[i+w]+3,depth[i+w+1]+4,depth[i+w-1]+4)
+ land.rect(-270,-150,960,850);land.addPath(lane)
+ function glow(x,y,r,col){
+  let g=c.createRadialGradient(x,y,0,x,y,r)
+  g.addColorStop(0,col);g.addColorStop(1,col.slice(0,7)+'00')
+  c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)
  }
- // Sample a periodic texture so the noise is computed once at startup.
- const n=new Float32Array(512*512),fine=n.slice(),broad=n.slice()
- for(let i=0;i<n.length;i++)n[i]=rand()-.5
- function noise(x,y,s){
- let u=x/s,v=y/s,i=u|0,j=v|0,k=512/s-1
- u-=i;v-=j
- let a=i&k,b=(i+1)&k,l=(j&k)*512,m=((j+1)&k)*512
- return (n[l+a]*(1-u)+n[l+b]*u)*(1-v)+(n[m+a]*(1-u)+n[m+b]*u)*v
+ function fillLand(x,y,color){
+  c.save();c.translate(x,y);c.fillStyle=color;c.fill(land,'evenodd');c.restore()
  }
- for(let y=0,i=0;y<512;y++)for(let x=0;x<512;x++,i++){
- fine[i]=n[i]*16+noise(x,y,4)*21+noise(x,y,8)*33+noise(x,y,16)*24
- broad[i]=noise(x+67,y,32)*22+noise(x,y,64)*28+noise(x,y,128)*31
+ function outline(p,col,w){
+  c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.stroke(p)
  }
- const [sand,earth,cap,face,seam]=colors||[[179,160,104],[157,131,78],[108,62,28],[75,38,19],[55,30,21]]
- for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
- let j=(x&511)+((y&511)<<9),f=fine[j],b=broad[j]
- let distance=depth[i]/6,edge=distance+Math.min(1,distance*.36)*(b*.11+f*.052)
- let tone,light=f*.74+b*.52
- if(rock[i]){
- let sun=depth[i+w*2+1]>depth[i-w*2-1]
- tone=cap
- if(distance<.65)tone=seam
- else if(edge<3.8){
- tone=face
- light+=sun?44:-10
- if(edge<1.3)light-=12
- if(edge>2.9)light+=sun?21:10
- }else if(edge<5.2)light+=sun?21:12
- else if(edge<8.5)light+=7
- else if(edge<9.1)light-=15
- else if(edge<10.3)light+=10
- else light+=b>.5?4:-4
+ // Windblown streaks and mineral patches laid down at several scales.
+ function texture(count,amount){
+  for(let i=0;i<count;i++){
+   let x=rand()*900-240,y=rand()*700-50,r=.4+rand()**5*amount
+   let h=r*(.22+rand()*.46)
+   path([x-r,y,x-.4*r,y-h,x+r,y-h*.46,x+r*.34,y+h*.44,x-r*.7,y+h*.5],
+    pick(['#fff9c80d','#27173309','#ffecae12','#190d240b']))
+  }
+ }
+ c.fillStyle=sand;c.fillRect(-240,-50,900,700)
+ outline(lane,edge+'50',44);outline(lane,edge+'89',17)
+ texture(8500,20)
+ // Convoy trails. Offset the wheels along the normal of a smoothed curve.
+ function tracks(points){
+  let p=new Path2D();p.moveTo(points[0],points[1])
+  for(let i=2;i<points.length-2;i+=2)p.quadraticCurveTo(points[i],points[i+1],(points[i]+points[i+2])/2,(points[i+1]+points[i+3])/2)
+  p.lineTo(...points.slice(-2))
+  let s=canvas(900,1200),g=s.getContext('2d')
+  g.scale(2,2);g.lineJoin='round';g.strokeStyle=ice?'#ffffff':'#683d2b'
+  g.lineWidth=20;g.stroke(p)
+  g.globalCompositeOperation='destination-out';g.lineWidth=13;g.stroke(p)
+  g.globalAlpha=.45;g.lineWidth=21;g.setLineDash([1,2]);g.stroke(p)
+  c.globalAlpha=ice?.47:.18;c.drawImage(s,0,0,450,600);c.globalAlpha=1
+  s.width=s.height=1
+ }
+ c.save();c.clip(lane,'evenodd')
+ if(forest)tracks([292,-8,334,144,276,168,86,156,97,331,296,323,262,388,193,454,208,548])
+ else if(mine)tracks([148,-5,148,65,357,67,372,200,56,226,63,323,366,307,337,383,190,482,213,550])
+ else for(let s of [-1,1]){
+  let trail=ice?[72,0,170,140,155,185,44,263,143,380,75,428,0,484]:
+   lava?[10,0,165,89,160,177,40,248,165,334,150,395,4,465]:
+   [20,0,0,146,78,204,89,238,0,317,0,392,28,446]
+  tracks(trail.map((v,i)=>i%2?v:210+v*s).concat(210+s*6,552))
+ }
+ for(let i=0;i<2500;i++){
+  let x=rand()*420,y=rand()*530,s=.22+rand()**4*1.6
+  oval(x,y,s,.63*s,'#38253529')
+  if(s>1)line([x-s,y-.5,x,y-.9],'#fff6c187',.72)
+ }
+ if(ice||lava||mine)for(let i=0;i<85;i++){
+  let x=rand()*420,y=rand()*540,a=rand()*tau,p=[x,y]
+  for(let j=0;j<7;j++){
+   a+=(rand()-.5)*2
+   x+=Math.cos(a)*rand()*10;y+=Math.sin(a)*rand()*10;p.push(x,y)
+   if(j===4)line([x,y,x+3,y+6,x+1,y+11],'#231a3828',.6)
+  }
+  line(p,ice?'#28569143':'#37182b45',.77);line(p.map((v,i)=>v+(i%2)),'#ffffff60',.6)
+ }
+ c.restore()
+ // Broken rock faces, cast shadows and turf lips.
+ fillLand(7,12,'#1b0d2814');fillLand(5,10,'#1b0d2826');fillLand(4,8,'#16092436')
+ fillLand(1,5,shade);outline(lane,shade,5)
+ fillLand(0,3,wall);fillLand(0,1,stripe);fillLand(0,0,wall)
+ for(let a of [perimeter,...mesas])for(let i=0;i<a.length;i+=2){
+  let x=a[i],y=a[i+1],u=a[(i+2)%a.length]-x,v=a[(i+3)%a.length]-y,d=Math.hypot(u,v)
+  for(let t=0;t<d;){
+   let b=Math.min(d,t+3+rand()*10),X=x+t*u/d,Y=y+t*v/d,U=x+b*u/d,V=y+b*v/d
+   path([X,Y,U,V,U+1,V+4,X+2,Y+5],pick([shade+'95',stripe,wall,shade+'55']))
+   line([X,Y,X+1,Y+4],shade,.62)
+   t=b
+  }
+ }
+ fillLand(0,-2,rim);fillLand(0,-3,top)
+ c.save();c.translate(0,-3);c.clip(land,'evenodd');c.translate(0,3)
+ for(let i=0;i<540;i++)glow(rand()*900-240,rand()*700-50,rand()*62+13,pick([dark+'78',rim+'5e',dark+'87']))
+ texture(12500,15)
+ if(lava||ice||desert){
+  for(let i=0;i<38;i++){
+   let x=rand()*900-240,y=rand()*700-50,p=[x,y],a=rand()*tau
+   for(let j=0;j<16;j++){x+=Math.cos(a)*16;y+=Math.sin(a)*16;a+=rand()*1.64-.82;p.push(x,y)}
+   let r=1+rand()*4
+   line(p,ice?'#ffffff88':lava?'#f3351348':'#ffb95585',r*3)
+   line(p,lava?'#ff4400':ice?'#5db5dc':'#85372580',r)
+   line(p,lava?'#ffcd43':ice?'#3987b0':'#8d382556',r*.42)
+   if(lava)for(let j=0;j<p.length;j+=6)glow(p[j],p[j+1],17,'#ff540070')
+  }
+ }
+ c.restore()
+ function rock(x,y,r){
+  let a=rand()*.4+.44,h=r*(.54+rand()*.48),l=forest?'#878067':stripe,f=forest?'#c6b98c':ice?'#b3e7ed':rim
+  oval(x+r*.4,y+h*.5,r*1.2,h*.68,'#180d2255')
+  path([x-r,y,x-a*r,y-h,x+.61*r,y-h*.85,x+r,y,x+.6*r,y+h*.74,x-.5*r,y+.7*h],wall,shade,.6)
+  path([x-r,y,x-.6*r,y-h,x+r*.6,y-h*.85,x+r,y,x+.32*r,y+h*.32,x-r*.6,y+h*.19],l)
+  path([x-r,y,x-.6*r,y-h,x+r*.6,y-h*.85,x+r*.27,y-h*.14,x-.53*r,y+h*.07],f)
+  path([x+.61*r,y-h*.85,x+r,y,x+.6*r,y+h*.74,x+.28*r,y+h*.22],shade+'85')
+ }
+ function pine(x,y,r){
+  path([x-r*.5,y,x+r*1.8,y+r*1.2,x+2.6*r,y+r,x+.4*r,y-r],'#14203940')
+  oval(x,y,r*.88,r*.5,'#101f29a1')
+  let n=rand()>.55
+  for(let i=0;i<4;i++){
+   let h=y-(.26+i*.51)*r,w=r*(1-.175*i)
+   for(let j=0;j<2;j++){
+    let Y=h-j*w*.22,k=w*(1-j*.12)
+    let mid=ice?j?'#d9fcff':'#38617a':j?n?'#4e923e':'#2e7341':'#183e30'
+    path([x-k,Y,x,Y-1.61*w,x+k,Y,x+k*.7,Y,x+k*.48,Y+k*.34,x+.2*k,Y+k*.24,x-.12*k,Y+k*.47,x-k*.61,Y+.25*k],mid)
+    path([x,Y-1.61*w,x+k,Y,x+k*.52,Y-.11*k,x+k*.48,Y+k*.34,x-.18*k,Y+.25*k],ice?'#5a8bb964':'#0a322773')
+    if(j)path([x-k,Y,x,Y-1.61*w,x-.16*k,Y-.58*k,x-.62*k,Y-.16*k,x-.42*k,Y-.16*k],ice?'#fff':n?'#a4ca54':'#7cb14a')
+   }
+  }
+ }
+ function cactus(x,y,r){
+  oval(x+.36*r,y,r,.31*r,'#582b2380')
+  for(let [col,w] of [['#1d4535',.56],['#528243',.41],['#bad061',.13]]){
+   let X=x+(w-.56)*r*.32
+   line([X,y,X,y-2.54*r],col,r*w)
+   for(let j of [-1,1])line([X,y-r*(1+j*.22),X+r*.69*j,y-r*(1.3+j*.22),X+r*.69*j,y-r*(1.88+j*.22)],col,r*w*.81)
+  }
+ }
+ let props=[]
+ for(let i=0;i<4100;i++){
+  let x=rand()*900-240,y=rand()*700-50
+  if(roadAt(x,y))continue
+  let r=rand()**2
+  let tall=(forest||ice||desert)&&i<(forest?1300:ice?670:270)
+  let size=tall?(desert?3:6)+r*6:1.3+r*(lava?14:desert?9:6)
+  if([1,-1].some(s=>roadAt(x+s*size*.78,y)||roadAt(x,y+s*size)))continue
+  props.push([x,y,size,tall?desert?cactus:pine:rock])
+ }
+ props.sort((a,b)=>a[1]-b[1])
+ for(let [x,y,r,draw] of props){
+  draw(x,y,r)
+  if(forest||desert)for(let j=0;j<6;j++){
+   let X=x-r+rand()*2*r,Y=y+rand()*r
+   line([X,Y,X+rand()*3-1,Y-1-rand()*3],pick([rim,dark,forest?'#d9ce68':'#ffc165']),.98)
+  }
+ }
+ // Survey pads, relay towers, heat exchangers and mine infrastructure.
+ function pad(x,y,r){
+  oct(x+4,y+6,r+1,'#100e236b')
+  oct(x,y+3,r,'#222530','#172021')
+  oct(x,y,r,'#5a6765','#acaf99')
+  oct(x,y,r*.81,'#39494a','#242a2c')
+  for(let i=-1;i<=1;i++)line([x-r*.55,y+i*r*.33,x+r*.55,y+i*r*.33],'#889189',.5)
+ }
+ function relay(x,y,s){
+  local(x,y,s,()=>{
+   pad(0,0,17)
+   path([-10,4,27,22,6,-6],'#0e192799')
+   for(let i of [-1,1]){
+    line([i*19,7,0,-31],'#13191b',.85)
+    line([i*9,3,0,-47],'#1f2b30',3)
+    for(let j=0;j<6;j++){
+     let w=(6-j)*1.47,Y=-8*j
+     line([w*i,Y,-(w-1.47)*i,Y-8],j%2?'#ce4c2e':'#f4e8c7',1)
+     line([w*i,Y,(w-1.47)*i,Y-8],j%2?'#ff6e45':'#fff3d3',1.7)
+    }
+   }
+   for(let y of [-18,-32]){
+    box(-8,y,16,2,1,'#414b48','#1c292d',.8)
+    box(-9,y-4,4,9,1,'#d5e0db','#485551',.8);box(5,y-4,4,9,1,'#99aaa6','#304846',.8)
+   }
+   line([0,-45,0,-57],'#28312a',1.6)
+   glow(0,-57,8,'#ff4923ee');oval(0,-57,1.85,1.85,'#ff4b22','#ffe9bc',.9)
+  })
+ }
+ function fan(x,y,s){
+  local(x,y,s,()=>{
+   pad(0,0,22);oval(0,0,17,17,'#15232c','#ec8f40',2)
+   for(let j=0;j<8;j++)local(0,0,1,()=>{
+    path([0,0,0,-15,7,-13,4,-4],'#638285')
+    line([0,0,0,-15],'#ccd3be',1)
+   },j*Math.PI/4)
+   oval(0,0,5,5,'#364347','#bab59e',1.5)
+  })
+ }
+ function pipe(x,y,w){
+  for(let [dy,size,col] of [[3,10,'#170e20a1'],[0,9,'#3e2c2b'],[0,7,'#ba592e'],[-1,4,'#ff9947'],[-2,1,'#ffda78']])line([x,y+dy,x+w,y+dy],col,size)
+  for(let i=0;i<=w;i+=17)box(x+i,y-5,3,10,0,'#697272','#292626',.8)
+ }
+ function depot(x,y){
+  for(let j=0;j<3;j++)cargo(x+j*3,y+j*11,24,10,['#934829','#c88843','#527579'][j],-.12)
+ }
+ if(forest){
+  relay(302,260,1.08);depot(347,235)
+  relay(64,455,.86);depot(88,406)
+  cargo(174,103,22,8,'#656749');cargo(200,103,22,8,'#b06535')
+ }else if(ice){
+  pad(206,162,34)
+  local(206,145,1,()=>{
+   oval(10,25,24,12,'#0a1d3677')
+   oct(0,17,14,'#202d3a','#c8e0da',2)
+   line([0,18,0,0],'#839b9d',13)
+   local(0,0,1,()=>{
+    oval(0,5,31,18,'#436384','#23364d',1)
+    oval(0,1,31,17,'#90b3c6','#ffffff',2)
+    oval(0,0,24,12,'#d9ecf3','#abc6d2',1.2)
+    for(let i of [-24,0,24])line([i,4,0,-19],'#50687c',1.6)
+    oval(0,-20,4,3,'#ff6d36','#8d4b3e',.8)
+   },-.43)
+  })
+  depot(134,130);relay(193,380,.84);depot(329,484)
+ }else if(mine){
+  for(let [x,y,w] of [[102,109,116],[128,184,177],[139,304,168],[196,250,160],[20,387,124],[282,498,183]])pipe(x,y,w)
+  for(let i of [164,271]){fan(i,183,.52);fan(i+12,303,.56)}
+  fan(69,397,1.33);fan(333,499,1.03);depot(103,421);depot(367,453)
+ }else if(lava){
+  for(let [x,y,r] of [[146,143,30],[265,144,20],[201,267,16],[114,361,12],[294,346,12],[47,473,27],[357,491,20]]){
+   for(let j=0;j<13;j++){
+    let a=j*tau/13
+    rock(x+Math.cos(a)*r,y+Math.sin(a)*r*.82,r*(.21+rand()*.4))
+   }
+   glow(x,y,r*1.6,'#ff5400ff')
+   oval(x,y,r*.73,r*.54,'#d8270e','#ff6a05',2)
+   for(let j=0;j<35;j++){
+    let a=rand()*tau,s=rand()*r*.58
+    oval(x+Math.cos(a)*s,y+Math.sin(a)*s*.72,rand()*r*.2,rand()*r*.15,pick(['#ff8621','#ffcb2b','#ff5100']))
+   }
+   glow(x,y,r*.6,'#fff767ff')
+  }
+  relay(97,510,.94)
  }else{
- const shade=depth[i-w*3-3]<depth[i]
- tone=edge<3?earth:sand
- light=f*1.13+b*.66
- if(distance<.5)light-=52
- else if(shade&&edge<6)light-=75-10*edge
- else if(edge<8)light-=9
+  for(let [x,y,r] of [[138,122,29],[287,123,23],[163,351,23],[247,364,17],[69,486,32],[360,484,29]]){
+   for(let i=0;i<5;i++){
+    oct(x,y,r,wall,shade)
+    oct(x,y-4,r,stripe,'#eb8a40',1.5)
+    oct(x,y-5,r*.9,top)
+    y-=4;r*=.82
+   }
+   rock(x,y,r*.57)
+  }
+  relay(338,501,1.15);depot(30,459)
  }
- let k=i*4
- rgba[k]=tone[0]+light;rgba[k+1]=tone[1]+light*.94;rgba[k+2]=tone[2]+light*.75;rgba[k+3]=255
+ for(let i of [-1,1]){
+  relay(210+i*314,249,1.5);depot(210+i*275,268)
+  for(let j=0;j<5;j++)cargo(210+i*288,441+j*15,36,13,pick(['#455958','#975533','#b79156']),.18)
+  for(let j=0;j<2;j++)cargo(210+i*113,485+j*12,25,10,j?'#475459':'#ac7848')
  }
- c.putImageData(data,0,0)
- // Flat chipped stone, with a shaded side and a sunlit bevel.
- function slab(x,y,r){
- let a=r*(.5+rand()*.44),b=r*(.65+rand()*.35)
- path([x-r,y,x+a,y-b*.4,x+r+1,y+b*.7,x+a,y+b*1.2,x-a,y+b],'#36201793')
- path([x-r,y,x-a,y-b*.72,x+a*.65,y-b,x+r,y+b*.26,x+a*.42,y+b*.7,x-a,y+b*.55],'#874f31','#57301e',.55)
- path([x-r,y,x-a,y-b*.72,x+a*.65,y-b,x+r,y+b*.26,x-a*.6,y+b*.18],'#aa6941')
- line([x-r,y,x-a,y-b*.72,x+a*.65,y-b],'#da935b',.6)
+ // Recessed checkpoint with armoured shutters and approach markings.
+ for(let i of [-1,1]){
+  for(let j=0;j<9;j++){
+   let x=210+i*46
+   line([x,473+j*6,x,476+j*6],'#fff5ccbb',1.8)
+  }
+  for(let j=0;j<6;j++){
+   let x=210+i*(92+j*23)
+   box(x-11,532,22,23,2,'#384142','#161f25')
+   box(x-11,531,22,13,2,'#839698','#283633')
+   line([x-9,533,x+9,533],'#cedac6',2)
+   box(x-5,537,10,5,1,'#434e4c')
+  }
  }
- for(let j=0;j<960;j++){
- let x=rand()*900-240,y=rand()*680-42
- let idx=((x+240)*2|0)+((y+50)*2|0)*w
- if(!rock[idx]||depth[idx]<43||colors&&j%3)continue
- let r=1+rand()**2*4
- slab(x,y,r)
- for(let a=0;a<6;a++)slab(x+(rand()-.5)*r*5,y+(rand()-.5)*r*4,.35+rand()*r*.51)
+ box(150,529,120,79,2,'#374547','#17262c',2)
+ for(let j=0;j<11;j++)box(151,532+j*5,118,4,0,'#697672','#253238',.9)
+ for(let j=0;j<15;j++)line([151+j*8,535,155+j*8,529],j%2?'#fabc49':'#25231f',5)
+ for(let x of [140,279]){
+  fan(x,535,.82)
+  box(x-9,517,18,3,1,'#62faff','#17333c',1)
+  glow(x,518,14,'#3cfff890')
  }
- for(let j=0;j<8300;j++){
- let x=rand()*420,y=rand()*532,idx=((x+240)*2|0)+((y+50)*2|0)*w
- if(rock[idx]||depth[idx]>38&&rand()>.12)continue
- let s=.22+rand()**3*1.25
- oval(x,y,s,s*.72,'#60412a68')
- oval(x-.15,y-.28,s*.8,s*.44,'#f2d48a90')
- }
- // Faded tread marks into the checkpoint and field stores near the gate.
- for(let side of [-1,1]){
- for(let j=0;j<27;j++){
- let x=210+side*(13+j*j*.05),y=534-j*2.7
- line([x-2,y,x+2,y-.5*side],'#66503640',1.3)
- }
- for(let j=0;j<6;j++){
- let x=210+side*46
- line([x,501+j*6,x,504+j*6],'#ffefbe99',1.5)
- }
- }
- for(let [x,y] of [[51,507],[335,482],[355,496],[110,495],[296,514]]){
- cargo(x,y,15,7,'#59422c',.1);cargo(x+4,y+9,14,6,'#707054',.1)
- }
- base()
+ let shadeEdge=c.createRadialGradient(210,234,126,210,261,384)
+ shadeEdge.addColorStop(0,'#08112600');shadeEdge.addColorStop(1,'#090d2070')
+ c.fillStyle=shadeEdge;c.fillRect(-240,-50,900,700)
  c=ctx;return bg
+}
+function weather(now){
+ let t=now*.001
+ for(let i=0;i<(climate===1?90:30);i++){
+  let x=(i*71.82+t*(8+i%19))%500-40,y=(i*137.38+t*(12+i%15))%580-20
+  if(climate===3)y=550-y
+  if(climate===1||climate===3)oval(x,y,.5+i%3*.33,.75,climate===1?'#ffffffce':'#ffbe52bf')
+  else line([x,y,x+(climate?14:2),y+.75],climate?'#fff6c64a':'#fff29398',.85)
+ }
 }
 // Facing is baked into a small atlas. Each moving body still costs only
 // one canvas blit, including its shadow, stride, armor and weapon.
