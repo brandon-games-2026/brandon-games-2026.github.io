@@ -5,7 +5,7 @@ const index=(x,y)=>Math.floor(x/2)+(Math.floor(y/2)+35)*W
 const mask=new Uint8Array(N),dist=new Float32Array(N).fill(1e6)
 const dx=new Float32Array(N),dy=new Float32Array(N)
 function roadAt(x,y){return x>=0&&x<420&&y>=-70&&y<550&&mask[index(x,y)]}
-function navigation(){
+function terrainMask(){
  c=canvas(W,H).getContext('2d');c.scale(.5,.5);c.translate(0,70)
  for(let i=1;i<=3;i++){
  roads([-1,0,-6,-16][i])
@@ -14,17 +14,34 @@ function navigation(){
  c.clearRect(0,-70,420,620)
  }
  c=ctx
+ return mask.slice()
+}
+const ground=terrainMask()
+function navigation(layout){
+ mask.set(ground);dist.fill(1e6)
+ // A concrete mounting ring becomes part of the terrain. Leave a soft
+ // shoulder so the field turns before a unit touches the emplacement.
+ for(let {x,y} of layout){
+ for(let v=Math.floor(y/2)-9;v<=Math.floor(y/2)+9;v++)
+ for(let u=Math.floor(x/2)-9;u<=Math.floor(x/2)+9;u++){
+ let j=u+(v+35)*W,s=(2*u+1-x)**2+(2*v+1-y)**2
+ if(mask[j]&&s<18*18)mask[j]=s<14*14?0:1
+ }
+ }
  const steps=[1,-1,W,-W,W+1,W-1,-W+1,-W-1],q=[],queued=new Uint8Array(N)
  for(let x=179;x<242;x+=2){let j=index(x,544);q.push(j);dist[j]=0}
  for(let k=0;k<q.length;k++){
  let j=q[k];queued[j]=0
  for(let u=0;u<8;u++){
  let n=j+steps[u]
- if(!mask[n])continue
+ if(!mask[n]||(u>=4&&(!mask[j+(u%2===0?1:-1)]||!mask[j+Math.sign(steps[u])*W])))continue
  let d=dist[j]+(u<4?1:1.4142)*(mask[n]===1?1.65:1)
  if(dist[n]>d+.0001){dist[n]=d;if(!queued[n]){q.push(n);queued[n]=1}}
  }
  }
+ if(dist[index(210,-40)]===1e6)return false
+ // Small pockets cut off by the new base are no longer walkable.
+ for(let i=0;i<N;i++)if(dist[i]===1e6)mask[i]=0
  for(let i=0;i<N;i++)if(mask[i]){
  let x=0,y=0
  for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++){
@@ -33,8 +50,9 @@ function navigation(){
  }
  let norm=Math.hypot(x,y)||1;dx[i]=x/norm;dy[i]=y/norm
  }
+ return true
 }
-navigation()
+navigation([])
 // An 8-unit traffic grid complements the fine terrain field. A backed-up
 // pass gets more expensive for the whole column approaching the fork.
 const tick=1/30, capacity=3800
@@ -47,8 +65,35 @@ const ux=new Float32Array(cells),uy=new Float32Array(cells)
 const offsets=[1,-1,cols,-cols,cols+1,cols-1,1-cols,-1-cols]
 const steps8=[1,-1,W,-W,W+1,W-1,1-W,-1-W]
 let refresh=0
-for(let y=-68;y<550;y+=8)for(let x=4;x<420;x+=8){
+function refreshRoads(){
+ ux.fill(0);uy.fill(0);open.fill(0)
+ for(let y=-68;y<550;y+=8)for(let x=4;x<420;x+=8){
  open[cellAt(x,y)]=roadAt(x,y)
+}
+ resetTraffic()
+}
+refreshRoads()
+// Commit the layout only if the entrance and all existing ranks still
+// have a route. A base built in a swarm displaces nearby bodies locally.
+function installLayout(layout){
+ const moved=[]
+ let valid=navigation(layout)
+ if(valid)for(let a of units){
+ if(roadAt(a.x,a.y))continue
+ let x,y,best=24*24
+ for(let v=-24;v<=24;v+=2)for(let u=-24;u<=24;u+=2){
+ let d=u*u+v*v
+ if(d<best&&roadAt(a.x+u,a.y+v)){best=d;x=a.x+u;y=a.y+v}
+ }
+ if(x===undefined){valid=false;break}
+ moved.push({a,x,y})
+ }
+ if(!valid){navigation(towers);return false}
+ for(let {a,x,y} of moved){a.x=a.x0=x;a.y=a.y0=y}
+ towers=layout
+ for(let t of towers){t.lock=null;t.scan=0}
+ refreshRoads()
+ return true
 }
 function resetTraffic(){
  density.fill(0);refresh=0
@@ -79,10 +124,11 @@ function route(){
  }
  }
  for(let i=0;i<cells;i++)if(open[i]){
+ if(potential[i]===1e6){ux[i]=uy[i]=0;continue}
  let x=0,y=0
  for(let k=0;k<8;k++){
  let o=offsets[k],j=i+o
- let slope=open[j]?(potential[i]-potential[j])/cost[i]:-.7
+ let slope=open[j]&&potential[j]<1e6?(potential[i]-potential[j])/cost[i]:-.7
  let v=Math.round(o/cols)
  x+=(o-v*cols)*slope;y+=v*slope
  }

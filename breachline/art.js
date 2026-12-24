@@ -25,7 +25,6 @@ const mesas=[
  [111,358,160,358,190,388,190,442,162,442,141,422,96,422,79,405,79,386],
  [261,370,322,370,335,383,335,400,316,419,283,419,252,450,231,450,231,400]
 ]
-const sites=[[41,48],[155,144],[284,125],[118,262],[316,251],[133,390],[290,394],[94,513],[326,501]]
 function roads(extra){
  c.fillStyle='#fff';path(perimeter,'white')
  if(extra<0)path(perimeter,null,'#0000',1)
@@ -38,47 +37,63 @@ function oct(x,y,r,f,b,w=1){
  let k=r*.47
  path([x-k,y-r,x+k,y-r,x+r,y-k,x+r,y+k,x+k,y+r,x-k,y+r,x-r,y+k,x-r,y-k],f,b,w)
 }
-function pad(x,y){
- local(x,y,1,()=>{
- oct(1,2,13,'#311f1799')
- oct(0,0,12,'#38362f','#1a1f1d')
- oct(0,0,10,'#272c2ccc','#968373')
- for(let j=0;j<4;j++)local(0,0,1,()=>{
- line([-3,-11,3,-11],'#ffbc4d',2)
- oval(-7,-7,.8,.8,'#eac792')
- },j*Math.PI/2)
- line([-4,0,4,0],'#ffe5ae',2);line([0,-4,0,4],'#ffe5ae',2)
- })
-}
-function tower(type,level,a){
- oct(0,0,11,'#495557','#191f21')
- oct(1,2,9,'#181e23')
- oval(0,0,8,8,'#262c2b','#94a19c',1.1)
+// Different mount profiles stay identifiable at battle scale.
+const trim={bow:'#ffcc68',flame:'#ff7040',bomb:'#bccd94',arc:'#65e9ff'}
+function tower(type,level,a,recoil=0){
+ const accent=trim[type],dark='#101717'
+ oval(2,4,16,14,'#19191383')
+ oct(0,1,13,'#323832','#151916',1.4)
+ oct(0,-.5,12,'#687164','#a2a797',.8)
+ for(let side of [-1,1]){
+ box(side*11-1.8,-6,3.6,12,1,'#313733',dark,.8)
+ for(let i=-4;i<=4;i+=4)line([side*11-1,i,side*11+1,i],'#808775',1)
+ }
+ oval(0,0,10.3,10.3,'#202520','#101611',.9)
  local(0,0,1,()=>{
- for(let n of [-1,1]){
- box(n*6-2,-5,4,11,1,'#627474','#101919',1)
- line([n*6,-3,n*6,3],'#67edec',1.4)
- }
+ c.translate(0,recoil)
  if(type==='bow'){
- for(let n of [-2.4,2.4]){
- box(n-1.1,-17,2.2,15,0,'#55616a','#10171b',1)
- box(n-1.6,-18,3.2,5,.4,'#303b3e',ink,.6)
- line([n-.35,-16,n-.35,-5],'#bec9b9',.6)
+ for(let side of [-1,1]){
+ let x=side*3.1
+ box(x-1.6,-22,3.2,18,.6,'#505b56',dark,1)
+ line([x-.65,-21,x-.65,-9],'#c8d0c4',.8)
+ box(x-2,-23,4,5,.5,'#232928',dark,.7)
+ line([x-1.4,-21,x+1.4,-21],'#778381',.8)
+ box(side*7-2,-6,4,12,1,'#485149',dark,1)
+ for(let j=-4;j<=4;j+=2)line([side*7-1.3,j,side*7+1.3,j],accent,1.15)
  }
+ }else if(type==='flame'){
+ for(let side of [-1,1]){
+ let x=side*7.2
+ box(x-2.6,-6,5.2,15,2.5,'#b43b19',dark,1)
+ line([x-1,-4,x-1,7],'#ff9a46',1.2)
+ for(let j of [-3,5])line([x-2.4,j,x+2.4,j],'#363e36',1.5)
+ line([x,-6,x,-10,0,-12],'#242623',2)
+ }
+ box(-2.6,-18,5.2,15,1,'#9f8670',dark,1)
+ path([-3,-14,-4,-20,4,-20,3,-14],'#322f26',dark,1)
+ line([-2,-19,2,-19],'#ffa141',1.6)
  }else if(type==='bomb'){
- box(-3.4,-15,6.8,15,1,'#687676','#111b1a')
- box(-4.2,-16,8.4,5,1,'#374042','#171f22',1)
- line([-2,-10,-2,-4],'#bac4ae',1)
- line([-3,-8,3,-8],'#ed9a32',1.5)
+ path([-8,6,-8,-8,-5,-12,5,-12,8,-8,8,6],'#636f47',dark,1)
+ box(-5,-17,10,16,1.5,'#778168',dark,1)
+ line([-3,-15,-3,-7],'#c6cda5',1.6)
+ box(-6,-19,12,6,1,'#3b4137',dark,1)
+ line([-5,-15,5,-15],accent,1.6)
+ oval(0,-18,4.6,2.4,'#171c18','#8d977a',1)
  }else{
- for(let n of [-3,3]){box(n-1.5,-13,3,11,1,'#283547',ink);line([n,-12,n,-5],'#67ecff',1.6)}
+ for(let i of [-1,1]){
+ let x=i*6
+ box(x-2.4,-14,4.8,19,1,'#345069',dark,1)
+ for(let j=-12;j<2;j+=3)line([x-2.4,j,x+2.4,j],accent,1.3)
+ oval(x,-15,2.5,2.5,'#c1fcff','#1f4350',1)
  }
- oct(0,0,5,'#919c95','#192427')
- line([-3,-4,2,-4],'#dbe0bf',1)
- box(-3,-2,6,5,.4,'#455359')
- for(let j=0;j<3;j++)line([-2,j*1.5-1,2,j*1.5-1],'#1b282d',.8)
+ line([-6,-15,-1,-12,1,-16,6,-15],'#c3ffff',1)
+ }
+ oct(0,1,6,type==='arc'?'#334456':'#515c50',dark,1.1)
+ line([-5,2,-5,-2,-2,-5,3,-5],'#c4c6ab',1)
+ for(let j=0;j<3;j++)line([-3,j*1.6-1,3,j*1.6-1],'#171d1a',1)
+ line([-3,5,3,5],accent,1.6)
  },a)
- for(let j=0;j<level;j++)box((j-(level-1)/2)*4-1.4,9,2.8,2,0,'#5effe7')
+ for(let j=0;j<level;j++)box((j-(level-1)/2)*4-1.5,10,3,2,0,'#fff2bb')
 }
 function cargo(x,y,w,h,col,ang=0){
  local(x,y,1,()=>{
@@ -128,8 +143,8 @@ function terrain(){
  rock[i]=pixels[j*4+3]>120?0:1
  }
  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
- let k=i*4,high=rock[i],grain=n[i]*25+noise(x,y,4)*17+noise(x,y,13)*23+noise(x,y,44)*27+noise(x,y,127)*40
- let a=high?[129,71,46]:[206,161,105],f=1
+ let k=i*4,high=rock[i],grain=n[i]*18+noise(x,y,4)*17+noise(x,y,13)*23+noise(x,y,44)*27+noise(x,y,127)*40
+ let a=high?[87,72,54]:[186,158,108],f=1
  if(high){
  if(!rock[i+w]||!rock[i+1])f=.46
  else if(!rock[i+4*w+2])f=.64
@@ -155,13 +170,24 @@ function terrain(){
  oval(x+.6*s,y+.7*s,s,s*.66,'#291e1677')
  oval(x,y,s,s*.66,'#ffdeb838')
  }
- for(let j=0;j<480;j++){
+ // Broken scrub and rock shadows on the high ground.
+ for(let j=0;j<1050;j++){
+ let x=rand()*570-75,y=rand()*540
+ if(roadAt(x,y))continue
+ for(let k=0;k<9;k++){
+ let u=x+rand()*13,v=y+rand()*10,r=rand()*2+.4
+ oval(u+1,v+1,r*1.2,r,'#28241770')
+ oval(u,v,r,r*.9,rand()>.4?'#606039':'#454a31')
+ oval(u-.3,v-.55,r*.65,r*.35,'#9f9b5c99')
+ }
+ }
+ for(let j=0;j<380;j++){
  let x=rand()*900-240,y=rand()*690-40
- if(roadAt(x,y)||sites.some(([u,v])=>Math.hypot(x-u,y-v)<26))continue
+ if(roadAt(x,y))continue
  for(let k=0;k<7;k++){
  let u=x+rand()*16,v=y+rand()*12,s=rand()*3.2
- oct(u+1,v+2,s,'#24181788');oct(u,v,s,'#824a34')
- line([u-s,v,u-s*.5,v-s,u+s*.4,v-s],'#b4754d',.9)
+ oct(u+1,v+2,s,'#24181788');oct(u,v,s,'#62553e')
+ line([u-s,v,u-s*.5,v-s,u+s*.4,v-s],'#938464',.9)
  }
  }
  for(let [x,y] of [[42,241],[361,284],[135,172],[43,508],[372,481],[102,405],[306,105],[4,40],[382,228]]){
@@ -173,7 +199,7 @@ function terrain(){
  line([x,501+j*6,x,504+j*6],'#ffefbe99',1.5)
  }
  }
- base();sites.forEach(([x,y])=>pad(x,y))
+ base()
  c=ctx;return bg
 }
 function monster(t){
@@ -187,7 +213,7 @@ const sprites=[0,1,2,3].map(t=>imageOf(12,12,2,()=>monster(t)))
 function icons(){
  document.querySelectorAll('i[data-art]').forEach(el=>{
  let t=el.dataset.art
- if(['bow','arc','bomb'].includes(t))el.style.backgroundImage='url('+ (icons[t]??=imageOf(42,42,3,()=>local(0,4,1.3,()=>tower(t,1,.4))).toDataURL())+')'
+ if(['bow','arc','bomb','flame'].includes(t))el.style.backgroundImage='url('+ (icons[t]??=imageOf(46,46,3,()=>local(-2,4,1.13,()=>tower(t,1,.58))).toDataURL())+')'
  else el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="'+({
  heart:'M12 2L21 6V13L18 18L12 22L6 18L3 13V6ZM12 7V16M8 11H16',
  coin:'M4 5H20V19H4ZM7 9H17M7 13H12',

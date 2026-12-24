@@ -1,30 +1,37 @@
 <!DOCTYPE html>
 <html lang=en><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#10171a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Breachline"><title>Breachline • Red Basin</title>
-<link rel=stylesheet href=style.css>
+<link rel=stylesheet href="style.css?v=3">
 <main>
 <header>
 <div class="crest"><i data-art="crest"></i> Breachline</div>
+<div id="wave"><span></span><div id="meter"></div></div>
 <div class="stat"><i data-art="heart"></i><span id="hp"></span></div>
 <div class="stat"><i data-art="coin"></i><span id="gold"></span></div>
-<div class="stat"><i data-art="gem"></i><span id="gems"></span></div>
 <div class="flex"></div>
+<button id="forge" aria-label="Tech lab"><i data-art="gem"></i><span id="gems"></span><small>Tech</small></button>
 <button id="speed" aria-label="Change battle speed">1×</button>
 <button id="pause" aria-label="Pause and settings"><b></b><b></b></button>
 </header>
 <section>
-<canvas id="field" aria-label="Red Basin. Tap a plus to place a turret."></canvas>
-<div id="wave"><span></span><div id="meter"></div></div>
+<canvas id="field" aria-label="Red Basin. Tap the map to position a weapon. Drag from the weapon to aim."></canvas>
 <div id="toast" role="status"></div>
-<div id="tips">Tap <strong>+</strong> to build a tower</div>
-</section>
-<footer>
-<button id="forge"><i data-art="forge"></i>Tech</button>
+<div id="tips"></div>
+<div id="support">
 <button id="fire"><i data-art="fire"></i>Airstrike</button>
 <button id="ice"><i data-art="ice"></i>Cryo</button>
+</div>
+</section>
+<footer>
+<div id="rack"></div>
 <button id="start"></button>
+<div id="placement" hidden>
+<button id="cancel">Cancel</button>
+<button id="focus"></button>
+<button id="deploy" class="credits">Deploy</button>
+</div>
 </footer>
 <div id="shade" hidden><article></article></div>
 </main>
-<script src="art.js"></script><script src="flow.js?v=2"></script><script src="game.js?v=2"></script>
+<script src="art.js?v=3"></script><script src="flow.js?v=3"></script><script src="game.js?v=3"></script>
 </html>

@@ -1,6 +1,7 @@
 const bg=terrain()
 const kinds={
  bow:['Autocannon',70,'Piercing fire • cuts through ranks',123],
+ flame:['Flamethrower',90,'Sweeping fire • burns packed ranks',87],
  bomb:['Mortar',100,'Lobbed shells • scatters crowds',134],
  arc:['Tesla coil',115,'Chain lightning • slows survivors',115]
 }
@@ -45,8 +46,139 @@ let strike=null,marks=[],shots=[],debris=[]
 let units=[],towers=[],effects=[],wave,hp,gold,kills,total,waiting,clock,freeze,cd,mode,aim,selected=-1,rate=1,modal='',spawnTime,earned,serial=0,waveKills
 const waves=[2650,3100,3800,4550,5500,6600,7900,9400,11200,13500]
 const panel=document.querySelector('article')
+// A draft never spends credits or changes the live layout. Moving,
+// aiming and changing the weapon all share the same paused preview.
+const main=document.querySelector('main')
+const names={bow:'Cannon',flame:'Flame',bomb:'Mortar',arc:'Tesla'}
+let draft=null,gesture=null,dirty=true
+$('rack').innerHTML=Object.entries(names).map(([k,n])=>'<button data-gun="'+k+'" aria-label="'+kinds[k][0]+' '+kinds[k][1]+' credits"><i data-art="'+k+'"></i>'+n+'<small>'+kinds[k][1]+'</small></button>').join('')
+function weapon(type,x,y,paid=0){
+ let facing=Math.atan2((210-x)*.65,Math.max(32,y*.53))
+ return {type,x,y,paid,angle:facing,facing,focus:type==='bow'||type==='flame',level:1,timer:0,scan:0}
+}
+function placeUI(){
+ dirty=true
+ let edit=draft?.original,deploy=$('deploy')
+ main.classList.toggle('planning',!!draft)
+ main.classList.toggle('moving',!!edit)
+ $('placement').hidden=!draft
+ $('tips').className=''
+ for(let b of $('rack').children){
+ let k=b.dataset.gun
+ b.disabled=kinds[k][1]>gold
+ b.classList.toggle('selected',draft?.type===k)
+ }
+ if(!draft)return
+ let d=draft,fee=kinds[d.type][1]
+ $('tips').hidden=false
+ let error=d.placed&&towers.some(t=>t!==edit&&Math.hypot(t.x-d.x,t.y-d.y)<31)
+ let note=error?'Too close to another weapon':!d.placed?'Tap anywhere on the map to position':d.focus?'Tap to move • Drag from the gun to aim':'Tap to move • Tracks in every direction'
+ $('tips').className=error?'error':''
+ $('tips').textContent=note
+ deploy.disabled=!d.placed||error||(!edit&&gold<fee)
+ deploy.innerHTML=edit?'Apply':'Deploy<small>'+fee+' credits</small>'
+ $('focus').innerHTML=d.focus?'90° focus<small>+30% power</small>':'360°<small>Auto track</small>'
+ $('focus').setAttribute('aria-pressed',String(d.focus))
+}
+function plan(type,at,original=null){
+ aim=''
+ if(original)draft={...original,original,placed:true}
+ else if(draft){
+ draft.type=type
+ if(!draft.custom)draft.focus=type==='bow'||type==='flame'
+ }
+ else draft={...weapon(type,210,270),placed:false}
+ if(at)setPosition(at)
+ ui()
+}
+function setPosition({x,y}){
+ let d=draft
+ d.x=Math.max(18,Math.min(402,x));d.y=Math.max(19,Math.min(514,y))
+ if(!d.custom&&!d.original)d.facing=Math.atan2((210-d.x)*.65,Math.max(32,d.y*.53))
+ d.angle=d.facing;d.placed=true
+ placeUI()
+}
+function discard(){
+ draft=gesture=null
+ ui()
+}
+$('cancel').onclick=discard
+$('focus').onclick=()=>{draft.focus=!draft.focus;draft.custom=true;placeUI()}
+$('deploy').onclick=()=>{
+ if(!draft||$('deploy').disabled)return
+ const {x,y,type,focus,facing,original}=draft
+ let cost=original?0:kinds[type][1]
+ let updated={...(original||weapon(type,x,y,cost)),x,y,focus,facing,angle:facing,flaring:0}
+ let layout=original?towers.map(t=>t===original?updated:t):[...towers,updated]
+ if(!installLayout(layout))return notify('Leave a route through the pass')
+ gold-=cost;discard();play(0);burst(x,y,21,'#ffcf69')
+}
+function mapPoint(e){
+ let r=field.getBoundingClientRect()
+ return {x:(e.clientX-r.left-r.width/2)/sx+210,y:(e.clientY-r.top)/sy}
+}
+function selectWeapon(type){
+ if(!draft?.original&&gold>=kinds[type][1])plan(type)
+}
+for(let b of $('rack').children){
+ b.onpointerdown=e=>{
+ if(!e.isPrimary||b.disabled)return
+ gesture={card:b.dataset.gun,id:e.pointerId}
+ b.setPointerCapture(e.pointerId)
+ }
+ b.onclick=()=>selectWeapon(b.dataset.gun)
+}
+field.onpointerdown=e=>{
+ if(!e.isPrimary||modal||e.button!==0)return
+ field.setPointerCapture(e.pointerId)
+ let p=mapPoint(e)
+ gesture={id:e.pointerId,rotate:draft?.placed&&Math.hypot((p.x-draft.x)*sx,(p.y-draft.y)*sy)<29}
+}
+function drag(e){
+ let g=gesture
+ if(!g||g.id!==e.pointerId||modal)return
+ let p=mapPoint(e)
+ if(g.card){
+ if(!g.active&&(p.y<0||p.y>600||p.x<0||p.x>420))return
+ if(!g.active){selectWeapon(g.card);g.active=true;resize();p=mapPoint(e)}
+ if(draft)setPosition(p)
+ return
+ }
+ if(draft){
+ if(g.rotate){
+ if(Math.hypot((p.x-draft.x)*sx,(p.y-draft.y)*sy)>12){
+ draft.facing=draft.angle=Math.atan2(p.x-draft.x,draft.y-p.y)
+ draft.focus=draft.custom=true;placeUI()
+ }
+ }else setPosition(p)
+ return
+ }
+}
+// Open panels on click. iOS dispatches a compatibility click after a tap,
+// which would otherwise activate the overlay under the newly lifted finger.
+field.onclick=e=>{
+ if(draft||modal)return
+ let p=mapPoint(e)
+ if(aim){
+ if(p.x<0||p.x>420)return notify('Target the pass')
+ strike={...p,time:0,index:0,hits:0};cd.fire=14/(1+.15*skill[3]);aim='';play(2);ui();return
+ }
+ let near=Infinity,pick=-1
+ towers.forEach((t,j)=>{
+ let dist=Math.hypot((p.x-t.x)*sx,(p.y-t.y)*sy)
+ if(dist<near&&dist<Math.max(22,15*Math.min(sx,sy))){pick=j;near=dist}
+ })
+ if(pick>=0)return towerMenu(pick)
+ if(gold<70)return notify('Need 70 credits to build')
+ plan('bow',p)
+}
+document.addEventListener('pointermove',e=>drag(e))
+document.addEventListener('pointerup',e=>{if(gesture?.id===e.pointerId){drag(e);gesture=null}})
+document.addEventListener('pointercancel',()=>{gesture=null})
 function init(){
- units=[];towers=sites.map(([x,y],i)=>i===1?{x,y,type:"bow",level:1,timer:0,angle:0,paid:0}:null);effects=[];wave=1;hp=150+skill[2]*50;gold=175+skill[1]*30
+ draft=gesture=null;units=[]
+ installLayout([weapon('bow',151,143)])
+ effects=[];wave=1;hp=150+skill[2]*50;gold=190+skill[1]*30
  kills=earned=0;rate=1;prepare();closePanel()
 }
 function create(x,y,t){
@@ -87,7 +219,7 @@ function prepare(){
  create(u,v,wave>1&&Math.random()<.19?1:0);waiting--
  }
  }
- towers.forEach(t=>{if(t){t.timer=0;t.lock=null;t.scan=0}})
+ towers.forEach(t=>{if(t){t.timer=0;t.lock=null;t.scan=0;t.flaring=0;t.angle=t.facing}})
  ui()
 }
 function ui(){
@@ -97,14 +229,15 @@ function ui(){
  $('meter').style.setProperty('--p',100*(1-(units.length+waiting)/total)+'%')
  $('start').className=mode==='ready'?'':'active'
  $('start').innerHTML=mode==='ready'?'<span>Start wave</span><small>'+(wave%5===0?'BOSS • ':'')+total+' HOSTILES</small>':'<span>'+ (waiting+units.length)+'</span><small>REMAINING</small>'
- $('tips').hidden=!aim&&(wave!==1||mode!=='ready'||towers.filter(Boolean).length>2)
- $('tips').innerHTML=aim?'Tap target or Airstrike to cancel':'Tap <strong>+</strong> to build'
+ $('tips').hidden=!aim&&(wave!==1||mode!=='ready'||towers.length>1)
+ $('tips').innerHTML=aim?'Tap a target':'Select a weapon below'
  $('forge').className=talents.some((t,i)=>canLearn(i))?'selected':''
  for(let k of ['fire','ice']){
  let b=$(k);b.className=aim===k?'selected':''
  b.lastChild.nodeValue=cd[k]>0?Math.ceil(cd[k])+'s':k==='fire'?'Airstrike':'Cryo'
  b.disabled=cd[k]>0||mode==='end'
  }
+ placeUI()
 }
 function show(type,title,html){
  modal=type;$('shade').hidden=false
@@ -121,16 +254,11 @@ const cancel=()=>btn('Back','back')
 function towerMenu(i){
  selected=i;aim='';ui()
  let a=towers[i],s=''
- if(!a){
- for(let [k,[name,cost,desc]] of Object.entries(kinds))s+=option(k,name,desc,cost,k,cost>gold)
- show('tower','Deploy turret • '+gold+' credits',s+cancel())
- }else{
  let [name,cost,desc]=kinds[a.type],fee=upgrade(a)
  s='<p>'+desc+'<br>Range '+Math.round(range(a))+' • '+gold+' credits</p>'
  if(a.level<3)s+=option(a.type,'Upgrade to level '+(a.level+1),'More damage, shots and range',fee,'upgrade',gold<fee)
  else s+='<p>Fully upgraded</p>'
- show('tower',name+' • Level '+a.level,s+btn('Sell for '+Math.floor(a.paid*.75)+' credits','sell')+cancel())
- }
+ show('tower',name+' • Level '+a.level,s+btn('Move or aim','move','credits')+btn('Sell for '+Math.floor(a.paid*.75)+' credits','sell')+cancel())
 }
 const price=i=>2+skill[i]*3
 function canLearn(i){return skill[i]<4&&meta.gems>=price(i)&&(i<3||skill[i-3]>0)}
@@ -144,7 +272,7 @@ function forge(){
 }
 function pause(){
  aim='';ui()
- show('pause','Breachline','<p>Red Basin • Best wave cleared '+meta.best+'/10</p><p>Hold the gate for 10 waves. Tap a + to build or a turret to upgrade. Airstrike sweeps vertically through your target. Cryo slows the entire horde.</p>'+btn('Resume','back','credits')+btn('Sound '+(meta.mute?'off':'on'),'mute')+btn('Restart run','ask')+btn('Game library','library'))
+ show('pause','Breachline','<p>Red Basin • Best wave cleared '+meta.best+'/10</p><p>Hold the gate for 10 waves. Pick a weapon and tap the map. Drag from it to aim a 90° sector for 30% more damage, or switch to 360° tracking. Tap a deployed weapon to move, aim or upgrade it. Airstrike sweeps vertically through your target. Cryo slows the entire horde.</p>'+btn('Resume','back','credits')+btn('Sound '+(meta.mute?'off':'on'),'mute')+btn('Restart run','ask')+btn('Game library','library'))
 }
 function results(win){
  mode='end';aim='';ui()
@@ -171,11 +299,12 @@ panel.onclick=e=>{
  if(i===1&&wave===1&&mode==='ready')gold+=30
  save();play(0);ui();forge()
  }else{
- let i=selected,[x,y]=sites[i]
- if(k==='sell'){gold+=Math.floor(a.paid*.75);towers[i]=null}
- else if(k==='upgrade'){let v=upgrade(a);gold-=v;a.paid+=v;a.level++}
- else{let cost=kinds[k][1];gold-=cost;towers[i]={x,y,type:k,level:1,angle:0,timer:0,paid:cost}}
- burst(x,y,31,'#fff08a');play(0);closePanel()
+ if(k==='move'){closePanel();plan(a.type,null,a);return}
+ if(k==='sell'){
+ if(!installLayout(towers.filter(t=>t!==a)))return
+ gold+=Math.floor(a.paid*.75)
+ }else if(k==='upgrade'){let v=upgrade(a);gold-=v;a.paid+=v;a.level++}
+ burst(a.x,a.y,24,'#fff08a');play(0);closePanel()
  }
 }
 $('shade').onclick=e=>{if(e.target===$('shade')&&mode!=='end')closePanel()}
@@ -196,21 +325,8 @@ $('ice').onclick=()=>{
  if(mode!=='battle')return notify('Start a wave to freeze')
  freeze=4.5;cd.ice=18/(1+.15*skill[3]);play(2);ui()
 }
-field.onclick=e=>{
- let r=field.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/sx+210,y=(e.clientY-r.top)/sy
- if(aim){
- if(x<0||x>420)return notify('Target the pass')
- strike={x,y,time:0,index:0,hits:0};cd.fire=14/(1+.15*skill[3]);aim='';play(2);ui();return
- }
- let i=-1,near=Infinity
- sites.forEach(([u,v],j)=>{
- let d=Math.hypot((x-u)*sx,(y-v)*sy)
- if(d<near&&d<=Math.max(26,28*Math.min(sx,sy))){i=j;near=d}
- })
- if(i!==-1)towerMenu(i)
-}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!modal&&mode==='battle')pause()})
-window.onkeydown=e=>{if(e.key==='Escape'&&mode!=='end')modal?closePanel():pause()}
+window.onkeydown=e=>{if(e.key==='Escape'&&mode!=='end')modal?closePanel():draft?discard():pause()}
 function burst(x,y,r,color){
  effects.push({x,y,r,color,life:.39,max:.39})
 }
@@ -280,23 +396,112 @@ function chain(t,a,d){
  if(!a)nearby(x,y,43,find)
  }
 }
+// One angular test for both the range overlay and target acquisition.
+const halfArc=Math.PI/4
+function insideSector(t,u,v){
+ return !t.focus||u*Math.sin(t.facing)-v*Math.cos(t.facing)>=Math.SQRT1_2*Math.sqrt(u*u+v*v)
+}
+function coverage(t,active){
+ let r=range(t),dir=t.facing-Math.PI/2
+ let edge=active&&$('deploy').disabled?'#ff6c52':active?'#83ffdf':'#fff8d7'
+ c.save()
+ c.translate(t.x,t.y)
+ c.beginPath()
+ if(t.focus){
+ c.moveTo(0,0);c.arc(0,0,r,dir-halfArc,dir+halfArc);c.closePath()
+ }else c.arc(0,0,r,0,tau)
+ c.globalAlpha=active?.13:.04;c.fillStyle=edge;c.fill()
+ c.globalAlpha=active?1:.65;c.lineWidth=active?1.6:1;c.strokeStyle=edge;c.stroke()
+ if(active){
+ c.rotate(t.facing)
+ if(t.focus){
+ c.setLineDash([3,4]);line([0,-20,0,-r+5],edge,1);c.setLineDash([])
+ path([-5,-r+8,0,-r-2,5,-r+8],edge)
+ }
+ oval(0,0,18,18,'#13282188',edge,1.4)
+ oval(0,0,22,22,null,edge,.65)
+ }
+ c.restore()
+}
+// Pre-render the turbulent edges once, so a battery of flame guns
+// doesn't draw hundreds of separate particles on every mobile frame.
+const fireFrames=Array.from({length:12},()=>imageOf(72,126,2,()=>{
+ c.translate(0,60)
+ let glow=c.createLinearGradient(0,0,0,-112)
+ glow.addColorStop(0,'#cfefff');glow.addColorStop(.17,'#ffffce')
+ glow.addColorStop(.75,'#ffb221b8');glow.addColorStop(1,'#ff6f1600')
+ path([-2,0,-25,-106,23,-106,2,0],glow)
+ for(let i=0;i<86;i++){
+ let d=rand(),x=(rand()-.5)*(4+42*d),y=-d*96
+ oval(x,y,2+d*4,3+rand()*9,'#ff6c0f55')
+ }
+ for(let i=0;i<108;i++){
+ let d=rand(),x=(rand()-.5)*(3+34*d),y=-d*94
+ oval(x,y,1+d*3.7,2+rand()*9,d>.72?'#ffce65be':'#ffe488cf')
+ }
+ for(let i=0;i<58;i++){
+ let d=rand(),x=(rand()-.5)*(3+19*d)
+ oval(x,-d*81,1.3+d*2.6,3+rand()*7,'#fff9cee0')
+ }
+ for(let i=0;i<17;i++)oval((rand()-.5)*55,-70-rand()*42,.7,rand()*3,'#ffed99')
+ line([0,0,0,-19],'#fffef5',3)
+}))
+function burn(t,r,power,dt){
+ // Jet width grows with distance. Damage is integrated at the same
+ // fixed cadence as movement, independent of display refresh.
+ let x=Math.sin(t.angle),y=-Math.cos(t.angle)
+ t.flaring=.12
+ nearby(t.x,t.y,r,(a,u,v,s)=>{
+ let f=u*x+v*y
+ if(f<=0||Math.abs(u*y-v*x)>f*.21+2||!insideSector(t,u,v))return
+ hit(a,dt*power*(2.85+.4*t.level)*(1.12-.32*f/r))
+ })
+}
+function mounts(){
+ if(mode==='ready'||draft){
+ for(let t of towers)if(t!==draft?.original)coverage(t,false)
+ }
+ for(let t of towers){
+ if(t===draft?.original)continue
+ if(t.flaring>0){
+ let r=range(t),f=fireFrames[(Math.floor(clock*24)+Math.floor(t.x))%fireFrames.length]
+ local(t.x,t.y,1,()=>{
+ let scale=(r-15)/93
+ c.drawImage(f,-36*scale,-17-123*scale,72*scale,126*scale)
+ oval(0,-21,4,8,'#fffdda80')
+ },t.angle)
+ }
+ let recoil=t.type==='bomb'?Math.max(0,3-(clock-(t.fired??-10))*21):0
+ local(t.x,t.y,1,()=>tower(t.type,t.level,t.angle,recoil))
+ }
+ if(!draft)return
+ c.fillStyle='#06100d35';c.fillRect(0,0,420,600)
+ c.setLineDash([6,5]);box(3,3,414,527,4,null,'#f6ffe894',1);c.setLineDash([])
+ for(let t of towers)if(t!==draft.original)oval(t.x,t.y,30,30,'#ff634016','#ffb27d91',1)
+ if(draft.placed){
+ coverage(draft,true)
+ local(draft.x,draft.y,1,()=>tower(draft.type,draft.level,draft.facing))
+ }
+}
 function acquire(t,r){
  let target=null,best=Infinity,bomb=t.type==='bomb',u0=Math.sin(t.angle),v0=-Math.cos(t.angle)
  nearby(t.x,t.y,r,(a,u,v,s,k)=>{
+ if(!insideSector(t,u,v))return
  // Prefer the advancing edge but avoid whipping the barrel across the
  // pass for two equally threatening targets. Mortars prefer packed ranks.
  let score=dist[index(a.x,a.y)]
- if(bomb)score-=1.8*(pop[k]*2+pop[k-1]+pop[k+1]+pop[k-cols]+pop[k+cols])
+ if(t.type==='flame')score-=.82*(pop[k]*2+pop[k-1]+pop[k+1]+pop[k-cols]+pop[k+cols])
+ else if(bomb)score-=1.8*(pop[k]*2+pop[k-1]+pop[k+1]+pop[k-cols]+pop[k+cols])
  else score-=11*(u*u0+v*v0)/(Math.sqrt(s)||1)+(a.t===3?58:0)
  if(score<best){best=score;target=a}
  })
  return target
 }
 function attack(t,dt){
- t.timer-=dt
+ t.timer-=dt;t.flaring=Math.max(0,(t.flaring||0)-dt)
  if(t.timer>.16||(!t.lock&&clock<t.scan))return
  let l=t.level,r=range(t),a=t.lock,bow=t.type==='bow',bomb=t.type==='bomb'
- if(!a||a.hp<=0||a.y>=530||(a.x-t.x)**2+(a.y-t.y)**2>r*r||clock>=t.scan){
+ if(!a||a.hp<=0||a.y>=530||!insideSector(t,a.x-t.x,a.y-t.y)||(a.x-t.x)**2+(a.y-t.y)**2>r*r||clock>=t.scan){
  a=t.lock=acquire(t,r);t.scan=clock+.19
  if(!a){t.timer=0;return}
  }
@@ -304,22 +509,28 @@ function attack(t,dt){
  let tx=a.x+a.vx*lead,ty=a.y+a.vy*lead
  let desired=Math.atan2(tx-t.x,t.y-ty),turn=desired-t.angle
  turn=Math.atan2(Math.sin(turn),Math.cos(turn))
- let slew=dt*(bow?10:bomb?6:18)
+ let slew=dt*(bow?10:bomb?6:t.type==="flame"?3.7:18)
  t.angle+=Math.max(-slew,Math.min(slew,turn))
+ let d=(1+.15*skill[0])*(1+.48*(l-1))*(t.focus?1.3:1)
+ if(t.type==='flame'){
+ if(Math.abs(turn)<.52||t.flaring>0)burn(t,r,d,dt)
+ return
+ }
  if(t.timer>0||Math.abs(turn)>slew+.05)return
- let d=(1+.15*skill[0])*(1+.48*(l-1))
+ t.fired=clock
  t.timer=Math.max(-dt*.99,t.timer)+(bow?.067:bomb?1.11:.45)/(1+.14*(l-1))
  play(bomb?3:1)
  if(!bow&&!bomb){chain(t,a,d);return}
  const u=Math.sin(t.angle),v=-Math.cos(t.angle)
  let side=bow?(t.side=t.side===2.4?-2.4:2.4):0
- let x=t.x+u*16-side*v,y=t.y+v*16+side*u
+ let reach=bow?22:18
+ let x=t.x+u*reach-side*v,y=t.y+v*reach+side*u
  effects.push({x,y,tx:x+u*7,ty:y+v*7,life:.068,max:.068,color:'#ffc750',width:bomb?5:2.5})
  if(bomb){
  shots.push({x,y,tx,ty,age:0,flight:lead,r:26+3*l,d:2.05*d})
  }else{
- let len=Math.hypot(tx-x,ty-y)||1
- shots.push({x,y,u:(tx-x)/len,v:(ty-y)/len,range:r+8,d:2.15*d,pierce:4+l,seen:[]})
+ // Sweep from the mount to include hostiles pressed against the barrel.
+ shots.push({x:t.x+u*10,y:t.y+v*10,u,v,range:r-10,d:2.15*d,pierce:4+l,seen:[]})
  }
 }
 // A swept segment avoids tunneling through a thin rank at 30 Hz. Resolve
@@ -403,7 +614,7 @@ function resize(){
  if(!width||!height)return
  field.width=width*ratio;field.height=height*ratio
  sy=height/600;sx=Math.min(width/420,sy*1.12)
- if(modal)render(performance.now(),0)
+ render(performance.now(),0)
 }
 new ResizeObserver(resize).observe(field)
 function render(now,dt){
@@ -415,12 +626,7 @@ function render(now,dt){
  c.drawImage(bg,0,100,300,1200,-k-150,0,150,600)
  c.drawImage(bg,1500,100,300,1200,420+k,0,150,600)
  }
- if(mode==='ready'){
- for(let i=0;i<3;i++){
- let y=233+i*7
- line([173,y,180,y+4,187,y],'rgba(255,246,208,'+(.63+.32*Math.sin(now*.004-i))+')',1.7)
- }
- }
+ 
  for(let m of marks){
  m.life-=dt;c.globalAlpha=Math.max(0,Math.min(1,m.life*.4))
  c.drawImage(scorch,m.x-m.r,m.y-m.r,m.r*2,m.r*2)
@@ -438,7 +644,7 @@ function render(now,dt){
  c.fillRect(p.x+((p.id%9)-4),p.y-3,1.5,1.5)
  }
  debris.length=visible;c.globalAlpha=1
- for(let t of towers)if(t)local(t.x,t.y,1,()=>tower(t.type,t.level,t.angle))
+ 
  const blend=mode==='battle'?Math.min(1,acc/tick):1
  for(let a of units){
  if(a.y< -10)continue
@@ -449,6 +655,7 @@ function render(now,dt){
  if(freeze||a.chill>0||a.flash>0){c.fillStyle=a.flash>0?'#fffad6d9':'#78edff99';c.fillRect(x-1.4,y-1.4,2.8,2.8)}
  if(a.t===3){box(x-15,y-12,30,3,1,ink);box(x-15,y-12,30*Math.max(0,a.hp/a.max),3,1,'#ff4848')}
  }
+ mounts()
  if(strike){
  let {x,y,time}=strike
  local(x,y,1,()=>{
@@ -469,7 +676,14 @@ function render(now,dt){
  for(let p of effects){
  let f=p.life/p.max;c.globalAlpha=Math.max(0,f)
  if(p.width){
+ if(p.color==='#98faff'){
+ let x=(p.x+p.tx)*.5,y=(p.y+p.ty)*.5
+ let pts=[p.x,p.y,x+(p.y-p.ty)*.095,y+(p.tx-p.x)*.095,p.tx,p.ty]
+ line(pts,'#48d9ff70',4);line(pts,'#e3ffff',1.4)
+ }else{
+ line([p.x,p.y,p.tx,p.ty],'#ff901f50',p.width*3)
  line([p.x,p.y,p.tx,p.ty],p.color,p.width)
+ }
  oval(p.tx,p.ty,p.width*1.8,p.width*1.8,'#fffac5')
  }else{
  let s=(1-f*f)*p.r
@@ -490,16 +704,17 @@ function render(now,dt){
 }
 let last=0,acc=0,lastUI=0
 function frame(now){
- if((mode==="ready"&&now-last<50)||document.hidden){requestAnimationFrame(frame);return}
+ if((draft&&!dirty)||(!draft&&mode==="ready"&&now-last<50)||document.hidden){requestAnimationFrame(frame);return}
  let dt=Math.min(.075,(now-last)/1000);last=now
  if(!modal){
  let delta=dt*(aim?.23:rate)
+ if(draft)delta=0
  if(mode==='battle'){
  acc+=delta
  while(acc>=tick&&mode==='battle'){step(tick);acc-=tick}
- if(now-lastUI>150){ui();lastUI=now}
+ if(!draft&&now-lastUI>150){ui();lastUI=now}
  }else acc=0
- render(now,delta)
+ dirty=false;render(now,delta)
  }
  requestAnimationFrame(frame)
 }
