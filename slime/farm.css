@@ -290,3 +290,36 @@ body.quiet *{animation-duration:.001ms!important;transition-duration:.001ms!impo
 .albumActions{display:grid;grid-template-columns:1fr 1.65fr;gap:10px}
 .albumActions #mOk.mbtn{background:#2e365c;box-shadow:0 3px #101739,inset 0 0 0 1px #ffffff55}
 @media(min-height:650px){.lookTile canvas{max-width:70px}}
+
+/* Rare & Radiant */
+[data-rank="4"]{--trim:#ffdf85;--wash:#ffeec4;--text:#593460}
+.lookSet[data-rank="4"]{color:#fcf3ff;border:1px solid #8464bd;background:radial-gradient(ellipse at 78% 0,#613484,transparent 58%),linear-gradient(125deg,#192749,#37265e)}
+.lookSet[data-rank="4"] .setTitle b{color:#ffe594}
+.lookSet[data-rank="4"] .setTitle i{display:none}
+.lookSet[data-rank="4"] .setTitle span{color:#b8eaea;font-size:13px}
+.lookSet[data-rank="4"] .lookTile{min-width:0;justify-content:flex-start;color:#fff6d4;font-size:clamp(10px,1.7vw,12px);line-height:1.05;background:radial-gradient(ellipse at center,#614d91,#20244c);box-shadow:inset 0 0 0 1px #f9d894b0,0 2px 0 #0d153c}
+.lookSet[data-rank="4"] .missing{background:#15193480;color:#dedcf7;border:1px dashed #a69ad0a6;box-shadow:none}
+.lookSet[data-rank="4"] .missing i{color:#f3d887}
+.lookSet[data-rank="4"] .missing canvas{filter:brightness(1.7) saturate(1.7)}
+.lookSet[data-rank="4"] .owned i{color:#452468;background:#ffdc7c}
+.lookSet[data-rank="4"] .lookTile span{margin:auto 0;display:grid;place-items:center;min-height:2.1em;text-wrap:balance}
+#rareFind{width:100%;padding:10px 8px;font:1000 15px Nunito,sans-serif;background:linear-gradient(105deg,#482c69,#254570);color:#ffe58c;border-radius:14px;margin:0 auto 8px}
+.findStats{font-size:13px;font-weight:900;color:#d3eafc}
+.albumHero[data-rank="4"] .foil,.foil[data-rank="4"]{background:radial-gradient(ellipse at 55% 45%,#855eb0 0%,#35396a 53%,#0e1338 100%) padding-box,linear-gradient(132deg,#f4fd95,#ffabe4,#9cfbff,#fff8ca,#c089f6) border-box;border-color:transparent;box-shadow:0 4px #785886,0 0 23px #e0a6ff60}
+.albumHero[data-rank="4"] .foil:before,.foil[data-rank="4"]:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(126deg,#11eafd00,#11eafd36 14%,#d48aff29 24%,#ffef9429 34%,#11eafd00 42%);background-size:240% 100%;animation:auroraShift 5s ease-in-out infinite alternate}
+@keyframes auroraShift{to{background-position:100% 0}}
+#lookToast[data-rank="4"]{border-color:#fff196;background:linear-gradient(116deg,#162453,#562779);box-shadow:0 4px 0 #291146ab,0 0 20px #fff19b9e}
+#lookToast[data-rank="4"] b{color:#ffdf94}
+@media(max-width:710px){
+ .lookSet[data-rank="4"] .lookRow{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .lookSet[data-rank="4"] .lookTile{font-size:12px}
+ .lookSet[data-rank="4"] .lookTile canvas{max-width:50px}
+ .lookSet[data-rank="4"] .lookTile span{min-height:1.1em}
+}
+@media(max-height:355px){
+ .mod.reveal .albumInfo h2{font-size:22px}
+ .mod.reveal .albumInfo .bonus{font-size:14px}
+ .mod.reveal .albumInfo .mbtn{margin-top:4px}
+}
+.albumHero.mastered .foil{border:4px solid #ffe38d;box-shadow:0 5px #ae653c,inset 0 0 0 2px #fff5d98c,0 0 28px #ffd75385}
+.albumHero.mastered .foil:after{animation:gleam 4s infinite}
