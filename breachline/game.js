@@ -66,6 +66,30 @@ function weapon(type,x,y,paid=0){
  let facing=Math.atan2((210-x)*.65,Math.max(32,y*.53))
  return loadRig({type,x,y,paid,angle:facing,facing,arc:campaign?({bow:32,rail:18,flame:42,laser:38,saw:24}[type]||54):90,focus:directional(type)&&!(campaign&&type==='bow'),priority:0,volley:0,shatters:0,spreads:0,round:0,score:0,assists:0,burst:0,level:1,timer:0,scan:0},campaign&&type==='bow'?Math.max(0,nextRig()):0)
 }
+// A gun has two independent settings. The active tool controls touches,
+// while focus and arc determine what fires after deployment.
+let editTool='move'
+const layoutHistory=[]
+$('undo').innerHTML=workshop.svg('undo')+'Undo'
+$('moveUnit').innerHTML=workshop.svg('moveUnit')+'Move'
+$('aimUnit').innerHTML=workshop.svg('reach')+'Aim'
+function storeLayout(layout,rails=barriers){
+ const previous={units:towers,rails:barriers}
+ if(!installLayout(layout,rails))return false
+ if(campaign&&!trial&&mode==='ready'){
+  layoutHistory.push(previous)
+  if(layoutHistory.length>12)layoutHistory.shift()
+ }
+ return true
+}
+$('undo').onclick=()=>{
+ if(modal||draft||!campaign||trial||mode!=='ready'||!layoutHistory.length)return
+ const {units,rails}=layoutHistory.at(-1)
+ if(!installLayout(units,rails))return notify('Cannot restore this layout')
+ for(const t of towers)if(t.build)loadRig(t,t.rig)
+ layoutHistory.pop()
+ remember();ui();notify('Layout restored')
+}
 function placeUI(){
  dirty=true
  let edit=draft?.original,deploy=$('deploy')
@@ -73,6 +97,8 @@ function placeUI(){
  main.classList.toggle('moving',!!edit)
  main.classList.toggle('barricading',draft?.type==='barrier')
  $('placement').hidden=!draft
+ $('undo').hidden=!campaign||trial||mode!=='ready'||!!draft||!layoutHistory.length
+ main.classList.toggle('placingGun',!!draft&&draft.type!=='barrier')
  $('tips').className=''
  for(let b of $('rack').children){
  let k=b.dataset.gun
@@ -83,46 +109,70 @@ function placeUI(){
  }
  if(!draft)return
  if(draft.type==='barrier')return barrierUI()
- let d=draft,fee=kinds[d.type][1]
+ const d=draft,strip=$('editing')
  $('tips').hidden=false
- if(campaign&&!trial){
-  let strip=$('editing')
-  if(d.build){
-   const key=d.rig+d.build.path+d.build.mk
-   if(strip.dataset.type!==key){
-    strip.dataset.type=key
-    strip.querySelector('i').style.backgroundImage='url('+rigImage(d.build)+')'
-    strip.querySelector('span').textContent=rigName(d.rig)
-   }
-  }else if(strip.dataset.type!==d.type){
-   strip.dataset.type=d.type
-   strip.querySelector('i').style.backgroundImage=$('rack').querySelector('[data-gun="'+d.type+'"] i').style.backgroundImage
-   strip.querySelector('span').textContent=kinds[d.type][0]
-  }
-  strip.querySelector('small').textContent=Math.round(range(d))+' range · '+(d.focus?'Focused +30% damage':'All directions')
+ let key=d.build?d.rig+d.build.path+d.build.mk:d.type
+ if(strip.dataset.type!==key){
+  strip.dataset.type=key
+  strip.querySelector('i').style.backgroundImage=d.build?'url('+rigImage(d.build)+')':$('rack').querySelector('[data-gun="'+d.type+'"] i').style.backgroundImage
+  strip.querySelector('span').textContent=d.build?rigName(d.rig):kinds[d.type][0]
  }
- let error=d.placed&&towers.some(t=>t!==edit&&Math.hypot(t.x-d.x,t.y-d.y)<31)
- const nearRail=d.placed&&barriers.some(b=>railDist(b,d.x,d.y)<24)
- error||=nearRail
- let note=nearRail?'Leave more space around the barrier':error?'Too close to another weapon':!d.placed?'Tap anywhere on the map to position':d.focus?'Tap to move • Drag farther for a tighter arc':'Tap to move • Tracks in every direction'
- $('tips').className=error?'error':''
- $('tips').textContent=note
- deploy.disabled=!d.placed||error||(!edit&&!canPlace(d.type))
- deploy.innerHTML=edit?'Apply':campaign?'Deploy':'Deploy<small>'+fee+' credits</small>'
+ $('inspectUnit').hidden=!edit||trial||!campaign
+ $('recall').hidden=!edit||!campaign||trial
+ deploy.innerHTML=edit?'Apply':campaign?'Deploy':'Deploy<small>'+kinds[d.type][1]+' credits</small>'
  updateArc()
 }
-function updateArc(){
- dirty=true
+function updatePosition(){
  const d=draft
- const label=d.focus?d.arc+'° '+(!d.priority&&(d.type==='bow'||d.type==='flame')?'sweep':'focus')+'<small>'+(campaign?'Tap for 360°':'+30% power')+'</small>':'360°<small>Tap to focus</small>'
- const button=$('focus')
- if(button.dataset.label!==label){
-  button.dataset.label=label;button.innerHTML=label
+ let note=''
+ if(d.placed){
+  if(towers.some(t=>t!==d.original&&Math.hypot(t.x-d.x,t.y-d.y)<31))note='Too close to another gun'
+  else if(barriers.some(b=>railDist(b,d.x,d.y)<24))note='Move farther from the barrier'
  }
- button.setAttribute('aria-pressed',String(d.focus))
+ $('deploy').disabled=!d.placed||!!note||(!d.original&&!canPlace(d.type))
+ const tip=$('tips')
+ tip.classList.toggle('error',!!note)
+ const text=note||(!d.placed?'Tap a spot on the map to place':editTool==='aim'?'Tap or drag to aim · Slide to set width':d.original?'Drag to move · Apply to save':'Drag to move · Deploy to save')
+ if(tip.textContent!==text)tip.textContent=text
+ dirty=true
+}
+function updateArc(){
+ const d=draft
+ const aiming=editTool==='aim'
+ $('moveUnit').setAttribute('aria-pressed',String(!aiming))
+ $('aimUnit').disabled=!d.placed
+ $('aimUnit').setAttribute('aria-pressed',String(aiming))
+ $('focus').setAttribute('aria-pressed',String(!d.focus))
+ $('focus').textContent='Auto 360°'
+ $('focus').disabled=!d.focus
  $('angle').value=d.arc
  $('angle').disabled=!d.focus
+ $('arcWidth').classList.toggle('auto',!d.focus)
+ $('arcWidth').firstChild.textContent=d.focus?d.arc+'°':'Auto tracking'
+ $('editing').querySelector('small').textContent=Math.round(range(d))+' range · '+(d.focus?'+30% power':'Standard power')
+ updatePosition()
 }
+function useTool(tool){
+ if(!draft||draft.type==='barrier')return
+ if(tool==='aim'&&!draft.placed)return
+ editTool=tool==='aim'?'aim':'move'
+ if(tool==='aim'){
+  if(!draft.focus&&!draft.custom)draft.facing=draft.angle=laneBearing(draft)
+  draft.focus=draft.custom=true
+ }else if(tool==='auto')draft.focus=false
+ updateArc()
+}
+$('moveUnit').onclick=()=>useTool('move')
+$('aimUnit').onclick=()=>useTool('aim')
+$('focus').onclick=()=>useTool('auto')
+$('inspectUnit').onclick=()=>towerMenu(towers.indexOf(draft.original))
+function returnGun(a){
+ if(!a||!storeLayout(towers.filter(t=>t!==a)))return
+ gold+=Math.floor(a.paid*.75)
+ remember();discard();closePanel();play(0)
+ notify(campaign?'Returned to rack':'Gun sold')
+}
+$('recall').onclick=()=>returnGun(draft.original)
 // Keep barrier edits separate from the live field until Apply. The touch
 // target extends beyond the short rail, yielding to a closer gun.
 function pickBarrier(p){
@@ -176,7 +226,7 @@ function barrierUI(){
 }
 function commitBarrier(remove=false){
  const d=draft
- if(!installLayout(towers,proposedRails(d,remove)))return notify('Leave a wider route to the gate')
+ if(!storeLayout(towers,proposedRails(d,remove)))return notify('Leave a wider route to the gate')
  remember();discard();play(0)
 }
 $('rotateRail').onclick=()=>{
@@ -190,6 +240,7 @@ $('railAngle').oninput=()=>{
 }
 $('removeRail').onclick=()=>commitBarrier(true)
 function plan(type,at,original=null,rig){
+ editTool='move'
  aim=''
  if(original)draft={...original,original,placed:true}
  else if(draft){
@@ -227,10 +278,11 @@ function setPosition({x,y}){
  d.x=Math.max(18,Math.min(402,x));d.y=Math.max(19,Math.min(514,y))
  if(!d.custom&&!d.original)d.facing=campaign&&d.focus?laneBearing(d):Math.atan2((210-d.x)*.65,Math.max(32,d.y*.53))
  d.angle=d.facing;d.placed=true
- placeUI()
+ $('aimUnit').disabled=false
+ updatePosition()
 }
 function discard(){
- draft=gesture=null
+ draft=gesture=null;$('loupe').hidden=true
  ui()
 }
 // Use the same captured gesture for the whole slider drag, including
@@ -263,9 +315,8 @@ for(const slider of [arcControl,$('railAngle')]){
  }
 }
 $('range').onclick=()=>testGun(towers[0]?.type||'bow',false,towers[0]?.rig??0)
-$('exitTrial').onclick=()=>operation()
+$('exitTrial').onclick=()=>leaveRange()
 $('cancel').onclick=discard
-$('focus').onclick=()=>{draft.focus=!draft.focus;draft.custom=true;placeUI()}
 $('deploy').onclick=()=>{
  if(!draft||$('deploy').disabled)return
  if(draft.type==='barrier')return commitBarrier()
@@ -273,8 +324,9 @@ $('deploy').onclick=()=>{
  let cost=original||campaign?0:kinds[type][1]
  let updated={...(original||weapon(type,x,y,cost)),x,y,focus,facing,arc,angle:facing,sweep:0,jet:null,beam:null,ignite:0}
  if(draft.build)loadRig(updated,draft.rig)
+ updated.priority=draft.priority
  let layout=original?towers.map(t=>t===original?updated:t):[...towers,updated]
- if(!installLayout(layout))return notify('Leave a route through the pass')
+ if(!storeLayout(layout))return notify('Leave a route through the pass')
  gold-=cost;remember();discard();play(0);burst(x,y,21,'#ffcf69')
 }
 let zoom=1,panX=0,panY=0,pinch=null,ignoreTap=0
@@ -328,17 +380,51 @@ field.onpointerdown=e=>{
  if(modal||e.button!==0)return
  // Two fingers can start a camera gesture before the one-finger drag commits.
  if(arcDrag||gesture?.card||gesture?.active||pointers.size>=2)return
+ ignoreTap=0
  field.setPointerCapture(e.pointerId)
  pointers.set(e.pointerId,e)
  if(pointers.size>1){
  crosshair=null;pinch={...spread(),zoom,panX,panY};gesture=null;return
  }
- let p=mapPoint(e),near=(x,y)=>Math.hypot((p.x-x)*sx,(p.y-y)*sy)*zoom<25
+ const p=mapPoint(e)
  if(campaign&&!trial&&mode==='battle'&&cd.fire<=0)crosshair=p
- let rotate=draft?.placed&&near(draft.x,draft.y)
- if(draft?.placed&&draft.focus)rotate||=near(draft.x+Math.sin(draft.facing)*handle(draft),draft.y-Math.cos(draft.facing)*handle(draft))
  const wall=!draft&&campaign&&!trial&&mode==='ready'?pickBarrier(p):null
- gesture={id:e.pointerId,rotate,start:p,wall,pick:!draft&&!aim&&(!campaign||mode==='ready')?pickTower(p):-1}
+ const pick=!draft&&!aim&&(!campaign||mode==='ready')?pickTower(p):-1
+ const base=draft?.placed?draft:wall||towers[pick]
+ const grabbed=base&&Math.hypot((p.x-base.x)*sx,(p.y-base.y)*sy)*zoom<26
+ gesture={id:e.pointerId,start:p,wall,pick,before:draft&&{...draft},
+  offset:grabbed?{x:base.x-p.x,y:base.y-p.y}:null}
+}
+// Dragging never purchases or commits. A cancelled gesture restores the
+// preview from pointer-down, including its firing angle and selected tool.
+function rollbackDrag(g){
+ if(!g?.active||!draft)return
+ draft=g.before||null
+ ui()
+}
+function insideBoard(p){
+ return p.x>=0&&p.x<=420&&p.y>=0&&p.y<=540
+}
+// Zoom can put valid map coordinates under the toolbar. Only accept drops
+// on the visible field, including when the camera is panned.
+function canDrop(p,e){
+ if(!insideBoard(p))return false
+ const r=field.getBoundingClientRect()
+ return e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom
+}
+function movePreview(g,p,e){
+ if(!canDrop(p,e)){
+  $('loupe').hidden=true
+  if(e.type==='pointerup')rollbackDrag(g)
+  else $('tips').textContent='Release outside to cancel'
+  return
+ }
+ if(g.offset&&g.active)p={x:p.x+g.offset.x,y:p.y+g.offset.y}
+ if(g.active&&e.pointerType==='touch'&&e.type!=='pointerup'){
+  $('loupe').hidden=false
+  $('loupe').classList.toggle('rightSide',e.clientX<field.getBoundingClientRect().left+width/2)
+ }
+ setPosition(p)
 }
 function drag(e){
  if(pointers.has(e.pointerId))pointers.set(e.pointerId,e)
@@ -357,53 +443,40 @@ function drag(e){
  let p=mapPoint(e)
  if(crosshair){crosshair=p;return}
  if(g.card){
- if(!g.active&&(p.y<0||p.y>600||p.x<0||p.x>420))return
- if(!g.active){
-  if(g.card==='barrier')planBarrier()
-  else if(g.rig!=null)plan('bow',null,null,g.rig)
-  else selectWeapon(g.card)
-  g.active=true;resize();p=mapPoint(e)
+  if(!g.active&&!canDrop(p,e))return
+  if(!g.active){
+   if(g.card==='barrier')planBarrier()
+   else if(g.rig!=null)plan('bow',null,towers[onField(g.rig)],g.rig)
+   else selectWeapon(g.card)
+   g.active=true;p=mapPoint(e)
+  }
+  if(draft)movePreview(g,p,e)
+  return
  }
- if(draft)setPosition(p)
- return
- }
- let moved=Math.hypot((p.x-g.start.x)*sx,(p.y-g.start.y)*sy)*zoom
- if(trial&&mode==='battle')return
- // Touch screens often send a tiny move before the intended aiming stroke.
- // Keep the original anchor until the drag threshold or a tap release.
- if(!g.active&&moved<=9&&e.type!=='pointerup')return
- if(moved>9)g.active=true
- if(!draft&&g.wall&&g.active)planBarrier(g.wall)
- if(draft?.type==='barrier'){
-  if(!g.active&&draft.placed&&railDist(draft,p.x,p.y)<8)return
-  if(g.active&&g.wall)return setPosition({x:g.wall.x+p.x-g.start.x,y:g.wall.y+p.y-g.start.y})
-  return setPosition(p)
- }
- if(trial&&!draft&&moved>9){
- if(mode==='end')testGun(towers[0].type,true)
- let t=towers[0];plan(t.type,g.pick<0?g.start:null,t);g.rotate=true
- }
- if(!draft&&moved>9&&g.pick<0&&campaign&&mode==='ready'){
- let type=Object.keys(names).find(canPlace)
- if(type){plan(type,g.start);g.rotate=true;resize();p=mapPoint(e)}
- }
- if(!draft&&moved>9&&g.pick>=0){
- let t=towers[g.pick];plan(t.type,null,t);g.rotate=true
- resize();p=mapPoint(e)
+ if(trial&&mode==='battle'||aim)return
+ const moved=Math.hypot((p.x-g.start.x)*sx,(p.y-g.start.y)*sy)*zoom
+ if(!g.active&&moved<9&&e.type!=='pointerup')return
+ if(moved>=9)g.active=true
+ if(!draft&&g.active){
+  if(g.wall)planBarrier(g.wall)
+  else if(trial){
+   if(mode==='end')testGun(towers[0].type,true)
+   plan(towers[0].type,null,towers[0])
+  }else if(g.pick>=0){
+   const t=towers[g.pick];plan(t.type,null,t)
+  }else return
+  p=mapPoint(e)
  }
  if(!draft)return
- if(!draft.placed&&moved>9){
- setPosition(g.start);g.rotate=true
+ if(draft.type==='barrier'||editTool!=='aim'){
+  if(!g.active&&g.offset&&Math.hypot(g.offset.x*sx,g.offset.y*sy)*zoom<8)return
+  return movePreview(g,p,e)
  }
- if(!g.rotate){setPosition(p);return}
- let u=p.x-draft.x,v=draft.y-p.y,d=Math.hypot(u,v)
- if(!g.active||d*zoom*Math.min(sx,sy)<10)return
- let wasFocused=draft.focus
+ const u=p.x-draft.x,v=draft.y-p.y
+ if(Math.hypot(u*sx,v*sy)*zoom<10)return
  draft.facing=draft.angle=Math.atan2(u,v)
- draft.arc=Math.round(12+138*(1-Math.min(1,d/range(draft)))**1.65)
  draft.focus=draft.custom=true
- if(wasFocused)updateArc()
- else placeUI()
+ dirty=true
 }
 field.onclick=e=>{
  if(draft||modal||performance.now()<ignoreTap)return
@@ -424,10 +497,15 @@ field.onclick=e=>{
  const wall=campaign&&mode==='ready'?pickBarrier(p):null
  if(wall)return planBarrier(wall)
  let pick=pickTower(p)
- if(pick>=0)return towerMenu(pick)
+ if(pick>=0){
+  if(!campaign)return towerMenu(pick)
+  const t=towers[pick]
+  return plan(t.type,null,t)
+ }
  if(campaign){
- let type=Object.keys(names).find(canPlace)
- return type?plan(type,p):notify('Tap a gun to upgrade or move it')
+  if(!insideBoard(p))return
+  if(nextRig()>=0)return plan('bow',p)
+  return notify('Select a turret or open Specialists')
  }
  if(gold<70)return notify('Need 70 credits to build')
  plan('bow',p)
@@ -458,10 +536,13 @@ function launchMissile(p){
 function release(e){
  if(pinch)ignoreTap=performance.now()+350
  if(gesture?.id===e.pointerId){
+ const g=gesture
  if(e.type==='pointerup'){
  drag(e)
+ if(g.active)ignoreTap=performance.now()+240
  if(crosshair){launchMissile(crosshair);ignoreTap=performance.now()+200}
- }
+ }else rollbackDrag(g)
+ $('loupe').hidden=true
  crosshair=null;gesture=null
  }
  pointers.delete(e.pointerId)
@@ -471,6 +552,7 @@ document.addEventListener('pointerup',release)
 document.addEventListener('pointercancel',release)
 field.addEventListener('lostpointercapture',release)
 function clearGameTouches(){
+ rollbackDrag(gesture);$('loupe').hidden=true
  pointers.clear();arcDrag=pinch=gesture=crosshair=null
 }
 window.addEventListener('blur',clearGameTouches)
@@ -478,7 +560,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearGameTo
 function init(){
  campaign=false;skill=meta.skills;mission=null;resetView();chooseMap(null)
  main.classList.remove('campaign','fighting')
- $('field').setAttribute('aria-label','Red Basin. Tap to build and drag to aim.')
+ $('field').setAttribute('aria-label','Red Basin. Tap to build. Drag to move. Select Aim to point the gun.')
  $('forge').disabled=false;$('forge').setAttribute('aria-label','Tech lab')
  for(let b of $('rack').children){
  let [name,cost]=kinds[b.dataset.gun]
@@ -581,12 +663,49 @@ function ui(){
  }
  placeUI()
 }
-function show(type,title,html){
+// Reopen the parent with current prices and ranks, retaining the player's
+// place in the list. No cached markup or duplicate purchase handlers.
+const parents=[]
+let menuReturn=null
+function show(type,title,html,restore=null){
+ const same=modal===type,top=same?panel.scrollTop:0
+ if(modal&&!same&&type!=='end'&&menuReturn){
+  const previous=menuReturn,scroll=panel.scrollTop
+  parents.push(()=>{previous();panel.scrollTop=scroll})
+ }
+ if(type==='end')parents.length=0
+ menuReturn=restore
  panel.className=type;modal=type;$('shade').hidden=false
- panel.innerHTML='<h2>'+title+'</h2>'+html
- panel.scrollTop=0;icons()
+ for(const el of main.querySelectorAll(':scope > header,:scope > footer,:scope > section'))el.inert=true
+ const nested=parents.length>0
+ const back=nested?'<button class="navBack" data-action="up" aria-label="Back">'+workshop.svg('back')+'</button>':''
+ const close=type==='end'?'':'<button class="navClose" data-action="close" aria-label="Close menu">'+workshop.svg('close')+'</button>'
+ const heading=type==='lab'?'<h2 id="menuTitle">'+title+'</h2>':
+  '<div class="menuTop">'+back+'<h2 id="menuTitle">'+title+'</h2>'+close+'</div>'
+ panel.innerHTML=heading+html
+ panel.scrollTop=top
+ icons(panel)
 }
-function closePanel(){modal='';$('shade').hidden=true;selected=-1;ui()}
+function backMenu(){
+ if(modal==='lab'&&workshop.back())return
+ if(parents.length){
+  modal='';menuReturn=null
+  return parents.pop()()
+ }
+ exitMenu()
+}
+function exitMenu(){
+ if(mode==='end'&&!trial){
+  if(campaign)resultsPanel()
+  else results(hp>0)
+ }else closePanel()
+}
+function closePanel(){
+ parents.length=0;menuReturn=null
+ modal='';$('shade').hidden=true;selected=-1
+ for(const el of main.querySelectorAll(':scope > header,:scope > footer,:scope > section'))el.inert=false
+ ui()
+}
 function btn(label,action,cls='',disabled=false){
  return '<button '+(disabled?'disabled ':'')+'class="'+cls+'" data-action="'+action+'">'+label+'</button>'
 }
@@ -596,7 +715,7 @@ const cancel=()=>btn('Back','back')
 const orders=['Default','Closest to gate','Densest pack','Strongest']
 function towerMenu(i){
  selected=i;aim='';ui()
- let a=towers[i],s=''
+ let a=draft?.original===towers[i]?draft:towers[i],s=''
  let [name,cost,desc]=kinds[a.type],fee=upgrade(a)
  let hint=['Use the standard firing pattern','Intercept the leading enemy','Aim for crowded stretches of road','Prioritize enemies with the most health']
  let order=btn('<span class="desc">Target · '+orders[a.priority||0]+'<small>'+hint[a.priority||0]+'</small></span>›','priority')
@@ -606,8 +725,12 @@ function towerMenu(i){
   if(a.focus&&['bow','flame'].includes(a.type))hint[0]='Sweep back and forth across the arc'
   let choices=orders.map((title,n)=>'<button data-action="target-'+n+'" aria-pressed="'+(n===active)+'">'+(n===active?workshop.svg('check'):'')+title+'</button>').join('')
   let summary=weaponSummary(a,Math.round(range(a))+' range · '+(a.focus?a.arc+'° arc · +30% power':'360° tracking'))
-  return show('tower',name,summary+(a.build?btn('Upgrade or change role','unit-'+a.rig,'tuneRig'):'')+'<div class="eyebrow">Target priority</div><div class="choices">'+choices+'</div><p>'+hint[active]+'</p>'+
-   btn('Move or aim','move','credits')+'<div class="choices">'+btn(a.build?'Shared tech':'Upgrades','research-'+(a.type==='bow'?'guns':a.type))+btn('Firing range','test-'+a.type)+btn('Return to rack','sell','returnGun')+btn('Done','back')+'</div>')
+  const tech=btn(a.build?'Shared upgrades':'Upgrades','research-'+(a.type==='bow'?'guns':a.type))
+  const tools=btn(workshop.svg('moveUnit')+'Move','move')+btn(workshop.svg('reach')+'Aim','aim')
+  return show('tower',name,summary+
+   (a.build?btn('Upgrade or change role','unit-'+a.rig,'tuneRig'):'')+
+   '<div class="eyebrow">Target priority</div><div class="choices">'+choices+'</div><p>'+hint[active]+'</p>'+
+   '<div class="choices">'+tools+tech+btn('Firing range','test-'+a.type)+'</div>'+btn('Back to placement','back','credits'),()=>towerMenu(i))
  }
  s='<p>'+desc+'<br>Range '+Math.round(range(a))+' • '+gold+' credits</p>'
  if(a.level<3)s+=option(a.type,'Upgrade to level '+(a.level+1),'More damage, shots and range',fee,'upgrade',gold<fee)
@@ -620,7 +743,7 @@ function forge(){lab()}
 function pause(){
  crosshair=null;aim='';ui()
  if(campaign)return operationMenu()
- show('pause','Breachline','<p>Red Basin • Best wave cleared '+meta.best+'/10</p><p>Hold the gate for 10 waves. Pick a weapon and tap the map. Drag from it to aim a variable sector for 30% more damage, or switch to 360° tracking. Tap a deployed weapon to move, aim or upgrade it. Airstrike sweeps vertically through your target. Cryo slows the entire horde.</p>'+btn('Resume','back','credits')+btn('Sound '+(meta.mute?'off':'on'),'mute')+btn('Restart run','ask')+btn('Operations','operations')+btn('Game library','library'))
+ show('pause','Breachline','<p>Red Basin • Best wave cleared '+meta.best+'/10</p><p>Hold the gate for 10 waves. Pick a weapon and tap the map. Select Aim and tap a target to focus fire for 30% more damage, or switch to 360° tracking. Tap a deployed weapon to move, aim or upgrade it. Airstrike sweeps vertically through your target. Cryo slows the entire horde.</p>'+btn('Resume','back','credits')+btn('Sound '+(meta.mute?'off':'on'),'mute')+btn('Restart run','ask')+btn('Operations','operations')+btn('Game library','library'),pause)
 }
 function results(win){
  if(campaign)return finishOperation(win)
@@ -633,36 +756,41 @@ function range(t){return (t.build?.reach||kinds[t.type][3])*(1+.06*skill[5]+.07*
 panel.onclick=e=>{
  let b=e.target.closest('button');if(!b||b.disabled)return
  let k=b.dataset.action,a=towers[selected]
- if(modal==='lab'&&k?.startsWith('unit-')){garage(+k.slice(5));return}
- if(modal==='lab'){
-  if(k!=='back'){workshop.action(k);return}
-  if(workshop.back())return
+ if(k==='back'||k==='up')return backMenu()
+ if(k==='close')return exitMenu()
+ if(modal==='lab'&&k?.startsWith('unit-')){
+  menuReturn=workshop.resume()
+  return garage(+k.slice(5))
  }
+ if(modal==='lab')return workshop.action(k)
  if(missionAction(k))return
- if(k==='back'){
- if(mode==='end'&&!trial)results(hp>0);else closePanel()
- }else if(k==='ask')show('confirm','Abandon run?','<p>Keep your tech cores and start again at wave 1.</p>'+btn('Restart','reset','credits')+cancel())
+ if(k==='ask')show('confirm','Abandon run?','<p>Keep your tech cores and start again at wave 1.</p>'+btn('Restart','reset','credits')+cancel())
  else if(k==='mute'){meta.mute=!meta.mute;save();play(0);pause()}
  else if(k==='library')location.assign('https://brandon-games-2026.github.io/')
  else if(k==='reset')init()
  else if(k==='forge')forge()
  else{
+ if(!a)return
  if(k==='priority'||k.startsWith('target-')){
+  if(draft?.original===a)a=draft
   a.sweep=0;a.priority=k==='priority'?((a.priority||0)+1)%orders.length:+k.slice(7)
-  a.lock=null;a.scan=0;remember()
+  a.lock=null;a.scan=0;if(!draft)remember()
   let top=panel.scrollTop
   towerMenu(selected);panel.scrollTop=top
   return
  }
- if(k==='move'){closePanel();plan(a.type,null,a);return}
+ if(k==='move'||k==='aim'){
+  closePanel()
+  if(!draft)plan(a.type,null,a)
+  useTool(k);return
+ }
  if(k==='sell'){
- if(!installLayout(towers.filter(t=>t!==a)))return
- gold+=Math.floor(a.paid*.75);remember()
+ return returnGun(a)
  }else if(k==='upgrade'){let v=upgrade(a);gold-=v;a.paid+=v;a.level++}
  burst(a.x,a.y,24,'#fff08a');play(0);closePanel()
  }
 }
-$('shade').onclick=e=>{if(e.target===$('shade')&&(mode!=='end'||trial))closePanel()}
+$('shade').onclick=e=>{if(e.target===$('shade')&&modal!=='end')backMenu()}
 $('pause').onclick=pause
 $('forge').onclick=forge
 $('speed').onclick=()=>{rate=rate===1?2:1;ui()}
@@ -670,7 +798,7 @@ $('start').onclick=()=>{
  if(trial)return trialAction()
  if(mode==='ready'){
  if(campaign&&!towers.length)return plan('bow')
- if(campaign)notify('Tap the map to fire · Hold to aim')
+ if(campaign){layoutHistory.length=0;notify('Tap the map to fire · Hold to aim')}
  mode='battle';play(0);ui()}
  else pause()
 }
@@ -689,8 +817,8 @@ $('ice').onclick=()=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!modal&&mode==='battle')pause()})
 window.onkeydown=e=>{
  if(e.key!=='Escape')return
- if(modal==='lab'){panel.querySelector('[data-action=back]').click();return}
- if(mode!=='end'||trial)modal?closePanel():draft?discard():pause()
+ if(modal)return backMenu()
+ if(mode!=='end'||trial)draft?discard():pause()
 }
 function burst(x,y,r,color){
  effects.push({x,y,r,color,life:.39,max:.39})
@@ -800,7 +928,7 @@ function chain(t,a,d,fork=false){
 }
 // One angular test for both the range overlay and target acquisition.
 function halfArc(t){return t.arc*Math.PI/360}
-function handle(t){return range(t)*(1-((t.arc-12)/138)**(1/1.65))}
+function handle(t){return range(t)*.78}
 function insideSector(t,u,v){
  return !t.focus||u*Math.sin(t.facing)-v*Math.cos(t.facing)>=Math.cos(halfArc(t))*Math.sqrt(u*u+v*v)
 }
@@ -825,9 +953,11 @@ function coverage(t,active){
  c.setLineDash([3,4]);line([0,-20,0,-r+5],edge,1);c.setLineDash([])
  path([-5,-r+8,0,-r-2,5,-r+8],edge)
  let h=-handle(t)
+ if(editTool==='aim'){
  oval(0,h,9,9,'#0a3138a0',edge,1.6)
  line([-13,h,-5,h],edge,1.4);line([5,h,13,h],edge,1.4)
  line([0,h-13,0,h-5],edge,1.4);line([0,h+5,0,h+13],edge,1.4)
+ }
  }
  oval(0,0,18,18,'#13282188',edge,1.4)
  oval(0,0,22,22,null,edge,.65)
@@ -939,7 +1069,7 @@ function mounts(now){
  c.setLineDash([])
  }
  if(mode==='ready'||draft||trial&&mode==='end'){
- for(let t of towers)if(t!==draft?.original)coverage(t,false)
+ if(!draft||draft.type==='barrier')for(let t of towers)if(t!==draft?.original)coverage(t,false)
  }
  for(let t of towers){
  if(t===draft?.original)continue
@@ -965,6 +1095,18 @@ function mounts(now){
  c.fillStyle='#06100d35';c.fillRect(0,0,420,600)
  c.setLineDash([6,5]);box(3,3,414,527,4,null,'#f6ffe894',1);c.setLineDash([])
  for(let t of towers)if(t!==draft.original)oval(t.x,t.y,30,30,'#ff634016','#ffb27d91',1)
+ const from=draft.original
+ if(from&&Math.hypot(from.x-draft.x,from.y-draft.y)>8){
+  c.save()
+  c.setLineDash([4,4])
+  line([from.x,from.y,draft.x,draft.y],'#e2fbffbb',1.6)
+  oval(from.x,from.y,17,17,'#071d38a6','#f5feff',1.7)
+  c.setLineDash([])
+  c.globalAlpha=.6
+  if(from.type)local(from.x,from.y,.88,()=>tower(from.type,from.level,from.facing,0,from.build))
+  else drawBarrier(from)
+  c.restore()
+ }
  if(draft.type==='barrier'){
   if(draft.placed){
    if(draft.preview)drawFlow(draft)
@@ -974,7 +1116,7 @@ function mounts(now){
  }
  if(draft.placed){
  coverage(draft,true)
- local(draft.x,draft.y,.88,()=>tower(draft.type,draft.level,previewAngle(draft,now),0,draft.build))
+ local(draft.x,draft.y,.88,()=>tower(draft.type,draft.level,draft.facing,0,draft.build))
  }
 }
 // Compare aligned files in narrow angle bins. Choose an actual target
@@ -1694,6 +1836,14 @@ function frame(now){
  if(!draft&&now-lastUI>150){ui();lastUI=now}
  }else acc=0
  dirty=false;render(now,delta)
+ if(draft&&!$('loupe').hidden){
+  const lens=$('loupe').getContext('2d')
+  const x=width/2+panX+(draft.x-210)*sx*zoom,y=height/2+panY+(draft.y-300)*sy*zoom
+  const span=Math.min(82,Math.max(50,55*sx*zoom))
+  lens.clearRect(0,0,196,196)
+  lens.drawImage(field,(x-span/2)*ratio,(y-span/2)*ratio,span*ratio,span*ratio,0,0,196,196)
+ }
+
  }
  requestAnimationFrame(frame)
 }

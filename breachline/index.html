@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang=en><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0b1727"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Breachline"><title>Breachline • Operations</title>
-<link rel=stylesheet href="style.css?v=18">
+<link rel=stylesheet href="style.css?v=19">
 <main>
 <header>
 <div class="crest"><i data-art="crest"></i> Breachline</div>
@@ -14,9 +14,11 @@
 <button id="pause" aria-label="Pause and settings"><b></b><b></b></button>
 </header>
 <section>
-<canvas id="field" aria-label="Red Basin. Tap the map to position a weapon. Drag from the weapon to aim."></canvas>
+<canvas id="field" aria-label="Red Basin. Tap the map to position a weapon. Drag to move. Select Aim to point the weapon."></canvas>
 <div id="toast" role="status"></div>
-<div id="tips"></div>
+<div id="tips" role="status"></div>
+<button id="undo" hidden aria-label="Undo last layout change">Undo</button>
+<canvas id="loupe" width="196" height="196" hidden aria-hidden="true"></canvas>
 <button id="fit" hidden>Fit</button><div id="support">
 <button id="fire"><i data-art="fire"></i><i data-art="forge"></i>Airstrike</button>
 <button id="ice"><i data-art="ice"></i>Cryo</button>
@@ -33,19 +35,22 @@
  <button id="missile"><span>Fire missile</span><small>Target a crowd</small></button>
 </div>
 <div id="placement" hidden>
-<div id="editing"><i></i><span></span><small></small></div>
+<div id="editing"><i></i><span></span><small></small><button id="inspectUnit">Details</button></div>
 <div id="railInfo"><strong></strong><span>Shots pass over</span></div>
 <button id="cancel">Cancel</button>
-<div id="sector"><button id="focus"></button><input id="angle" type="range" min="12" max="150" aria-label="Firing arc in degrees"></div>
+<div id="sector">
+<button id="moveUnit">Move</button><button id="aimUnit">Aim</button><button id="focus"></button>
+<div id="arcWidth"><span></span><input id="angle" type="range" min="12" max="150" aria-label="Firing arc in degrees"></div></div>
 <div id="railControls">
 <button id="rotateRail" aria-label="Rotate barrier 30 degrees"></button>
 <input id="railAngle" type="range" min="0" max="180" step="5" value="0" aria-label="Barrier angle in degrees">
 </div>
+<button id="recall" title="Return to rack">Recall</button>
 <div id="railActions"><button id="removeRail">Remove</button>
 <button id="deploy" class="credits">Deploy</button></div>
 </div>
 </footer>
-<div id="shade" hidden><article></article></div>
+<div id="shade" hidden><article role="dialog" aria-modal="true" aria-labelledby="menuTitle"></article></div>
 </main>
-<script src="art.js?v=18"></script><script src="flow.js?v=18"></script><script src="campaign.js?v=18"></script><script src="workshop.js?v=18"></script><script src="game.js?v=18"></script>
+<script src="art.js?v=19"></script><script src="flow.js?v=19"></script><script src="campaign.js?v=19"></script><script src="workshop.js?v=19"></script><script src="game.js?v=19"></script>
 </html>

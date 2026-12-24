@@ -2,6 +2,8 @@
 // This view shares their purchase rules and only owns selection and camera.
 const workshop=(()=>{
  const glyphs={
+  moveUnit:'M12 2v20M2 12h20M9 5l3-3 3 3m-6 14 3 3 3-3M5 9l-3 3 3 3m14-6 3 3-3 3',
+  undo:'M8 4L2 10l6 6M3 10h11a7 7 0 0 1 7 7v2',
   railBlock:'M2 6h20v9H2zM5 15v5M19 15v5M2 12l5-6m-2 9 8-9m-2 9 8-9m-2 9 5-6',
   forgeTool:'M4 20l-1-3 9-9a6 6 0 0 1 7-6l-4 4 3 3 4-4a6 6 0 0 1-7 7l-9 9z',
   rows:'M3 5h2m5 0h11M3 12h2m5 0h11M3 19h2m5 0h11',
@@ -128,7 +130,7 @@ const workshop=(()=>{
  const wide=matchMedia('(min-width:720px), (orientation:landscape) and (min-width:540px)')
  let tab,detailOpen,sections,section,scrollPositions,returnFocus
  function header(){
-  return '<div class="workHead">'+iconButton('back','back',mode==='end'?'Results':'Back to game')+
+  return '<div class="workHead">'+iconButton('back','back','Back')+
    '<div class="workTitle">'+(campaign?'Workshop':'Tech lab')+'</div><div id="funds"></div></div>'
  }
  function updateWallet(){
@@ -606,6 +608,16 @@ const workshop=(()=>{
   if(panel.classList.contains('catalogue')&&detailOpen&&!wide.matches){closeDetails();return true}
   return false
  }
- return {open,action,svg,back}
+ // Rebuild prices after visiting an individual turret, preserving the list.
+ function resume(){
+  const top=$('catalog').scrollTop,previous=tab,detail=detailOpen,group=section
+  return ()=>{
+   openList(detail)
+   tab=previous;section=group
+   renderList()
+   $('catalog').scrollTop=top
+  }
+ }
+ return {open,action,svg,back,resume}
 })()
 function lab(id){workshop.open(id)}

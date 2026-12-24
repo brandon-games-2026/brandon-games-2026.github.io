@@ -4,7 +4,11 @@ A portrait-first tower defense prototype for a modern mobile browser. Serve this
 
 ## Operations
 
-Start on Dogleg with a single Scout. Tap a bend or drag the turret from the rack, then tap Deploy. A Scout starts with a light single barrel and tracks in all directions. Drag from its base to focus on a lane for 30% more damage. Drag farther to narrow the arc. Tap a deployed gun to reposition it, change its target priority, upgrade it or return it to the rack. Place guns on roads or high ground without overlapping bases or sealing off the gate.
+Start on Dogleg with a single Scout. Tap a bend or drag a turret from the rack, then tap Deploy. You can put a turret on a road or high ground. Leave space between bases and keep a route to the gate open.
+
+Drag a deployed turret or its card to move it. You can also tap the turret, then tap its destination. A ghost marks the old position. Tap Apply to save or Cancel to keep the original. Recall returns the turret to the rack. Before launch, Undo reverses up to 12 layout changes on this map, including barrier edits. Upgrades and purchases stay with you.
+
+A Scout starts with a light single barrel and tracks in all directions. Select Aim and tap a target or drag to focus on a lane for 30% more damage. Adjust the arc width with the slider. Move keeps the direction and width you chose. Auto 360° restores full coverage.
 
 Each operation gives you two free barriers. Tap Barriers and then a road, or drag from the button. Rotate turns the barrier 30° at a time. The slider adjusts it in 5° steps. Mint arrows preview local movement once you stop dragging. Crowd pressure can shift the stream during battle. Keep the center on the road and leave a passable lane to the gate.
 
@@ -30,11 +34,11 @@ Clear Red Basin to open Veteran. Elite, Siege and Onslaught follow in order. Eac
 
 By default, focused cannons and flamethrowers sweep back and forth even when the lane empties. Keep the sweep narrow to fire along a lane or widen it to cover a junction. Switching to automatic tracking trades damage for flexibility. Burning enemies continue taking damage after leaving the flame. A new hit refreshes the burn. Mortars lead dense groups and Tesla coils chain through nearby enemies.
 
-Tap a deployed gun and cycle Target to prioritize the enemy closest to the gate, the densest pack or the strongest enemy. The current firing arc still applies. Choosing a priority makes focused cannons and flamethrowers track a target within that arc. Default restores their sweep. Operations save each turret’s priority alongside its position and aim.
+Tap a deployed gun, open Details and choose which targets to prioritize. You can focus on the enemy closest to the gate, the densest pack or the strongest enemy. Tap Back to placement and Apply to save the change. The current firing arc still applies. Choosing a priority makes focused cannons and flamethrowers track a target within that arc. Default restores their sweep. Operations save each turret’s priority alongside its position and aim.
 
 ## Weapons and testing
 
-Tap Range during planning, choose Firing range on a turret, or open a specialist blueprint to try it. Pick a turret, reposition it, adjust its arc, then tap Test fire. The 12-second test repeats the same incoming stream with your current upgrades. Trials do not cost parts, award loot or overwrite your layout. Use the slider to adjust width without changing the bearing. Tap the degree readout to switch to automatic tracking. The results panel for each operation has a Weapon kills breakdown.
+Tap Range during planning, choose Firing range in a turret’s Details, or open a specialist blueprint to try it. Pick a turret, reposition it, adjust its arc, then tap Test fire. The 12-second test repeats the same incoming stream with your current upgrades. Trials do not cost parts, award loot or overwrite your layout. Use the slider to adjust width without changing the bearing. Tap Auto 360° to switch to automatic tracking. The results panel for each operation has a Weapon kills breakdown.
 
 | Weapon | Placement | Unlock |
 | --- | --- | --- |
@@ -56,7 +60,7 @@ A frost pulse exposes enemies for 1.8 seconds, up to 2.8 with Permafrost. All ot
 
 ## Workshop
 
-Open Upgrades to browse 128 shared campaign upgrades with 404 ranks, plus each Scout’s individual ranks. Tap Weapons or the weapon banner to switch weapons and see your progress. Ready lists affordable purchases by currency and price. When funds are low, it points to the cheapest available parts upgrade.
+Open Workshop to browse 128 shared campaign upgrades with 404 ranks, plus each Scout’s individual ranks. Tap Weapons or the weapon banner to switch weapons and see your progress. Ready lists affordable purchases by currency and price. When funds are low, it points to the cheapest available parts upgrade.
 
 Tap a row to compare the current effect with the next rank. View requirement takes you to the upgrade you need. Only the separate Upgrade or Unlock button spends currency. On a phone, swipe down from the detail header, tap outside it or use the close button to return to the list. Wide screens show details alongside the list.
 
@@ -74,7 +78,7 @@ Hold the Red Basin gate for ten waves. The top bar tracks gate health, credits a
 
 Select a weapon from the bottom row and tap the battlefield, or drag the weapon onto the map. Tap again elsewhere to adjust its position. Build on high ground or in the path of the horde. Leave room between bases and a route to the gate. Placement pauses combat until you deploy or cancel.
 
-Drag outward from the preview to point its adjustable firing sector. Focused weapons deal 30% extra damage. Tap the angle button to switch to 360° tracking. The free starting cannon, mortars and Tesla coils start in 360° mode. New cannons, flamethrowers, railguns and lasers start focused.
+Tap Aim, then tap or drag on the map to point its adjustable firing sector. Focused weapons deal 30% extra damage. Tap Auto 360° to switch to 360° tracking. The free starting cannon, mortars and Tesla coils start in 360° mode. New cannons, flamethrowers, railguns and lasers start focused.
 
 Tap a deployed weapon to move or aim it for free, upgrade it or sell it for 75% of what you spent. You can reposition the starting cannon too.
 

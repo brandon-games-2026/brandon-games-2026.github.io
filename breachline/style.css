@@ -602,15 +602,9 @@ article.maps .desc{font-size:18px}
 }
 #editing{display:none}
 @media(orientation:portrait),(min-height:541px){
- main.operations.planning #placement{display:grid;grid-template-columns:1fr 1.7fr 1fr;grid-template-rows:45px 1fr;gap:0 8px}
- .operations #editing{display:flex;align-items:center;justify-content:center;gap:6px;text-transform:none;grid-column:1/-1;line-height:1;font-size:18px}
- #editing i{width:37px;height:37px}
- #editing small{font-size:15px;color:var(--mint)}
- .operations #sector{max-height:122px}
+ main.operations.barricading #placement{display:grid;grid-template-columns:1fr 1.7fr 1fr;grid-template-rows:45px 1fr;gap:0 8px}
  @media(max-height:730px){
-  main.operations.planning #placement{grid-template-rows:36px 1fr}
-  main.operations #sector #focus{flex-basis:48px}
-  #editing small{font-size:13px}
+  main.operations.barricading #placement{grid-template-rows:36px 1fr}
  }
 }
 @media(max-height:730px){
@@ -946,4 +940,123 @@ article.saves small{font:500 13px system-ui}
  #roster .myGuns span:before{content:'Turrets';font-size:10px}
  .barricading #railControls{max-height:100px}
  .barricading.moving #railActions{width:100%}
+}
+
+/* Shared placement controls. Movement and aim are separate touch modes. */
+#undo{position:absolute;left:9px;top:9px;height:44px;padding:0 11px;background:#0b1b30ec;border:1px solid #60809e;color:white;font-size:16px;text-transform:none;gap:6px}
+#undo svg,#sector button svg,.menuTop svg{width:19px;height:19px;flex:none}
+#loupe{position:absolute;width:100px;height:100px;left:10px;top:10px;border:3px solid var(--mint);background:#101d2d;border-radius:50%;box-shadow:0 3px 14px #05121e99;pointer-events:none;z-index:2}
+#loupe.rightSide{right:10px;left:auto}
+main:has(#loupe:not([hidden])) #fit{visibility:hidden}
+.operations #toast{white-space:normal;width:max-content}
+.operations:has(#undo:not([hidden])) #toast{top:57px}
+#recall,.barricading #recall{display:none}
+main.placingGun.planning #placement{display:grid;min-width:0;align-items:stretch;gap:6px;grid-template-columns:minmax(80px,1fr) minmax(0,1.8fr) minmax(85px,1fr);grid-template-rows:46px minmax(44px,1fr) minmax(48px,1fr);text-transform:none}
+main.placingGun.planning #placement button{height:100%;min-height:0}
+main.placingGun #placement button{width:100%;min-width:0;flex-direction:row;gap:6px;padding:2px 5px;text-transform:none;font-size:17px}
+main.placingGun #placement button:not(#deploy){background:#172d46;border:1px solid #405c78;color:#deecf9;border-radius:10px}
+main.placingGun #placement :is(#cancel,#deploy){height:100%}
+main.placingGun #placement #deploy{border-radius:10px;font-size:19px}
+main.placingGun #placement #deploy:disabled{background:#263a51;color:#96abc0;border-color:#3a5069;box-shadow:none;opacity:1}
+main.placingGun #editing{display:flex;text-transform:none;grid-area:1/1/2/3;align-items:center;justify-content:flex-start;gap:6px;font-size:18px;min-width:0;line-height:1.1}
+main.placingGun #editing i{width:42px;height:42px;flex:none}
+main.placingGun #editing small{color:var(--pale);font:500 12px system-ui}
+main.placingGun #placement #inspectUnit{margin-left:auto;width:auto;padding-inline:11px;color:var(--mint);font-size:16px}
+main.placingGun #placement #recall{display:flex;grid-area:1/3;color:#ffbda9;font-size:15px}
+.placingGun #sector{display:contents}
+.placingGun #placement #moveUnit{grid-area:2/1}
+.placingGun #placement #aimUnit{grid-area:2/2}
+main.placingGun #placement #sector #focus{height:100%;grid-area:2/3;font-size:16px;max-height:none}
+main.placingGun #placement #sector button[aria-pressed=true]:not(#focus){background:#113e44;color:var(--mint);border-color:#60d8bd;box-shadow:inset 0 -3px #5ae3bc;opacity:1}
+.placingGun #arcWidth{min-width:0;display:flex;align-items:center;grid-area:3/2;gap:6px;flex-direction:row;color:var(--mint);font-size:16px;text-align:center}
+main.placingGun #placement #sector #focus:disabled{color:var(--mint);opacity:1;border-color:#417675;background:#19363e}
+.placingGun #arcWidth.auto{color:var(--pale);justify-content:center;font-size:15px}
+.placingGun #arcWidth.auto input{display:none}
+.placingGun #sector #angle{min-width:0;width:auto;flex:1;height:100%}
+.placingGun #placement #cancel{grid-area:3/1}
+.placingGun #placement #deploy{grid-area:3/3}
+.placingGun #editing:has(#inspectUnit[hidden]){grid-column:1/-1}
+@media(orientation:portrait),(min-height:541px){
+ main.placingGun:not(.operations) #placement{height:152px}
+ main:not(.operations):not(.planning):not(.fighting) footer{grid-template-rows:repeat(2,74px);row-gap:4px}
+ main:not(.operations):not(.planning) #rack button{height:100%}
+}
+main.placingGun:not(.operations) #placement #deploy{flex-direction:column;font-size:16px;gap:1px}
+@media(max-width:540px){
+ main.placingGun #editing{display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:1fr 1fr;gap:0 7px}
+ main.placingGun #editing i{grid-area:1/1/3/2}
+ main.placingGun #editing span{grid-area:1/2;align-self:end}
+ main.placingGun #editing small{grid-area:2/2;align-self:start;white-space:nowrap}
+ main.placingGun #placement #inspectUnit{grid-area:1/3/3/4}
+}
+@media(max-width:365px){
+ main.placingGun #editing i{display:none}
+ main.placingGun #editing span,main.placingGun #editing small{grid-column:1}
+ main.placingGun #editing{grid-template-columns:1fr auto}
+ main.placingGun #placement #inspectUnit{grid-column:2}
+ main.placingGun #editing small{font-size:11px;letter-spacing:0}
+ main.placingGun #placement #recall{font-size:14px}
+ main.placingGun #placement #inspectUnit{padding-inline:7px}
+}
+@media(orientation:landscape) and (max-height:540px){
+ main.placingGun.planning #placement,main.placingGun:not(.operations) #placement{height:100%;grid-template-columns:1fr 1fr;grid-template-rows:repeat(6,minmax(44px,1fr));gap:4px;width:129px;max-height:410px;align-content:center}
+ main.placingGun #editing{display:contents}
+ main.placingGun #editing i,main.placingGun #editing small,.placingGun #sector button svg{display:none}
+ main.placingGun #editing span{grid-area:1/1/2/3;align-self:center;text-align:center;font-size:17px}
+ main.placingGun #placement #inspectUnit{grid-area:2/1;width:100%;padding:0;font-size:14px}
+ main.placingGun #placement #recall{grid-area:2/2;white-space:normal;font-size:13px}
+ .placingGun #placement #moveUnit{grid-area:3/1}
+ .placingGun #placement #aimUnit{grid-area:3/2}
+ main.placingGun #placement #sector #focus{grid-area:4/1/5/3}
+ .placingGun #arcWidth{grid-area:5/1/6/3}
+ .placingGun #placement #cancel{grid-area:6/1}
+ main.placingGun #placement #deploy{grid-area:6/2;font-size:16px}
+ main.placingGun #placement button{font-size:15px}
+ main.placingGun #editing:has(#inspectUnit[hidden]) span{grid-row:1/3}
+ main.placingGun:not(.operations) #placement #inspectUnit{grid-column:1/-1}
+}
+/* Menu controls keep the back and close actions within reach while scrolling. */
+#shade:not(:has(.lab)){background:#040e1caa}
+article:not(.lab){--pad:16px;max-height:100%;padding:0 var(--pad) var(--pad);width:min(100%,454px);border-color:#3e607c;box-shadow:0 14px 44px #020915a8}
+article:not(.lab) .menuTop{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;margin:0 calc(-1 * var(--pad)) 12px;padding:8px 10px 8px var(--pad);min-height:60px;border-bottom:1px solid #314c67;background:linear-gradient(108deg,#18344e,#0d1e33)}
+article:not(.lab) .menuTop h2{flex:1;min-width:0;margin:0;font-size:25px}
+article:not(.lab) .menuTop button{flex:none;min-height:44px;width:44px;height:44px;padding:0;margin:0;border-radius:12px;background:#0b192d88;color:#c9eaff}
+article:not(.lab) .menuTop .navBack{margin-left:-6px}
+article:not(.lab) .menuTop .navClose{margin-left:auto}
+article:not(.lab) button{touch-action:pan-y;min-height:48px;border-radius:11px}
+article:not(.lab) button.credits{min-height:51px;font-size:19px}
+article:not(.lab) .choices{gap:8px}
+article:not(.lab) .choices button{margin:0}
+article:not(.lab) button.returnGun,article:not(.lab) .libraryExit{background:#101f33}
+article:not(.lab) .libraryExit{color:#b1c8dd}
+article:not(.lab) .eyebrow{margin:16px 0 8px}
+article:not(.lab) .pauseSummary{font-size:23px;color:var(--mint);padding:12px;border:1px solid #2d5168;background:linear-gradient(110deg,#15394a,#102139);border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pauseSummary small{font:500 13px system-ui;color:#d0e6fa;text-align:right}
+article.garage .fleetHead{gap:3px}
+article.garage .fleetHead em{font-size:17px;white-space:nowrap}
+article.garage .fleetTabs button{min-height:54px}
+article.arsenal .specialKits button{padding:10px 4px;min-height:104px}
+article.arsenal .specialKits button i{height:49px;width:49px}
+article.arsenal .specialKits button.enough{border-color:#c99e50;color:#ffd389}
+article.maps button:disabled{opacity:1;color:#91a8c0;background:#101e31}
+article.maps button:disabled .preview{filter:saturate(.4);opacity:.6}
+article.maps button.selected em{color:var(--mint)}
+article.maps button em{font-size:15px}
+article.end .choices button{flex:1 1 42%;font-size:16px}
+@media(max-width:560px) and (orientation:portrait){
+ #shade:not(:has(.lab)){align-items:end;padding-inline:0;padding-bottom:0}
+ article:not(.lab){width:100%;border-radius:20px 20px 0 0;padding-bottom:calc(var(--pad) + env(safe-area-inset-bottom))}
+}
+@media(max-width:365px),(max-height:730px){
+ article:not(.lab){--pad:11px}
+ article:not(.lab) .menuTop h2{font-size:22px}
+ article:not(.lab) .menuTop{min-height:52px;padding-block:5px;margin-bottom:8px}
+ article.garage .fleetHead em{font-size:15px}
+ article.arsenal .specialKits button{min-height:90px;padding:6px 3px}
+}
+@media(orientation:landscape) and (max-height:540px){
+ article:not(.lab){width:min(94%,570px)}
+ article.arsenal .specialKits{grid-template-columns:repeat(5,1fr)}
+ article.arsenal .specialKits button{min-height:86px}
+ article.arsenal .specialKits button i{height:36px}
 }
