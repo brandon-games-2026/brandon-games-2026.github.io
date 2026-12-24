@@ -160,25 +160,6 @@ function briefing(){
  b.setAttribute('aria-label',kinds[type][0]+' '+label)
  }
 }
-function lab(){
- let scroll=modal==='lab'?panel.scrollTop:0
- let s='<div class="wallet">'+['parts','clear','perfect'].map(k=>'<span class="'+k+'">'+balance(k)+' '+currency[k]+'</span>').join('')+'</div>'
- s+='<p>Kills earn parts. The first win on each map grants a weapon license. Stop every enemy for a medal.</p>'
- s+='<nav class="labNav" aria-label="Workshop sections">'+branches.map(([k,name])=>'<button aria-label="'+name+'" data-action="find-'+k+'">'+pic(k)+'</button>').join('')+'</nav>'
- for(let [image,name,tree] of branches){
- s+='<section class="branch" id="branch-'+image+'">'+pic(image)+'<h3>'+name+'</h3>'
- for(let p of tree){
- let [id,title,desc,,max,need,key='parts']=p
- let locked=need&&!rank(need),full=rank(id)>=max
- let info=locked?'Needs '+nodes.find(n=>n[0]===need)[1]:desc
- let cost=full?'Max':priceOf(p)+' '+(key==='parts'?'parts':key==='clear'?'license':'medal')
- s+=btn('<span class="desc">'+title+' <em>'+rank(id)+'/'+max+'</em><small>'+info+'</small></span><span class="'+key+'">'+cost+'</span>','buy-'+id,need?'child':'',!available(p))
- }
- s+='</section>'
- }
- show('lab','Workshop',s+btn(mode==='end'?'Results':'Back to map','back','credits sticky'))
- panel.scrollTop=scroll
-}
 function maps(){
  let s=''
  missions.forEach((m,i)=>{
@@ -233,14 +214,8 @@ function missionAction(k){
  else if(k==='clearYes'){installLayout([]);remember();discard();closePanel()}
  else if(k==='survival')init()
  else if(k.startsWith('op-'))operation(+k.slice(3))
- else if(k.startsWith('find-')){
-  let branch=$('branch-'+k.slice(5))
-  panel.scrollTop+=branch.getBoundingClientRect().top-panel.getBoundingClientRect().top-59
- }else if(k.startsWith('buy-')){
- let p=nodes.find(n=>n[0]===k.slice(4))
- if(!p||!available(p))return true
- purchase(p);ui();lab()
- }else if(k==='back'&&mode==='end'&&!trial)resultsPanel()
+ else if(k.startsWith('research-'))lab(k.slice(9))
+ else if(k==='back'&&mode==='end'&&!trial)resultsPanel()
  else return false
  return true
 }
@@ -347,7 +322,7 @@ function gunCard(type){
  s+=btn('Unlock · '+cost,'unlock-'+type,'',!available(p))
  if(!available(p))s+='<p>'+(p[6]?'Win a new map for a license.':'Earn parts from kills, even on a loss.')+'</p>'
  }else if(!inventory(type))s+='<p>All deployed. Tap one on the map to change its position.</p>'
- show('gun',title,s+cancel())
+ show('gun',title,s+btn('View upgrade branch','research-'+(type==='bow'?'guns':type))+cancel())
 }
 function gunStats(){
  let counts={}

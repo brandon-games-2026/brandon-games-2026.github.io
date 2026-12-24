@@ -387,7 +387,7 @@ function towerMenu(i){
  let [name,cost,desc]=kinds[a.type],fee=upgrade(a)
  let hint=['Use the standard firing pattern','Intercept the leading enemy','Aim for crowded stretches of road','Prioritize enemies with the most health']
  let order=btn('<span class="desc">Target · '+orders[a.priority||0]+'<small>'+hint[a.priority||0]+'</small></span>›','priority')
- if(campaign)return show('tower',name,'<p>'+desc+'<br>'+Math.round(range(a))+' range · '+(a.focus?a.arc+'° arc':'360° tracking')+'</p>'+order+btn('Move or aim','move','credits')+btn('Return to rack','sell')+btn('Try in firing range','test-'+a.type)+cancel())
+ if(campaign)return show('tower',name,'<p>'+desc+'<br>'+Math.round(range(a))+' range · '+(a.focus?a.arc+'° arc':'360° tracking')+'</p>'+order+btn('Move or aim','move','credits')+btn('View upgrade branch','research-'+(a.type==='bow'?'guns':a.type))+btn('Return to rack','sell')+btn('Try in firing range','test-'+a.type)+cancel())
  s='<p>'+desc+'<br>Range '+Math.round(range(a))+' • '+gold+' credits</p>'
  if(a.level<3)s+=option(a.type,'Upgrade to level '+(a.level+1),'More damage, shots and range',fee,'upgrade',gold<fee)
  else s+='<p>Fully upgraded</p>'
@@ -395,15 +395,7 @@ function towerMenu(i){
 }
 const price=i=>2+skill[i]*3
 function canLearn(i){return skill[i]<4&&meta.gems>=price(i)&&(i<3||skill[i-3]>0)}
-function forge(){
- if(campaign)return lab()
- let s='<p>Keep upgrades across runs. Earn tech cores for waves and every 900 kills, even on defeat.</p>'
- talents.forEach(([img,title,desc],i)=>{
- let need=i>=3&&skill[i-3]===0
- s+=option(img,title+' '+skill[i]+'/4',need?'Requires '+talents[i-3][1]:desc,skill[i]===4?'Max':price(i),'learn'+i,!canLearn(i),'gem')
- })
- show('forge','Tech lab • <em>'+meta.gems+' tech cores</em>',s+btn('Done','back','credits'))
-}
+function forge(){lab()}
 function pause(){
  crosshair=null;aim='';ui()
  if(campaign)return operationMenu()
@@ -420,6 +412,7 @@ function range(t){return kinds[t.type][3]*(1+.06*skill[5]+.07*rank('reach'))+8*(
 panel.onclick=e=>{
  let b=e.target.closest('button');if(!b||b.disabled)return
  let k=b.dataset.action,a=towers[selected]
+ if(modal==='lab'&&k!=='back'){workshop.action(k);return}
  if(missionAction(k))return
  if(k==='back'){
  if(mode==='end'&&!trial)results(hp>0);else closePanel()
@@ -428,14 +421,7 @@ panel.onclick=e=>{
  else if(k==='library')location.assign('https://brandon-games-2026.github.io/')
  else if(k==='reset')init()
  else if(k==='forge')forge()
- else if(k.startsWith('learn')){
- let i=+k.slice(5)
- if(!canLearn(i))return
- meta.gems-=price(i);skill[i]++
- if(i===2&&mode!=='end')hp+=50
- if(i===1&&wave===1&&mode==='ready')gold+=30
- save();play(0);ui();forge()
- }else{
+ else{
  if(k==='priority'){a.sweep=0;a.priority=((a.priority||0)+1)%orders.length;a.lock=null;a.scan=0;remember();towerMenu(selected);return}
  if(k==='move'){closePanel();plan(a.type,null,a);return}
  if(k==='sell'){

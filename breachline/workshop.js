@@ -1,0 +1,318 @@
+// Perk IDs, prices, dependencies and save data belong to the combat systems.
+// This view shares their purchase rules and only owns selection and camera.
+const workshop=(()=>{
+ const glyphs={
+  home:'M3 10V3h7M14 3h7v7M21 14v7h-7M10 21H3v-7M9 12h6M12 9v6',
+  back:'M15 5l-7 7 7 7',next:'M9 5l7 7-7 7',plus:'M5 12h14M12 5v14',minus:'M5 12h14',
+  branches:'M12 21V9M5 6v5l7 5 7-5V6M3 2h4v4H3zM17 2h4v4h-4zM10 5h4v4h-4z',
+  lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3',
+  check:'M4 12l5 5L20 6',close:'M5 5l14 14M5 19L19 5',
+  hq:'M3 5l9-3 9 3v8l-9 9-9-9zM7 11l5-4 5 4M8 15l4-3 4 3',
+  power:'M14 2L4 14h7l-1 8 10-13h-7z',
+  reach:'M12 1v6M12 17v6M1 12h6M17 12h6M12 4a8 8 0 1 1-.01 0M11 12h2',
+  bonus:'M4 8l8-5 8 5-8 5zM4 12l8 5 8-5M4 16l8 5 8-5',
+  volatile:'M12 7l5-5-1 7 6 1-5 4 3 6-7-3-3 5-2-6-6 1 4-6-3-6 7 3z',
+  fort:'M3 5l9-3 9 3v8l-9 9-9-9zM8 11h8M12 7v8',
+  scope:'M2 9h4l12-3v12L6 15H2zM6 9v6M21 5v14',
+  rpm:'M3 5l7 7-7 7M11 5l7 7-7 7M21 5v14',
+  pierce:'M6 4v5M6 15v5M12 4v5M12 15v5M2 12h20l-4-4M22 12l-4 4',
+  tracer:'M12 2c1 7 7 8 7 13a7 7 0 1 1-14 0q0-4 3-7l1 5zM12 14l-2 5 2 2 2-2z',
+  pellets:'M9 6a3 3 0 1 1 6 0 3 3 0 1 1-6 0M3 16a3 3 0 1 1 6 0 3 3 0 1 1-6 0M15 16a3 3 0 1 1 6 0 3 3 0 1 1-6 0',
+  reload:'M20 10a8 8 0 1 0-2 8M20 4v6h-6M12 7v5l3 2',
+  lens:'M3 6h18M3 12h18M3 18h18M6 3v18M18 3v18',
+  prism:'M3 12h7M7 20l7-16 7 16zM15 12l7-4M15 12h7M15 12l7 4',
+  drift:'M12 2v20M3 7l18 10M3 17l18-10M9 4l3 3 3-3M9 20l3-3 3 3',
+  teeth:'M12 4l5-2v6l5 2-4 4 2 6-6-1-4 3-2-5-6-1 3-5-2-5 6 1zM9 12a3 3 0 1 1 6 0 3 3 0 1 1-6 0',
+  return:'M8 5l-6 6 6 6M2 11h12q7 0 7 8',
+  jump:'M6 4l4 4-4 4 4 4-4 4M14 4l4 4-4 4 4 4-4 4',
+  tubes:'M3 6h7v14H3zM14 6h7v14h-7zM3 10h7M14 10h7',
+  wide:'M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5M8 12h8M12 8v8',
+  missile:'M4 17l4-5 1-4 7-5 5-1-1 5-5 7-4 1-5 4zM9 9H5l-3 4h5M14 15v4l-4 3v-5M3 21l2-2'
+ }
+ const alias={magnet:'reload',guidance:'reload',payload:'tubes',bore:'pierce',brittle:'drift',jets:'tubes',burn:'tracer',coils:'tubes',shell:'volatile',surge:'power',salvo:'pellets',radius:'missile'}
+ const svg=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="'+glyphs[alias[k]||k]+'"/></svg>'
+ const colors={parts:'#62ccff',clear:'#ffb754',perfect:'#fd80be',cores:'#82edc6'}
+ const tokens={
+  parts:'<path fill="#237bcb" d="M2 9l5-6h10l5 6-10 13z"/><path fill="#c7f9ff" d="M2 9l5-6h10l5 6z"/><path fill="#67dfff" d="M7 9l5-6 5 6-5 13z"/><path fill="#48abfa" d="M7 9h10l-5 13z"/>',
+  clear:'<path fill="#f58b29" d="M12 1l10 6v10l-10 6-10-6V7z"/><path fill="#ffce65" d="M12 1l10 6-10 6L2 7z"/><path fill="#fff4bc" d="M12 4l7 4v7l-7 5-7-5V8z"/><path fill="#b9641f" d="M12 7l5 7H7z"/>',
+  perfect:'<path fill="#c03c79" d="M6 2h12v19l-6-3-6 3z"/><path fill="#ff8ec5" d="M12 1l10 9-10 12L2 10z"/><path fill="#fff2fa" d="M12 4l2 4 5 2-5 2-2 5-2-5-5-2 5-2z"/>',
+  cores:'<path fill="#4ebf9c" d="M12 1l10 6v10l-10 6-10-6V7z"/><path fill="#bdffec" d="M12 1l10 6-10 6L2 7z"/><path fill="#7befce" d="M2 7l10 6v10L2 17z"/>'
+ }
+ const token=k=>'<svg class="token" aria-hidden="true" viewBox="0 0 24 24">'+tokens[k]+'</svg>'
+ const currencyNames={parts:'parts',clear:'licenses',perfect:'medals',cores:'cores'}
+ const earn={parts:'Earn parts for kills, even in a defeat.',clear:'Win a new map to earn a license.',perfect:'Stop every enemy on a new map to earn a medal.',cores:'Clear waves or defeat 900 enemies to earn cores.'}
+ // Each tuple is a stat name, its starting value, gain per rank and suffix.
+ const stats={
+  guns:['Cannons',1,1],rpm:['Fire rate',100,18,'%'],pierce:['Targets per round',1,1],pellets:['Pellets',11,2],
+  bore:['Targets per shot',18,6],magnet:['Charge rate',100,12,'%'],lens:['Beam duration',.64,.12,'s'],prism:['Beam width',5,1.3],
+  drift:['Pulse radius',28,3],brittle:['Bonus damage',35,10,'%'],teeth:['Targets per pass',12,3],return:['Return damage',100,30,'%'],
+  payload:['Rockets',3,1],guidance:['Reload rate',100,12,'%'],radius:['Blast radius',22,4],reload:['Reload rate',100,15,'%'],salvo:['Impacts',1,2],
+  jets:['Torches',1,1],burn:['Burn time',.46,.6,'s'],tubes:['Mortars',1,1],shell:['Shell radius',22,3],coils:['Coils',1,1],jump:['Chain targets',10,4],
+  power:['Turret damage',100,20,'%'],reach:['Range',100,7,'%'],bonus:['Salvage',100,20,'%'],volatile:['Detonation chance',0,2,'%'],
+  fort:['Gate health',50,25],scope:['Extra range',0,20],surge:['Slow time',1.4,1,'s'],
+  tech0:['Damage',100,15,'%'],tech1:['Starting credits',190,30],tech2:['Gate health',150,50],
+  tech3:['Recharge rate',100,15,'%'],tech4:['Blast radius',100,10,'%'],tech5:['Turret range',100,6,'%']
+ }
+ const tips={
+  guns:'Deploy an additional autocannon on every map.',rpm:'Shorten the pause between rounds and bursts.',pierce:'Each extra hit keeps 79% of the previous hit’s damage.',
+  tech0:'Raise damage for every survival turret.',tech2:'Reinforce the gate in this run and future runs.',tech4:'Widen the blast of mortars, rockets and airstrikes.',tech5:'Increase the effective range of every turret.',
+  prism:'Catch more enemies along both edges of the laser.',brittle:'Other weapons deal more damage to enemies exposed by Frost.',
+  bonus:'Collect extra parts after every operation, including defeats.',power:'Boost every turret and add 1 damage to command missiles.',
+  volatile:'Defeated enemies can explode and damage nearby groups.',fort:'Absorb more damage before the gate falls.',
+  tech1:'Adds credits at the start of wave one.',tech3:'Recharge both Airstrike and Cryo faster.'
+ }
+ // Each spoke starts at a purchase with no prerequisite. Forks derive
+ // from the saved tree, including Arc surge on the Tesla spoke.
+ const spokes=['guns','scatter','frost','rail','laser','bonus','pod','radius','fort','saw','bomb','flame','volatile','arc','power']
+ let data,byId,roots,view,stage,focus,ready,zoomLevel,cx,cy,extent,overview,observer
+ let lastChoice='',lastTech='',branchMenu=false
+ const rankOf=p=>campaign?rank(p[0]):skill[p.index]
+ const cost=p=>campaign?priceOf(p):price(p.index)
+ const can=p=>campaign?available(p):canLearn(p.index)
+ const funds=k=>campaign?balance(k):meta.gems
+ const label=p=>p.unlock?kinds[p[0]][0]:p[1]
+ const art=p=>p.unlock||p[0]==='guns'?pic(p.group):campaign?svg(p[0]):pic(p.group)
+ function build(){
+  data=campaign?branches.flatMap(([group,category,tree])=>tree.map(n=>Object.assign([...n],{group,category,unlock:n[0]===group}))):
+   talents.map(([group,title,desc],index)=>Object.assign(['tech'+index,title,desc,2,4,index<3?null:'tech'+(index-3),'cores'],{index,group,category:'Survival'}))
+  byId=Object.fromEntries(data.map(p=>[p[0],p]))
+  for(let p of data){
+   p.money=p[6]||'parts'
+   p.children=data.filter(n=>n[5]===p[0])
+   p.parent=byId[p[5]]
+   p.color=colors[p.money]
+   if(p[0]==='surge')p.category='Tesla coil'
+  }
+  roots=campaign?spokes.map(id=>byId[id]):data.slice(0,3)
+  // Divide the second ring by the number of leaves, not by the number
+  // of branches. A three-way fork needs more room than a single path.
+  function place(p,a,r){
+   p.x=Math.round(Math.sin(a)*r);p.y=-Math.round(Math.cos(a)*r)
+  }
+  let forks=roots.flatMap(p=>p.children)
+  roots.forEach((p,i)=>place(p,tau*i/roots.length,campaign?186:105))
+  forks.forEach((p,i)=>{
+   let angle=tau*i/forks.length
+   let distance=campaign?314:212
+   for(let q=p;q;q=q.children[0]){
+    place(q,angle,distance)
+    distance+=102
+   }
+  })
+  extent={x:Math.max(...data.map(p=>Math.abs(p.x)))+51,y:Math.max(...data.map(p=>Math.abs(p.y)))+54}
+ }
+ function state(p){
+  if(rankOf(p)>=p[4])return 'maxed'
+  if(p.parent&&!rankOf(p.parent))return 'locked'
+  return can(p)?'ready':'open'
+ }
+ function iconButton(key,action,title){
+  return '<button data-action="'+action+'" aria-label="'+title+'">'+svg(key)+'</button>'
+ }
+ function open(id){
+  build()
+  focus=byId[id]||byId[campaign?lastChoice:lastTech]||data.find(can)||data[0]
+  branchMenu=false
+  show('lab',campaign?'Workshop':'Tech lab',
+   '<div class="workHead">'+iconButton('back','back',mode==='end'?'Results':'Back to game')+
+   '<div class="workTitle">'+(campaign?'Workshop':'Tech lab')+'</div><div id="funds"></div></div>'+
+   '<div id="atlas"><div id="plane"></div></div>'+
+   '<div class="treeTools"><button data-action="branches">'+svg('branches')+(campaign?'Branches':'Research')+'</button><button data-action="nextReady" id="ready"></button></div>'+
+   '<div class="mapTools">'+iconButton('minus','zoomOut','Zoom out')+iconButton('home','fitTree','Show entire tree')+iconButton('plus','zoomIn','Zoom in')+'</div>'+
+   '<div class="workHint">Drag to pan · Pinch to zoom</div><div id="inspector" aria-live="polite"></div><div id="directory" hidden></div>')
+  view=$('atlas');stage=$('plane')
+  redraw()
+  cx=cy=0;overview=false
+  resizeTree(true)
+  gestures()
+ }
+ function redraw(){
+  ready=data.filter(can)
+  $('funds').innerHTML=(campaign?['parts','clear','perfect']:['cores']).map(k=>'<div style="color:'+colors[k]+'">'+token(k)+'<span>'+funds(k)+'<small>'+currencyNames[k]+'</small></span></div>').join('')
+  $('ready').innerHTML=ready.length?ready.length+' ready '+svg('next'):'None ready'
+  $('ready').disabled=!ready.length
+  const rays=data.map(p=>{
+   let from=p.parent||{x:0,y:0}
+   let d='M'+from.x+' '+from.y+'L'+p.x+' '+p.y
+   return '<path data-line="'+p[0]+'" d="'+d+'" stroke="'+p.color+'" class="'+state(p)+(rankOf(p)?' learned':'')+'"/>'
+  }).join('')
+  stage.innerHTML='<svg aria-hidden="true" class="links" viewBox="-600 -600 1200 1200">'+
+   (campaign?[186,314,416,518]:[105,212]).map(r=>'<circle r="'+r+'" />').join('')+
+   '<g class="wires">'+rays+'</g></svg><div class="core">'+svg('hq')+'</div>'+
+   data.map(p=>{
+    let n=rankOf(p),s=state(p)
+    return '<button data-action="node-'+p[0]+'" style="left:'+p.x+'px;top:'+p.y+'px;--tone:'+p.color+'" class="perk '+s+(n?' learned':'')+(p.unlock||p[0]==='guns'?' weapon':'')+'" aria-label="'+label(p)+', '+n+' of '+p[4]+', '+s+'">'+
+     '<span>'+art(p)+'</span><small>'+n+'/'+p[4]+'</small>'+(s==='locked'||s==='maxed'?'<em>'+svg(s==='locked'?'lock':'check')+'</em>':'')+'</button>'
+   }).join('')
+  inspect()
+ }
+ function inspect(){
+  let p=focus,n=rankOf(p),s=state(p),k=p.money,full=s==='maxed',locked=s==='locked'
+  if(campaign)lastChoice=p[0];else lastTech=p[0]
+  let route=new Set()
+  for(let q=p;q;q=q.parent)route.add(q[0])
+  for(let el of stage.querySelectorAll('.perk'))el.setAttribute('aria-pressed',el.dataset.action==='node-'+p[0])
+  for(let path of stage.querySelectorAll('path[data-line]'))path.classList.toggle('route',route.has(path.dataset.line))
+  let stat=stats[p[0]],value=i=>stat?Number((stat[1]+i*stat[2]).toFixed(2))+(stat[3]||''):i?'On':'Off'
+  let detail=p.unlock?kinds[p[0]][2]:tips[p[0]]||p[2]
+  let statLine=p.unlock?'Weapon':stat?stat[0]:'Incendiary'
+  if(p.unlock)value=i=>i?'Unlocked':'Locked'
+  let priceTag=token(k)+cost(p)+' '+(cost(p)===1?currencyNames[k].slice(0,-1):currencyNames[k])
+  let action=locked?'node-'+p[5]:full?'branches':(campaign?'buy-'+p[0]:'learn'+p.index)
+  let child=p.children.find(can)||p.children.find(q=>state(q)!=='maxed')
+  if(full&&child)action='node-'+child[0]
+  let name=locked?'View '+label(p.parent):full?child?'Next · '+label(child):'Max rank · Browse branches':(p.unlock?'Unlock':'Upgrade')
+  let gap=cost(p)-funds(k)
+  if(!locked&&!full&&gap>0)name='Need '+gap+' more'
+  let note=full?'Fully upgraded':locked?'Requires '+label(p.parent):gap>0?earn[k]:p.children.length&&!n?'Opens '+p.children.map(label).join(' · '):'Permanent upgrade'
+  $('inspector').style.setProperty('--tone',p.color)
+  $('inspector').innerHTML='<div class="infoTop"><div class="infoImage">'+art(p)+'</div><div class="caption"><small>'+(p.unlock?'Weapon unlock':p.category)+'</small><h3>'+label(p)+'</h3></div>'+
+   '<div class="levels">'+(full?'MAX':n+' / '+p[4])+'<div>'+Array.from({length:p[4]},(_,i)=>'<span class="'+(i<n?'on':'')+'"></span>').join('')+'</div></div></div>'+
+   '<p>'+detail+'</p><div class="change">'+statLine+'<span>'+value(n)+(full?'':svg('next')+'<strong>'+value(n+1)+'</strong>')+'</span></div>'+
+   '<div class="workNote">'+note+'</div><button class="workBuy '+s+'" data-action="'+action+'" '+(!locked&&!full&&!can(p)?'disabled':'')+'>'+name+(full?'':'<span>'+priceTag+'</span>')+'</button>'
+  icons()
+ }
+ function showBranches(){
+  branchMenu=!branchMenu
+  let el=$('directory')
+  el.hidden=!branchMenu
+  if(!branchMenu){el.replaceChildren();return}
+  el.scrollTop=0
+  let list=campaign?branches.map(([group,title])=>[group,title,data.filter(p=>p.category===title)]):data.map(p=>[p.group,label(p),[p]])
+  el.innerHTML='<div class="dirHead">Choose a branch'+iconButton('close','branches','Close branches')+'</div><div class="dirGrid">'+list.map(([group,title,tree])=>{
+   let count=tree.filter(can).length
+   let start=tree.find(can)||tree.find(p=>state(p)!=='maxed')||tree[0]
+   return '<button data-action="node-'+start[0]+'">'+pic(group)+'<span>'+title+'<small class="'+(count?'active':'')+'">'+(count?count+' ready':tree.reduce((r,p)=>r+rankOf(p),0)+' / '+tree.reduce((r,p)=>r+p[4],0)+' ranks')+'</small></span></button>'
+  }).join('')+'</div>'
+  icons()
+ }
+ function fitScale(){
+  let margin=campaign?20:110
+  return Math.min((view.clientWidth-18)/(2*extent.x),Math.max(90,view.clientHeight-margin)/(2*extent.y),1.45)
+ }
+ function normalScale(){
+  return Math.max(.78,Math.min(1.38,(view.clientWidth-12)/(campaign?445:388),(view.clientHeight-100)/(campaign?448:494)))
+ }
+ function placeView(animate=false){
+  cx=Math.max(-extent.x,Math.min(extent.x,cx))
+  cy=Math.max(-extent.y,Math.min(extent.y,cy))
+  stage.classList.toggle('compact',zoomLevel<.66)
+  panel.querySelector('[data-action=fitTree]').setAttribute('aria-label',overview?'Return to selection':'Show entire tree')
+  stage.style.transition=animate&&zoomLevel>.5&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'transform .22s ease-out':'none'
+  stage.style.transform='scale('+zoomLevel+') translate('+(-cx)+'px,'+(-cy)+'px)'
+  view.style.backgroundPosition='center,'+(-cx*zoomLevel)+'px '+(-cy*zoomLevel)+'px'
+ }
+ function reveal(p,center=false){
+  if(zoomLevel<.76)zoomLevel=normalScale()
+  let x=Math.max(0,view.clientWidth/2/zoomLevel-46),y=Math.max(0,(view.clientHeight/2-56)/zoomLevel-41)
+  if(center){cx=p.x;cy=p.y}
+  else{
+   cx=Math.min(p.x+x,Math.max(p.x-x,cx))
+   cy=Math.min(p.y+y,Math.max(p.y-y,cy))
+  }
+  overview=false;placeView(true)
+ }
+ function resizeTree(initial=false){
+  if(overview){cx=cy=0;zoomLevel=fitScale()}
+  else{
+   if(initial)zoomLevel=campaign?normalScale():Math.max(.78,fitScale())
+   if(initial&&focus.parent&&campaign){cx=focus.x;cy=focus.y}
+   reveal(focus)
+  }
+  placeView()
+ }
+ function zoomAt(z,x=0,y=0){
+  let next=Math.min(2.15,Math.max(fitScale(),z))
+  cx+=x*(1/zoomLevel-1/next);cy+=y*(1/zoomLevel-1/next)
+  zoomLevel=next;overview=false
+ }
+ function gestures(){
+  let points=new Map(),origin,moved=false,blockUntil=0
+  function sample(){
+   let [a,b]=points.values(),rect=view.getBoundingClientRect()
+   if(!a)return null
+   return {x:((b?b.clientX:a.clientX)+a.clientX-rect.left-rect.right)/2,
+    y:((b?b.clientY:a.clientY)+a.clientY-rect.top-rect.bottom)/2,
+    dist:b?Math.max(3,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)):0}
+  }
+  view.onpointerdown=e=>{
+   if(e.button!==0)return
+   if(!points.size){moved=false;blockUntil=0}
+   points.set(e.pointerId,e);origin=sample()
+   if(points.size>1)moved=true
+   let target=e.target.closest('button')||view
+   target.setPointerCapture(e.pointerId)
+  }
+  view.onpointermove=e=>{
+   if(!points.has(e.pointerId))return
+   points.set(e.pointerId,e)
+   let now=sample()
+   let u=now.x-origin.x,v=now.y-origin.y
+   if(!moved&&Math.hypot(u,v)<5)return
+   moved=true;overview=false
+   if(origin.dist&&now.dist)zoomAt(zoomLevel*now.dist/origin.dist,origin.x,origin.y)
+   cx-=u/zoomLevel;cy-=v/zoomLevel
+   placeView();origin=now
+  }
+  view.onpointerup=view.onpointercancel=e=>{
+   points.delete(e.pointerId);origin=sample()
+   if(moved)blockUntil=performance.now()+250
+  }
+  view.addEventListener('click',e=>{
+   if(e.detail&&performance.now()<blockUntil){e.stopPropagation();e.preventDefault()}
+  },true)
+  view.onwheel=e=>{
+   e.preventDefault()
+   let r=view.getBoundingClientRect()
+   zoomAt(zoomLevel*Math.exp(-.002*e.deltaY),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)
+   placeView()
+  }
+  view.onfocusin=e=>{
+   if(!points.size&&e.target.matches('button:focus-visible'))reveal(byId[e.target.dataset.action.slice(5)],true)
+  }
+  let w=view.clientWidth,h=view.clientHeight
+  observer?.disconnect()
+  observer=new ResizeObserver(()=>{
+   if(!view.isConnected){observer.disconnect();return}
+   if(w!==view.clientWidth||h!==view.clientHeight){
+    w=view.clientWidth;h=view.clientHeight
+    resizeTree()
+   }
+  })
+  observer.observe(view)
+ }
+ function action(k){
+  if(k==='branches'){showBranches();return}
+  if(k==='fitTree'){
+   if(overview){zoomLevel=normalScale();reveal(focus,true);return}
+   overview=true;cx=cy=0;zoomLevel=fitScale();placeView(true);return
+  }
+  if(k==='zoomIn'||k==='zoomOut'){
+   zoomAt(zoomLevel*(k==='zoomIn'?1.3:1/1.3));placeView(true);return
+  }
+  if(k==='nextReady'&&ready.length){
+   focus=ready[(ready.indexOf(focus)+1)%ready.length]
+   inspect();reveal(focus,true);return
+  }
+  if(k.startsWith('node-')){
+   focus=byId[k.slice(5)]
+   let jump=branchMenu||overview||zoomLevel<.76
+   if(branchMenu)showBranches()
+   inspect();reveal(focus,jump);return
+  }
+  if(!can(focus))return
+  if(campaign&&k==='buy-'+focus[0])purchase(focus)
+  else if(!campaign&&k==='learn'+focus.index){
+   let i=focus.index
+   meta.gems-=price(i);skill[i]++
+   if(i===2&&mode!=='end')hp+=50
+   if(i===1&&wave===1&&mode==='ready')gold+=30
+   save();play(0)
+  }else return
+  ui();redraw()
+  stage.querySelector('[aria-pressed=true]').classList.add('bought')
+  $('inspector').querySelector('.workNote').textContent='Installed · '+label(focus)+'  '+rankOf(focus)+' / '+focus[4]
+ }
+ return {open,action}
+})()
+function lab(id){workshop.open(id)}
