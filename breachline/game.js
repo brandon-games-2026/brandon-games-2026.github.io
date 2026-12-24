@@ -1,4 +1,4 @@
-const bg=terrain()
+let bg
 const kinds={
  bow:['Autocannon',70,'Piercing fire • cuts through ranks',123],
  flame:['Flamethrower',90,'Sweeping fire • burns packed ranks',87],
@@ -16,7 +16,9 @@ const talents=[
 let meta={skills:[0,0,0,0,0,0],gems:0,best:0,mute:false}
 try{Object.assign(meta,JSON.parse(localStorage.getItem('breachline1')))}catch{}
 function save(){try{localStorage.setItem('breachline1',JSON.stringify(meta))}catch{}}
-const skill=meta.skills, sounds=[0,1,2,3].map(i=>new Audio(i+'.mp3')),lastSound=[-500,-500,-500,-500]
+const noSkills=[0,0,0,0,0,0]
+let skill=noSkills
+const sounds=[0,1,2,3].map(i=>new Audio(i+'.mp3')),lastSound=[-500,-500,-500,-500]
 // Decode the bundled effects on a user gesture for Safari audio playback.
 let mixer,clips=[]
 function enableAudio(){
@@ -52,9 +54,10 @@ const main=document.querySelector('main')
 const names={bow:'Cannon',flame:'Flame',bomb:'Mortar',arc:'Tesla'}
 let draft=null,gesture=null,dirty=true
 $('rack').innerHTML=Object.entries(names).map(([k,n])=>'<button data-gun="'+k+'" aria-label="'+kinds[k][0]+' '+kinds[k][1]+' credits"><i data-art="'+k+'"></i>'+n+'<small>'+kinds[k][1]+'</small></button>').join('')
+function canPlace(type){return campaign?inventory(type)>0:gold>=kinds[type][1]}
 function weapon(type,x,y,paid=0){
  let facing=Math.atan2((210-x)*.65,Math.max(32,y*.53))
- return {type,x,y,paid,angle:facing,facing,focus:type==='bow'||type==='flame',level:1,timer:0,scan:0}
+ return {type,x,y,paid,angle:facing,facing,arc:campaign?54:90,focus:type==='bow'||type==='flame',level:1,timer:0,scan:0}
 }
 function placeUI(){
  dirty=true
@@ -65,19 +68,19 @@ function placeUI(){
  $('tips').className=''
  for(let b of $('rack').children){
  let k=b.dataset.gun
- b.disabled=kinds[k][1]>gold
+ b.disabled=!canPlace(k)
  b.classList.toggle('selected',draft?.type===k)
  }
  if(!draft)return
  let d=draft,fee=kinds[d.type][1]
  $('tips').hidden=false
  let error=d.placed&&towers.some(t=>t!==edit&&Math.hypot(t.x-d.x,t.y-d.y)<31)
- let note=error?'Too close to another weapon':!d.placed?'Tap anywhere on the map to position':d.focus?'Tap to move • Drag from the gun to aim':'Tap to move • Tracks in every direction'
+ let note=error?'Too close to another weapon':!d.placed?'Tap anywhere on the map to position':d.focus?'Tap to move • Drag farther for a tighter arc':'Tap to move • Tracks in every direction'
  $('tips').className=error?'error':''
  $('tips').textContent=note
- deploy.disabled=!d.placed||error||(!edit&&gold<fee)
- deploy.innerHTML=edit?'Apply':'Deploy<small>'+fee+' credits</small>'
- $('focus').innerHTML=d.focus?'90° focus<small>+30% power</small>':'360°<small>Auto track</small>'
+ deploy.disabled=!d.placed||error||(!edit&&!canPlace(d.type))
+ deploy.innerHTML=edit?'Apply':campaign?'Deploy':'Deploy<small>'+fee+' credits</small>'
+ $('focus').innerHTML=d.focus?d.arc+'° '+(d.type==='bow'||d.type==='flame'?'sweep':'focus')+'<small>'+(campaign?'Tap for 360°':'+30% power')+'</small>':'360°<small>Auto track</small>'
  $('focus').setAttribute('aria-pressed',String(d.focus))
 }
 function plan(type,at,original=null){
@@ -106,19 +109,37 @@ $('cancel').onclick=discard
 $('focus').onclick=()=>{draft.focus=!draft.focus;draft.custom=true;placeUI()}
 $('deploy').onclick=()=>{
  if(!draft||$('deploy').disabled)return
- const {x,y,type,focus,facing,original}=draft
- let cost=original?0:kinds[type][1]
- let updated={...(original||weapon(type,x,y,cost)),x,y,focus,facing,angle:facing,jet:null,ignite:0}
+ const {x,y,type,focus,facing,arc,original}=draft
+ let cost=original||campaign?0:kinds[type][1]
+ let updated={...(original||weapon(type,x,y,cost)),x,y,focus,facing,arc,angle:facing,sweep:0,jet:null,ignite:0}
  let layout=original?towers.map(t=>t===original?updated:t):[...towers,updated]
  if(!installLayout(layout))return notify('Leave a route through the pass')
- gold-=cost;discard();play(0);burst(x,y,21,'#ffcf69')
+ gold-=cost;remember();discard();play(0);burst(x,y,21,'#ffcf69')
 }
+let zoom=1,panX=0,panY=0,pinch=null,ignoreTap=0
+const pointers=new Map()
+function resetView(){
+ zoom=1;panX=panY=0;dirty=true;$('fit').hidden=true
+}
+$('fit').onclick=resetView
 function mapPoint(e){
  let r=field.getBoundingClientRect()
- return {x:(e.clientX-r.left-r.width/2)/sx+210,y:(e.clientY-r.top)/sy}
+ return {x:(e.clientX-r.left-r.width/2-panX)/(sx*zoom)+210,y:(e.clientY-r.top-height/2-panY)/(sy*zoom)+300}
 }
 function selectWeapon(type){
- if(!draft?.original&&gold>=kinds[type][1])plan(type)
+ if(!draft?.original&&canPlace(type))plan(type)
+}
+function pickTower(p){
+ let near=Infinity,pick=-1
+ towers.forEach((t,j)=>{
+ let dist=Math.hypot((p.x-t.x)*sx,(p.y-t.y)*sy)*zoom
+ if(dist<near&&dist<Math.max(22,15*zoom*Math.min(sx,sy))){pick=j;near=dist}
+ })
+ return pick
+}
+function spread(){
+ let [a,b]=pointers.values(),r=field.getBoundingClientRect()
+ return {x:(a.clientX+b.clientX-r.left*2-width)/2,y:(a.clientY+b.clientY-r.top*2-height)/2,d:Math.max(5,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))}
 }
 for(let b of $('rack').children){
  b.onpointerdown=e=>{
@@ -129,12 +150,28 @@ for(let b of $('rack').children){
  b.onclick=()=>selectWeapon(b.dataset.gun)
 }
 field.onpointerdown=e=>{
- if(!e.isPrimary||modal||e.button!==0)return
+ if(modal||e.button!==0)return
  field.setPointerCapture(e.pointerId)
- let p=mapPoint(e)
- gesture={id:e.pointerId,rotate:draft?.placed&&Math.hypot((p.x-draft.x)*sx,(p.y-draft.y)*sy)<29}
+ pointers.set(e.pointerId,e)
+ if(pointers.size>1){
+ pinch={...spread(),zoom,panX,panY};gesture=null;return
+ }
+ let p=mapPoint(e),near=(x,y)=>Math.hypot((p.x-x)*sx,(p.y-y)*sy)*zoom<25
+ let rotate=draft?.placed&&near(draft.x,draft.y)
+ if(draft?.placed&&draft.focus)rotate||=near(draft.x+Math.sin(draft.facing)*handle(draft),draft.y-Math.cos(draft.facing)*handle(draft))
+ gesture={id:e.pointerId,rotate,start:p,pick:!draft&&!aim&&(!campaign||mode==='ready')?pickTower(p):-1}
 }
 function drag(e){
+ if(pointers.has(e.pointerId))pointers.set(e.pointerId,e)
+ if(pinch&&pointers.size>=2){
+ let s=spread()
+ zoom=Math.max(1,Math.min(3.5,pinch.zoom*s.d/pinch.d))
+ let limitX=Math.max(0,(420*sx*zoom-width)/2),limitY=height*(zoom-1)/2
+ panX=Math.max(-limitX,Math.min(limitX,s.x-(pinch.x-pinch.panX)*zoom/pinch.zoom))
+ panY=Math.max(-limitY,Math.min(limitY,s.y-(pinch.y-pinch.panY)*zoom/pinch.zoom))
+ dirty=true;$('fit').hidden=zoom<=1.01
+ return
+ }
  let g=gesture
  if(!g||g.id!==e.pointerId||modal)return
  let p=mapPoint(e)
@@ -144,38 +181,68 @@ function drag(e){
  if(draft)setPosition(p)
  return
  }
- if(draft){
- if(g.rotate){
- if(Math.hypot((p.x-draft.x)*sx,(p.y-draft.y)*sy)>12){
- draft.facing=draft.angle=Math.atan2(p.x-draft.x,draft.y-p.y)
+ let moved=Math.hypot((p.x-g.start.x)*sx,(p.y-g.start.y)*sy)*zoom
+ if(!draft&&moved>9&&g.pick<0&&campaign&&mode==='ready'){
+ let type=Object.keys(names).find(canPlace)
+ if(type){plan(type,g.start);g.rotate=true;resize();p=mapPoint(e)}
+ }
+ if(!draft&&moved>9&&g.pick>=0){
+ let t=towers[g.pick];plan(t.type,null,t);g.rotate=true
+ resize();p=mapPoint(e)
+ }
+ if(!draft)return
+ if(!draft.placed&&moved>9){
+ setPosition(g.start);g.rotate=true
+ }
+ if(!g.rotate){setPosition(p);return}
+ let u=p.x-draft.x,v=draft.y-p.y,d=Math.hypot(u,v)
+ if(moved<4||d*zoom*Math.min(sx,sy)<10)return
+ draft.facing=draft.angle=Math.atan2(u,v)
+ draft.arc=Math.round(12+138*(1-Math.min(1,d/range(draft)))**1.65)
  draft.focus=draft.custom=true;placeUI()
- }
- }else setPosition(p)
- return
- }
 }
-// Open panels on click. iOS dispatches a compatibility click after a tap,
-// which would otherwise activate the overlay under the newly lifted finger.
 field.onclick=e=>{
- if(draft||modal)return
+ if(draft||modal||performance.now()<ignoreTap)return
  let p=mapPoint(e)
+ if(campaign&&mode==='battle'){
+ if(cd.fire>0||p.x<0||p.x>420||p.y>540)return
+ rockets.push({...p,age:0,flight:.32})
+ cd.fire=1.6/(1+.15*rank('reload'));play(2);ui();return
+ }
  if(aim){
  if(p.x<0||p.x>420)return notify('Target the pass')
  strike={...p,time:0,index:0,hits:0};cd.fire=14/(1+.15*skill[3]);aim='';play(2);ui();return
  }
- let near=Infinity,pick=-1
- towers.forEach((t,j)=>{
- let dist=Math.hypot((p.x-t.x)*sx,(p.y-t.y)*sy)
- if(dist<near&&dist<Math.max(22,15*Math.min(sx,sy))){pick=j;near=dist}
- })
+ let pick=pickTower(p)
  if(pick>=0)return towerMenu(pick)
+ if(campaign){
+ let type=Object.keys(names).find(canPlace)
+ return type?plan(type,p):notify('Tap a gun to move it or open the workshop')
+ }
  if(gold<70)return notify('Need 70 credits to build')
  plan('bow',p)
 }
-document.addEventListener('pointermove',e=>drag(e))
-document.addEventListener('pointerup',e=>{if(gesture?.id===e.pointerId){drag(e);gesture=null}})
-document.addEventListener('pointercancel',()=>{gesture=null})
+document.addEventListener('pointermove',drag)
+function release(e){
+ if(pinch)ignoreTap=performance.now()+350
+ if(gesture?.id===e.pointerId){
+ if(e.type==='pointerup')drag(e)
+ gesture=null
+ }
+ pointers.delete(e.pointerId)
+ if(!pointers.size)pinch=null
+}
+document.addEventListener('pointerup',release)
+document.addEventListener('pointercancel',release)
 function init(){
+ campaign=false;skill=meta.skills;mission=null;resetView();chooseMap(null)
+ main.classList.remove('campaign','fighting')
+ $('field').setAttribute('aria-label','Red Basin. Tap to build and drag to aim.')
+ $('forge').disabled=false;$('forge').setAttribute('aria-label','Tech lab')
+ for(let b of $('rack').children){
+ let [name,cost]=kinds[b.dataset.gun]
+ b.lastElementChild.textContent=cost;b.setAttribute('aria-label',name+' '+cost+' credits')
+ }
  draft=gesture=null;units=[]
  installLayout([{...weapon('bow',151,143),focus:false}])
  effects=[];wave=1;hp=150+skill[2]*50;gold=190+skill[1]*30
@@ -183,7 +250,8 @@ function init(){
 }
 function create(x,y,t){
  let hp=[1,1,3.5,145][t]*(1+.185*(wave-1))
- units.push({x,y,face:0,stride:serial%2,heat:false,x0:x,y0:y,kx:0,ky:0,previous:9999,check:serial%36,repath:0,t,vx:0,vy:0,speed:([27,46,23,19][t]+wave*1.15)*(.92+Math.random()*.16)*(wave===1?.89:1),id:serial++,r:[1.64,1.59,1.86,3.4][t],inv:[1,1,.55,.14][t],hp,max:hp,flash:0,chill:0})
+ if(campaign)hp=mission.life*(t===2?1.65:1)*(.75+Math.random()*.5)
+ units.push({x,y,burn:0,face:0,stride:serial%2,heat:false,x0:x,y0:y,kx:0,ky:0,previous:9999,check:serial%36,repath:0,t,vx:0,vy:0,speed:campaign?mission.speed*(t===1?1.4:t===2?.81:1)*(.87+.26*Math.random()):([27,46,23,19][t]+wave*1.15)*(.92+Math.random()*.16)*(wave===1?.89:1),id:serial++,r:[1.64,1.59,1.86,3.4][t],inv:[1,1,.55,.14][t],hp,max:hp,flash:0,chill:0})
 }
 // Feed a continuous stream into free space behind the last ranks.
 // The spawn budget cannot accumulate a burst while frozen or at capacity.
@@ -191,7 +259,7 @@ let inlet=0
 const rear=new Float32Array(73)
 function reinforce(dt){
  if(waiting<=0||units.length>=capacity)return
- spawnTime=Math.min(24,spawnTime+dt*(190+wave*19+wave*wave*1.26)*(1+.13*Math.sin(clock*1.85))*(freeze>0?.15:1))
+ spawnTime=Math.min(24,spawnTime+dt*(campaign?mission.rate:190+wave*19+wave*wave*1.26)*(1+.13*Math.sin(clock*1.85))*(freeze>0?.15:1))
  if(spawnTime<1)return
  rear.fill(0)
  for(let a of units)if(a.y<0){
@@ -203,7 +271,7 @@ function reinforce(dt){
  let y=rear[inlet]-3.5-Math.random()*1.4
  if(y< -53)continue
  let r=Math.random(),t=wave>=3&&r<.025*wave?2:wave>=2&&r<.32?1:0
- if(wave%5===0&&waiting===Math.floor(total*.36))t=3
+ if(!campaign&&wave%5===0&&waiting===Math.floor(total*.36))t=3
  create(80+inlet*3.6+(Math.random()-.5)*2.2,y,t)
  rear[inlet]=y;waiting--;spawnTime--
  }
@@ -211,7 +279,8 @@ function reinforce(dt){
 function prepare(){
  resetTraffic();clearDamage();shots=[];strike=null;effects=[];mode='ready';clock=freeze=spawnTime=waveKills=0;cd={fire:0,ice:0};aim='';total=waiting=waves[wave-1]
  units=[]
- for(let j=0;j<35;j++){
+ if(campaign)setMission()
+ else for(let j=0;j<35;j++){
  let y=2+j*3.13
  for(let x=79-j*.25;x<348+j*.25;x+=3.27){
  let u=x+Math.random()*1.6,v=y+Math.random()*1.8
@@ -219,15 +288,19 @@ function prepare(){
  create(u,v,wave>1&&Math.random()<.19?1:0);waiting--
  }
  }
- towers.forEach(t=>{if(t){t.timer=0;t.lock=null;t.scan=0;t.jet=null;t.ignite=0;t.angle=t.facing}})
+ towers.forEach(t=>{if(t){t.round=0;t.sweep=0;t.direction=t.x%2<1?1:-1;t.timer=0;t.lock=null;t.scan=0;t.jet=null;t.ignite=0;t.angle=t.facing}})
  ui()
 }
 function ui(){
- $('hp').textContent=hp;$('gold').textContent=gold;$('gems').textContent=meta.gems
+ main.classList.toggle('fighting',campaign&&mode==='battle')
+ $('hp').textContent=hp
  $('speed').textContent=rate+'×'
- $('wave').firstElementChild.textContent='Wave '+wave+' / 10'
- $('meter').style.setProperty('--p',100*(1-(units.length+waiting)/total)+'%')
+ $('meter').style.setProperty('--p',100*(campaign?hp/(50+25*rank('fort')):1-(units.length+waiting)/total)+'%')
  $('start').className=mode==='ready'?'':'active'
+ if(campaign)briefing()
+ else{
+ $('gold').textContent=gold;$('gems').textContent=meta.gems
+ $('wave').firstElementChild.textContent='Wave '+wave+' / 10'
  $('start').innerHTML=mode==='ready'?'<span>Start wave</span><small>'+(wave%5===0?'BOSS • ':'')+total+' HOSTILES</small>':'<span>'+ (waiting+units.length)+'</span><small>REMAINING</small>'
  $('tips').hidden=!aim&&(wave!==1||mode!=='ready'||towers.length>1)
  $('tips').innerHTML=aim?'Tap a target':'Select a weapon below'
@@ -237,10 +310,11 @@ function ui(){
  b.lastChild.nodeValue=cd[k]>0?Math.ceil(cd[k])+'s':k==='fire'?'Airstrike':'Cryo'
  b.disabled=cd[k]>0||mode==='end'
  }
+ }
  placeUI()
 }
 function show(type,title,html){
- modal=type;$('shade').hidden=false
+ panel.className=type;modal=type;$('shade').hidden=false
  panel.innerHTML='<h2>'+title+'</h2>'+html
  panel.scrollTop=0;icons()
 }
@@ -255,6 +329,7 @@ function towerMenu(i){
  selected=i;aim='';ui()
  let a=towers[i],s=''
  let [name,cost,desc]=kinds[a.type],fee=upgrade(a)
+ if(campaign)return show('tower',name,'<p>'+(a.type==='bow'?'Sweeps the arc continuously. Narrow it to concentrate fire.':desc)+'<br>'+Math.round(range(a))+' range · '+(a.focus?a.arc+'° arc':'360° tracking')+'</p>'+btn('Move or aim','move','credits')+btn('Return to rack','sell')+cancel())
  s='<p>'+desc+'<br>Range '+Math.round(range(a))+' • '+gold+' credits</p>'
  if(a.level<3)s+=option(a.type,'Upgrade to level '+(a.level+1),'More damage, shots and range',fee,'upgrade',gold<fee)
  else s+='<p>Fully upgraded</p>'
@@ -263,6 +338,7 @@ function towerMenu(i){
 const price=i=>2+skill[i]*3
 function canLearn(i){return skill[i]<4&&meta.gems>=price(i)&&(i<3||skill[i-3]>0)}
 function forge(){
+ if(campaign)return lab()
  let s='<p>Keep upgrades across runs. Earn tech cores for waves and every 900 kills, even on defeat.</p>'
  talents.forEach(([img,title,desc],i)=>{
  let need=i>=3&&skill[i-3]===0
@@ -272,18 +348,21 @@ function forge(){
 }
 function pause(){
  aim='';ui()
- show('pause','Breachline','<p>Red Basin • Best wave cleared '+meta.best+'/10</p><p>Hold the gate for 10 waves. Pick a weapon and tap the map. Drag from it to aim a 90° sector for 30% more damage, or switch to 360° tracking. Tap a deployed weapon to move, aim or upgrade it. Airstrike sweeps vertically through your target. Cryo slows the entire horde.</p>'+btn('Resume','back','credits')+btn('Sound '+(meta.mute?'off':'on'),'mute')+btn('Restart run','ask')+btn('Game library','library'))
+ if(campaign)return operationMenu()
+ show('pause','Breachline','<p>Red Basin • Best wave cleared '+meta.best+'/10</p><p>Hold the gate for 10 waves. Pick a weapon and tap the map. Drag from it to aim a variable sector for 30% more damage, or switch to 360° tracking. Tap a deployed weapon to move, aim or upgrade it. Airstrike sweeps vertically through your target. Cryo slows the entire horde.</p>'+btn('Resume','back','credits')+btn('Sound '+(meta.mute?'off':'on'),'mute')+btn('Restart run','ask')+btn('Operations','operations')+btn('Game library','library'))
 }
 function results(win){
+ if(campaign)return finishOperation(win)
  mode='end';aim='';ui()
- show('end',win?'Pass defended!':'The gate fell','<p>Wave '+wave+' / 10 • '+kills+' defeated<br><em>'+earned+' tech cores earned this run</em></p>'+btn('Research tech','forge')+btn('New run','reset','credits'))
+ show('end',win?'Pass defended!':'The gate fell','<p>Wave '+wave+' / 10 • '+kills+' defeated<br><em>'+earned+' tech cores earned this run</em></p>'+btn('Research tech','forge')+btn('New run','reset','credits')+btn('Operations','operations'))
 }
 function reward(n){earned+=n;meta.gems+=n;save()}
 function upgrade(t){return Math.floor(kinds[t.type][1]*(t.level===1?1.15:1.9))}
-function range(t){return kinds[t.type][3]*(1+.06*skill[5])+8*(t.level-1)}
+function range(t){return kinds[t.type][3]*(1+.06*skill[5]+.07*rank('reach'))+8*(t.level-1)+(t.type==='bow'?20*rank('scope'):0)}
 panel.onclick=e=>{
  let b=e.target.closest('button');if(!b||b.disabled)return
  let k=b.dataset.action,a=towers[selected]
+ if(missionAction(k))return
  if(k==='back'){
  if(mode==='end')results(hp>0);else closePanel()
  }else if(k==='ask')show('confirm','Abandon run?','<p>Keep your tech cores and start again at wave 1.</p>'+btn('Restart','reset','credits')+cancel())
@@ -302,7 +381,7 @@ panel.onclick=e=>{
  if(k==='move'){closePanel();plan(a.type,null,a);return}
  if(k==='sell'){
  if(!installLayout(towers.filter(t=>t!==a)))return
- gold+=Math.floor(a.paid*.75)
+ gold+=Math.floor(a.paid*.75);remember()
  }else if(k==='upgrade'){let v=upgrade(a);gold-=v;a.paid+=v;a.level++}
  burst(a.x,a.y,24,'#fff08a');play(0);closePanel()
  }
@@ -312,16 +391,20 @@ $('pause').onclick=pause
 $('forge').onclick=forge
 $('speed').onclick=()=>{rate=rate===1?2:1;ui()}
 $('start').onclick=()=>{
- if(mode==='ready'){mode='battle';play(0);ui()}
+ if(mode==='ready'){
+ if(campaign&&!towers.length)return notify('Place a cannon first')
+ mode='battle';play(0);ui()}
  else pause()
 }
 let toastTimer
 function notify(s){let el=$('toast');el.textContent=s;el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display='',1700)}
 $('fire').onclick=()=>{
+ if(campaign)return lab()
  if(mode!=='battle')return notify('Start a wave to call an airstrike')
  aim=aim?'':'fire';ui()
 }
 $('ice').onclick=()=>{
+ if(campaign)return maps()
  if(mode!=='battle')return notify('Start a wave to freeze')
  freeze=4.5;cd.ice=18/(1+.15*skill[3]);play(2);ui()
 }
@@ -336,6 +419,10 @@ function hit(a,d,kind="round",u=0,v=0){
  if(a.hp<=0){
  kills++;waveKills++
  casualty(a,kind,u,v)
+ if(campaign){
+ if(rank('volatile')&&a.id%50===17)secondary.push({x:a.x,y:a.y})
+ return
+ }
  if(kills%900===0)reward(1)
  if(kills%42===0)gold++
  if(a.t===3){gold+=70;reward(3);detonate(a.x,a.y,40)}
@@ -385,20 +472,21 @@ function blast(x,y,r,d,air=false){
 }
 function chain(t,a,d){
  let x=t.x+Math.sin(t.angle)*12,y=t.y-Math.cos(t.angle)*12
- for(let j=0;a&&j<21+6*t.level;j++){
+ for(let j=0;a&&j<21+6*t.level+7*rank('jump');j++){
  effects.push({x,y,tx:a.x,ty:a.y,life:.15,max:.15,color:'#98faff',width:1.15})
- hit(a,1.65*d,"arc");a.chill=1.4;x=a.x;y=a.y
+ hit(a,1.65*d,"arc");a.chill=1.4+rank('surge');x=a.x;y=a.y
  let best=Infinity
  a=null
- const find=(b,u,v,s)=>{if(b.chill<1.39&&s<best){best=s;a=b}}
+ const find=(b,u,v,s)=>{if(b.chill<1.39+rank('surge')&&s<best){best=s;a=b}}
  nearby(x,y,10,find)
  if(!a)nearby(x,y,43,find)
  }
 }
 // One angular test for both the range overlay and target acquisition.
-const halfArc=Math.PI/4
+function halfArc(t){return t.arc*Math.PI/360}
+function handle(t){return range(t)*(1-((t.arc-12)/138)**(1/1.65))}
 function insideSector(t,u,v){
- return !t.focus||u*Math.sin(t.facing)-v*Math.cos(t.facing)>=Math.SQRT1_2*Math.sqrt(u*u+v*v)
+ return !t.focus||u*Math.sin(t.facing)-v*Math.cos(t.facing)>=Math.cos(halfArc(t))*Math.sqrt(u*u+v*v)
 }
 function coverage(t,active){
  let r=range(t),dir=t.facing-Math.PI/2
@@ -407,7 +495,7 @@ function coverage(t,active){
  c.translate(t.x,t.y)
  c.beginPath()
  if(t.focus){
- c.moveTo(0,0);c.arc(0,0,r,dir-halfArc,dir+halfArc);c.closePath()
+ c.moveTo(0,0);c.arc(0,0,r,dir-halfArc(t),dir+halfArc(t));c.closePath()
  }else c.arc(0,0,r,0,tau)
  c.globalAlpha=active?.13:.04;c.fillStyle=edge;c.fill()
  c.globalAlpha=active?1:.65;c.lineWidth=active?1.6:1;c.strokeStyle=edge;c.stroke()
@@ -416,6 +504,10 @@ function coverage(t,active){
  if(t.focus){
  c.setLineDash([3,4]);line([0,-20,0,-r+5],edge,1);c.setLineDash([])
  path([-5,-r+8,0,-r-2,5,-r+8],edge)
+ let h=-handle(t)
+ oval(0,h,9,9,'#0a3138a0',edge,1.6)
+ line([-13,h,-5,h],edge,1.4);line([5,h,13,h],edge,1.4)
+ line([0,h-13,0,h-5],edge,1.4);line([0,h+5,0,h+13],edge,1.4)
  }
  oval(0,0,18,18,'#13282188',edge,1.4)
  oval(0,0,22,22,null,edge,.65)
@@ -442,6 +534,9 @@ function advanceJet(t,dt){
  let len=Math.sqrt(s),k=Math.max(0,Math.min(jetLength-1,Math.floor((len-10)/span)))
  let f=jet[k]
  if(!f||u*f.x+v*f.y<0||Math.abs(u*f.y-v*f.x)>len*.205+1.4||!insideSector(t,u,v))return
+ if(campaign){
+ a.burn=.4+.6*rank('burn');a.flux=1.9*f.power
+ }
  hit(a,dt*f.power*(3.15+.4*t.level)*(1.12-.32*len/r),'fire',f.x,f.y)
  })
 }
@@ -504,13 +599,23 @@ function drawJet(t){
  c.restore()
 }
 function mounts(){
+ if(campaign&&mode==='ready'&&!draft){
+ // Mark the inlet and the last line of defense during setup.
+ for(let x of [156,210,264]){
+ line([x-8,49,x,54,x+8,49],'#381f12bb',4)
+ line([x-8,48,x,53,x+8,48],'#ffc660',2)
+ }
+ c.setLineDash([4,3])
+ line([140,530,276,530],'#ff5741',2.4)
+ c.setLineDash([])
+ }
  if(mode==='ready'||draft){
  for(let t of towers)if(t!==draft?.original)coverage(t,false)
  }
  for(let t of towers){
  if(t===draft?.original)continue
  if(t.jet)drawJet(t)
- let recoil=t.type==='bomb'?Math.max(0,3-(clock-(t.fired??-10))*21):0
+ let recoil=t.type==='bomb'?Math.max(0,3-(clock-(t.fired??-10))*21):t.type==='bow'?Math.max(0,1.6-(clock-(t.fired??-10))*28):0
  local(t.x,t.y,.76,()=>tower(t.type,t.level,t.angle,recoil))
  }
  if(!draft)return
@@ -538,37 +643,49 @@ function acquire(t,r){
 }
 function attack(t,dt){
  t.timer-=dt;t.ignite=0
- if(t.timer>.16||(!t.lock&&clock<t.scan))return
+ let sweeping=t.focus&&(t.type==='bow'||t.type==='flame')
+ if(!sweeping&&(t.timer>.16||(!t.lock&&clock<t.scan)))return
  let l=t.level,r=range(t),a=t.lock,bow=t.type==='bow',bomb=t.type==='bomb'
+ let lead,tx,ty,turn=0,slew=0
+ if(sweeping){
+ // Reflect at both stops, carrying fractional travel through the reversal.
+ // Sweep even in gaps. Rounds hit only bodies crossed by the actual shot.
+ let limit=halfArc(t)
+ t.sweep=(t.sweep||0)+(t.direction||1)*dt*(bow?1.48:.87)
+ if(Math.abs(t.sweep)>limit){
+ t.direction=-Math.sign(t.sweep);t.sweep=Math.sign(t.sweep)*2*limit-t.sweep
+ }
+ t.angle=t.facing+t.sweep
+ }else{
  if(!a||a.hp<=0||a.y>=530||!insideSector(t,a.x-t.x,a.y-t.y)||(a.x-t.x)**2+(a.y-t.y)**2>r*r||clock>=t.scan){
  a=t.lock=acquire(t,r);t.scan=clock+.19
  if(!a){t.timer=0;return}
  }
- let lead=bomb?.37:bow?Math.hypot(a.x-t.x,a.y-t.y)/575:0
- let tx=a.x+a.vx*lead,ty=a.y+a.vy*lead
+ lead=bomb?.37:bow?Math.hypot(a.x-t.x,a.y-t.y)/575:0
+ tx=a.x+a.vx*lead;ty=a.y+a.vy*lead
  let desired=Math.atan2(tx-t.x,t.y-ty)
- // Sweep through the shoulders of a dense group. A single target holds
- // the barrel still. Never let the sweep leave a user-defined sector.
- if(t.type==='flame'&&pop[cellAt(a.x,a.y)]>3){
- desired+=.175*Math.sin(clock*4.3+t.x)
+ if(t.type==='flame'&&pop[cellAt(a.x,a.y)]>3)desired+=.175*Math.sin(clock*4.3+t.x)
  if(t.focus){
  let relative=Math.atan2(Math.sin(desired-t.facing),Math.cos(desired-t.facing))
- desired=t.facing+Math.max(-halfArc,Math.min(halfArc,relative))
+ desired=t.facing+Math.max(-halfArc(t),Math.min(halfArc(t),relative))
+ if(bomb){let len=Math.min(r,Math.hypot(tx-t.x,ty-t.y));tx=t.x+len*Math.sin(desired);ty=t.y-len*Math.cos(desired)}
  }
- }
- let turn=desired-t.angle
+ turn=desired-t.angle
  turn=Math.atan2(Math.sin(turn),Math.cos(turn))
- let slew=dt*(bow?10:bomb?6:t.type==="flame"?2.65:18)
+ slew=dt*(bow?10:bomb?6:t.type==="flame"?2.65:18)
  t.angle+=Math.max(-slew,Math.min(slew,turn))
- let d=(1+.15*skill[0])*(1+.48*(l-1))*(t.focus?1.3:1)
+ }
+ let d=campaign?(1+.25*rank('power'))*(t.focus?1.3:.66):(1+.15*skill[0])*(1+.48*(l-1))*(t.focus?1.3:1)
  if(t.type==='flame'){
  if(Math.abs(turn)<.49||t.jet?.[0])t.ignite=d
  return
  }
  if(t.timer>0||Math.abs(turn)>slew+.05)return
  t.fired=clock
- t.timer=Math.max(-dt*.99,t.timer)+(bow?.041:bomb?1.11:.45)/(1+.14*(l-1))
- play(bomb?3:1)
+ let interval=campaign&&bow?1/(10*(1+.18*rank('rpm'))):bow?.041:bomb?1.11:.45
+ t.timer=Math.max(-dt*.99,t.timer)+interval/(1+.14*(l-1))
+ if(sweeping&&clock>=t.scan){t.lock=acquire(t,r);t.scan=clock+.24}
+ if(!sweeping||t.lock)play(bomb?3:1)
  if(!bow&&!bomb){chain(t,a,d);return}
  const u=Math.sin(t.angle),v=-Math.cos(t.angle)
  let side=bow?(t.side=t.side===1.9?-1.9:1.9):0
@@ -576,11 +693,12 @@ function attack(t,dt){
  let x=t.x+u*reach-side*v,y=t.y+v*reach+side*u
  effects.push({x,y,tx:x+u*7,ty:y+v*7,life:.068,max:.068,color:'#ffc750',width:bomb?5:2.5})
  if(bomb){
- shots.push({x,y,tx,ty,age:0,flight:lead,r:26+3*l,d:2.05*d})
+ shots.push({x,y,tx,ty,age:0,flight:lead,r:26+3*l+4*rank('shell'),d:(campaign?4:2.05)*d})
  }else{
  // Sweep from the mount to include hostiles pressed against the barrel.
- let aim=t.angle+(t.side>0?1:-1)*.024*Math.sin(clock*23+t.y)
- shots.push({x:t.x+u*10-side*v,y:t.y+v*10+side*u,u:Math.sin(aim),v:-Math.cos(aim),range:r-10,d:1.92*d,pierce:2+l,seen:[]})
+ let aim=sweeping?t.angle:t.angle+(t.side>0?1:-1)*.024*Math.sin(clock*23+t.y)
+ let incendiary=rank('tracer')&&++t.round%5===0
+ shots.push({incendiary,x:t.x+u*10-side*v,y:t.y+v*10+side*u,u:Math.sin(aim),v:-Math.cos(aim),range:r-10,d:1.92*d,pierce:campaign?1+rank('pierce'):2+l,seen:[]})
  }
 }
 // A swept segment avoids tunneling through a thin rank at 30 Hz. Resolve
@@ -603,14 +721,15 @@ function advanceShots(dt){
  })
  contacts.sort((a,b)=>a.along-b.along)
  for(let a of contacts){
- hit(a,p.d,"round",p.u,p.v);shove(a,p.u,p.v,36);p.seen.push(a.id)
+ if(p.incendiary){a.burn=Math.max(a.burn,1.5);a.flux=Math.max(a.flux||0,p.d*.65)}
+ hit(a,p.d,p.incendiary?'fire':'round',p.u,p.v);shove(a,p.u,p.v,36);p.seen.push(a.id)
  if(p.seen.length===1){
  effects.push({x:a.x,y:a.y,tx:a.x+p.u*4,ty:a.y+p.v*4,life:.12,max:.12,color:'#ff9635',width:1.8})
  }
  if(!--p.pierce){travel=a.along;break}
  }
  let x=p.x+p.u*travel,y=p.y+p.v*travel
- effects.push({x:p.x,y:p.y,tx:x,ty:y,life:.093,max:.093,color:'#fff1a9',width:1.25})
+ effects.push({x:p.x,y:p.y,tx:x,ty:y,life:.093,max:.093,color:'#fff1a9',incendiary:p.incendiary,width:1.25})
  p.x=x;p.y=y;p.range-=travel
  if(!p.pierce||p.range<=0)continue
  }
@@ -634,6 +753,7 @@ function step(dt){
  }
  indexTargets()
  advanceShots(dt)
+ if(campaign)advanceSupport(dt)
  if(strike){
  let p=strike
  p.time+=dt
@@ -652,12 +772,13 @@ function step(dt){
  let alive=0
  for(let a of units)if(a.hp>0){
  if(a.y>=530){
- hp=Math.max(0,hp-(a.t===3?100:a.t+1))
- if(hp===0){units.length=0;results(false);return}
+ breaches++;hp=Math.max(0,hp-(a.t===3?100:a.t+1))
+ if(hp===0){units=campaign?units.filter(a=>a.hp>0&&a.y<530):[];results(false);return}
  }else units[alive++]=a
  }
  units.length=alive
  if(!alive&&!waiting){
+ if(campaign){results(true);return}
  meta.best=Math.max(meta.best,wave);reward(2+Math.floor(wave/3))
  if(wave===waves.length){results(true);return}
  let bonus=85+wave*7
@@ -671,11 +792,13 @@ const residue=canvas(840,1080),dust=residue.getContext('2d')
 dust.scale(2,2)
 // Use the same world coordinates as navigation. Smoke can roll across a
 // ledge, but the blast crater stays on the valley floor.
+function clipGround(){
 dust.beginPath()
 for(let outline of [perimeter,...mesas]){
  dust.moveTo(outline[0],outline[1])
  for(let i=2;i<outline.length;i+=2)dust.lineTo(outline[i],outline[i+1])
  dust.closePath()
+}
 }
 dust.save()
 let lastFade=0
@@ -723,7 +846,7 @@ function drawGroundDamage(){
  if(!waveKills&&clock===0)return
  if(clock-lastFade>.5){
  dust.globalCompositeOperation='destination-out'
- dust.fillStyle='rgba(0,0,0,'+(1-Math.exp(-.09*(clock-lastFade)))+')'
+ dust.fillStyle='rgba(0,0,0,'+(1-Math.exp(-.054*(clock-lastFade)))+')'
  dust.fillRect(0,0,420,540)
  dust.globalCompositeOperation='source-over'
  lastFade=clock
@@ -824,11 +947,13 @@ function resize(){
  if(!width||!height)return
  field.width=width*ratio;field.height=height*ratio
  sy=height/600;sx=Math.min(width/420,sy*1.12)
+ panX=Math.sign(panX)*Math.min(Math.abs(panX),Math.max(0,(420*sx*zoom-width)/2))
+ panY=Math.sign(panY)*Math.min(Math.abs(panY),height*(zoom-1)/2)
  render(performance.now(),0)
 }
 new ResizeObserver(resize).observe(field)
 function render(now,dt){
- c.setTransform(ratio*sx,0,0,ratio*sy,(width/2-210*sx)*ratio,0)
+ c.setTransform(ratio*sx*zoom,0,0,ratio*sy*zoom,(width/2+panX-210*sx*zoom)*ratio,(height*(1-zoom)/2+panY)*ratio)
  c.drawImage(bg,-240,-50,900,700)
  // Extend the canyon into the wings on wide screens.
  let edge=width/sx/2-210
@@ -853,11 +978,15 @@ function render(now,dt){
  y+=Math.sin(now*.003+a.id*4)*.26+Math.cos(a.id*.51)*.6
  }
  c.drawImage(army,frame*tile,row*tile,tile,tile,x-s/2,y-s/2,s,s)
- if(a.flash>0&&a.heat)sprite(hot,x,y,4.6)
+ if(a.flash>0&&a.heat||a.burn>0){
+ sprite(hot,x,y-1,6)
+ if(a.burn>0)oval(x,y-1.8-Math.sin(clock*13+a.id),.8,1.6,'#ffbc55')
+ }
  if(a.t===3){box(x-15,y-12,30,3,1,ink);box(x-15,y-12,30*Math.max(0,a.hp/a.max),3,1,'#ff4848')}
  }
  drawFragments()
  mounts()
+ if(campaign)drawSupport()
  if(strike){
  let {x,y,time}=strike
  local(x,y,1,()=>{
@@ -912,7 +1041,7 @@ function render(now,dt){
  if(shot){
  // A short hot streak moves with the leading edge of the round.
  let x=p.tx+(p.x-p.tx)*.48,y=p.ty+(p.y-p.ty)*.48
- line([x,y,p.tx,p.ty],'#ffad3f70',2.6)
+ line([x,y,p.tx,p.ty],p.incendiary?'#ff5522':'#ffad3f70',p.incendiary?3.8:2.6)
  line([x,y,p.tx,p.ty],'#fffad0',.86)
  }else{
  sprite(hot,p.tx,p.ty,10)
@@ -956,5 +1085,5 @@ function frame(now){
  }
  requestAnimationFrame(frame)
 }
-init();icons();resize();requestAnimationFrame(frame)
+operation();icons();resize();requestAnimationFrame(frame)
 

@@ -224,9 +224,17 @@ function crowd(dt){
  }
  for(let a of units){
  if(!roadAt(a.x,a.y)){
- if(roadAt(a.x0,a.y))a.x=a.x0
- else if(roadAt(a.x,a.y0))a.y=a.y0
- else{a.x=a.x0;a.y=a.y0}
+ // Retain tangential momentum and reflect a fraction of a hard impact.
+ // Gentle pressure against a verge should slide, not rattle.
+ if(roadAt(a.x0,a.y)){
+ a.x=a.x0
+ if(Math.abs(a.kx)>12)a.kx*=-.46
+ if(Math.abs(a.vx)>20)a.vx*=-.26
+ }else if(roadAt(a.x,a.y0)){
+ a.y=a.y0
+ if(Math.abs(a.ky)>12)a.ky*=-.46
+ if(Math.abs(a.vy)>20)a.vy*=-.26
+ }else{a.x=a.x0;a.y=a.y0}
  }
  }
  }

@@ -18,8 +18,8 @@ function local(x,y,s,fn,angle=0){c.save();c.translate(x,y);c.rotate(angle);c.sca
 
 // A broad northern inlet splits into a central race and two longer flanks.
 // Staggered cuts open into a second fork just above the checkpoint.
-const perimeter=[73,-100,348,-100,348,42,394,88,394,170,371,193,327,193,299,221,299,254,337,292,378,292,399,313,399,388,371,416,334,416,305,445,305,478,277,506,277,555,139,555,139,510,109,480,109,450,78,419,44,419,21,396,21,339,43,317,86,317,120,283,120,230,92,202,51,202,26,177,26,98,73,51]
-const mesas=[
+let perimeter=[73,-100,348,-100,348,42,394,88,394,170,371,193,327,193,299,221,299,254,337,292,378,292,399,313,399,388,371,416,334,416,305,445,305,478,277,506,277,555,139,555,139,510,109,480,109,450,78,419,44,419,21,396,21,339,43,317,86,317,120,283,120,230,92,202,51,202,26,177,26,98,73,51]
+let mesas=[
  [92,103,110,85,169,85,186,102,186,164,165,185,154,185,142,173,142,148,106,148,92,134],
  [237,113,257,93,311,93,325,107,325,139,312,152,273,152,263,162,263,191,250,204,237,191],
  [60,132,70,122,76,122,76,155,90,169,115,169,136,190,136,204,126,204,102,180,72,180,60,168],
@@ -136,7 +136,7 @@ function base(){
 }
 // The cliffs follow the navigation polygons. A chamfer distance map gives
 // them broken ledges without changing the walkable area.
-function terrain(){
+function terrain(colors){
  const w=1800,h=1400,bg=canvas(w,h)
  c=bg.getContext('2d',{willReadFrequently:true});c.scale(2,2);c.translate(240,50)
  roads(0)
@@ -163,7 +163,7 @@ function terrain(){
  fine[i]=n[i]*16+noise(x,y,4)*21+noise(x,y,8)*33+noise(x,y,16)*24
  broad[i]=noise(x+67,y,32)*22+noise(x,y,64)*28+noise(x,y,128)*31
  }
- const sand=[179,160,104],earth=[157,131,78],cap=[108,62,28],face=[75,38,19],seam=[55,30,21]
+ const [sand,earth,cap,face,seam]=colors||[[179,160,104],[157,131,78],[108,62,28],[75,38,19],[55,30,21]]
  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
  let j=(x&511)+((y&511)<<9),f=fine[j],b=broad[j]
  let distance=depth[i]/6,edge=distance+Math.min(1,distance*.36)*(b*.11+f*.052)
@@ -205,7 +205,7 @@ function terrain(){
  for(let j=0;j<960;j++){
  let x=rand()*900-240,y=rand()*680-42
  let idx=((x+240)*2|0)+((y+50)*2|0)*w
- if(!rock[idx]||depth[idx]<43)continue
+ if(!rock[idx]||depth[idx]<43||colors&&j%3)continue
  let r=1+rand()**2*4
  slab(x,y,r)
  for(let a=0;a<6;a++)slab(x+(rand()-.5)*r*5,y+(rand()-.5)*r*4,.35+rand()*r*.51)

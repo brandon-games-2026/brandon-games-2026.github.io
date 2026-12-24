@@ -2,13 +2,33 @@
 
 A portrait-first tower defense prototype for a modern mobile browser. Serve this directory as static files or run python -m http.server from inside it. No build step or external assets are required.
 
-## Play
+## Operations
+
+Start on Dogleg with one autocannon. Tap the map or drag a weapon from the rack to position it. The cyan sight adjusts the direction and angle of the firing sector. Drag farther from the base to narrow the arc, then tap Deploy. Tap a deployed gun to move it or return it to the rack. Drag directly from an existing gun to adjust its aim. Check the other sectors for gaps. Guns can sit on roads or high ground as long as their bases do not overlap or seal off the gate.
+
+Pinch to zoom and use two fingers to pan. Tap Fit to reset the camera. Launch locks the layout for that attempt. Tap ahead of a group to fire a missile with a short flight time. The bottom bar shows enemies waiting to enter, enemies on the field and missile cooldown. Tap the pause button to review the controls.
+
+Kills earn parts at the end of each attempt, including defeats. Buy permanent upgrades in the workshop. The first victory on each map awards a weapon license and opens the next map. A perfect clear awards a medal for special upgrades. Parts are repeatable, licenses and medals are awarded once per map. The game saves purchases, results and the last deployed layout per map in local storage under breachlineOps1. Reloading returns you to planning.
+
+| Operation | Enemies |
+| --- | ---: |
+| Dogleg | 400 |
+| Frost line | 850 |
+| Copper run | 1,700 |
+| Fault line | 3,400 |
+| Red Basin | 6,400 |
+
+Focused cannons and flamethrowers sweep back and forth even when the lane empties. Keep the sweep narrow to fire along a lane or widen it to cover a junction. Switching to automatic tracking trades damage for flexibility. Burning enemies continue taking damage after leaving the flame. A new hit refreshes the burn. Mortars lead dense groups and Tesla coils chain through nearby enemies.
+
+## Survival
+
+Choose Maps and then Ten-wave survival. Survival keeps its own research, currency and best wave. Return to Operations from the pause menu.
 
 Hold the Red Basin gate for ten waves. The top bar tracks gate health, credits and tech cores. You start with 190 credits and a free autocannon. Tap the blue core counter for the tech lab.
 
 Select a weapon from the bottom row and tap the battlefield, or drag the weapon onto the map. Tap again elsewhere to adjust its position. Build on high ground or in the path of the horde. Leave room between bases and a route to the gate. Placement pauses combat until you deploy or cancel.
 
-Drag outward from the preview to point its 90° firing sector. Focused weapons deal 30% extra damage. Tap the angle button to switch to 360° tracking. The free starting cannon, mortars and Tesla coils start in 360° mode. New cannons and flamethrowers start focused.
+Drag outward from the preview to point its adjustable firing sector. Focused weapons deal 30% extra damage. Tap the angle button to switch to 360° tracking. The free starting cannon, mortars and Tesla coils start in 360° mode. New cannons and flamethrowers start focused.
 
 Tap a deployed weapon to move or aim it for free, upgrade it or sell it for 75% of what you spent. You can reposition the starting cannon too.
 
@@ -18,7 +38,7 @@ Tech cores, research, your best cleared wave and the sound setting stay in this 
 
 ## How the horde moves
 
-The northern entrance splits into several routes around the ridges. Side passages open into another fork above the gate. Wave one holds more enemies in reserve and gives the starting defenses extra time. Reinforcements feed into gaps behind the front ranks. Watch for an opening on the flanks if the central pass backs up. Autocannons turn to track the front and pierce enemies in a line. Flamethrowers sweep across tight groups. The fire travels outward over six simulation steps, so the tip follows a turn after the muzzle. Each section burns the enemies it passes. Mortars aim ahead of dense groups and shove survivors outward when the shell lands. Heavy units resist the shove. Tesla coils jump between nearby targets and slow survivors.
+The northern entrance splits into several routes around the ridges. Side passages open into another fork above the gate. Wave one holds more enemies in reserve and gives the starting defenses extra time. Reinforcements feed into gaps behind the front ranks. Watch for an opening on the flanks if the central pass backs up. Autocannons in tracking mode turn to follow the front. Piercing rounds can hit enemies in a line. Flamethrowers sweep across tight groups. The fire travels outward over six simulation steps, so the tip follows a turn after the muzzle. Each section burns the enemies it passes. Mortars aim ahead of dense groups and shove survivors outward when the shell lands. Heavy units resist the shove. Tesla coils jump between nearby targets and slow survivors.
 
 The terrain field rebuilds on placement, relocation and sale so crowds split around occupied ground. Troops under a newly placed base move to nearby open ground. A second, coarser flow field updates five times per simulated second using local crowd density. Nearby enemies moving in the same direction influence each other as they turn. A spatial hash and two XPBD contact passes per step handle compression. Weapons query nearby cells after the contacts resolve. The simulation runs on the CPU at a fixed 30 Hz with interpolated canvas rendering. No WebGPU support is required.
 
