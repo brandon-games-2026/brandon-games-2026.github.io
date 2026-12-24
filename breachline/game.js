@@ -108,7 +108,7 @@ $('deploy').onclick=()=>{
  if(!draft||$('deploy').disabled)return
  const {x,y,type,focus,facing,original}=draft
  let cost=original?0:kinds[type][1]
- let updated={...(original||weapon(type,x,y,cost)),x,y,focus,facing,angle:facing,flaring:0}
+ let updated={...(original||weapon(type,x,y,cost)),x,y,focus,facing,angle:facing,jet:null,ignite:0}
  let layout=original?towers.map(t=>t===original?updated:t):[...towers,updated]
  if(!installLayout(layout))return notify('Leave a route through the pass')
  gold-=cost;discard();play(0);burst(x,y,21,'#ffcf69')
@@ -177,13 +177,13 @@ document.addEventListener('pointerup',e=>{if(gesture?.id===e.pointerId){drag(e);
 document.addEventListener('pointercancel',()=>{gesture=null})
 function init(){
  draft=gesture=null;units=[]
- installLayout([weapon('bow',151,143)])
+ installLayout([{...weapon('bow',151,143),focus:false}])
  effects=[];wave=1;hp=150+skill[2]*50;gold=190+skill[1]*30
  kills=earned=0;rate=1;prepare();closePanel()
 }
 function create(x,y,t){
  let hp=[1,1,3.5,145][t]*(1+.185*(wave-1))
- units.push({x,y,face:0,stride:serial%2,heat:false,x0:x,y0:y,kx:0,ky:0,previous:9999,check:serial%36,repath:0,t,vx:0,vy:0,speed:([27,46,23,19][t]+wave*1.15)*(.86+Math.random()*.28),id:serial++,r:[1.64,1.59,1.86,3.4][t],inv:[1,1,.55,.14][t],hp,max:hp,flash:0,chill:0})
+ units.push({x,y,face:0,stride:serial%2,heat:false,x0:x,y0:y,kx:0,ky:0,previous:9999,check:serial%36,repath:0,t,vx:0,vy:0,speed:([27,46,23,19][t]+wave*1.15)*(.92+Math.random()*.16)*(wave===1?.89:1),id:serial++,r:[1.64,1.59,1.86,3.4][t],inv:[1,1,.55,.14][t],hp,max:hp,flash:0,chill:0})
 }
 // Feed a continuous stream into free space behind the last ranks.
 // The spawn budget cannot accumulate a burst while frozen or at capacity.
@@ -191,7 +191,7 @@ let inlet=0
 const rear=new Float32Array(73)
 function reinforce(dt){
  if(waiting<=0||units.length>=capacity)return
- spawnTime=Math.min(24,spawnTime+dt*(176+wave*16+wave*wave*1.15)*(1+.24*Math.sin(clock*1.85))*(freeze>0?.15:1))
+ spawnTime=Math.min(24,spawnTime+dt*(190+wave*19+wave*wave*1.26)*(1+.13*Math.sin(clock*1.85))*(freeze>0?.15:1))
  if(spawnTime<1)return
  rear.fill(0)
  for(let a of units)if(a.y<0){
@@ -212,14 +212,14 @@ function prepare(){
  resetTraffic();clearDamage();shots=[];strike=null;effects=[];mode='ready';clock=freeze=spawnTime=waveKills=0;cd={fire:0,ice:0};aim='';total=waiting=waves[wave-1]
  units=[]
  for(let j=0;j<35;j++){
- let y=5+j*3.32
- for(let x=79-j*.25;x<348+j*.25;x+=3.51){
+ let y=2+j*3.13
+ for(let x=79-j*.25;x<348+j*.25;x+=3.27){
  let u=x+Math.random()*1.6,v=y+Math.random()*1.8
- if(waiting<=240||mask[index(u,v)]<2||v>95+16*Math.sin(u*.046)+11*Math.sin(u*.09)+Math.random()*9||Math.random()<.055)continue
+ if(waiting<=(wave===1?670:240)||mask[index(u,v)]<2||v>102+12*Math.sin(u*.046)+11*Math.sin(u*.09)+Math.random()*9||Math.random()<.055)continue
  create(u,v,wave>1&&Math.random()<.19?1:0);waiting--
  }
  }
- towers.forEach(t=>{if(t){t.timer=0;t.lock=null;t.scan=0;t.flaring=0;t.angle=t.facing}})
+ towers.forEach(t=>{if(t){t.timer=0;t.lock=null;t.scan=0;t.jet=null;t.ignite=0;t.angle=t.facing}})
  ui()
 }
 function ui(){
@@ -422,39 +422,63 @@ function coverage(t,active){
  }
  c.restore()
 }
-// Pre-render the turbulent edges once, so a battery of flame guns
-// doesn't draw hundreds of separate particles on every mobile frame.
-const fireFrames=Array.from({length:12},()=>imageOf(72,126,2,()=>{
- c.translate(0,60)
- let glow=c.createLinearGradient(0,0,0,-112)
- glow.addColorStop(0,'#cfefff');glow.addColorStop(.17,'#ffffce')
- glow.addColorStop(.75,'#ffb221b8');glow.addColorStop(1,'#ff6f1600')
- path([-2,0,-25,-106,23,-106,2,0],glow)
- for(let i=0;i<86;i++){
- let d=rand(),x=(rand()-.5)*(4+42*d),y=-d*96
- oval(x,y,2+d*4,3+rand()*9,'#ff6c0f55')
+// A stream takes six physics ticks to cross its range. Each section keeps
+// its launch direction so a moving barrel leaves a curved trail of heat.
+const jetLength=6
+const flamePuffs=Array.from({length:16},()=>imageOf(48,44,2,()=>{
+ gradient(21,['#ffffcde8','#ffda8496','#ff902000'])
+ for(let i=0;i<55;i++){
+ let x=(rand()-.5)*35,y=(rand()-.5)*18,r=rand()*2.5+1
+ oval(x,y,r,r+3,'#ffb94b90')
  }
- for(let i=0;i<108;i++){
- let d=rand(),x=(rand()-.5)*(3+34*d),y=-d*94
- oval(x,y,1+d*3.7,2+rand()*9,d>.72?'#ffce65be':'#ffe488cf')
+ for(let i=0;i<82;i++){
+ let x=(rand()-.5)*32,y=(rand()-.5)*15,r=rand()*1.85+.75
+ oval(x,y,r,r+3.65,Math.abs(x)<10?'#fff8cfed':'#ffe1a2de')
  }
- for(let i=0;i<58;i++){
- let d=rand(),x=(rand()-.5)*(3+19*d)
- oval(x,-d*81,1.3+d*2.6,3+rand()*7,'#fff9cee0')
- }
- for(let i=0;i<17;i++)oval((rand()-.5)*55,-70-rand()*42,.7,rand()*3,'#ffed99')
- line([0,0,0,-19],'#fffef5',3)
+ for(let i=0;i<18;i++)oval((rand()-.5)*40,-4-rand()*13,.8,rand()*2,'#ffdf94')
 }))
-function burn(t,r,power,dt){
- // Jet width grows with distance. Damage is integrated at the same
- // fixed cadence as movement, independent of display refresh.
- let x=Math.sin(t.angle),y=-Math.cos(t.angle)
- t.flaring=.12
+function advanceJet(t,dt){
+ let jet=t.jet
+ if(!jet&&!t.ignite)return
+ if(!jet)jet=t.jet=Array(jetLength).fill(null)
+ let section=jet.pop()
+ if(t.ignite){
+ section=section||{}
+ section.angle=t.angle;section.x=Math.sin(t.angle);section.y=-Math.cos(t.angle)
+ section.power=t.ignite;section.frame=(clock*30+t.x|0)&15
+ }else section=null
+ jet.unshift(section)
+ if(!jet.some(Boolean)){t.jet=null;return}
+ let r=range(t),span=(r-10)/jetLength
  nearby(t.x,t.y,r,(a,u,v,s)=>{
- let f=u*x+v*y
- if(f<=0||Math.abs(u*y-v*x)>f*.21+2||!insideSector(t,u,v))return
- hit(a,dt*power*(2.85+.4*t.level)*(1.12-.32*f/r),"fire",x,y)
+ let len=Math.sqrt(s),k=Math.max(0,Math.min(jetLength-1,Math.floor((len-10)/span)))
+ let f=jet[k]
+ if(!f||u*f.x+v*f.y<0||Math.abs(u*f.y-v*f.x)>len*.205+1.4||!insideSector(t,u,v))return
+ hit(a,dt*f.power*(3.15+.4*t.level)*(1.12-.32*len/r),'fire',f.x,f.y)
  })
+}
+function drawJet(t){
+ let r=range(t),span=(r-10)/jetLength
+ for(let k=jetLength-1;k>=0;k--){
+ let f=t.jet[k]
+ if(!f)continue
+ let d=10+(k+.5)*span,x=t.x+f.x*d,y=t.y+f.y*d
+ let w=d*.52+2.5,h=span*2.33
+ // Bridge consecutive sections so a turning jet forms a continuous ribbon.
+ let previous=t.jet[k-1]
+ if(previous){
+ let px=t.x+previous.x*(d-span),py=t.y+previous.y*(d-span)
+ line([x,y,px,py],'#ffb34299',d*.34)
+ line([x,y,px,py],'#fff3cb',d*.25)
+ }
+ local(x,y,1,()=>{
+ c.globalAlpha=.84
+ c.drawImage(flamePuffs[(f.frame+k*3)&15],-w*.5,-h*.5,w,h)
+ },f.angle)
+ }
+ if(t.jet[0]){
+ line([t.x,t.y,t.x+t.jet[0].x*16,t.y+t.jet[0].y*16],'#fffeec',2.4)
+ }
 }
 function mounts(){
  if(mode==='ready'||draft){
@@ -462,16 +486,9 @@ function mounts(){
  }
  for(let t of towers){
  if(t===draft?.original)continue
- if(t.flaring>0){
- let r=range(t),f=fireFrames[(Math.floor(clock*24)+Math.floor(t.x))%fireFrames.length]
- local(t.x,t.y,1,()=>{
- let scale=(r-15)/93
- c.drawImage(f,-36*scale,-17-123*scale,72*scale,126*scale)
- oval(0,-21,4,8,'#fffdda80')
- },t.angle)
- }
+ if(t.jet)drawJet(t)
  let recoil=t.type==='bomb'?Math.max(0,3-(clock-(t.fired??-10))*21):0
- local(t.x,t.y,1,()=>tower(t.type,t.level,t.angle,recoil))
+ local(t.x,t.y,.76,()=>tower(t.type,t.level,t.angle,recoil))
  }
  if(!draft)return
  c.fillStyle='#06100d35';c.fillRect(0,0,420,600)
@@ -479,7 +496,7 @@ function mounts(){
  for(let t of towers)if(t!==draft.original)oval(t.x,t.y,30,30,'#ff634016','#ffb27d91',1)
  if(draft.placed){
  coverage(draft,true)
- local(draft.x,draft.y,1,()=>tower(draft.type,draft.level,draft.facing))
+ local(draft.x,draft.y,.76,()=>tower(draft.type,draft.level,draft.facing))
  }
 }
 function acquire(t,r){
@@ -497,39 +514,50 @@ function acquire(t,r){
  return target
 }
 function attack(t,dt){
- t.timer-=dt;t.flaring=Math.max(0,(t.flaring||0)-dt)
+ t.timer-=dt;t.ignite=0
  if(t.timer>.16||(!t.lock&&clock<t.scan))return
  let l=t.level,r=range(t),a=t.lock,bow=t.type==='bow',bomb=t.type==='bomb'
  if(!a||a.hp<=0||a.y>=530||!insideSector(t,a.x-t.x,a.y-t.y)||(a.x-t.x)**2+(a.y-t.y)**2>r*r||clock>=t.scan){
  a=t.lock=acquire(t,r);t.scan=clock+.19
  if(!a){t.timer=0;return}
  }
- let lead=bomb?.37:bow?Math.hypot(a.x-t.x,a.y-t.y)/810:0
+ let lead=bomb?.37:bow?Math.hypot(a.x-t.x,a.y-t.y)/575:0
  let tx=a.x+a.vx*lead,ty=a.y+a.vy*lead
- let desired=Math.atan2(tx-t.x,t.y-ty),turn=desired-t.angle
+ let desired=Math.atan2(tx-t.x,t.y-ty)
+ // Sweep through the shoulders of a dense group. A single target holds
+ // the barrel still. Never let the sweep leave a user-defined sector.
+ if(t.type==='flame'&&pop[cellAt(a.x,a.y)]>3){
+ desired+=.175*Math.sin(clock*4.3+t.x)
+ if(t.focus){
+ let relative=Math.atan2(Math.sin(desired-t.facing),Math.cos(desired-t.facing))
+ desired=t.facing+Math.max(-halfArc,Math.min(halfArc,relative))
+ }
+ }
+ let turn=desired-t.angle
  turn=Math.atan2(Math.sin(turn),Math.cos(turn))
- let slew=dt*(bow?10:bomb?6:t.type==="flame"?3.7:18)
+ let slew=dt*(bow?10:bomb?6:t.type==="flame"?2.65:18)
  t.angle+=Math.max(-slew,Math.min(slew,turn))
  let d=(1+.15*skill[0])*(1+.48*(l-1))*(t.focus?1.3:1)
  if(t.type==='flame'){
- if(Math.abs(turn)<.52||t.flaring>0)burn(t,r,d,dt)
+ if(Math.abs(turn)<.49||t.jet?.[0])t.ignite=d
  return
  }
  if(t.timer>0||Math.abs(turn)>slew+.05)return
  t.fired=clock
- t.timer=Math.max(-dt*.99,t.timer)+(bow?.067:bomb?1.11:.45)/(1+.14*(l-1))
+ t.timer=Math.max(-dt*.99,t.timer)+(bow?.041:bomb?1.11:.45)/(1+.14*(l-1))
  play(bomb?3:1)
  if(!bow&&!bomb){chain(t,a,d);return}
  const u=Math.sin(t.angle),v=-Math.cos(t.angle)
- let side=bow?(t.side=t.side===2.4?-2.4:2.4):0
- let reach=bow?22:18
+ let side=bow?(t.side=t.side===1.9?-1.9:1.9):0
+ let reach=bow?17:14
  let x=t.x+u*reach-side*v,y=t.y+v*reach+side*u
  effects.push({x,y,tx:x+u*7,ty:y+v*7,life:.068,max:.068,color:'#ffc750',width:bomb?5:2.5})
  if(bomb){
  shots.push({x,y,tx,ty,age:0,flight:lead,r:26+3*l,d:2.05*d})
  }else{
  // Sweep from the mount to include hostiles pressed against the barrel.
- shots.push({x:t.x+u*10,y:t.y+v*10,u,v,range:r-10,d:2.15*d,pierce:4+l,seen:[]})
+ let aim=t.angle+(t.side>0?1:-1)*.024*Math.sin(clock*23+t.y)
+ shots.push({x:t.x+u*10-side*v,y:t.y+v*10+side*u,u:Math.sin(aim),v:-Math.cos(aim),range:r-10,d:1.92*d,pierce:2+l,seen:[]})
  }
 }
 // A swept segment avoids tunneling through a thin rank at 30 Hz. Resolve
@@ -542,7 +570,7 @@ function advanceShots(dt){
  p.age+=dt
  if(p.age>=p.flight){blast(p.tx,p.ty,p.r,p.d);play(3);continue}
  }else{
- let travel=Math.min(p.range,810*dt)
+ let travel=Math.min(p.range,575*dt)
  contacts.length=0
  nearby(p.x+p.u*travel*.5,p.y+p.v*travel*.5,travel*.5+6,a=>{
  let x=a.x-p.x,y=a.y-p.y,along=x*p.u+y*p.v
@@ -559,7 +587,7 @@ function advanceShots(dt){
  if(!--p.pierce){travel=a.along;break}
  }
  let x=p.x+p.u*travel,y=p.y+p.v*travel
- effects.push({x:p.x,y:p.y,tx:x,ty:y,life:.085,max:.085,color:'#fff1a9',width:1.25})
+ effects.push({x:p.x,y:p.y,tx:x,ty:y,life:.093,max:.093,color:'#fff1a9',width:1.25})
  p.x=x;p.y=y;p.range-=travel
  if(!p.pierce||p.range<=0)continue
  }
@@ -592,9 +620,12 @@ function step(dt){
  play(3);p.index++
  if(p.index===7)notify('Airstrike • '+p.hits+' hits')
  }
- if(p.time>1.6)strike=null
+ if(p.time>2.15)strike=null
  }
- for(let t of towers)if(t)attack(t,dt)
+ for(let t of towers)if(t){
+ attack(t,dt)
+ if(t.type==='flame')advanceJet(t,dt)
+ }
  let alive=0
  for(let a of units)if(a.hp>0){
  if(a.y>=530){
@@ -640,10 +671,10 @@ function gradient(r,colors){
 }
 const wrecks=Array.from({length:16},(_,i)=>imageOf(16,16,2,()=>{
  let charred=i>=8
- gradient(7,charred?['#26180fe2','#29181564','#321f1600']:['#561f1dd9','#63212272','#66302500'])
+ gradient(7,charred?['#321b19d8','#451d1864','#321f1600']:['#681a1bd9','#63212272','#66302500'])
  for(let j=0;j<13;j++){
  let a=rand()*tau,r=rand()**1.3*7
- oval(Math.cos(a)*r,Math.sin(a)*r,.34+rand()*.86,.28+rand()*.8,charred?'#2c211ad5':'#731914cf')
+ oval(Math.cos(a)*r,Math.sin(a)*r,.34+rand()*.86,.28+rand()*.8,charred?'#2c211ad5':'#96191ada')
  }
  local(0,0,.68,()=>{
  oval(0,0,3.3,2.4,charred?'#181a17':'#39372a')
@@ -694,7 +725,7 @@ function casualty(a,kind,u,v){
  const h=Math.imul(a.id+1,0x45d9f3b)>>>0
  const pic=wrecks[(h>>8&7)+(kind==='fire'?8:0)]
  const thrown=kind==='blast',size=a.t===3?26:a.t===2?15:12
- let scatter=((h>>16&255)/255-.5)*1.2,dist=thrown?6+(h%25):kind==='fire'?1:2+h%7
+ let scatter=((h>>16&255)/255-.5)*1.2,dist=thrown?5+(h%19):kind==='fire'?1:2+h%7
  let dx=(u-scatter*v)*dist,dy=(v+scatter*u)*dist
  if(!roadAt(a.x+dx,a.y+dy)){dx*=.28;dy*=.28}
  let flying=debris.length<192&&(a.t===3||h%(thrown?4:3)===1)
@@ -733,14 +764,14 @@ function drawFragments(){
 // outward roll of smoke and a slower, drifting center.
 const shellFrames=Array.from({length:26},(_,j)=>imageOf(144,144,1,()=>{
  let t=j/25,q=1-(1-t)**3,r=q*45
- if(t<.35){
- c.globalAlpha=1-t/.35
- sprite(hot,0,0,110+q*29)
+ if(t<.31){
+ c.globalAlpha=1-t/.31
+ sprite(hot,0,0,90+q*25)
  for(let i=0;i<11;i++){
  let a=i*2.4,x=Math.cos(a)*r*.65,y=Math.sin(a)*r*.65
  oval(x,y,11+q*6,10+q*6,i%2?'#ffb734':'#ffe490')
  }
- oval(0,0,9+r*.48,9+r*.48,'#fffce3')
+ oval(0,0,11+r*.43,11+r*.43,'#fffce3')
  }
  for(let i=0;i<23;i++){
  let a=i*2.4,s=r*(.8+.2*Math.sin(13*i))
@@ -748,7 +779,7 @@ const shellFrames=Array.from({length:26},(_,j)=>imageOf(144,144,1,()=>{
  sprite(plume[i%3],Math.sin(a)*s+7*t,Math.cos(a)*s-7*t,10+24*q+(i%3)*3)
  }
  for(let i=0;i<6;i++){
- c.globalAlpha=Math.min(1,t*3.8)*(1-t)*.8
+ c.globalAlpha=Math.min(1,t*4.5)*(1-t)*.58
  sprite(plume[3+i%3],Math.sin(i*2.4)*r*.4+7*t,Math.cos(i*2.4)*r*.36-13*t,17+q*40)
  }
  for(let i=0;i<21&&t<.62;i++){
@@ -806,8 +837,18 @@ function render(now,dt){
  if(strike){
  let {x,y,time}=strike
  local(x,y,1,()=>{
- c.setLineDash([6,4]);box(-42,-106,84,212,3,'#ff852327','#ffcb61',1.4);c.setLineDash([])
- c.translate(0,195-time*410)
+ if(time<1.2){c.setLineDash([6,4]);box(-42,-106,84,212,3,'#ff852319','#ffdb96',1);c.setLineDash([])}
+ // Travel with the actual impact sequence, from the back of the
+ // marked strip to the front. Thin exhaust trails mark the flight path.
+ for(let j=1;j<13;j++){
+ if(time<j*.035)continue
+ let y=150-(time-j*.035)*250
+ c.globalAlpha=(1-j/13)*.46
+ sprite(plume[j%3],Math.sin(j*7)*1.3,y,5+j*1.25)
+ }
+ c.globalAlpha=1
+ c.translate(0,150-time*250)
+ c.scale(.74,.74)
  path([0,-25,4,-16,5,-5,27,8,27,13,4,8,4,18,10,23,10,26,0,23,-10,26,-10,23,-4,18,-4,8,-27,13,-27,8,-5,-5,-4,-16],'#3a4548','#1c2224',1.4)
  line([-2,-16,-2,14],'#afb6a8',1.7)
  for(let d of [-1,1])line([d*12,4,d*12,15],'#212526',4)
@@ -838,10 +879,10 @@ function render(now,dt){
  // A short hot streak moves with the leading edge of the round.
  let x=p.tx+(p.x-p.tx)*.48,y=p.ty+(p.y-p.ty)*.48
  line([x,y,p.tx,p.ty],'#ffad3f70',2.6)
- line([x,y,p.tx,p.ty],'#fffad0',.95)
+ line([x,y,p.tx,p.ty],'#fffad0',.86)
  }else{
- sprite(hot,p.tx,p.ty,spark?12:16)
- line([p.x,p.y,p.tx,p.ty],'#fffbd7',spark?1.5:2.4)
+ sprite(hot,p.tx,p.ty,10)
+ line([p.x,p.y,p.tx,p.ty],'#fffbd7',spark?1.25:1.45)
  if(spark)for(let i=0;i<3;i++){
  let a=i*2.4+p.x,r=4+12*(1-f),u=Math.cos(a)*r,v=Math.sin(a)*r
  line([p.tx+.52*u,p.ty+.52*v,p.tx+u,p.ty+v],'#fff4ad',.9)

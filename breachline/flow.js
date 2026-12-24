@@ -55,11 +55,26 @@ function navigation(layout){
 navigation([])
 // An 8-unit traffic grid complements the fine terrain field. A backed-up
 // pass gets more expensive for the whole column approaching the fork.
-const tick=1/30, capacity=3800
+const tick=1/30, capacity=4800
 const cols=56, cells=cols*82
 const cellAt=(x,y)=>((x+8)>>3)+((y+80)>>3)*cols
 const open=new Uint8Array(cells), density=new Float32Array(cells)
 const traffic=new Uint16Array(cells), cost=new Float32Array(cells)
+const driftX=new Float32Array(cells),driftY=new Float32Array(cells)
+// Blend in the previous step's local movement. Leaders keep steering
+// from the terrain field while following ranks carry turns downstream.
+function measureDrift(){
+ driftX.fill(0);driftY.fill(0);traffic.fill(0)
+ for(let a of units){
+ let k=cellAt(a.x,a.y)
+ driftX[k]+=a.vx;driftY[k]+=a.vy;traffic[k]++
+ }
+ for(let i=0;i<cells;i++)if(traffic[i]>1){
+ let x=driftX[i],y=driftY[i],norm=Math.sqrt(x*x+y*y)
+ let s=Math.min(.34,traffic[i]*.055)/Math.max(1,norm)
+ driftX[i]=x*s;driftY[i]=y*s
+ }else driftX[i]=driftY[i]=0
+}
 const potential=new Float32Array(cells), queue=new Int32Array(cells), pending=new Uint8Array(cells)
 const ux=new Float32Array(cells),uy=new Float32Array(cells)
 const offsets=[1,-1,cols,-cols,cols+1,cols-1,1-cols,-1-cols]
@@ -99,13 +114,12 @@ function resetTraffic(){
  density.fill(0);refresh=0
 }
 function route(){
- traffic.fill(0)
- for(let a of units)traffic[cellAt(a.x,a.y)]++
+
  for(let i=0;i<cells;i++)if(open[i]){
  // Filter over time and space so the fork doesn't flip on every hit.
  let n=(4*traffic[i]+traffic[i-1]+traffic[i+1]+traffic[i-cols]+traffic[i+cols])/8
  density[i]+=(n-density[i])*.56
- cost[i]=1+(open[i]===1?.35:0)+Math.min(4,density[i]*density[i]*.052)
+ cost[i]=1+(open[i]===1?.35:0)+Math.min(3.1,density[i]*density[i]*.035)
  }
  potential.fill(1e6)
  let start=0,end=0
@@ -143,6 +157,7 @@ const head=new Int32Array(80*110),next=new Int32Array(capacity)
 const neighbors=[-81,-80,-79,-1,0,1,79,80,81]
 const limit=capacity*9,left=new Int32Array(limit),right=new Int32Array(limit),lambda=new Float32Array(limit)
 function crowd(dt){
+ measureDrift()
  if(refresh--<=0){route();refresh=5}
  const count=units.length
  for(let i=0;i<count;i++){
@@ -156,17 +171,25 @@ function crowd(dt){
  let p=(1-fx)*(1-fy),q=fx*(1-fy),s=(1-fx)*fy,t=fx*fy
  let bx=p*ux[k]+q*ux[k+1]+s*ux[k+cols]+t*ux[k+cols+1]
  let by=p*uy[k]+q*uy[k+1]+s*uy[k+cols]+t*uy[k+cols+1]
- let weight=mask[j]===1?.22:.84
+ let weight=mask[j]===1?.15:.78
  u+=(bx-u)*weight;v+=(by-v)*weight
+ let cell=cellAt(a.x,a.y)
+ if(mask[j]>1&&u*driftX[cell]+v*driftY[cell]>0){
+ u+=driftX[cell];v+=driftY[cell]
+ }
  // Resolve local minima using the fine, congestion-free distance map.
  if(++a.check>=36){
- if(dist[j]>a.previous-.6&&freeze<=0)a.repath=26
+ if(dist[j]>a.previous-.6&&freeze<=0)a.repath=44
  a.previous=dist[j];a.check=0
  }
  if(a.repath>0){
  a.repath--
  let b=j
- for(let off of steps8)if(dist[j+off]<dist[b])b=j+off
+ for(let n=0;n<8;n++){
+ let off=steps8[n]
+ if(n>=4&&(!mask[j+(n%2===0?1:-1)]||!mask[j+Math.sign(off)*W]))continue
+ if(dist[j+off]<dist[b])b=j+off
+ }
  u=(b%W)*2+1-a.x;v=2*Math.floor(b/W)-69-a.y
  }
  let scale=speed/(Math.sqrt(u*u+v*v)||1)

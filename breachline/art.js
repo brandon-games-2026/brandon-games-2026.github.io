@@ -16,14 +16,22 @@ function path(a,f,l,w){
 function line(a,l,w=2){path(a,null,l,w)}
 function local(x,y,s,fn,angle=0){c.save();c.translate(x,y);c.rotate(angle);c.scale(s,s);fn();c.restore()}
 
-// Canyon floor, off-grid mesas and a fortified extraction gate.
-const perimeter=[73,-100,348,-100,348,39,391,82,391,170,363,198,309,198,268,240,268,286,302,320,372,320,397,346,397,409,367,440,338,440,282,495,282,555,139,555,139,506,105,472,50,472,24,446,24,343,61,306,118,306,156,268,156,241,122,208,53,208,26,181,26,96,73,49]
+// A broad northern inlet splits into a central race and two longer flanks.
+// Staggered cuts open into a second fork just above the checkpoint.
+const perimeter=[73,-100,348,-100,348,42,394,88,394,170,371,193,327,193,299,221,299,254,337,292,378,292,399,313,399,388,371,416,334,416,305,445,305,478,277,506,277,555,139,555,139,510,109,480,109,450,78,419,44,419,21,396,21,339,43,317,86,317,120,283,120,230,92,202,51,202,26,177,26,98,73,51]
 const mesas=[
- [120,100,179,100,203,124,203,170,180,193,147,193,101,147,101,119],
- [266,88,301,88,321,108,321,143,299,164,278,164,246,132,246,108],
- [200,226,214,211,228,211,228,273,213,288,200,288],
- [111,358,160,358,190,388,190,442,162,442,141,422,96,422,79,405,79,386],
- [261,370,322,370,335,383,335,400,316,419,283,419,252,450,231,450,231,400]
+ [92,103,110,85,169,85,186,102,186,164,165,185,154,185,142,173,142,148,106,148,92,134],
+ [237,113,257,93,311,93,325,107,325,139,312,152,273,152,263,162,263,191,250,204,237,191],
+ [60,132,70,122,76,122,76,155,90,169,115,169,136,190,136,204,126,204,102,180,72,180,60,168],
+ [347,114,359,126,359,152,343,168,309,168,286,191,278,191,278,175,298,155,330,155,347,138],
+ [192,191,204,179,209,179,220,190,220,266,236,282,236,299,218,299,192,273],
+ [145,239,161,223,172,223,172,277,159,290,145,290],
+ [242,232,256,218,275,218,275,262,290,277,290,289,269,289,242,262],
+ [110,341,144,307,173,307,194,328,194,366,175,385,152,385,138,371,138,359,110,359],
+ [222,333,237,318,291,318,304,331,304,347,280,347,267,360,267,387,247,407,222,407],
+ [59,354,80,333,95,333,95,378,124,407,146,407,146,431,127,431,98,402,76,402,59,385],
+ [330,319,355,319,368,332,368,370,348,390,315,390,274,431,254,431,254,421,307,368,333,368,344,357,344,345,330,331],
+ [174,417,187,404,197,404,207,414,207,461,227,481,227,490,207,490,174,457]
 ]
 function roads(extra){
  c.fillStyle='#fff';path(perimeter,'white')
@@ -155,11 +163,11 @@ function terrain(){
  fine[i]=n[i]*16+noise(x,y,4)*21+noise(x,y,8)*33+noise(x,y,16)*24
  broad[i]=noise(x+67,y,32)*22+noise(x,y,64)*28+noise(x,y,128)*31
  }
- const sand=[195,172,115],earth=[167,137,83],cap=[126,65,37],face=[91,43,26],seam=[55,30,21]
+ const sand=[179,160,104],earth=[157,131,78],cap=[108,62,28],face=[75,38,19],seam=[55,30,21]
  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
  let j=(x&511)+((y&511)<<9),f=fine[j],b=broad[j]
  let distance=depth[i]/6,edge=distance+Math.min(1,distance*.36)*(b*.11+f*.052)
- let tone,light=f*.7+b*.72
+ let tone,light=f*.74+b*.52
  if(rock[i]){
  let sun=depth[i+w*2+1]>depth[i-w*2-1]
  tone=cap
@@ -167,9 +175,9 @@ function terrain(){
  else if(edge<3.8){
  tone=face
  light+=sun?44:-10
- if(edge<1.3)light-=14
+ if(edge<1.3)light-=12
  if(edge>2.9)light+=sun?21:10
- }else if(edge<5.2)light+=sun?37:20
+ }else if(edge<5.2)light+=sun?21:12
  else if(edge<8.5)light+=7
  else if(edge<9.1)light-=15
  else if(edge<10.3)light+=10
@@ -177,7 +185,7 @@ function terrain(){
  }else{
  const shade=depth[i-w*3-3]<depth[i]
  tone=edge<3?earth:sand
- light=f*.86+b*.6
+ light=f*1.13+b*.66
  if(distance<.5)light-=52
  else if(shade&&edge<6)light-=75-10*edge
  else if(edge<8)light-=9
@@ -232,9 +240,9 @@ const unitSize=[7.05,6.55,8.2,18]
 const tile=24,army=canvas(16*tile,21*tile)
 function paintSoldier(kind,step){
  let heavy=kind===5||kind===6,boss=kind===6,runner=kind===4
- let skin=['#3f763c','#536e2f','#287043','#4e7142','#b16431','#677644','#c45e34'][kind]
- let light=['#7ea94c','#98aa4c','#67a65f','#92a962','#f19d47','#98a486','#ff9f43'][kind]
- let dark='#192916',size=heavy?1.12:runner?.86:1
+ let skin=['#3f763c','#536e2f','#287043','#4e7142','#786132','#677644','#c45e34'][kind]
+ let light=['#548940','#798943','#488650','#74934b','#cb9a41','#6b8350','#ff9f43'][kind]
+ let dark='#20331b',size=heavy?1.12:runner?.86:1
  c.scale(size,size)
  // Front is down. Runners lean forward and carry no shield.
  for(let side of [-1,1]){
@@ -242,10 +250,10 @@ function paintSoldier(kind,step){
  oval(side*1.8,foot*2.3,1.55,1.9,'#2b291f')
  oval(side*4,-foot*1.95,1.6,2.08,skin,dark,.6)
  }
- oval(0,-.5,4.3,3.75,skin,dark,.95)
+ oval(0,-.5,4.35,4.25,skin,dark,.78)
  if(heavy){
  path([-5,-1,-4,-4,0,-5,4,-4,5,-1,3,1,-3,1],boss?'#a33920':'#485440','#212625',.8)
- line([-4,-2,0,-4,4,-2],boss?'#ffc555':'#a8babc',1.1)
+ line([-4,-2,0,-4,4,-2],boss?'#ffc555':'#828760',1.1)
  }else if(kind===1||runner)line([-3,1,2.5,-3],'#614126',1.4)
  oval(0,1.4,2.85,2.7,skin,dark,.7)
  oval(-.5,1,2.05,1.66,light)
@@ -265,7 +273,7 @@ function paintSoldier(kind,step){
  for(let k=0;k<7;k++)for(let step=0;step<2;step++)for(let d=0;d<8;d++){
  let x=(d+step*8+.5)*tile,y=(k+.5)*tile
  local(x,y,1.43,()=>{
- oval(1,1.8,5.3,4.8,'#211b136b')
+ oval(.7,1,5.65,5.1,'#141f11a6')
  local(0,0,1,()=>paintSoldier(k,step?1:-1),d*tau/8)
  })
  }
