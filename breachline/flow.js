@@ -35,48 +35,105 @@ function navigation(){
  }
 }
 navigation()
-const head=new Int32Array(100*150),next=new Int32Array(6000)
-const neighbors=[-101,-100,-99,-1,0,1,99,100,101]
+// An 8-unit traffic grid complements the fine terrain field. A backed-up
+// pass gets more expensive for the whole column approaching the fork.
+const tick=1/30, capacity=3800
+const cols=56, cells=cols*82
+const cellAt=(x,y)=>((x+8)>>3)+((y+80)>>3)*cols
+const open=new Uint8Array(cells), density=new Float32Array(cells)
+const traffic=new Uint16Array(cells), cost=new Float32Array(cells)
+const potential=new Float32Array(cells), queue=new Int32Array(cells), pending=new Uint8Array(cells)
+const ux=new Float32Array(cells),uy=new Float32Array(cells)
+const offsets=[1,-1,cols,-cols,cols+1,cols-1,1-cols,-1-cols]
+const steps8=[1,-1,W,-W,W+1,W-1,1-W,-1-W]
+let refresh=0
+for(let y=-68;y<550;y+=8)for(let x=4;x<420;x+=8){
+ open[cellAt(x,y)]=roadAt(x,y)
+}
+function resetTraffic(){
+ density.fill(0);refresh=0
+}
+function route(){
+ traffic.fill(0)
+ for(let a of units)traffic[cellAt(a.x,a.y)]++
+ for(let i=0;i<cells;i++)if(open[i]){
+ // Filter over time and space so the fork doesn't flip on every hit.
+ let n=(4*traffic[i]+traffic[i-1]+traffic[i+1]+traffic[i-cols]+traffic[i+cols])/8
+ density[i]+=(n-density[i])*.56
+ cost[i]=1+(open[i]===1?.35:0)+Math.min(4,density[i]*density[i]*.052)
+ }
+ potential.fill(1e6)
+ let start=0,end=0
+ for(let x=180;x<=244;x+=8){
+ let i=cellAt(x,540);potential[i]=0;queue[end++]=i;pending[i]=1
+ }
+ while(start<end){
+ let i=queue[start++%cells];pending[i]=0
+ for(let k=0;k<8;k++){
+ let j=i+offsets[k]
+ if(!open[j])continue
+ let p=potential[i]+(cost[i]+cost[j])*(k<4?.5:.7071)
+ if(p>=potential[j]-.0001)continue
+ potential[j]=p
+ if(!pending[j]){pending[j]=1;queue[end++%cells]=j}
+ }
+ }
+ for(let i=0;i<cells;i++)if(open[i]){
+ let x=0,y=0
+ for(let k=0;k<8;k++){
+ let o=offsets[k],j=i+o
+ let slope=open[j]?(potential[i]-potential[j])/cost[i]:-.7
+ let v=Math.round(o/cols)
+ x+=(o-v*cols)*slope;y+=v*slope
+ }
+ let len=Math.sqrt(x*x+y*y)||1
+ ux[i]=x/len;uy[i]=y/len
+ }
+}
+
+// Buckets are wider than the sum of a boss and an armored unit's radii.
+// At most one boss spawns per wave.
+const head=new Int32Array(80*110),next=new Int32Array(capacity)
+const neighbors=[-81,-80,-79,-1,0,1,79,80,81]
+const limit=capacity*9,left=new Int32Array(limit),right=new Int32Array(limit),lambda=new Float32Array(limit)
 function crowd(dt){
- let count=units.length
+ if(refresh--<=0){route();refresh=5}
+ const count=units.length
  for(let i=0;i<count;i++){
  let a=units[i],j=index(a.x,a.y),speed=a.speed*(freeze>0?.15:1)*(a.chill>0?.52:1)
  a.chill-=dt;a.flash-=dt
  a.x0=a.x;a.y0=a.y
  let u=dx[j],v=dy[j]
- // Three entry corridors. Infantry keep their initial flank until
- // they clear the first mesa, then converge under the shared potential.
- if(a.y<98){
- let flank=a.lane<145?0:a.lane>267?2:1
- let target=flank===0?65:flank===1?225:354
- let lateral=Math.max(-1,Math.min(1,(target-a.x)*.035))
- let weight=Math.max(0,Math.min(.94,(98-a.y)/32))
- u=u*(1-weight)+lateral*weight;v=v*(1-weight)+(.98-.42*Math.abs(lateral))*weight
- }
- // Escape a stationary point at a corner by descending the discrete
- // potential until the agent is clear of the wall.
- if(++a.check>=60){
- a.repath=dist[j]>a.previous-1?48:0
+ // Bilinear sampling keeps cell boundaries out of the visible stream.
+ let gx=(a.x+4)*.125,gy=(a.y+76)*.125,k=(gx|0)+(gy|0)*cols
+ let fx=gx-(gx|0),fy=gy-(gy|0)
+ let p=(1-fx)*(1-fy),q=fx*(1-fy),s=(1-fx)*fy,t=fx*fy
+ let bx=p*ux[k]+q*ux[k+1]+s*ux[k+cols]+t*ux[k+cols+1]
+ let by=p*uy[k]+q*uy[k+1]+s*uy[k+cols]+t*uy[k+cols+1]
+ let weight=mask[j]===1?.22:.84
+ u+=(bx-u)*weight;v+=(by-v)*weight
+ // Resolve local minima using the fine, congestion-free distance map.
+ if(++a.check>=36){
+ if(dist[j]>a.previous-.6&&freeze<=0)a.repath=26
  a.previous=dist[j];a.check=0
  }
  if(a.repath>0){
  a.repath--
  let b=j
- for(let off of [1,-1,-W,W,1+W,W-1,-W+1,-W-1])if(dist[j+off]<dist[b])b=j+off
- let tx=(b%W)*2+1-a.x,ty=2*Math.floor(b/W)-69-a.y,sz=Math.sqrt(tx*tx+ty*ty)||1
- u=tx/sz;v=ty/sz
+ for(let off of steps8)if(dist[j+off]<dist[b])b=j+off
+ u=(b%W)*2+1-a.x;v=2*Math.floor(b/W)-69-a.y
  }
- a.vx+=(u*speed-a.vx)*.26
- a.vy+=(v*speed-a.vy)*.26
- a.x+=dt*a.vx;a.y+=dt*a.vy
+ let scale=speed/(Math.sqrt(u*u+v*v)||1)
+ a.vx+=(u*scale-a.vx)*.32;a.vy+=(v*scale-a.vy)*.32
+ a.x+=dt*(a.vx+a.kx);a.y+=dt*(a.vy+a.ky)
  }
- // Unilateral distance constraints. Lambda accumulates for the two
- // projections of each contact before resetting at the next timestep.
+ // XPBD contact impulses accumulate over both projections. The interior
+ // of the horde can compress while a free flank expands into open space.
  head.fill(-1)
- const alpha=.000055/(dt*dt)
+ const alpha=.00012/(dt*dt)
  let pairs=0
  for(let i=0;i<count;i++){
- let a=units[i],cell=Math.floor((a.y+90)/4.5)*100+Math.floor(a.x/4.5)
+ let a=units[i],cell=Math.floor((a.y+90)/6)*80+Math.floor(a.x/6)
  for(let k=0;k<9;k++){
  for(let j=head[cell+neighbors[k]];j>=0;j=next[j]){
  let b=units[j],x=a.x-b.x,y=a.y-b.y,r=a.r+b.r
@@ -89,7 +146,8 @@ function crowd(dt){
  for(let it=0;it<2;it++){
  for(let k=0;k<pairs;k++){
  let a=units[left[k]],b=units[right[k]],x=a.x-b.x,y=a.y-b.y
- let d=Math.sqrt(x*x+y*y)||.001
+ if(!x&&!y)x=.001
+ let d=Math.sqrt(x*x+y*y)
  let dl=Math.max(-lambda[k],(a.r+b.r-d-alpha*lambda[k])/(a.inv+b.inv+alpha))
  lambda[k]+=dl
  let u=x*dl/d,v=y*dl/d
@@ -104,9 +162,8 @@ function crowd(dt){
  }
  }
  for(let a of units){
- a.vx=.54*a.vx+.46*(a.x-a.x0)/dt
- a.vy=.54*a.vy+.46*(a.y-a.y0)/dt
+ a.vx=.62*a.vx+.38*(a.x-a.x0)/dt
+ a.vy=.62*a.vy+.38*(a.y-a.y0)/dt
+ a.kx*=.58;a.ky*=.58
  }
 }
-const limit=32000,left=new Int32Array(limit),right=new Int32Array(limit),lambda=new Float32Array(limit)
-

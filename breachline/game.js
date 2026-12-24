@@ -1,7 +1,7 @@
 const bg=terrain()
 const kinds={
- bow:['Autocannon',70,'Fast volleys • picks off stragglers',123],
- bomb:['Mortar',100,'Explosive shells • breaks clusters',134],
+ bow:['Autocannon',70,'Piercing fire • cuts through ranks',123],
+ bomb:['Mortar',100,'Lobbed shells • scatters crowds',134],
  arc:['Tesla coil',115,'Chain lightning • slows survivors',115]
 }
 const talents=[
@@ -41,7 +41,7 @@ function play(i){
  let a=sounds[i];a.volume=volume;a.currentTime=0;a.play().catch(()=>{})
  }
 }
-let strike=null,marks=[];
+let strike=null,marks=[],shots=[],debris=[]
 let units=[],towers=[],effects=[],wave,hp,gold,kills,total,waiting,clock,freeze,cd,mode,aim,selected=-1,rate=1,modal='',spawnTime,earned,serial=0,waveKills
 const waves=[2650,3100,3800,4550,5500,6600,7900,9400,11200,13500]
 const panel=document.querySelector('article')
@@ -51,18 +51,33 @@ function init(){
 }
 function create(x,y,t){
  let hp=[1,1,3.5,145][t]*(1+.185*(wave-1))
- units.push({x,y,lane:x,previous:9999,check:serial%60,repath:0,t,vx:0,vy:0,speed:([27,46,23,19][t]+wave*1.15)*(.86+Math.random()*.28),id:serial++,r:[1.64,1.59,1.86,3.4][t],inv:[1,1,.55,.14][t],hp,max:hp,flash:0,chill:0})
+ units.push({x,y,x0:x,y0:y,kx:0,ky:0,previous:9999,check:serial%36,repath:0,t,vx:0,vy:0,speed:([27,46,23,19][t]+wave*1.15)*(.86+Math.random()*.28),id:serial++,r:[1.64,1.59,1.86,3.4][t],inv:[1,1,.55,.14][t],hp,max:hp,flash:0,chill:0})
 }
-function row(n,y){
- for(let i=0;i<n;i++){
+// Feed a continuous stream into free space behind the last ranks.
+// The spawn budget cannot accumulate a burst while frozen or at capacity.
+let inlet=0
+const rear=new Float32Array(73)
+function reinforce(dt){
+ if(waiting<=0||units.length>=capacity)return
+ spawnTime=Math.min(24,spawnTime+dt*(176+wave*16+wave*wave*1.15)*(1+.24*Math.sin(clock*1.85))*(freeze>0?.15:1))
+ if(spawnTime<1)return
+ rear.fill(0)
+ for(let a of units)if(a.y<0){
+ let i=Math.round((a.x-80)/3.6)
+ if(i>=0&&i<rear.length)rear[i]=Math.min(rear[i],a.y)
+ }
+ for(let tries=0;tries<rear.length&&waiting&&spawnTime>=1&&units.length<capacity;tries++){
+ inlet=(inlet+29)%rear.length
+ let y=rear[inlet]-3.5-Math.random()*1.4
+ if(y< -53)continue
  let r=Math.random(),t=wave>=3&&r<.025*wave?2:wave>=2&&r<.32?1:0
  if(wave%5===0&&waiting===Math.floor(total*.36))t=3
- create(81+(i+.5)*258/n+(Math.random()-.5)*1.5,y+Math.random()*2,t)
- waiting--
+ create(80+inlet*3.6+(Math.random()-.5)*2.2,y,t)
+ rear[inlet]=y;waiting--;spawnTime--
  }
 }
 function prepare(){
- strike=null;marks=[];effects=[];mode='ready';clock=freeze=spawnTime=waveKills=0;cd={fire:0,ice:0};aim='';total=waiting=waves[wave-1]
+ resetTraffic();debris=[];shots=[];strike=null;marks=[];effects=[];mode='ready';clock=freeze=spawnTime=waveKills=0;cd={fire:0,ice:0};aim='';total=waiting=waves[wave-1]
  units=[]
  for(let j=0;j<35;j++){
  let y=5+j*3.32
@@ -72,7 +87,7 @@ function prepare(){
  create(u,v,wave>1&&Math.random()<.19?1:0);waiting--
  }
  }
- towers.forEach(t=>{if(t)t.timer=0})
+ towers.forEach(t=>{if(t){t.timer=0;t.lock=null;t.scan=0}})
  ui()
 }
 function ui(){
@@ -204,57 +219,151 @@ function hit(a,d){
  a.hp-=d;a.flash=.08
  if(a.hp<=0){
  kills++;waveKills++
+ if(kills%3===0)debris.push({x:a.x,y:a.y,age:0,id:a.id})
  if(kills%900===0)reward(1)
  if(kills%42===0)gold++
  if(a.t===3){gold+=70;reward(3);burst(a.x,a.y,40,'#ffe770')}
  }
 }
+// Rebuild after projection so targeting and projectile sweeps see exactly
+// the same positions. Only the cells touched by each query are visited.
+const first=new Int32Array(cells),link=new Int32Array(capacity),pop=new Uint16Array(cells)
+function indexTargets(){
+ first.fill(-1);pop.fill(0)
+ for(let i=0;i<units.length;i++){
+ let a=units[i],j=cellAt(a.x,a.y)
+ link[i]=first[j];first[j]=i;pop[j]++
+ }
+}
+function nearby(x,y,r,visit){
+ let from=Math.max(0,Math.floor((x+8-r)/8)),to=Math.min(cols-1,Math.floor((x+8+r)/8))
+ let top=Math.max(0,Math.floor((y+80-r)/8)),bottom=Math.min(81,Math.floor((y+80+r)/8))
+ for(let j=top*cols;j<=bottom*cols;j+=cols){
+ for(let k=j+from;k<=j+to;k++){
+ for(let i=first[k];i>=0;i=link[i]){
+ let a=units[i]
+ if(a.hp<=0)continue
+ let u=a.x-x,v=a.y-y,s=u*u+v*v
+ if(s<=r*r)visit(a,u,v,s,k)
+ }
+ }
+ }
+}
+function shove(a,u,v,power){
+ a.kx=Math.max(-145,Math.min(145,a.kx+u*power*a.inv))
+ a.ky=Math.max(-145,Math.min(145,a.ky+v*power*a.inv))
+}
 function blast(x,y,r,d,air=false){
  r*=1+.10*skill[4]
- let n=0
- for(let a of units){
- let u=a.x-x,v=a.y-y,s=u*u+v*v
- if(a.hp>0&&s<=r*r){
- hit(a,d);n++
- let impulse=(air?210:100)*a.inv/(Math.sqrt(s)||1)
- a.vx+=u*impulse;a.vy+=v*impulse
+ let n=0,outer=r+16
+ nearby(x,y,outer,(a,u,v,s)=>{
+ let radius=Math.sqrt(s)
+ if(radius<=r){hit(a,d);n++}
+ if(a.hp>0){
+ let impulse=(air?155:110)*Math.min(1,(outer-radius)/16)/(radius||1)
+ shove(a,u,v,impulse)
  }
- }
+ })
  burst(x,y,r,'#ff922c')
  marks.push({x,y,r,life:5})
  return n
 }
-function attack(t){
- let best=1e6,target=null,r=range(t),l=t.level
- for(let a of units){
- if(a.hp<=0||(a.x-t.x)**2+(a.y-t.y)**2>r*r)continue
+function chain(t,a,d){
+ let x=t.x+Math.sin(t.angle)*12,y=t.y-Math.cos(t.angle)*12
+ for(let j=0;a&&j<21+6*t.level;j++){
+ effects.push({x,y,tx:a.x,ty:a.y,life:.15,max:.15,color:'#98faff',width:1.15})
+ hit(a,1.65*d);a.chill=1.4;x=a.x;y=a.y
+ let best=Infinity
+ a=null
+ const find=(b,u,v,s)=>{if(b.chill<1.39&&s<best){best=s;a=b}}
+ nearby(x,y,10,find)
+ if(!a)nearby(x,y,43,find)
+ }
+}
+function acquire(t,r){
+ let target=null,best=Infinity,bomb=t.type==='bomb',u0=Math.sin(t.angle),v0=-Math.cos(t.angle)
+ nearby(t.x,t.y,r,(a,u,v,s,k)=>{
+ // Prefer the advancing edge but avoid whipping the barrel across the
+ // pass for two equally threatening targets. Mortars prefer packed ranks.
  let score=dist[index(a.x,a.y)]
+ if(bomb)score-=1.8*(pop[k]*2+pop[k-1]+pop[k+1]+pop[k-cols]+pop[k+cols])
+ else score-=11*(u*u0+v*v0)/(Math.sqrt(s)||1)+(a.t===3?58:0)
  if(score<best){best=score;target=a}
+ })
+ return target
+}
+function attack(t,dt){
+ t.timer-=dt
+ if(t.timer>.16||(!t.lock&&clock<t.scan))return
+ let l=t.level,r=range(t),a=t.lock,bow=t.type==='bow',bomb=t.type==='bomb'
+ if(!a||a.hp<=0||a.y>=530||(a.x-t.x)**2+(a.y-t.y)**2>r*r||clock>=t.scan){
+ a=t.lock=acquire(t,r);t.scan=clock+.19
+ if(!a){t.timer=0;return}
  }
- if(!target){t.timer=.07;return}
- let x=t.x,y=t.y,a=target
- t.angle=Math.atan2(a.x-x,y-a.y)
- let d=(1+.15*skill[0])*(1+.48*(l-1)),bow=t.type==='bow',bomb=t.type==='bomb'
- t.timer=(bow?.09:bomb?1.11:.45)/(1+.14*(l-1))
- play(bow?1:bomb?3:1)
- for(let j=0;j<(bow?l+4:bomb?1:21+6*l);j++){
- effects.push({x,y,tx:a.x,ty:a.y-3,life:.13,max:.13,color:bow?'#fff5aa':bomb?'#ffa546':'#98faff',width:bow?.85:bomb?2:1.15})
- if(bomb){blast(a.x,a.y,26+3*l,2.05*d);break}
- hit(a,d*(bow?2.15:1.65))
- if(!bow){a.chill=1.4;x=a.x;y=a.y-3}
- let next=null,min=bow?r*r:52**2
- for(let b of units){
- if(b.hp<=0||(!bow&&b.chill>1.38))continue
- let dd=(b.x-x)**2+(b.y-y)**2
- if(dd<min){min=dd;next=b}
+ let lead=bomb?.37:bow?Math.hypot(a.x-t.x,a.y-t.y)/810:0
+ let tx=a.x+a.vx*lead,ty=a.y+a.vy*lead
+ let desired=Math.atan2(tx-t.x,t.y-ty),turn=desired-t.angle
+ turn=Math.atan2(Math.sin(turn),Math.cos(turn))
+ let slew=dt*(bow?10:bomb?6:18)
+ t.angle+=Math.max(-slew,Math.min(slew,turn))
+ if(t.timer>0||Math.abs(turn)>slew+.05)return
+ let d=(1+.15*skill[0])*(1+.48*(l-1))
+ t.timer=Math.max(-dt*.99,t.timer)+(bow?.067:bomb?1.11:.45)/(1+.14*(l-1))
+ play(bomb?3:1)
+ if(!bow&&!bomb){chain(t,a,d);return}
+ const u=Math.sin(t.angle),v=-Math.cos(t.angle)
+ let side=bow?(t.side=t.side===2.4?-2.4:2.4):0
+ let x=t.x+u*16-side*v,y=t.y+v*16+side*u
+ effects.push({x,y,tx:x+u*7,ty:y+v*7,life:.068,max:.068,color:'#ffc750',width:bomb?5:2.5})
+ if(bomb){
+ shots.push({x,y,tx,ty,age:0,flight:lead,r:26+3*l,d:2.05*d})
+ }else{
+ let len=Math.hypot(tx-x,ty-y)||1
+ shots.push({x,y,u:(tx-x)/len,v:(ty-y)/len,range:r+8,d:2.15*d,pierce:4+l,seen:[]})
  }
- if(!next)break
- a=next
+}
+// A swept segment avoids tunneling through a thin rank at 30 Hz. Resolve
+// intersections front to back and never damage a survivor twice per shot.
+const contacts=[]
+function advanceShots(dt){
+ let keep=0
+ for(let p of shots){
+ if(p.flight){
+ p.age+=dt
+ if(p.age>=p.flight){blast(p.tx,p.ty,p.r,p.d);play(3);continue}
+ }else{
+ let travel=Math.min(p.range,810*dt)
+ contacts.length=0
+ nearby(p.x+p.u*travel*.5,p.y+p.v*travel*.5,travel*.5+6,a=>{
+ let x=a.x-p.x,y=a.y-p.y,along=x*p.u+y*p.v
+ let closest=Math.max(0,Math.min(travel,along))
+ if((x-closest*p.u)**2+(y-closest*p.v)**2>(a.r+2.2)**2||p.seen.includes(a.id))return
+ a.along=closest;contacts.push(a)
+ })
+ contacts.sort((a,b)=>a.along-b.along)
+ for(let a of contacts){
+ hit(a,p.d);shove(a,p.u,p.v,36);p.seen.push(a.id)
+ if(p.seen.length===1){
+ effects.push({x:a.x,y:a.y,tx:a.x+p.u*4,ty:a.y+p.v*4,life:.12,max:.12,color:'#ff9635',width:1.8})
  }
+ if(!--p.pierce){travel=a.along;break}
+ }
+ let x=p.x+p.u*travel,y=p.y+p.v*travel
+ effects.push({x:p.x,y:p.y,tx:x,ty:y,life:.085,max:.085,color:'#fff1a9',width:1.25})
+ p.x=x;p.y=y;p.range-=travel
+ if(!p.pierce||p.range<=0)continue
+ }
+ shots[keep++]=p
+ }
+ shots.length=keep
 }
 function step(dt){
  clock+=dt;freeze=Math.max(0,freeze-dt)
  for(let k of ['fire','ice'])cd[k]=Math.max(0,cd[k]-dt)
+ reinforce(dt)
+ crowd(dt)
+ indexTargets()
+ advanceShots(dt)
  if(strike){
  let p=strike
  p.time+=dt
@@ -266,12 +375,7 @@ function step(dt){
  }
  if(p.time>1.6)strike=null
  }
- spawnTime-=dt
- if(waiting>0&&spawnTime<=0&&units.length<3800){
- row(Math.min(67,waiting),-39);spawnTime= .36-wave*.016
- }
- crowd(dt)
- for(let t of towers)if(t&&(t.timer-=dt)<=0)attack(t)
+ for(let t of towers)if(t)attack(t,dt)
  let alive=0
  for(let a of units)if(a.hp>0){
  if(a.y>=530){
@@ -322,13 +426,28 @@ function render(now,dt){
  c.drawImage(scorch,m.x-m.r,m.y-m.r,m.r*2,m.r*2)
  }
  c.globalAlpha=1;marks=marks.filter(m=>m.life>0)
+ let visible=0
+ c.fillStyle='#582d20'
+ for(let p of debris){
+ p.age+=dt
+ if(p.age>=1.65)continue
+ debris[visible++]=p
+ let f=1-p.age/1.65
+ c.globalAlpha=.64*f
+ c.fillRect(p.x-1.8,p.y-1,3.6,2.5)
+ c.fillRect(p.x+((p.id%9)-4),p.y-3,1.5,1.5)
+ }
+ debris.length=visible;c.globalAlpha=1
  for(let t of towers)if(t)local(t.x,t.y,1,()=>tower(t.type,t.level,t.angle))
+ const blend=mode==='battle'?Math.min(1,acc/tick):1
  for(let a of units){
+ if(a.y< -10)continue
+ let x=a.x0+(a.x-a.x0)*blend
  let s=a.t===3?13:a.t===2?6.5:5
- let y=a.y+Math.sin(now*.009+a.id*4)*.44
- c.drawImage(sprites[a.t],a.x-s/2,y-s/2,s,s)
- if(freeze||a.chill>0||a.flash>0){c.fillStyle=a.flash>0?'#fffad6d9':'#78edff99';c.fillRect(a.x-1.4,y-1.4,2.8,2.8)}
- if(a.t===3){box(a.x-15,y-12,30,3,1,ink);box(a.x-15,y-12,30*Math.max(0,a.hp/a.max),3,1,'#ff4848')}
+ let y=a.y0+(a.y-a.y0)*blend+Math.sin(now*.009+a.id*4)*.44
+ c.drawImage(sprites[a.t],x-s/2,y-s/2,s,s)
+ if(freeze||a.chill>0||a.flash>0){c.fillStyle=a.flash>0?'#fffad6d9':'#78edff99';c.fillRect(x-1.4,y-1.4,2.8,2.8)}
+ if(a.t===3){box(x-15,y-12,30,3,1,ink);box(x-15,y-12,30*Math.max(0,a.hp/a.max),3,1,'#ff4848')}
  }
  if(strike){
  let {x,y,time}=strike
@@ -339,6 +458,13 @@ function render(now,dt){
  line([-2,-16,-2,14],'#afb6a8',1.7)
  for(let d of [-1,1])line([d*12,4,d*12,15],'#212526',4)
  })
+ }
+ for(let p of shots)if(p.flight){
+ let f=p.age/p.flight,x=p.x+(p.tx-p.x)*f,y=p.y+(p.ty-p.y)*f
+ let h=112*f*(1-f)
+ oval(x,y,2.8,1.5,'#261d1966')
+ line([x-(p.tx-p.x)*.09,y-h-(p.ty-p.y)*.09+10*(1-2*f),x,y-h],'#ffb343',2)
+ oval(x,y-h,2.6,2.6,'#fffacc','#a94219',1)
  }
  for(let p of effects){
  let f=p.life/p.max;c.globalAlpha=Math.max(0,f)
@@ -370,7 +496,7 @@ function frame(now){
  let delta=dt*(aim?.23:rate)
  if(mode==='battle'){
  acc+=delta
- while(acc>=1/60&&mode==='battle'){step(1/60);acc-=1/60}
+ while(acc>=tick&&mode==='battle'){step(tick);acc-=tick}
  if(now-lastUI>150){ui();lastUI=now}
  }else acc=0
  render(now,delta)
