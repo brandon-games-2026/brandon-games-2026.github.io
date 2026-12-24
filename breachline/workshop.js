@@ -65,6 +65,7 @@ const workshop=(()=>{
  // from the saved tree, including Arc surge on the Tesla spoke.
  const spokes=['guns','scatter','frost','rail','laser','bonus','pod','radius','fort','saw','bomb','flame','volatile','arc','power']
  let data,byId,roots,view,stage,focus,ready,zoomLevel,cx,cy,extent,overview,observer
+ let paintFrame=0,fitButton,viewWidth,viewHeight
  let lastChoice='',lastTech='',branchMenu=false
  const rankOf=p=>campaign?rank(p[0]):skill[p.index]
  const cost=p=>campaign?priceOf(p):price(p.index)
@@ -123,7 +124,10 @@ const workshop=(()=>{
    '<div class="treeTools"><button data-action="branches">'+svg('branches')+(campaign?'Branches':'Research')+'</button><button data-action="nextReady" id="ready"></button></div>'+
    '<div class="mapTools">'+iconButton('minus','zoomOut','Zoom out')+iconButton('home','fitTree','Show entire tree')+iconButton('plus','zoomIn','Zoom in')+'</div>'+
    (campaign?'<div class="pathNav">'+iconButton('back','pathPrev','Previous perk')+'<span id="pathIndex"></span>'+iconButton('next','pathNext','Next perk')+'</div>':'<div class="workHint">Drag to pan · Pinch to zoom</div>')+'<div id="inspector" aria-live="polite"></div><div id="directory" hidden></div>')
+  cancelAnimationFrame(paintFrame);paintFrame=0
   view=$('atlas');stage=$('plane')
+  fitButton=panel.querySelector('[data-action=fitTree]')
+  viewWidth=view.clientWidth;viewHeight=view.clientHeight
   redraw()
   cx=cy=0;overview=false
   resizeTree(true)
@@ -200,23 +204,28 @@ const workshop=(()=>{
  }
  function fitScale(){
   let margin=campaign?20:110
-  return Math.min((view.clientWidth-18)/(2*extent.x),Math.max(90,view.clientHeight-margin)/(2*extent.y),1.45)
+  return Math.min((viewWidth-18)/(2*extent.x),Math.max(90,viewHeight-margin)/(2*extent.y),1.45)
  }
  function normalScale(){
-  return Math.max(.78,Math.min(1.38,(view.clientWidth-12)/(campaign?445:388),(view.clientHeight-100)/(campaign?448:494)))
+  return Math.max(.78,Math.min(1.38,(viewWidth-12)/(campaign?445:388),(viewHeight-100)/(campaign?448:494)))
+ }
+ // Only the tree moves. Keep input handling independent of layout and paint.
+ function queueView(){
+  if(!paintFrame)paintFrame=requestAnimationFrame(()=>placeView())
  }
  function placeView(animate=false){
+  if(paintFrame){cancelAnimationFrame(paintFrame);paintFrame=0}
   cx=Math.max(-extent.x,Math.min(extent.x,cx))
   cy=Math.max(-extent.y,Math.min(extent.y,cy))
   stage.classList.toggle('compact',zoomLevel<.66)
-  panel.querySelector('[data-action=fitTree]').setAttribute('aria-label',overview?'Return to selection':'Show entire tree')
+  let label=overview?'Return to selection':'Show entire tree'
+  if(fitButton.getAttribute('aria-label')!==label)fitButton.setAttribute('aria-label',label)
   stage.style.transition=animate&&zoomLevel>.5&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'transform .22s ease-out':'none'
-  stage.style.transform='scale('+zoomLevel+') translate('+(-cx)+'px,'+(-cy)+'px)'
-  view.style.backgroundPosition='center,'+(-cx*zoomLevel)+'px '+(-cy*zoomLevel)+'px'
+  stage.style.transform='translate3d('+(-cx*zoomLevel)+'px,'+(-cy*zoomLevel)+'px,0) scale('+zoomLevel+')'
  }
  function reveal(p,center=false){
   if(zoomLevel<.76)zoomLevel=normalScale()
-  let x=Math.max(0,view.clientWidth/2/zoomLevel-46),y=Math.max(0,(view.clientHeight/2-56)/zoomLevel-41)
+  let x=Math.max(0,viewWidth/2/zoomLevel-46),y=Math.max(0,(viewHeight/2-56)/zoomLevel-41)
   if(center){cx=p.x;cy=p.y}
   else{
    cx=Math.min(p.x+x,Math.max(p.x-x,cx))
@@ -226,11 +235,11 @@ const workshop=(()=>{
  }
  function resizeTree(initial=false){
   if(overview){cx=cy=0;zoomLevel=fitScale()}
-  else{
-   if(initial)zoomLevel=campaign?normalScale():Math.max(.78,fitScale())
-   if(initial&&focus.parent&&campaign){cx=focus.x;cy=focus.y}
+  else if(initial){
+   zoomLevel=campaign?normalScale():Math.max(.78,fitScale())
+   if(focus.parent&&campaign){cx=focus.x;cy=focus.y}
    reveal(focus)
-  }
+  }else zoomLevel=Math.max(fitScale(),zoomLevel)
   placeView()
  }
  function zoomAt(z,x=0,y=0){
@@ -239,17 +248,29 @@ const workshop=(()=>{
   zoomLevel=next;overview=false
  }
  function gestures(){
-  let points=new Map(),origin,moved=false,blockUntil=0
+  const points=new Map()
+  let origin,rect,moved=false
   function sample(){
-   let [a,b]=points.values(),rect=view.getBoundingClientRect()
+   let [a,b]=points.values()
    if(!a)return null
    return {x:((b?b.clientX:a.clientX)+a.clientX-rect.left-rect.right)/2,
     y:((b?b.clientY:a.clientY)+a.clientY-rect.top-rect.bottom)/2,
     dist:b?Math.max(3,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)):0}
   }
   view.onpointerdown=e=>{
-   if(e.button!==0)return
-   if(!points.size){moved=false;blockUntil=0}
+   if(e.button!==0||points.size>=2)return
+   // Stop a focus change from scrolling a partly visible node into view.
+   if(e.pointerType==='mouse')e.preventDefault()
+   if(!points.size){
+    moved=false
+    rect=view.getBoundingClientRect()
+    // A drag can interrupt a jump to another branch. Start where it is now.
+    if(stage.style.transition!=='none'&&stage.getAnimations().length){
+     let matrix=new DOMMatrixReadOnly(getComputedStyle(stage).transform)
+     zoomLevel=matrix.a;cx=-matrix.e/zoomLevel;cy=-matrix.f/zoomLevel
+     placeView()
+    }
+   }
    points.set(e.pointerId,e);origin=sample()
    if(points.size>1)moved=true
    let target=e.target.closest('button')||view
@@ -258,38 +279,41 @@ const workshop=(()=>{
   view.onpointermove=e=>{
    if(!points.has(e.pointerId))return
    points.set(e.pointerId,e)
-   let now=sample()
-   let u=now.x-origin.x,v=now.y-origin.y
+   let now=sample(),u=now.x-origin.x,v=now.y-origin.y
    if(!moved&&Math.hypot(u,v)<5)return
    moved=true;overview=false
    if(origin.dist&&now.dist)zoomAt(zoomLevel*now.dist/origin.dist,origin.x,origin.y)
    cx-=u/zoomLevel;cy-=v/zoomLevel
-   placeView();origin=now
+   origin=now;queueView()
   }
-  view.onpointerup=view.onpointercancel=e=>{
-   points.delete(e.pointerId);origin=sample()
-   if(moved)blockUntil=performance.now()+250
+  view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{
+   if(!points.delete(e.pointerId))return
+   if(e.type!=='pointerup')moved=true
+   origin=sample()
   }
+  // Suppress Safari's native scroll/pinch only on the interactive map.
+  view.addEventListener('touchmove',e=>{if(e.cancelable)e.preventDefault()},{passive:false})
   view.addEventListener('click',e=>{
-   if(e.detail&&performance.now()<blockUntil){e.stopPropagation();e.preventDefault()}
+   if(moved&&e.detail){e.stopPropagation();e.preventDefault()}
   },true)
   view.onwheel=e=>{
    e.preventDefault()
    let r=view.getBoundingClientRect()
    zoomAt(zoomLevel*Math.exp(-.002*e.deltaY),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)
-   placeView()
+   queueView()
   }
   view.onfocusin=e=>{
    if(!points.size&&e.target.matches('button:focus-visible'))reveal(byId[e.target.dataset.action.slice(5)],true)
   }
-  let w=view.clientWidth,h=view.clientHeight
   observer?.disconnect()
-  observer=new ResizeObserver(()=>{
+  observer=new ResizeObserver(([entry])=>{
+   if(entry.target!==view)return
    if(!view.isConnected){observer.disconnect();return}
-   if(w!==view.clientWidth||h!==view.clientHeight){
-    w=view.clientWidth;h=view.clientHeight
-    resizeTree()
-   }
+   const {width,height}=entry.contentRect
+   if(!width||!height||width===viewWidth&&height===viewHeight)return
+   viewWidth=width;viewHeight=height
+   if(points.size){rect=view.getBoundingClientRect();origin=sample()}
+   resizeTree()
   })
   observer.observe(view)
  }
