@@ -46,7 +46,7 @@ function oct(x,y,r,f,b,w=1){
  path([x-k,y-r,x+k,y-r,x+r,y-k,x+r,y+k,x+k,y+r,x-k,y+r,x-r,y+k,x-r,y-k],f,b,w)
 }
 // Different mount profiles stay identifiable at battle scale.
-const trim={bow:'#ffcc68',flame:'#ff7040',bomb:'#bccd94',arc:'#65e9ff'}
+const trim={scatter:'#fca66b',rail:'#60ccff',laser:'#fe486e',bow:'#ffcc68',flame:'#ff7040',bomb:'#bccd94',arc:'#65e9ff'}
 function tower(type,level,a,recoil=0){
  const accent=trim[type],dark='#101717'
  oval(2,4,16,14,'#19191383')
@@ -69,6 +69,36 @@ function tower(type,level,a,recoil=0){
  box(side*7-2,-6,4,12,1,'#485149',dark,1)
  for(let j=-4;j<=4;j+=2)line([side*7-1.3,j,side*7+1.3,j],accent,1.15)
  }
+ }else if(type==='rail'){
+ path([-8,4,-8,-9,-5,-15,5,-15,8,-9,8,4],'#314051',dark,1)
+ for(let i of [-1,1]){
+ let x=i*3.2
+ box(x-1.6,-27,3.2,24,.6,'#7c939a',dark,1)
+ line([x,-25,x,-7],'#d7f6ff',.8)
+ box(x-2.3,-27,4.6,4,.4,'#202b33',dark,.6)
+ for(let j=0;j<4;j++)line([i*2,-9-j*3,i*5,-9-j*3],accent,1.4)
+ }
+ line([0,-24,0,-6],accent,1.6)
+ }else if(type==='laser'){
+ box(-4,-19,8,14,1,'#323d4d',dark,1)
+ for(let i of [-1,1]){
+ path([i*4,-11,i*10,-7,i*10,5,i*6,9,i*4,4],'#aaafbc',dark,1)
+ line([i*7,-6,i*7,1],accent,2)
+ }
+ oval(0,-16,6,5,'#731e4a',dark,1.3)
+ oval(0,-16,4,3,accent);oval(0,-16,2,1.7,'#fff3fc')
+ }else if(type==='scatter'){
+ for(let i of [-1,1]){
+ box(i*9-2,-5,4,13,1,'#976142',dark,1)
+ for(let y=-3;y<=5;y+=3)line([i*8,y,i*10,y],accent,1.4)
+ }
+ for(let j=-1;j<=1;j++){
+ let x=j*5
+ box(x-2.4,-16,4.8,14,.8,'#6b645b',dark,1)
+ line([x,-16,x,-8],'#c2b6a4',1.4)
+ box(x-2.5,-18,5,4,.5,'#20211d',dark,.6)
+ }
+ box(-8,-12,16,2.5,.6,accent,dark,.9)
  }else if(type==='flame'){
  for(let side of [-1,1]){
  let x=side*7.2
@@ -288,7 +318,7 @@ function paintSoldier(kind,step){
 function icons(){
  document.querySelectorAll('i[data-art]').forEach(el=>{
  let t=el.dataset.art
- if(['bow','arc','bomb','flame'].includes(t))el.style.backgroundImage='url('+ (icons[t]??=imageOf(46,46,3,()=>local(-2,4,1.13,()=>tower(t,1,.58))).toDataURL())+')'
+ if(trim[t])el.style.backgroundImage='url('+ (icons[t]??=imageOf(46,46,3,()=>local(-3,5,1.13,()=>tower(t,1,.58))).toDataURL())+')'
  else el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="'+({
  heart:'M12 2L21 6V13L18 18L12 22L6 18L3 13V6ZM12 7V16M8 11H16',
  coin:'M4 5H20V19H4ZM7 9H17M7 13H12',

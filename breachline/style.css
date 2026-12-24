@@ -146,9 +146,79 @@ article.lab{padding-top:7px;padding-bottom:7px;width:min(100%,440px)}
 .campaign.fighting #start small{display:block;margin-top:3px;font-size:12px;color:#c4d7d2}
 .campaign.fighting #start .charge,.campaign.fighting #start .charge small{color:var(--gold)}
 .campaign #meter:after{background:var(--cyan)}
-.campaign #rack button:not(:disabled){border-color:#e7b866}
+.campaign #rack button:not(:disabled):not(.unavailable){border-color:#e7b866}
 @media(orientation:portrait),(min-height:541px){
  .campaign.planning #rack{display:none}
  .campaign.planning #placement{max-width:530px}
  .campaign.planning #placement button{height:81px}
+}
+
+/* Seven weapon slots and one range shortcut. Keep the map still when
+   swapping a weapon for its aim controls. */
+#range,#exitTrial{display:none;color:var(--cyan);font-size:14px;line-height:1}
+main.campaign:not(.trial):not(.fighting):not(.planning) #range,
+main.trial:not(.planning) #exitTrial{display:flex}
+main.trial #support,main.trial #forge,main.planning #rack{display:none}
+main.trial #tips{max-width:96%}
+#rack button.unavailable{background:#141e20;border-color:#364644;color:#b9c9c5}
+#rack button.unavailable i{filter:saturate(.65);opacity:.8}
+#rack button.unavailable small{color:#aebcb8}
+main.campaign #rack button.testing{background:#24453f;border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan)}
+#sector{display:flex;flex-direction:column;align-items:stretch;flex:1.8;min-width:0;justify-content:center}
+#sector #focus{width:100%;height:auto;min-height:42px;font-size:15px;gap:3px;flex:1}
+#sector input{width:100%;height:35px;margin:0;accent-color:var(--cyan);touch-action:none;cursor:ew-resize}
+#sector input:disabled{opacity:.35}
+.gunCard,.tally div{display:flex;align-items:center;text-align:left;gap:10px}
+.gunCard{padding:10px;margin:12px 0;background:#0e191d;border:1px solid var(--edge);border-radius:6px}
+.gunCard i{width:80px;height:80px}
+.gunCard small{display:block;margin-top:5px;color:var(--cyan)}
+.tally{background:#0d191d;padding:10px;color:#dee9e3;border-radius:4px;text-align:left}
+.tally summary{cursor:pointer;text-align:center;font-size:17px}
+.tally div{border-top:1px solid #344446;font-size:16px}
+.tally i{width:31px;height:31px}
+.tally span{flex:1}
+@media(orientation:portrait),(min-height:541px){
+ main:not(.planning):not(.fighting) footer{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(73px,1.35fr);gap:4px}
+ main:not(.planning):not(.fighting) #rack{display:contents}
+ #rack button,#range,#exitTrial{height:53px}
+ #rack button{display:grid;grid-template-columns:auto auto;justify-content:center;font-size:12px;column-gap:0;align-content:center}
+ #rack button small{font-size:11px;text-align:left}
+ #rack button i{grid-row:span 2;width:clamp(24px,8vw,43px);height:44px}
+ main:not(.planning):not(.fighting) #start{grid-column:5;grid-row:1/3;height:100%;width:100%}
+ main.planning #placement{max-width:500px;height:110px;align-items:center}
+ #placement #sector{height:100%}
+ #placement #sector button#focus{height:50px;font-size:17px}
+ #sector input{height:46px}
+ #placement #cancel,#placement #deploy{height:88px}
+}
+@media(min-width:540px) and (min-height:541px){
+ #rack button{font-size:16px;column-gap:3px}
+ #rack button small{font-size:13px}
+}
+@media(max-width:430px){
+ #rack button{display:flex;flex-direction:column;height:63px;line-height:1}
+ #rack button i{height:35px;width:38px}
+ main.planning #placement{height:130px}
+ #placement #sector button#focus{max-height:62px}
+}
+@media(orientation:landscape) and (max-height:540px){
+ main:not(.planning):not(.fighting) footer{display:grid;grid-template-columns:repeat(2,63px);grid-template-rows:repeat(4,1fr) 50px}
+ main:not(.planning):not(.fighting) #rack{display:contents}
+ main:not(.planning):not(.fighting) #start{grid-column:1/3;height:100%;width:100%}
+ #rack button{display:flex;flex-direction:column;gap:0;line-height:1;height:100%;font-size:12px}
+ #rack button small{font-size:11px}
+ #rack button i{height:clamp(24px,8.5vh,42px);width:40px}
+ main.planning #placement,main.moving #placement{flex:1;width:129px}
+ #placement #cancel,#placement #deploy{flex:0 1 65px}
+ #sector{width:100%;max-height:105px}
+ #sector input{height:44px}
+}
+main:not(.campaign):not(.planning) #start{grid-column:5}
+main.trial #start{background:var(--cyan);border-color:var(--cyan)}
+main.trial #start:active{background:#55cbb3}
+@media(orientation:landscape) and (max-height:540px){
+ main:not(.campaign):not(.planning) #start{grid-column:1/3}
+ main.planning footer{justify-content:center}
+ main.planning #placement,main.moving #placement{justify-content:center}
+ #range,#exitTrial{height:100%}
 }

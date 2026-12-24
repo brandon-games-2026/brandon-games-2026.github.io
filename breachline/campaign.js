@@ -34,6 +34,17 @@ const branches=[
  ['rpm','Feed belts','Fire 18% faster',5,5,'guns'],
  ['pierce','Tungsten','Pierce one more target',12,3,'rpm'],
  ['tracer','Incendiary rounds','Every fifth shot ignites its targets',1,1,'pierce','perfect']]],
+ ['scatter','Canister gun',[
+ ['scatter','Canister kit','Unlock a close-range turret',6,1],
+ ['pellets','Buckshot','Two extra pellets per volley',7,3,'scatter']]],
+ ['rail','Railgun',[
+ ['rail','Magnetic rails','Unlock a railgun',16,1],
+ ['bore','Heavy sabot','Pierce six more targets',12,3,'rail'],
+ ['magnet','Capacitors','Charge 12% faster',10,3,'rail']]],
+ ['laser','Laser',[
+ ['laser','Laser array','Unlock a cutting beam',24,1],
+ ['lens','Cooling fins','Extend each beam by 0.12s',12,3,'laser'],
+ ['prism','Beam expander','Widen the cutting beam',14,3,'laser']]],
  ['fire','Missiles',[
  ['radius','Warhead','Blast radius +4',3,4],
  ['reload','Quick load','Reload 15% faster',5,5,'radius'],
@@ -49,7 +60,7 @@ const branches=[
  ['arc','Tesla coil',[
  ['arc','Induction','Unlock a Tesla coil',1,1,null,'clear'],
  ['coils','Extra coil','Field one more coil',18,2,'arc'],
- ['jump','High voltage','Chain to 7 more targets',10,4,'arc']]],
+ ['jump','High voltage','Chain to 4 more targets',10,4,'arc']]],
  ['gem','Field systems',[
  ['power','Overcharge','Turret damage +25%',6,8],
  ['reach','Optics','Turret range +7%',6,4,'power'],
@@ -70,11 +81,11 @@ function available(p){
  return rank(p[0])<p[4]&&(!p[5]||rank(p[5]))&&balance(p[6]||'parts')>=priceOf(p)
 }
 function inventory(type){
- const max={bow:1+rank('guns'),flame:rank('flame')+rank('jets'),bomb:rank('bomb')+rank('tubes'),arc:rank('arc')+rank('coils')}[type]
+ const max={scatter:rank('scatter'),rail:rank('rail'),laser:rank('laser'),bow:1+rank('guns'),flame:rank('flame')+rank('jets'),bomb:rank('bomb')+rank('tubes'),arc:rank('arc')+rank('coils')}[type]
  return max-towers.filter(t=>t.type===type).length
 }
 function remember(){
- if(!campaign)return
+ if(!campaign||trial)return
  progress.plans[progress.at]=towers.map(({x,y,type,focus,facing,arc})=>({x,y,type,focus,facing,arc}))
  persist()
 }
@@ -87,6 +98,7 @@ function chooseMap(m){
  clipGround()
 }
 function operation(i=progress.at){
+ trial=false;previousTrial='';main.classList.remove('trial')
  campaign=true;skill=noSkills;progress.at=i;mission=missions[i];report=null
  draft=gesture=null;units=[];towers=[];serial=0;wave=i+1
  chooseMap(mission)
@@ -104,18 +116,19 @@ function setMission(){
  // The first few ranks are visible while planning. Keep the rest in reserve.
  for(let row=0;row<5;row++)for(let col=0;col<21;col++){
  let x=96+col*11+Math.sin(col*34+row)*4,y=7+row*9+Math.sin(row*11+col)*3
- if(mask[index(x,y)]<2||Math.random()<.22)continue
+ if(mask[index(x,y)]<2||roll()<.22)continue
  create(x,y,0);waiting--
  }
 }
 function briefing(){
+ if(trial)return rangeUI()
  let i=progress.at
  $('wave').firstElementChild.textContent=(i+1)+' · '+mission.name
  $('gold').textContent=kills
  $('gems').textContent=progress.parts
  $('forge').className=nodes.some(available)?'selected':''
  $('forge').disabled=mode==='battle'
- $('start').innerHTML=mode!=='battle'?'<span>Launch</span><small>'+total+' hostiles</small>':'<span>'+waiting+'<small>Inbound</small></span><span>'+units.length+'<small>On field</small></span><span class="charge">'+(cd.fire>0?cd.fire.toFixed(1)+'s':'Ready')+'<small>Tap map for missile</small></span>'
+ $('start').innerHTML=mode!=='battle'?'<span>Launch</span><small>'+total+' hostiles</small>':'<span>'+waiting+'<small>Inbound</small></span><span>'+units.length+'<small>On field</small></span><span class="charge">'+(cd.fire>0?cd.fire.toFixed(1)+'s':'Ready')+'<small>Hold to aim missile</small></span>'
  $('tips').hidden=mode!=='ready'
  $('tips').textContent=towers.length?'Drag a gun to aim • Tap for options':'Tap to place • Drag to aim'
  $('fire').disabled=mode!=='ready'
@@ -126,7 +139,8 @@ function briefing(){
  if(mode==='battle')return
  for(let b of $('rack').children){
  let type=b.dataset.gun,n=inventory(type)
- let label=n?n+' left':towers.some(t=>t.type===type)?'Placed':'Locked'
+ let unlock=nodes.find(p=>p[0]===type)
+ let label=n?n+' left':towers.some(t=>t.type===type)?'Placed':unlock&&available(unlock)?'Unlock':'Locked'
  b.lastElementChild.textContent=label
  b.setAttribute('aria-label',kinds[type][0]+' '+label)
  }
@@ -173,18 +187,31 @@ function finishOperation(win){
 function resultsPanel(){
  let {win,parts,unlock,perfect}=report
  let s='<p>'+mission.name+' · '+kills+' / '+total+' eliminated<br>'+breaches+' reached the gate</p><div class="payout">+'+parts+' parts'+(unlock?'<br><span class="clear">+1 weapon license</span>':'')+(perfect?'<br><span class="perfect">+1 perfect medal</span>':'')+'</div>'
+ s+=gunStats()
  if(!win)s+='<p>Your layout is saved. '+(inventory('bow')?'Deploy your spare cannons.':available(nodes[0])?'Buy an extra cannon in the workshop.':'Try a narrow sweep along a straight lane.')+'</p>'
  s+=btn('Workshop · '+progress.parts+' parts','lab',nodes.some(available)?'credits':'')
  if(win&&progress.at<missions.length-1)s+=btn('Next · '+missions[progress.at+1].name,'op-'+(progress.at+1),'credits')
  show('end',win?(kills===total?'Perfect defense':'Gate held'):'Gate breached',s+btn('Retry layout','retry')+btn('Maps','maps'))
 }
 function operationMenu(){
- show('pause',mission.name,'<p>Drag a gun outward to narrow its sweep. Tap it to move or remove it. During battle, tap a crowd to launch a missile. Pinch to zoom and drag with two fingers to pan.</p>'+btn('Resume','back','credits')+btn('Sound '+(meta.mute?'off':'on'),'mute')+btn('Retry layout','retry')+(mode==='ready'?btn('Maps & survival','maps')+btn('Clear layout','clearPlan'):'')+btn('Game library','library'))
+ if(trial)return show('pause','Firing range','<p>Compare each turret against the same 12-second wave. Trials use your current upgrades and earn no rewards.</p>'+btn('Resume','back','credits')+btn('Sound '+(meta.mute?'off':'on'),'mute')+btn('Exit range','exitTrial'))
+ show('pause',mission.name,'<p>Drag a gun outward to narrow its sweep. Tap it to move or remove it. Tap to launch a missile or hold to slow time and release to fire. Drag outside the map to cancel. Pinch to zoom and drag with two fingers to pan.</p>'+btn('Resume','back','credits')+btn('Sound '+(meta.mute?'off':'on'),'mute')+btn('Retry layout','retry')+(mode==='ready'?btn('Maps & survival','maps')+btn('Clear layout','clearPlan'):'')+btn('Game library','library'))
+}
+function purchase(p){
+ if(!p[6])progress.parts-=priceOf(p)
+ progress.perks[p[0]]=rank(p[0])+1
+ if(p[0]==='fort'&&mode==='ready')hp+=25
+ persist();play(0)
 }
 function missionAction(k){
  if(k==='operations'){operation();return true}
  if(!campaign)return false
- if(k==='retry')operation()
+ if(k.startsWith('test-'))testGun(k.slice(5))
+ else if(k==='exitTrial')operation()
+ else if(k.startsWith('unlock-')){
+ let id=k.slice(7),p=nodes.find(n=>n[0]===id)
+ if(p&&available(p)){purchase(p);closePanel();plan(id)}
+ }else if(k==='retry')operation()
  else if(k==='lab')lab()
  else if(k==='maps')maps()
  else if(k==='clearPlan')show('confirm','Return all guns to the rack?',btn('Clear layout','clearYes')+cancel())
@@ -194,17 +221,14 @@ function missionAction(k){
  else if(k.startsWith('buy-')){
  let p=nodes.find(n=>n[0]===k.slice(4))
  if(!p||!available(p))return true
- if(!p[6])progress.parts-=priceOf(p)
- progress.perks[p[0]]=rank(p[0])+1
- if(p[0]==='fort'&&mode==='ready')hp+=25
- persist();ui();play(0);lab()
- }else if(k==='back'&&mode==='end')resultsPanel()
+ purchase(p);ui();lab()
+ }else if(k==='back'&&mode==='end'&&!trial)resultsPanel()
  else return false
  return true
 }
 function advanceSupport(dt){
  for(let a of units)if(a.hp>0&&a.burn>0){
- a.burn-=dt;hit(a,a.flux*dt,'fire')
+ let duration=Math.min(a.burn,dt);a.burn-=duration;hit(a,a.flux*duration,'fire',0,0,a.burner)
  }
  for(let p of rockets){
  p.age+=dt
@@ -223,6 +247,17 @@ function advanceSupport(dt){
  }
 }
 function drawSupport(){
+ if(crosshair){
+ let {x,y}=crosshair,r=22+4*rank('radius')
+ let valid=x>=0&&x<=420&&y>=0&&y<=540
+ let col=valid?'#fff4b4':'#ff5947'
+ c.setLineDash([5,3]);oval(x,y,r,r,'#ed612447',col,1.8);c.setLineDash([])
+ for(let i of [-1,1]){
+ line([x+r*i,y,x+(r+11)*i,y],col,2)
+ line([x,y+r*i,x,y+(r+11)*i],col,2)
+ if(rank('salvo'))oval(x+r*i,y,.7*r,.7*r,'#ed61242a',col,1)
+ }
+ }
  for(let p of rockets){
  let f=1-p.age/p.flight,r=22+4*rank('radius')
  oval(p.x,p.y,r,r,'#fe5b2826','#fff4be',1.5)
@@ -234,4 +269,75 @@ function drawSupport(){
  path([-3,-8,3,-8,3,2,0,8,-3,2],'#e6e3ce','#272426',1)
  },-.3)
  }
+}
+
+// A live, isolated trial uses the same battle code and a repeatable stream.
+// Keep the selected operation, its purchases and its layout untouched.
+let trial=false,trialSeed=0,previousTrial=''
+function roll(){
+ if(!trial)return Math.random()
+ trialSeed=(Math.imul(1664525,trialSeed)+1013904223)>>>0
+ return trialSeed/4294967296
+}
+function testGun(type,keep=false){
+ const last=trial?towers[0]:null
+ trial=true;trialSeed=373;mission=missions[0];wave=1
+ selected=-1;gesture=draft=null;serial=0;rate=1;units=[];towers=[]
+ kills=breaches=0;chooseMap(mission)
+ const gun=weapon(type,last?.x??286,last?.y??220)
+ gun.angle=gun.facing=last?.facing??-.28
+ if(keep&&last){gun.focus=last.focus;gun.arc=last.arc}
+ if(!installLayout([gun]))installLayout([weapon(type,286,220)])
+ main.classList.add('trial')
+ if(!last)resetView()
+ prepare();closePanel()
+}
+function rangeUI(){
+ let t=towers[0]
+ $('wave').firstElementChild.textContent='Test · '+names[t.type]
+ $('gold').textContent=kills
+ $('forge').disabled=true;$('forge').className=''
+ $('tips').hidden=mode==='battle'
+ $('tips').textContent=mode==='end'?kills+' kills • Try another gun':previousTrial||'Drag to aim • Tap to move'
+ $('start').innerHTML=mode==='ready'?'<span>Test fire</span><small>12 sec</small>':mode==='battle'?'<span>'+Math.ceil(12-clock)+'s</span><small>Stop</small>':'<span>Retest</span><small>'+kills+' kills</small>'
+ $('start').className=''
+ for(let b of $('rack').children){
+ let key=b.dataset.gun
+ b.lastElementChild.textContent=key===t.type?'Testing':'Try'
+ b.setAttribute('aria-label','Test '+kinds[key][0])
+ }
+}
+function stopTrial(){
+ mode='end';clock=Math.min(clock,12)
+ previousTrial=names[towers[0].type]+' • '+kills+' kills in '+clock.toFixed(1)+'s'
+ ui()
+}
+function trialAction(){
+ if(mode==='battle'){stopTrial();return}
+ // Reset the stream after repositioning too, so the initial formation
+ // never depends on the number of times a gun was moved.
+ testGun(towers[0].type,true)
+ mode='battle';play(0);ui()
+}
+function gunCard(type){
+ let [title,,desc]=kinds[type],owned=inventory(type)>0||towers.some(t=>t.type===type)
+ let p=nodes.find(n=>n[0]===type)
+ let s='<div class="gunCard">'+pic(type)+'<div>'+desc+'<small>Range '+Math.round(range(weapon(type,0,0)))+'</small></div></div>'
+ s+=btn('Try in firing range','test-'+type,'credits')
+ if(!owned&&p){
+ let cost=p[6]?'1 weapon license':priceOf(p)+' parts'
+ s+=btn('Unlock · '+cost,'unlock-'+type,'',!available(p))
+ if(!available(p))s+='<p>'+(p[6]?'Win a new map for a license.':'Earn parts from kills, even on a loss.')+'</p>'
+ }else if(!inventory(type))s+='<p>All deployed. Tap one on the map to change its position.</p>'
+ show('gun',title,s+cancel())
+}
+function gunStats(){
+ let counts={}
+ let lines=towers.map(t=>{
+ counts[t.type]=(counts[t.type]||0)+1
+ return [names[t.type]+' '+counts[t.type],t.score||0,t.type]
+ })
+ let other=kills-lines.reduce((sum,t)=>sum+t[1],0)
+ if(other)lines.push(['Missiles & blasts',other,'fire'])
+ return '<details class="tally"><summary>Weapon kills</summary>'+lines.map(([name,n,k])=>'<div>'+pic(k)+'<span>'+name+'</span><strong>'+n+'</strong></div>').join('')+'</details>'
 }

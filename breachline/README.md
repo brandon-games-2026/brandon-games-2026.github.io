@@ -6,7 +6,7 @@ A portrait-first tower defense prototype for a modern mobile browser. Serve this
 
 Start on Dogleg with one autocannon. Tap the map or drag a weapon from the rack to position it. The cyan sight adjusts the direction and angle of the firing sector. Drag farther from the base to narrow the arc, then tap Deploy. Tap a deployed gun to move it or return it to the rack. Drag directly from an existing gun to adjust its aim. Check the other sectors for gaps. Guns can sit on roads or high ground as long as their bases do not overlap or seal off the gate.
 
-Pinch to zoom and use two fingers to pan. Tap Fit to reset the camera. Launch locks the layout for that attempt. Tap ahead of a group to fire a missile with a short flight time. The bottom bar shows enemies waiting to enter, enemies on the field and missile cooldown. Tap the pause button to review the controls.
+Pinch to zoom and use two fingers to pan. Tap Fit to reset the camera. Launch locks the layout for that attempt. Tap ahead of a group to fire a missile. Hold to slow time and preview the blast, slide to aim, then release to fire. The bottom bar shows enemies waiting to enter, enemies on the field and missile cooldown. Tap the pause button to review the controls.
 
 Kills earn parts at the end of each attempt, including defeats. Buy permanent upgrades in the workshop. The first victory on each map awards a weapon license and opens the next map. A perfect clear awards a medal for special upgrades. Parts are repeatable, licenses and medals are awarded once per map. The game saves purchases, results and the last deployed layout per map in local storage under breachlineOps1. Reloading returns you to planning.
 
@@ -20,6 +20,20 @@ Kills earn parts at the end of each attempt, including defeats. Buy permanent up
 
 Focused cannons and flamethrowers sweep back and forth even when the lane empties. Keep the sweep narrow to fire along a lane or widen it to cover a junction. Switching to automatic tracking trades damage for flexibility. Burning enemies continue taking damage after leaving the flame. A new hit refreshes the burn. Mortars lead dense groups and Tesla coils chain through nearby enemies.
 
+## Weapons and testing
+
+Tap Range during planning or tap a locked weapon to try it. Pick a turret, reposition it, adjust its arc, then tap Test fire. The 12-second test repeats the same incoming stream with your current upgrades. Trials do not cost parts, award loot or overwrite your layout. Use the slider to adjust width without changing the bearing. Tap the degree readout to switch to automatic tracking. The results panel for each operation has a Weapon kills breakdown.
+
+| Weapon | Placement | Unlock |
+| --- | --- | --- |
+| Autocannon | Sweep a straight lane with four-round bursts | Starting weapon |
+| Canister gun | Fire a wide fan into a close corner | 6 parts |
+| Flamethrower | Burn through a choke point and leave time for the burn to work | 1 license |
+| Mortar | Aim ahead of a packed group and scatter survivors | 1 license |
+| Tesla coil | Chain through a crowd and slow stragglers before a second turret | 1 license |
+| Railgun | Line up armored enemies in a long column | 16 parts |
+| Laser | Sweep a continuous beam across a junction | 24 parts |
+
 ## Survival
 
 Choose Maps and then Ten-wave survival. Survival keeps its own research, currency and best wave. Return to Operations from the pause menu.
@@ -28,7 +42,7 @@ Hold the Red Basin gate for ten waves. The top bar tracks gate health, credits a
 
 Select a weapon from the bottom row and tap the battlefield, or drag the weapon onto the map. Tap again elsewhere to adjust its position. Build on high ground or in the path of the horde. Leave room between bases and a route to the gate. Placement pauses combat until you deploy or cancel.
 
-Drag outward from the preview to point its adjustable firing sector. Focused weapons deal 30% extra damage. Tap the angle button to switch to 360° tracking. The free starting cannon, mortars and Tesla coils start in 360° mode. New cannons and flamethrowers start focused.
+Drag outward from the preview to point its adjustable firing sector. Focused weapons deal 30% extra damage. Tap the angle button to switch to 360° tracking. The free starting cannon, mortars and Tesla coils start in 360° mode. New cannons, flamethrowers, railguns and lasers start focused.
 
 Tap a deployed weapon to move or aim it for free, upgrade it or sell it for 75% of what you spent. You can reposition the starting cannon too.
 

@@ -1,7 +1,10 @@
 let bg
 const kinds={
- bow:['Autocannon',70,'Piercing fire • cuts through ranks',123],
- flame:['Flamethrower',90,'Sweeping fire • burns packed ranks',87],
+ bow:['Autocannon',70,'Four-round bursts. Aim down a long lane.',136],
+ scatter:['Canister gun',80,'A fan of pellets. Cover a close bend.',96],
+ rail:['Railgun',130,'Pierces a long file in one shot.',187],
+ laser:['Laser',140,'A cutting beam sweeps across the column.',129],
+ flame:['Flamethrower',90,'Sweeping fire • burns packed ranks',103],
  bomb:['Mortar',100,'Lobbed shells • scatters crowds',134],
  arc:['Tesla coil',115,'Chain lightning • slows survivors',115]
 }
@@ -18,7 +21,7 @@ try{Object.assign(meta,JSON.parse(localStorage.getItem('breachline1')))}catch{}
 function save(){try{localStorage.setItem('breachline1',JSON.stringify(meta))}catch{}}
 const noSkills=[0,0,0,0,0,0]
 let skill=noSkills
-const sounds=[0,1,2,3].map(i=>new Audio(i+'.mp3')),lastSound=[-500,-500,-500,-500]
+const sounds=[0,1,2,3,4,5,6,7,8].map(i=>new Audio(i+'.mp3')),lastSound=sounds.map(()=>-1200)
 // Decode the bundled effects on a user gesture for Safari audio playback.
 let mixer,clips=[]
 function enableAudio(){
@@ -34,30 +37,31 @@ function enableAudio(){
 }
 document.addEventListener('click',enableAudio,true)
 function play(i){
- if(meta.mute||performance.now()-lastSound[i]<[100,130,400,210][i])return
+ if(meta.mute||performance.now()-lastSound[i]<[100,85,400,210,190,220,870,540,170][i])return
  lastSound[i]=performance.now()
- const volume=[.66,.23,.6,.38][i]
+ const volume=[.66,.34,.54,.48,.22,.18,.26,.082,.19][i]
  if(clips[i]&&mixer.state==='running'){
  let source=mixer.createBufferSource(),gain=mixer.createGain()
- source.buffer=clips[i];gain.gain.value=volume;source.connect(gain);gain.connect(mixer.destination);source.start()
+ source.buffer=clips[i];source.playbackRate.value=1+.045*Math.sin(clock*41+i);gain.gain.value=volume;source.connect(gain);gain.connect(mixer.destination);source.start()
  }else{
  let a=sounds[i];a.volume=volume;a.currentTime=0;a.play().catch(()=>{})
  }
 }
-let strike=null,shots=[],debris=[]
+let strike=null,shots=[],debris=[],crosshair=null
 let units=[],towers=[],effects=[],wave,hp,gold,kills,total,waiting,clock,freeze,cd,mode,aim,selected=-1,rate=1,modal='',spawnTime,earned,serial=0,waveKills
 const waves=[2650,3100,3800,4550,5500,6600,7900,9400,11200,13500]
 const panel=document.querySelector('article')
 // A draft never spends credits or changes the live layout. Moving,
 // aiming and changing the weapon all share the same paused preview.
 const main=document.querySelector('main')
-const names={bow:'Cannon',flame:'Flame',bomb:'Mortar',arc:'Tesla'}
+const names={bow:'Cannon',scatter:'Canister',flame:'Flame',bomb:'Mortar',arc:'Tesla',rail:'Railgun',laser:'Laser'}
 let draft=null,gesture=null,dirty=true
 $('rack').innerHTML=Object.entries(names).map(([k,n])=>'<button data-gun="'+k+'" aria-label="'+kinds[k][0]+' '+kinds[k][1]+' credits"><i data-art="'+k+'"></i>'+n+'<small>'+kinds[k][1]+'</small></button>').join('')
 function canPlace(type){return campaign?inventory(type)>0:gold>=kinds[type][1]}
+function directional(k){return ['bow','flame','rail','laser'].includes(k)}
 function weapon(type,x,y,paid=0){
  let facing=Math.atan2((210-x)*.65,Math.max(32,y*.53))
- return {type,x,y,paid,angle:facing,facing,arc:campaign?54:90,focus:type==='bow'||type==='flame',level:1,timer:0,scan:0}
+ return {type,x,y,paid,angle:facing,facing,arc:campaign?({bow:32,rail:18,flame:42,laser:38}[type]||54):90,focus:directional(type),round:0,score:0,level:1,timer:0,scan:0}
 }
 function placeUI(){
  dirty=true
@@ -68,7 +72,9 @@ function placeUI(){
  $('tips').className=''
  for(let b of $('rack').children){
  let k=b.dataset.gun
- b.disabled=!canPlace(k)
+ b.disabled=!campaign&&!canPlace(k)
+ b.classList.toggle('unavailable',campaign&&!trial&&!canPlace(k))
+ b.classList.toggle('testing',trial&&towers[0]?.type===k)
  b.classList.toggle('selected',draft?.type===k)
  }
  if(!draft)return
@@ -82,22 +88,41 @@ function placeUI(){
  deploy.innerHTML=edit?'Apply':campaign?'Deploy':'Deploy<small>'+fee+' credits</small>'
  $('focus').innerHTML=d.focus?d.arc+'° '+(d.type==='bow'||d.type==='flame'?'sweep':'focus')+'<small>'+(campaign?'Tap for 360°':'+30% power')+'</small>':'360°<small>Auto track</small>'
  $('focus').setAttribute('aria-pressed',String(d.focus))
+ $('angle').value=d.arc
+ $('angle').disabled=!d.focus
 }
 function plan(type,at,original=null){
  aim=''
  if(original)draft={...original,original,placed:true}
  else if(draft){
  draft.type=type
- if(!draft.custom)draft.focus=type==='bow'||type==='flame'
+ if(!draft.custom)draft.focus=directional(type)
  }
  else draft={...weapon(type,210,270),placed:false}
  if(at)setPosition(at)
  ui()
 }
+// Start a new preview looking along the longest nearby approach.
+// Prefer enemies approaching the muzzle. Never change a manual bearing.
+function laneBearing(t){
+ let best=-Infinity,angle=0,r=range(t)
+ for(let n=0;n<48;n++){
+  let a=n*tau/48,u=Math.sin(a),v=-Math.cos(a),score=0
+  for(let d=20;d<=r;d+=9){
+   let x=t.x+u*d,y=t.y+v*d
+   if(y<0||y>=530||!roadAt(x,y))continue
+   let i=index(x,y)
+   score+=1.1-.85*(dx[i]*u+dy[i]*v)
+   if(traffic[cellAt(x,y)])score+=.8
+  }
+  if(score>best){best=score;angle=a}
+ }
+ return angle
+}
 function setPosition({x,y}){
  let d=draft
  d.x=Math.max(18,Math.min(402,x));d.y=Math.max(19,Math.min(514,y))
- if(!d.custom&&!d.original)d.facing=Math.atan2((210-d.x)*.65,Math.max(32,d.y*.53))
+ if(!d.custom&&!d.original)d.facing=campaign&&d.focus?laneBearing(d):Math.atan2((210-d.x)*.65,Math.max(32,d.y*.53))
  d.angle=d.facing;d.placed=true
  placeUI()
 }
@@ -105,13 +130,16 @@ function discard(){
  draft=gesture=null
  ui()
 }
+$('angle').oninput=()=>{draft.arc=+$('angle').value;draft.custom=true;placeUI()}
+$('range').onclick=()=>testGun(towers[0]?.type||'bow')
+$('exitTrial').onclick=()=>operation()
 $('cancel').onclick=discard
 $('focus').onclick=()=>{draft.focus=!draft.focus;draft.custom=true;placeUI()}
 $('deploy').onclick=()=>{
  if(!draft||$('deploy').disabled)return
  const {x,y,type,focus,facing,arc,original}=draft
  let cost=original||campaign?0:kinds[type][1]
- let updated={...(original||weapon(type,x,y,cost)),x,y,focus,facing,arc,angle:facing,sweep:0,jet:null,ignite:0}
+ let updated={...(original||weapon(type,x,y,cost)),x,y,focus,facing,arc,angle:facing,sweep:0,jet:null,beam:null,ignite:0}
  let layout=original?towers.map(t=>t===original?updated:t):[...towers,updated]
  if(!installLayout(layout))return notify('Leave a route through the pass')
  gold-=cost;remember();discard();play(0);burst(x,y,21,'#ffcf69')
@@ -143,20 +171,26 @@ function spread(){
 }
 for(let b of $('rack').children){
  b.onpointerdown=e=>{
- if(!e.isPrimary||b.disabled)return
+ if(!e.isPrimary||b.disabled||trial||!canPlace(b.dataset.gun))return
  gesture={card:b.dataset.gun,id:e.pointerId}
  b.setPointerCapture(e.pointerId)
  }
- b.onclick=()=>selectWeapon(b.dataset.gun)
+ b.onclick=()=>{
+ let k=b.dataset.gun
+ if(trial)return testGun(k)
+ if(campaign&&!canPlace(k))return gunCard(k)
+ selectWeapon(k)
+ }
 }
 field.onpointerdown=e=>{
  if(modal||e.button!==0)return
  field.setPointerCapture(e.pointerId)
  pointers.set(e.pointerId,e)
  if(pointers.size>1){
- pinch={...spread(),zoom,panX,panY};gesture=null;return
+ crosshair=null;pinch={...spread(),zoom,panX,panY};gesture=null;return
  }
  let p=mapPoint(e),near=(x,y)=>Math.hypot((p.x-x)*sx,(p.y-y)*sy)*zoom<25
+ if(campaign&&!trial&&mode==='battle'&&cd.fire<=0)crosshair=p
  let rotate=draft?.placed&&near(draft.x,draft.y)
  if(draft?.placed&&draft.focus)rotate||=near(draft.x+Math.sin(draft.facing)*handle(draft),draft.y-Math.cos(draft.facing)*handle(draft))
  gesture={id:e.pointerId,rotate,start:p,pick:!draft&&!aim&&(!campaign||mode==='ready')?pickTower(p):-1}
@@ -175,6 +209,7 @@ function drag(e){
  let g=gesture
  if(!g||g.id!==e.pointerId||modal)return
  let p=mapPoint(e)
+ if(crosshair){crosshair=p;return}
  if(g.card){
  if(!g.active&&(p.y<0||p.y>600||p.x<0||p.x>420))return
  if(!g.active){selectWeapon(g.card);g.active=true;resize();p=mapPoint(e)}
@@ -182,6 +217,11 @@ function drag(e){
  return
  }
  let moved=Math.hypot((p.x-g.start.x)*sx,(p.y-g.start.y)*sy)*zoom
+ if(trial&&mode==='battle')return
+ if(trial&&!draft&&moved>9){
+ if(mode==='end')testGun(towers[0].type,true)
+ let t=towers[0];plan(t.type,g.pick<0?g.start:null,t);g.rotate=true
+ }
  if(!draft&&moved>9&&g.pick<0&&campaign&&mode==='ready'){
  let type=Object.keys(names).find(canPlace)
  if(type){plan(type,g.start);g.rotate=true;resize();p=mapPoint(e)}
@@ -204,10 +244,14 @@ function drag(e){
 field.onclick=e=>{
  if(draft||modal||performance.now()<ignoreTap)return
  let p=mapPoint(e)
+ if(trial){
+ if(mode==='battle')return
+ if(mode==='end')testGun(towers[0].type,true)
+ let t=towers[0];plan(t.type,pickTower(p)===0?null:p,t);return
+ }
  if(campaign&&mode==='battle'){
  if(cd.fire>0||p.x<0||p.x>420||p.y>540)return
- rockets.push({...p,age:0,flight:.32})
- cd.fire=1.6/(1+.15*rank('reload'));play(2);ui();return
+ launchMissile(p);return
  }
  if(aim){
  if(p.x<0||p.x>420)return notify('Target the pass')
@@ -223,11 +267,19 @@ field.onclick=e=>{
  plan('bow',p)
 }
 document.addEventListener('pointermove',drag)
+function launchMissile(p){
+ if(p.x<0||p.x>420||p.y<0||p.y>540||cd.fire>0||modal||mode!=='battle'||trial)return
+ rockets.push({...p,age:0,flight:.32})
+ cd.fire=1.6/(1+.15*rank('reload'));play(2);ui()
+}
 function release(e){
  if(pinch)ignoreTap=performance.now()+350
  if(gesture?.id===e.pointerId){
- if(e.type==='pointerup')drag(e)
- gesture=null
+ if(e.type==='pointerup'){
+ drag(e)
+ if(crosshair){launchMissile(crosshair);ignoreTap=performance.now()+200}
+ }
+ crosshair=null;gesture=null
  }
  pointers.delete(e.pointerId)
  if(!pointers.size)pinch=null
@@ -250,8 +302,8 @@ function init(){
 }
 function create(x,y,t){
  let hp=[1,1,3.5,145][t]*(1+.185*(wave-1))
- if(campaign)hp=mission.life*(t===2?1.65:1)*(.75+Math.random()*.5)
- units.push({x,y,burn:0,face:0,stride:serial%2,heat:false,x0:x,y0:y,kx:0,ky:0,previous:9999,check:serial%36,repath:0,t,vx:0,vy:0,speed:campaign?mission.speed*(t===1?1.4:t===2?.81:1)*(.87+.26*Math.random()):([27,46,23,19][t]+wave*1.15)*(.92+Math.random()*.16)*(wave===1?.89:1),id:serial++,r:[1.64,1.59,1.86,3.4][t],inv:[1,1,.55,.14][t],hp,max:hp,flash:0,chill:0})
+ if(campaign)hp=mission.life*(t===2?1.65:1)*(.75+roll()*.5)
+ units.push({x,y,burn:0,face:0,stride:serial%2,heat:false,x0:x,y0:y,kx:0,ky:0,previous:9999,check:serial%36,repath:0,t,vx:0,vy:0,speed:campaign?mission.speed*(t===1?1.4:t===2?.81:1)*(.87+.26*roll()):([27,46,23,19][t]+wave*1.15)*(.92+roll()*.16)*(wave===1?.89:1),id:serial++,r:[1.64,1.59,1.86,3.4][t],inv:[1,1,.55,.14][t],hp,max:hp,flash:0,chill:0})
 }
 // Feed a continuous stream into free space behind the last ranks.
 // The spawn budget cannot accumulate a burst while frozen or at capacity.
@@ -268,31 +320,31 @@ function reinforce(dt){
  }
  for(let tries=0;tries<rear.length&&waiting&&spawnTime>=1&&units.length<capacity;tries++){
  inlet=(inlet+29)%rear.length
- let y=rear[inlet]-3.5-Math.random()*1.4
+ let y=rear[inlet]-3.5-roll()*1.4
  if(y< -53)continue
- let r=Math.random(),t=wave>=3&&r<.025*wave?2:wave>=2&&r<.32?1:0
+ let r=roll(),t=wave>=3&&r<.025*wave?2:wave>=2&&r<.32?1:0
  if(!campaign&&wave%5===0&&waiting===Math.floor(total*.36))t=3
- create(80+inlet*3.6+(Math.random()-.5)*2.2,y,t)
+ create(80+inlet*3.6+(roll()-.5)*2.2,y,t)
  rear[inlet]=y;waiting--;spawnTime--
  }
 }
 function prepare(){
- resetTraffic();clearDamage();shots=[];strike=null;effects=[];mode='ready';clock=freeze=spawnTime=waveKills=0;cd={fire:0,ice:0};aim='';total=waiting=waves[wave-1]
+ crosshair=null;resetTraffic();clearDamage();shots=[];strike=null;effects=[];mode='ready';clock=freeze=spawnTime=waveKills=0;cd={fire:0,ice:0};aim='';total=waiting=waves[wave-1]
  units=[]
  if(campaign)setMission()
  else for(let j=0;j<35;j++){
  let y=2+j*3.13
  for(let x=79-j*.25;x<348+j*.25;x+=3.27){
- let u=x+Math.random()*1.6,v=y+Math.random()*1.8
- if(waiting<=(wave===1?670:240)||mask[index(u,v)]<2||v>102+12*Math.sin(u*.046)+11*Math.sin(u*.09)+Math.random()*9||Math.random()<.055)continue
- create(u,v,wave>1&&Math.random()<.19?1:0);waiting--
+ let u=x+roll()*1.6,v=y+roll()*1.8
+ if(waiting<=(wave===1?670:240)||mask[index(u,v)]<2||v>102+12*Math.sin(u*.046)+11*Math.sin(u*.09)+roll()*9||roll()<.055)continue
+ create(u,v,wave>1&&roll()<.19?1:0);waiting--
  }
  }
- towers.forEach(t=>{if(t){t.round=0;t.sweep=0;t.direction=t.x%2<1?1:-1;t.timer=0;t.lock=null;t.scan=0;t.jet=null;t.ignite=0;t.angle=t.facing}})
+ towers.forEach(t=>{if(t){t.burst=0;t.fired=-10;t.beam=null;t.score=0;t.round=0;t.sweep=0;t.direction=t.x%2<1?1:-1;t.timer=0;t.lock=null;t.scan=0;t.jet=null;t.ignite=0;t.angle=t.facing}})
  ui()
 }
 function ui(){
- main.classList.toggle('fighting',campaign&&mode==='battle')
+ main.classList.toggle('fighting',campaign&&!trial&&mode==='battle')
  $('hp').textContent=hp
  $('speed').textContent=rate+'×'
  $('meter').style.setProperty('--p',100*(campaign?hp/(50+25*rank('fort')):1-(units.length+waiting)/total)+'%')
@@ -329,7 +381,7 @@ function towerMenu(i){
  selected=i;aim='';ui()
  let a=towers[i],s=''
  let [name,cost,desc]=kinds[a.type],fee=upgrade(a)
- if(campaign)return show('tower',name,'<p>'+(a.type==='bow'?'Sweeps the arc continuously. Narrow it to concentrate fire.':desc)+'<br>'+Math.round(range(a))+' range · '+(a.focus?a.arc+'° arc':'360° tracking')+'</p>'+btn('Move or aim','move','credits')+btn('Return to rack','sell')+cancel())
+ if(campaign)return show('tower',name,'<p>'+desc+'<br>'+Math.round(range(a))+' range · '+(a.focus?a.arc+'° arc':'360° tracking')+'</p>'+btn('Move or aim','move','credits')+btn('Return to rack','sell')+btn('Try in firing range','test-'+a.type)+cancel())
  s='<p>'+desc+'<br>Range '+Math.round(range(a))+' • '+gold+' credits</p>'
  if(a.level<3)s+=option(a.type,'Upgrade to level '+(a.level+1),'More damage, shots and range',fee,'upgrade',gold<fee)
  else s+='<p>Fully upgraded</p>'
@@ -347,7 +399,7 @@ function forge(){
  show('forge','Tech lab • <em>'+meta.gems+' tech cores</em>',s+btn('Done','back','credits'))
 }
 function pause(){
- aim='';ui()
+ crosshair=null;aim='';ui()
  if(campaign)return operationMenu()
  show('pause','Breachline','<p>Red Basin • Best wave cleared '+meta.best+'/10</p><p>Hold the gate for 10 waves. Pick a weapon and tap the map. Drag from it to aim a variable sector for 30% more damage, or switch to 360° tracking. Tap a deployed weapon to move, aim or upgrade it. Airstrike sweeps vertically through your target. Cryo slows the entire horde.</p>'+btn('Resume','back','credits')+btn('Sound '+(meta.mute?'off':'on'),'mute')+btn('Restart run','ask')+btn('Operations','operations')+btn('Game library','library'))
 }
@@ -364,7 +416,7 @@ panel.onclick=e=>{
  let k=b.dataset.action,a=towers[selected]
  if(missionAction(k))return
  if(k==='back'){
- if(mode==='end')results(hp>0);else closePanel()
+ if(mode==='end'&&!trial)results(hp>0);else closePanel()
  }else if(k==='ask')show('confirm','Abandon run?','<p>Keep your tech cores and start again at wave 1.</p>'+btn('Restart','reset','credits')+cancel())
  else if(k==='mute'){meta.mute=!meta.mute;save();play(0);pause()}
  else if(k==='library')location.assign('https://brandon-games-2026.github.io/')
@@ -386,13 +438,14 @@ panel.onclick=e=>{
  burst(a.x,a.y,24,'#fff08a');play(0);closePanel()
  }
 }
-$('shade').onclick=e=>{if(e.target===$('shade')&&mode!=='end')closePanel()}
+$('shade').onclick=e=>{if(e.target===$('shade')&&(mode!=='end'||trial))closePanel()}
 $('pause').onclick=pause
 $('forge').onclick=forge
 $('speed').onclick=()=>{rate=rate===1?2:1;ui()}
 $('start').onclick=()=>{
+ if(trial)return trialAction()
  if(mode==='ready'){
- if(campaign&&!towers.length)return notify('Place a cannon first')
+ if(campaign&&!towers.length)return notify('Place a weapon first')
  mode='battle';play(0);ui()}
  else pause()
 }
@@ -409,15 +462,15 @@ $('ice').onclick=()=>{
  freeze=4.5;cd.ice=18/(1+.15*skill[3]);play(2);ui()
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!modal&&mode==='battle')pause()})
-window.onkeydown=e=>{if(e.key==='Escape'&&mode!=='end')modal?closePanel():draft?discard():pause()}
+window.onkeydown=e=>{if(e.key==='Escape'&&(mode!=='end'||trial))modal?closePanel():draft?discard():pause()}
 function burst(x,y,r,color){
  effects.push({x,y,r,color,life:.39,max:.39})
 }
-function hit(a,d,kind="round",u=0,v=0){
+function hit(a,d,kind="round",u=0,v=0,owner=null){
  if(a.hp<=0)return
  a.hp-=d;a.heat=kind==='fire';a.flash=a.heat?.045:.08
  if(a.hp<=0){
- kills++;waveKills++
+ kills++;waveKills++;if(owner)owner.score++
  casualty(a,kind,u,v)
  if(campaign){
  if(rank('volatile')&&a.id%50===17)secondary.push({x:a.x,y:a.y})
@@ -456,12 +509,12 @@ function shove(a,u,v,power){
  a.kx=Math.max(-145,Math.min(145,a.kx+u*power*a.inv))
  a.ky=Math.max(-145,Math.min(145,a.ky+v*power*a.inv))
 }
-function blast(x,y,r,d,air=false){
+function blast(x,y,r,d,air=false,owner=null){
  r*=1+.10*skill[4]
  let n=0,outer=r+16
  nearby(x,y,outer,(a,u,v,s)=>{
  let radius=Math.sqrt(s)
- if(radius<=r){hit(a,d,'blast',u/(radius||1),v/(radius||1));n++}
+ if(radius<=r){hit(a,d,'blast',u/(radius||1),v/(radius||1),owner);n++}
  if(a.hp>0){
  let impulse=(air?155:110)*Math.min(1,(outer-radius)/16)/(radius||1)
  shove(a,u,v,impulse)
@@ -470,16 +523,18 @@ function blast(x,y,r,d,air=false){
  detonate(x,y,r,air)
  return n
 }
+let pulse=0
 function chain(t,a,d){
+ let id=++pulse
  let x=t.x+Math.sin(t.angle)*12,y=t.y-Math.cos(t.angle)*12
- for(let j=0;a&&j<21+6*t.level+7*rank('jump');j++){
+ for(let j=0;a&&j<(campaign?10+4*rank('jump'):21+6*t.level);j++){
  effects.push({x,y,tx:a.x,ty:a.y,life:.15,max:.15,color:'#98faff',width:1.15})
- hit(a,1.65*d,"arc");a.chill=1.4+rank('surge');x=a.x;y=a.y
+ a.pulse=id;hit(a,(campaign?2.35:1.65)*d,"arc",0,0,t);a.chill=1.4+rank('surge');x=a.x;y=a.y
  let best=Infinity
  a=null
- const find=(b,u,v,s)=>{if(b.chill<1.39+rank('surge')&&s<best){best=s;a=b}}
+ const find=(b,u,v,s)=>{if(b.pulse===id)return;let cost=s*(b.hp<b.max?.55:1);if(cost<best){best=cost;a=b}}
  nearby(x,y,10,find)
- if(!a)nearby(x,y,43,find)
+ if(!a)nearby(x,y,campaign?25:43,find)
  }
 }
 // One angular test for both the range overlay and target acquisition.
@@ -490,7 +545,7 @@ function insideSector(t,u,v){
 }
 function coverage(t,active){
  let r=range(t),dir=t.facing-Math.PI/2
- let edge=active&&$('deploy').disabled?'#ff6c52':active?'#83ffdf':'#fff8d7'
+ let edge=active&&$('deploy').disabled?'#ff6c52':active?'#83ffdf':trim[t.type]
  c.save()
  c.translate(t.x,t.y)
  c.beginPath()
@@ -498,10 +553,14 @@ function coverage(t,active){
  c.moveTo(0,0);c.arc(0,0,r,dir-halfArc(t),dir+halfArc(t));c.closePath()
  }else c.arc(0,0,r,0,tau)
  c.globalAlpha=active?.13:.04;c.fillStyle=edge;c.fill()
- c.globalAlpha=active?1:.65;c.lineWidth=active?1.6:1;c.strokeStyle=edge;c.stroke()
+ c.globalAlpha=.48;c.lineWidth=active?3.6:2.1;c.strokeStyle='#121815';c.stroke()
+ c.globalAlpha=active?1:.85;c.lineWidth=active?1.7:1.1;c.strokeStyle=edge;c.stroke()
  if(active){
  c.rotate(t.facing)
  if(t.focus){
+ if(t.type==='rail'||t.type==='laser'){
+ line([0,-20,0,-r],trim[t.type]+'bb',t.type==='rail'?7:5)
+ }
  c.setLineDash([3,4]);line([0,-20,0,-r+5],edge,1);c.setLineDash([])
  path([-5,-r+8,0,-r-2,5,-r+8],edge)
  let h=-handle(t)
@@ -535,9 +594,9 @@ function advanceJet(t,dt){
  let f=jet[k]
  if(!f||u*f.x+v*f.y<0||Math.abs(u*f.y-v*f.x)>len*.205+1.4||!insideSector(t,u,v))return
  if(campaign){
- a.burn=.4+.6*rank('burn');a.flux=1.9*f.power
+ a.burn=Math.max(a.burn,.46+.6*rank('burn'));a.flux=1.43*f.power;a.burner=t
  }
- hit(a,dt*f.power*(3.15+.4*t.level)*(1.12-.32*len/r),'fire',f.x,f.y)
+ hit(a,dt*f.power*((campaign?4.3:3.15)+.4*t.level)*(1.12-.32*len/r),'fire',f.x,f.y,t)
  })
 }
 // Join the traveling sections at shared edges. This preserves the bend
@@ -576,9 +635,9 @@ function drawJet(t){
  ribbonX[j]=d*x;ribbonY[j]=d*y
  halfX[j]=-w*y;halfY[j]=w*x
  }
- flameStrip(start,k,1.24,'#ff912e4a')
- flameStrip(start,k,1,'#ffa93280')
- flameStrip(start,k,.86,'#ffdd91a0')
+ flameStrip(start,k,1.27,'#fb40105a')
+ flameStrip(start,k,1,'#ff6a12aa')
+ flameStrip(start,k,.86,'#ffc855cc')
  flameStrip(start,k,.42,'#fff8d9ca')
  // Each packet carries its own seed from the nozzle to the leading edge.
  for(let j=start;j<k;j++){
@@ -593,12 +652,18 @@ function drawJet(t){
  c.moveTo(x,y);c.lineTo(x+r*f.x,y+r*f.y)
  }
  c.lineCap='round';c.lineWidth=end?2:1.5
- c.strokeStyle=end?'#ffebbedd':'#fff3c8cc';c.stroke()
+ c.strokeStyle=end?'#ffbb53ee':'#fff3c8cc';c.stroke()
  }
  }
  c.restore()
 }
-function mounts(){
+const recoilStrength={rail:5,bomb:4,scatter:4,bow:2}
+function previewAngle(t,now){
+ if(!t.focus||!['bow','flame'].includes(t.type))return t.facing
+ let limit=halfArc(t),travel=(now*.001*(t.type==='bow'?1.85:.94))%(4*limit)
+ return t.facing+limit-Math.abs(travel-2*limit)
+}
+function mounts(now){
  if(campaign&&mode==='ready'&&!draft){
  // Mark the inlet and the last line of defense during setup.
  for(let x of [156,210,264]){
@@ -609,14 +674,23 @@ function mounts(){
  line([140,530,276,530],'#ff5741',2.4)
  c.setLineDash([])
  }
- if(mode==='ready'||draft){
+ if(mode==='ready'||draft||trial&&mode==='end'){
  for(let t of towers)if(t!==draft?.original)coverage(t,false)
  }
  for(let t of towers){
  if(t===draft?.original)continue
  if(t.jet)drawJet(t)
- let recoil=t.type==='bomb'?Math.max(0,3-(clock-(t.fired??-10))*21):t.type==='bow'?Math.max(0,1.6-(clock-(t.fired??-10))*28):0
- local(t.x,t.y,.76,()=>tower(t.type,t.level,t.angle,recoil))
+ let kick=recoilStrength[t.type]||0
+ let recoil=Math.max(0,kick-(clock-(t.fired??-10))*24)
+ local(t.x,t.y,.88,()=>tower(t.type,t.level,mode==='ready'?previewAngle(t,now):t.angle,recoil))
+ if(mode==='battle'&&t.timer>0&&t.cycle>.4){
+ let charge=1-t.timer/t.cycle
+ c.beginPath();c.arc(t.x,t.y,14,.65,2.49)
+ c.lineWidth=2.5;c.strokeStyle='#171f24';c.stroke()
+ c.beginPath();c.arc(t.x,t.y,14,.65,.65+charge*1.84)
+ c.lineWidth=1.6;c.strokeStyle=trim[t.type];c.stroke()
+ if(t.type==='rail'&&charge>.65)sprite(ion,t.x+19*Math.sin(t.angle),t.y-19*Math.cos(t.angle),32*(charge-.65))
+ }
  }
  if(!draft)return
  c.fillStyle='#06100d35';c.fillRect(0,0,420,600)
@@ -624,10 +698,29 @@ function mounts(){
  for(let t of towers)if(t!==draft.original)oval(t.x,t.y,30,30,'#ff634016','#ffb27d91',1)
  if(draft.placed){
  coverage(draft,true)
- local(draft.x,draft.y,.76,()=>tower(draft.type,draft.level,draft.facing))
+ local(draft.x,draft.y,.88,()=>tower(draft.type,draft.level,previewAngle(draft,now)))
  }
 }
+// Compare aligned files in narrow angle bins. Choose an actual target
+// in the best file so a rail shot never aims at an empty midpoint.
+const files=new Float32Array(100),leaders=Array(100)
+function railTarget(t,r){
+ files.fill(0);leaders.fill(null)
+ nearby(t.x,t.y,r,(a,u,v,s)=>{
+ if(!insideSector(t,u,v))return
+ let bin=Math.floor((Math.atan2(u,-v)+Math.PI)*100/tau)%100
+ files[bin]+=a.t===3?9:a.t===2?1.7:1
+ if(!leaders[bin]||a.t>leaders[bin].t)leaders[bin]=a
+ })
+ let best=0,target=null
+ for(let i=0;i<100;i++)if(leaders[i]){
+ let n=files[i]+.32*(files[(i+99)%100]+files[(i+1)%100])
+ if(n>best){best=n;target=leaders[i]}
+ }
+ return target
+}
 function acquire(t,r){
+ if(t.type==='rail')return railTarget(t,r)
  let target=null,best=Infinity,bomb=t.type==='bomb',u0=Math.sin(t.angle),v0=-Math.cos(t.angle)
  nearby(t.x,t.y,r,(a,u,v,s,k)=>{
  if(!insideSector(t,u,v))return
@@ -635,71 +728,144 @@ function acquire(t,r){
  // pass for two equally threatening targets. Mortars prefer packed ranks.
  let score=dist[index(a.x,a.y)]
  if(t.type==='flame')score-=.82*(pop[k]*2+pop[k-1]+pop[k+1]+pop[k-cols]+pop[k+cols])
- else if(bomb)score-=1.8*(pop[k]*2+pop[k-1]+pop[k+1]+pop[k-cols]+pop[k+cols])
+ else if(bomb||t.type==='arc')score-=(bomb?3.8:1.5)*(pop[k]*2+pop[k-1]+pop[k+1]+pop[k-cols]+pop[k+cols])
  else score-=11*(u*u0+v*v0)/(Math.sqrt(s)||1)+(a.t===3?58:0)
  if(score<best){best=score;target=a}
  })
  return target
 }
-function attack(t,dt){
- t.timer-=dt;t.ignite=0
- let sweeping=t.focus&&(t.type==='bow'||t.type==='flame')
- if(!sweeping&&(t.timer>.16||(!t.lock&&clock<t.scan)))return
- let l=t.level,r=range(t),a=t.lock,bow=t.type==='bow',bomb=t.type==='bomb'
- let lead,tx,ty,turn=0,slew=0
- if(sweeping){
- // Reflect at both stops, carrying fractional travel through the reversal.
- // Sweep even in gaps. Rounds hit only bodies crossed by the actual shot.
- let limit=halfArc(t)
- t.sweep=(t.sweep||0)+(t.direction||1)*dt*(bow?1.48:.87)
+// A focused barrel traverses its sector even in gaps. Slow down while
+// crossing a file of enemies, then return quickly across empty ground.
+function traverse(t,dt){
+ let limit=halfArc(t),speed=t.type==='flame'?.94:1.85
+ if(t.type==='bow'&&t.lock&&t.lock.hp>0){
+ let u=t.lock.x-t.x,v=t.lock.y-t.y
+ if(Math.abs(u*Math.cos(t.angle)+v*Math.sin(t.angle))<10)speed*=.61
+ }
+ t.sweep=(t.sweep||0)+(t.direction||1)*dt*speed
  if(Math.abs(t.sweep)>limit){
  t.direction=-Math.sign(t.sweep);t.sweep=Math.sign(t.sweep)*2*limit-t.sweep
  }
  t.angle=t.facing+t.sweep
- }else{
- if(!a||a.hp<=0||a.y>=530||!insideSector(t,a.x-t.x,a.y-t.y)||(a.x-t.x)**2+(a.y-t.y)**2>r*r||clock>=t.scan){
- a=t.lock=acquire(t,r);t.scan=clock+.19
- if(!a){t.timer=0;return}
+}
+function confined(t,angle){
+ if(!t.focus)return angle
+ let delta=angle-t.facing
+ return t.facing+Math.max(-halfArc(t),Math.min(halfArc(t),Math.atan2(Math.sin(delta),Math.cos(delta))))
+}
+function attack(t,dt){
+ t.timer-=dt;t.ignite=0
+ const k=t.type,bow=k==='bow',mortar=k==='bomb',rail=k==='rail',laser=k==='laser',flame=k==='flame'
+ const sweep=t.focus&&(bow||flame),r=range(t),l=t.level
+ const power=campaign?1+.25*rank('power'):(1+.15*skill[0])*(1+.48*(l-1))
+ const d=power*(t.focus?1.3:campaign?.94:1)
+ const cadence=1+.14*(l-1)
+ if(sweep)traverse(t,dt)
+ if(laser&&t.beam){
+  cut(t,dt,r,d)
+  return
  }
- lead=bomb?.37:bow?Math.hypot(a.x-t.x,a.y-t.y)/575:0
- tx=a.x+a.vx*lead;ty=a.y+a.vy*lead
- let desired=Math.atan2(tx-t.x,t.y-ty)
- if(t.type==='flame'&&pop[cellAt(a.x,a.y)]>3)desired+=.175*Math.sin(clock*4.3+t.x)
- if(t.focus){
- let relative=Math.atan2(Math.sin(desired-t.facing),Math.cos(desired-t.facing))
- desired=t.facing+Math.max(-halfArc(t),Math.min(halfArc(t),relative))
- if(bomb){let len=Math.min(r,Math.hypot(tx-t.x,ty-t.y));tx=t.x+len*Math.sin(desired);ty=t.y-len*Math.cos(desired)}
+ if(!sweep&&t.timer>.22)return
+ let a=t.lock
+ if(!a&&clock<t.scan)return
+ if(!a||a.hp<=0||a.y>=530||clock>=t.scan||
+    !insideSector(t,a.x-t.x,a.y-t.y)||(a.x-t.x)**2+(a.y-t.y)**2>r*r){
+  a=t.lock=acquire(t,r);t.scan=clock+(sweep?.13:.17)
+  if(!a){t.timer=Math.max(t.timer,0);t.burst=0;return}
  }
- turn=desired-t.angle
- turn=Math.atan2(Math.sin(turn),Math.cos(turn))
- slew=dt*(bow?10:bomb?6:t.type==="flame"?2.65:18)
- t.angle+=Math.max(-slew,Math.min(slew,turn))
+ let travel=mortar?.44:rail?.035:bow||k==='scatter'?Math.sqrt((a.x-t.x)**2+(a.y-t.y)**2)/580:0
+ let tx=a.x+a.vx*travel,ty=a.y+a.vy*travel
+ let error=0
+ if(!sweep){
+  let desired=confined(t,Math.atan2(tx-t.x,t.y-ty))
+  let turn=Math.atan2(Math.sin(desired-t.angle),Math.cos(desired-t.angle))
+  let speed=dt*(mortar?6:flame?3.5:rail?7:13)
+  t.angle+=Math.max(-speed,Math.min(speed,turn))
+  error=Math.abs(turn)-speed
  }
- let d=campaign?(1+.25*rank('power'))*(t.focus?1.3:.66):(1+.15*skill[0])*(1+.48*(l-1))*(t.focus?1.3:1)
- if(t.type==='flame'){
- if(Math.abs(turn)<.49||t.jet?.[0])t.ignite=d
- return
+ if(flame){
+  if(error<.44||t.jet?.[0]){t.ignite=d;play(6)}
+  return
  }
- if(t.timer>0||Math.abs(turn)>slew+.05)return
- t.fired=clock
- let interval=campaign&&bow?1/(10*(1+.18*rank('rpm'))):bow?.041:bomb?1.11:.45
- t.timer=Math.max(-dt*.99,t.timer)+interval/(1+.14*(l-1))
- if(sweeping&&clock>=t.scan){t.lock=acquire(t,r);t.scan=clock+.24}
- if(!sweeping||t.lock)play(bomb?3:1)
- if(!bow&&!bomb){chain(t,a,d);return}
+ if(t.timer>0||error>.06)return
  const u=Math.sin(t.angle),v=-Math.cos(t.angle)
- let side=bow?(t.side=t.side===1.9?-1.9:1.9):0
- let reach=bow?17:14
- let x=t.x+u*reach-side*v,y=t.y+v*reach+side*u
- effects.push({x,y,tx:x+u*7,ty:y+v*7,life:.068,max:.068,color:'#ffc750',width:bomb?5:2.5})
- if(bomb){
- shots.push({x,y,tx,ty,age:0,flight:lead,r:26+3*l+4*rank('shell'),d:(campaign?4:2.05)*d})
+ const side=bow?(t.side=t.side>0?-2.4:2.4):0
+ const length=rail?23:mortar?14:bow?18:16
+ let x=t.x+u*length-side*v,y=t.y+v*length+side*u
+ t.fired=clock
+ let interval
+ if(bow){
+  // A four-round burst, followed by a brief feed pause.
+  t.burst=((t.burst||0)+1)%4
+  interval=campaign?(t.burst?.055:.127)/(1+.18*rank('rpm')):.041
+  play(1)
+ }else if(mortar){
+  let len=Math.min(r,Math.hypot(tx-t.x,ty-t.y))
+  tx=t.x+u*len;ty=t.y+v*len
+  let radius=campaign?22+3*rank('shell'):26+3*l
+  shots.push({owner:t,x,y,tx,ty,age:0,flight:travel,r:radius,d:(campaign?3.7:2.05)*d})
+  interval=campaign?1.43:1.11;play(3)
+ }else if(k==='arc'){
+  chain(t,a,d);interval=campaign?.62:.45;play(4)
+ }else if(rail){
+  interval=1.12/(1+.12*rank('magnet'));play(5)
+  lance(t,t.angle,r,6.8*d,3.8,18+rank('bore')*6,'rail')
+ }else if(laser){
+  t.beam={age:0,duration:.64+.12*rank('lens'),base:t.angle,sign:t.direction||1}
+  t.direction=-t.beam.sign
+  cut(t,dt,r,d);interval=t.beam.duration+.78;play(7)
  }else{
- // Sweep from the mount to include hostiles pressed against the barrel.
- let aim=sweeping?t.angle:t.angle+(t.side>0?1:-1)*.024*Math.sin(clock*23+t.y)
- let incendiary=rank('tracer')&&++t.round%5===0
- shots.push({incendiary,x:t.x+u*10-side*v,y:t.y+v*10+side*u,u:Math.sin(aim),v:-Math.cos(aim),range:r-10,d:1.92*d,pierce:campaign?1+rank('pierce'):2+l,seen:[]})
+  interval=.46;play(8)
  }
+ t.cycle=interval/cadence
+ t.timer=Math.max(-dt*.99,t.timer)+t.cycle
+ if(k==='arc'||laser)return
+ effects.push({x,y,tx:x+u*8,ty:y+v*8,life:.082,max:.082,color:'#ffc750',width:bow?2.8:5,angle:t.angle})
+ if(mortar||rail)return
+ const count=bow?1:11+rank('pellets')*2
+ let incendiary=bow&&rank('tracer')&&++t.round%5===0
+ for(let i=0;i<count;i++){
+  let spread=bow?0:(i/(count-1)-.5)*(t.focus?Math.min(t.arc*Math.PI/180,.92):.92)
+  let angle=bow?t.angle:confined(t,t.angle+spread)
+  shots.push({owner:t,incendiary,pellet:!bow,x:t.x+u*10-side*v,y:t.y+v*10+side*u,
+   u:Math.sin(angle),v:-Math.cos(angle),range:r-10,d:bow?1.92*d:2.65*d,
+   pierce:bow?(campaign?1+rank('pierce'):2+l):2,seen:[]})
+ }
+}
+// Evaluate a beam as a line of finite width. Sample a corridor of cells
+// along the ray instead of checking the entire horde at every frame.
+const beamHits=[]
+let beamSerial=0
+function lance(t,angle,r,d,width,limit,kind){
+ let u=Math.sin(angle),v=-Math.cos(angle),len=r,id=++beamSerial
+ beamHits.length=0
+ function collect(a){
+  if(a.beamId===id)return
+  a.beamId=id
+  let dx=a.x-t.x,dy=a.y-t.y,z=dx*u+dy*v
+  if(z<10||z>r||Math.abs(dx*v-dy*u)>a.r+width)return
+  a.along=z;beamHits.push(a)
+ }
+ for(let s=12;s<=r+10;s+=20)nearby(t.x+s*u,t.y+s*v,16,collect)
+ if(beamHits.length>limit)beamHits.sort((a,b)=>a.along-b.along)
+ let n=Math.min(limit,beamHits.length)
+ for(let i=0;i<n;i++){
+  let a=beamHits[i]
+  hit(a,d,kind,u,v,t)
+  if(kind==='rail')shove(a,u,v,90)
+  if(i<3)effects.push({x:a.x,y:a.y,tx:a.x+u*3,ty:a.y+v*3,life:.074,max:.074,color:'#ff9635',width:1.8})
+ }
+ if(n===limit)len=beamHits[n-1].along
+ let life=kind==='rail'?.22:.056
+ effects.push({beam:kind,x:t.x+u*15,y:t.y+v*15,tx:t.x+u*len,ty:t.y+v*len,life,max:life})
+}
+function cut(t,dt,r,d){
+ let b=t.beam
+ b.age+=dt
+ let span=t.focus?Math.min(halfArc(t),.35):.32
+ t.angle=confined(t,b.base+b.sign*span*Math.sin(b.age/b.duration*tau))
+ lance(t,t.angle,r,d*dt*19,2.5+rank('prism')*.65,32,'laser')
+ if(b.age>=b.duration)t.beam=null
 }
 // A swept segment avoids tunneling through a thin rank at 30 Hz. Resolve
 // intersections front to back and never damage a survivor twice per shot.
@@ -709,7 +875,7 @@ function advanceShots(dt){
  for(let p of shots){
  if(p.flight){
  p.age+=dt
- if(p.age>=p.flight){blast(p.tx,p.ty,p.r,p.d);play(3);continue}
+ if(p.age>=p.flight){blast(p.tx,p.ty,p.r,p.d,false,p.owner);play(3);continue}
  }else{
  let travel=Math.min(p.range,575*dt)
  contacts.length=0
@@ -721,15 +887,15 @@ function advanceShots(dt){
  })
  contacts.sort((a,b)=>a.along-b.along)
  for(let a of contacts){
- if(p.incendiary){a.burn=Math.max(a.burn,1.5);a.flux=Math.max(a.flux||0,p.d*.65)}
- hit(a,p.d,p.incendiary?'fire':'round',p.u,p.v);shove(a,p.u,p.v,36);p.seen.push(a.id)
- if(p.seen.length===1){
+ if(p.incendiary){a.burner=p.owner;a.burn=Math.max(a.burn,1.5);a.flux=Math.max(a.flux||0,p.d*.65)}
+ hit(a,p.d,p.incendiary?'fire':'round',p.u,p.v,p.owner);shove(a,p.u,p.v,p.pellet?64:36);p.seen.push(a.id)
+ if(p.seen.length===1&&(!p.pellet||a.id%3===0)){
  effects.push({x:a.x,y:a.y,tx:a.x+p.u*4,ty:a.y+p.v*4,life:.12,max:.12,color:'#ff9635',width:1.8})
  }
  if(!--p.pierce){travel=a.along;break}
  }
  let x=p.x+p.u*travel,y=p.y+p.v*travel
- effects.push({x:p.x,y:p.y,tx:x,ty:y,life:.093,max:.093,color:'#fff1a9',incendiary:p.incendiary,width:1.25})
+ effects.push({x:p.x,y:p.y,tx:x,ty:y,life:.093,max:.093,pellet:p.pellet,color:'#fff1a9',incendiary:p.incendiary,width:1.25})
  p.x=x;p.y=y;p.range-=travel
  if(!p.pierce||p.range<=0)continue
  }
@@ -773,10 +939,11 @@ function step(dt){
  for(let a of units)if(a.hp>0){
  if(a.y>=530){
  breaches++;hp=Math.max(0,hp-(a.t===3?100:a.t+1))
- if(hp===0){units=campaign?units.filter(a=>a.hp>0&&a.y<530):[];results(false);return}
+ if(hp===0){if(trial){stopTrial();return}units=campaign?units.filter(a=>a.hp>0&&a.y<530):[];results(false);return}
  }else units[alive++]=a
  }
  units.length=alive
+ if(trial&&(clock>=12-1e-8||(!alive&&!waiting))){stopTrial();return}
  if(!alive&&!waiting){
  if(campaign){results(true);return}
  meta.best=Math.max(meta.best,wave);reward(2+Math.floor(wave/3))
@@ -985,7 +1152,7 @@ function render(now,dt){
  if(a.t===3){box(x-15,y-12,30,3,1,ink);box(x-15,y-12,30*Math.max(0,a.hp/a.max),3,1,'#ff4848')}
  }
  drawFragments()
- mounts()
+ mounts(now)
  if(campaign)drawSupport()
  if(strike){
  let {x,y,time}=strike
@@ -1009,14 +1176,27 @@ function render(now,dt){
  }
  for(let p of shots)if(p.flight){
  let f=p.age/p.flight,x=p.x+(p.tx-p.x)*f,y=p.y+(p.ty-p.y)*f
- let h=112*f*(1-f)
+ let h=145*f*(1-f)
+ c.globalAlpha=.36+.35*f
+ oval(p.tx,p.ty,p.r,p.r,'#fa70131a','#ffdf8b',1.2)
+ oval(p.tx,p.ty,p.r*(1-f),p.r*(1-f),null,'#fff9bd',1.3)
+ c.globalAlpha=1
  oval(x,y,2.8,1.5,'#261d1966')
  line([x-(p.tx-p.x)*.09,y-h-(p.ty-p.y)*.09+10*(1-2*f),x,y-h],'#ffb343',2)
  oval(x,y-h,2.6,2.6,'#fffacc','#a94219',1)
  }
  for(let p of effects){
  let f=p.life/p.max;c.globalAlpha=Math.max(0,f)
- if(p.blast){
+ if(p.beam){
+ let rail=p.beam==='rail'
+ let ray=[p.x,p.y,p.tx,p.ty]
+ c.globalAlpha=Math.min(1,f*1.3)
+ line(ray,rail?'#3da7ff44':'#fc197a44',rail?9*f:9)
+ line(ray,rail?'#59e5ff':'#ff355d',rail?4*f:4)
+ line(ray,'#fff8ef',rail?1.9*f:1.4)
+ sprite(rail?ion:hot,p.x,p.y,22*f)
+ sprite(rail?ion:hot,p.tx,p.ty,13*f)
+ }else if(p.blast){
  let size=p.r*3.1
  c.globalAlpha=p.air?Math.min(1,f*1.25):1
  sprite(shellFrames[Math.min(25,Math.floor((1-f)*26))],p.x,p.y,size)
@@ -1033,7 +1213,9 @@ function render(now,dt){
  }else if(p.width){
  if(p.color==='#98faff'){
  let x=(p.x+p.tx)*.5,y=(p.y+p.ty)*.5
- let pts=[p.x,p.y,x+(p.y-p.ty)*.095,y+(p.tx-p.x)*.095,p.tx,p.ty]
+ let span=Math.min(7,Math.hypot(p.tx-p.x,p.ty-p.y)*.16)
+ let j=span*Math.sin(p.x*71+p.y+Math.floor(clock*23))
+ let pts=[p.x,p.y,(p.x+x)/2-j,(p.y+y)/2+j,x+j,y-j,(p.tx+x)/2-j,(p.ty+y)/2+j,p.tx,p.ty]
  line(pts,'#48d9ff70',4.5);line(pts,'#e3ffff',1.1)
  sprite(ion,p.tx,p.ty,12+f*5)
  }else{
@@ -1041,10 +1223,15 @@ function render(now,dt){
  if(shot){
  // A short hot streak moves with the leading edge of the round.
  let x=p.tx+(p.x-p.tx)*.48,y=p.ty+(p.y-p.ty)*.48
- line([x,y,p.tx,p.ty],p.incendiary?'#ff5522':'#ffad3f70',p.incendiary?3.8:2.6)
- line([x,y,p.tx,p.ty],'#fffad0',.86)
+ line([x,y,p.tx,p.ty],p.incendiary?'#ff5522':'#ffad3f70',p.incendiary?3.8:p.pellet?1.6:3.2)
+ line([x,y,p.tx,p.ty],'#fffad0',p.pellet?.8:1.25)
  }else{
- sprite(hot,p.tx,p.ty,10)
+ if(!spark){
+ local(p.x,p.y,1,()=>{
+ sprite(hot,0,-4,17+2*p.width)
+ path([-2,0,-5,-6,-1,-4,0,-14,2,-4,5,-8,2,0],'#ffefb3')
+ },p.angle)
+ }else sprite(hot,p.tx,p.ty,10)
  line([p.x,p.y,p.tx,p.ty],'#fffbd7',spark?1.25:1.45)
  if(spark)for(let i=0;i<3;i++){
  let a=i*2.4+p.x,r=4+12*(1-f),u=Math.cos(a)*r,v=Math.sin(a)*r
@@ -1071,10 +1258,10 @@ function render(now,dt){
 }
 let last=0,acc=0,lastUI=0
 function frame(now){
- if((draft&&!dirty)||(!draft&&mode==="ready"&&now-last<50)||document.hidden){requestAnimationFrame(frame);return}
+ if((draft&&!dirty&&(mode!=='ready'||now-last<55))||(!draft&&mode==="ready"&&now-last<50)||document.hidden){requestAnimationFrame(frame);return}
  let dt=Math.min(.075,(now-last)/1000);last=now
  if(!modal){
- let delta=dt*(aim?.23:rate)
+ let delta=dt*(aim?.23:crosshair?.42:rate)
  if(draft)delta=0
  if(mode==='battle'){
  acc+=delta
