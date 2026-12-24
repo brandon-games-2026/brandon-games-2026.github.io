@@ -43,13 +43,15 @@ Tap Range during planning or tap a locked weapon to try it. Pick a turret, repos
 
 A frost pulse exposes enemies for 1.8 seconds, up to 2.8 with Permafrost. All other attacks deal 35% more damage during that window, up to 55% with Deep freeze. The results tally shows assists separately from kills. The saw can cut through 12 enemies per pass before upgrades. Each rack launches three rockets, up to five with Extra tube. Command missiles still use a separate cooldown.
 
-## Upgrade trees
+## Workshop
 
-Open Workshop to explore 128 permanent campaign upgrades with 404 ranks. Drag the tree to pan and pinch to zoom. Use the centre control between − and + to fit the entire tree and tap it again to return to your selection. Tap any node to see its prerequisites, price, current effect and next rank. The separate Upgrade or Unlock button spends the displayed currency. A green dot marks an affordable purchase and a check marks a completed upgrade.
+Open Upgrades to browse 128 permanent campaign upgrades with 404 ranks. Tap Weapons or the weapon banner to switch weapons and see your progress. Ready lists affordable purchases by currency and price. When funds are low, it points to the cheapest available parts upgrade.
+
+Tap a row to compare the current effect with the next rank. View requirement takes you to the upgrade you need. Only the separate Upgrade or Unlock button spends currency. On a phone, swipe down from the detail header, tap outside it or use the close button to return to the list. Wide screens show details alongside the list.
 
 Each of the ten turrets and the command missile has two specialization paths. Invest in both or focus on one. Firepower and Rangefinder (Blast casing on missiles) lead to weapon-specific modifications. Both paths end in purple mastery nodes. Unlock each mastery with three ranks of the preceding upgrade and 960 parts. For example, the laser can split its sweep, ignite enemies or do both.
 
-Tap Branches to see rank progress and jump to a weapon or field system. Use the bottom left arrows to step through that branch. Tap the ready count to cycle through available purchases. A locked perk links to the required upgrade. You can also jump from a deployed turret or a locked weapon directly to its branch. The Survival tech lab has its own six-node tree and uses tech cores.
+Full tree opens the optional map. Drag to pan and pinch to zoom. Tap the center control between − and + to fit the full tree. Tap List to inspect the selected upgrade in the catalog. The Survival tech lab uses a separate set of six upgrades paid for with tech cores.
 
 Overcharge adds 20% damage per rank. Each cannon penetration retains 79% of the previous hit’s damage in operations.
 

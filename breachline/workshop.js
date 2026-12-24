@@ -2,6 +2,9 @@
 // This view shares their purchase rules and only owns selection and camera.
 const workshop=(()=>{
  const glyphs={
+  rows:'M3 5h2m5 0h11M3 12h2m5 0h11M3 19h2m5 0h11',
+  cases:'M3 8h18v12H3zM8 8V4h8v4M3 13h18M8 12v3M16 12v3',
+  down:'M5 9l7 7 7-7',
   map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
   play:'M6 3l14 9-14 9z',
   home:'M3 10V3h7M14 3h7v7M21 14v7h-7M10 21H3v-7M9 12h6M12 9v6',
@@ -42,7 +45,8 @@ const workshop=(()=>{
  }
  const token=k=>'<svg class="token" aria-hidden="true" viewBox="0 0 24 24">'+tokens[k]+'</svg>'
  const currencyNames={parts:'parts',clear:'licenses',perfect:'medals',cores:'cores'}
- const earn={parts:'Earn parts for kills, even in a defeat.',clear:'Win a new map to earn a license.',perfect:'Stop every enemy on a new map to earn a medal.',cores:'Clear waves or defeat 900 enemies to earn cores.'}
+ const amount=(n,k)=>n+' '+(n===1?currencyNames[k].slice(0,-1):currencyNames[k])
+ const earn={parts:'Earn parts for kills, even in a defeat.',clear:'Win a new Standard map to earn a license.',perfect:'Stop every enemy on a Standard map to earn a medal.',cores:'Clear waves or defeat 900 enemies to earn cores.'}
  // Each tuple is a stat name, its starting value, gain per rank and suffix.
  const stats={
   guns:['Cannons',1,1],rpm:['Fire rate',100,18,'%'],pierce:['Targets per round',1,1],pellets:['Pellets',11,2],
@@ -87,6 +91,8 @@ const workshop=(()=>{
    p.color=p.mastery?'#db9cff':colors[p.money]
    if(p[0]==='surge')p.category='Tesla coil'
   }
+ }
+ function layoutMap(){
   roots=campaign?spokes.map(id=>byId[id]):data.slice(0,3)
   // Keep each weapon on a spoke. Split its descendants into parallel
   // tracks, keeping their lateral position when a sibling track ends.
@@ -115,15 +121,215 @@ const workshop=(()=>{
  function iconButton(key,action,title){
   return '<button data-action="'+action+'" aria-label="'+title+'">'+svg(key)+'</button>'
  }
+ // The list only mounts the current weapon. The large map is built on demand.
+ const wide=matchMedia('(min-width:720px), (orientation:landscape) and (min-width:540px)')
+ let tab,detailOpen,sections,section,scrollPositions,returnFocus
+ function header(){
+  return '<div class="workHead">'+iconButton('back','back',mode==='end'?'Results':'Back to game')+
+   '<div class="workTitle">'+(campaign?'Workshop':'Tech lab')+'</div><div id="funds"></div></div>'
+ }
+ function updateWallet(){
+  ready=data.filter(can)
+  $('funds').innerHTML=(campaign?['parts','clear','perfect']:['cores']).map(k=>'<div style="color:'+colors[k]+'">'+token(k)+'<span>'+funds(k)+'<small>'+currencyNames[k]+'</small></span></div>').join('')
+ }
  function open(id){
   build()
+  sections=campaign?branches.map(([group,title])=>({group,title,items:data.filter(p=>p.category===title)})):
+   [{group:'crest',title:'Survival',items:data}]
   focus=byId[id]||byId[campaign?lastChoice:lastTech]||data.find(can)||data[0]
+  scrollPositions=new Map()
+  openList(!!byId[id])
+ }
+ // Reserve the top of the sheet for a one-finger drag. Scrolling the
+ // catalog and tapping the spend button never initiate this gesture.
+ function sheetGesture(){
+  const sheet=$('details')
+  let drag
+  sheet.onpointerdown=e=>{
+   if(wide.matches||!e.isPrimary||e.button!==0||!e.target.closest('#grip,.infoTop'))return
+   sheet.setPointerCapture(e.pointerId)
+   drag={id:e.pointerId,y:e.clientY}
+  }
+  sheet.onpointermove=e=>{
+   if(e.pointerId===drag?.id)sheet.style.transform='translateY('+Math.max(0,e.clientY-drag.y)+'px)'
+  }
+  sheet.onpointerup=sheet.onpointercancel=sheet.onlostpointercapture=e=>{
+   if(e.pointerId!==drag?.id)return
+   const dismiss=e.type==='pointerup'&&e.clientY-drag.y>58
+   drag=null;sheet.style.transform=''
+   if(dismiss)closeDetails()
+  }
+ }
+ function sectionOf(p){return sections.find(s=>s.title===p.category)}
+ function openList(detail=false){
+  observer?.disconnect()
+  cancelAnimationFrame(paintFrame);paintFrame=0
   branchMenu=false
-  show('lab',campaign?'Workshop':'Tech lab',
-   '<div class="workHead">'+iconButton('back','back',mode==='end'?'Results':'Back to game')+
-   '<div class="workTitle">'+(campaign?'Workshop':'Tech lab')+'</div><div id="funds"></div></div>'+
+  section=sectionOf(focus)
+  tab='list';detailOpen=detail;returnFocus=null
+  show('lab','Upgrades',header()+
+   '<div id="catalog" role="region" aria-label="Upgrade catalog" tabindex="0"></div>'+
+   '<nav id="libraryTabs" aria-label="Workshop views">'+
+    (campaign?btn(svg('cases')+'Weapons','weapons'):'')+
+    btn(svg('rows')+'Upgrades','list')+btn(svg('power')+'<span id="readyLabel"></span>','affordable')+
+    btn(svg('branches')+'Full tree','atlas')+'</nav>'+
+   '<div id="sheetShade" hidden></div><div id="details" hidden>'+
+   '<div id="grip" aria-hidden="true"></div><div id="contextArt"></div><div id="inspector" aria-live="polite"></div><div id="related"></div>'+iconButton('close','dismiss','Close details')+'</div>')
+  panel.classList.add('catalogue')
+  $('sheetShade').onclick=closeDetails
+  sheetGesture()
+  renderList()
+  if(detail||wide.matches)locateSelection()
+ }
+ function rankTotal(items){return items.reduce((n,p)=>n+p[4],0)}
+ function owned(items){return items.reduce((n,p)=>n+rankOf(p),0)}
+ function progressBar(items){
+  return '<span class="researchMeter"><span style="width:'+100*owned(items)/rankTotal(items)+'%"></span></span>'
+ }
+ function banner(){
+  const {group,title,items}=section
+  let total=rankTotal(items),n=owned(items)
+  let info='<span class="schematic">'+pic(group)+'</span><span class="categoryTitle">'+
+   '<span>'+title+(campaign?svg('down'):'')+'</span><small>'+n+' / '+total+' ranks</small>'+progressBar(items)+'</span>'
+  return campaign?btn(info,'weapons','blueprint'):'<div class="blueprint">'+info+'</div>'
+ }
+ function directory(){
+  return '<div class="shelfTitle">Weapons & systems<small>'+owned(data)+' / '+rankTotal(data)+' ranks</small></div>'+
+   '<div class="shelf">'+sections.map((s,i)=>{
+    let n=s.items.filter(can).length
+    return btn(pic(s.group)+'<span>'+s.title+'<small>'+owned(s.items)+' / '+rankTotal(s.items)+' ranks</small>'+progressBar(s.items)+'</span>'+
+     (n?'<em>'+n+' ready</em>':''),'group-'+i,s===section?'current':'')
+   }).join('')+'</div>'
+ }
+ function upgradeRow(p){
+  let s=state(p),n=rankOf(p),full=s==='maxed',locked=s==='locked'
+  const parent=locked?label(p.parent)+(p.parent[4]>1?' rank '+required(p):''):''
+  let caption=tab==='affordable'?(p.unlock?'Weapon unlock':p.category):locked?'Needs '+parent:full?'Fully upgraded':p.unlock?'Weapon unlock':'Rank '+n+' / '+p[4]
+  let icon=tab==='affordable'&&campaign?pic(sectionOf(p).group):art(p)
+  let price=full?svg('check')+'Max':token(p.money)+cost(p)
+  let name=label(p)+', '+caption+(full?'':', '+cost(p)+' '+currencyNames[p.money])
+  return '<button class="upgradeRow '+s+(p.mastery?' special':'')+'" data-action="pick-'+p[0]+'" aria-label="'+name+'" style="--tone:'+p.color+'">'+
+   '<span class="rowArt">'+icon+'</span><span class="rowName">'+label(p)+'<small>'+(locked?svg('lock'):'')+caption+'</small></span>'+
+   '<span class="rowPrice">'+price+'</span>'+svg('next')+'</button>'
+ }
+ function groupRows(title,items){
+  return items.length?'<div class="groupLabel">'+title+'</div>'+items.map(upgradeRow).join(''):''
+ }
+ function listContent(){
+  if(tab==='weapons')return directory()
+  if(tab==='affordable'){
+   const title='<div class="shelfTitle">Ready to upgrade<small>'+ready.length+' available</small></div>'
+   if(!ready.length){
+    let complete=data.every(p=>state(p)==='maxed')
+    let next=data.filter(p=>state(p)==='open'&&p.money===(campaign?'parts':'cores')).sort((a,b)=>cost(a)-cost(b))[0]
+    let tip=campaign?'Earn parts for kills, even on a loss. Win Standard maps for licenses and stop every enemy for medals.':earn.cores
+    let action=next?btn('View '+label(next)+' · Need '+amount(cost(next)-funds(next.money),next.money),'suggest-'+next[0]):btn('Browse upgrades','list')
+    return title+'<div class="noFunds">'+svg(complete?'check':'bonus')+'<h3>'+(complete?'All upgrades complete':'Nothing affordable yet')+'</h3>'+(complete?'':'<p>'+tip+'</p>')+action+'</div>'
+   }
+   return title+(campaign?['parts','clear','perfect']:['cores']).map(k=>groupRows(currencyNames[k],ready.filter(p=>p.money===k).sort((a,b)=>cost(a)-cost(b)))).join('')
+  }
+  const items=section.items,base=items.filter(p=>!advanced.has(p[0]))
+  let html=banner()+groupRows('Core upgrades',base)
+  for(let lane of [0,1]){
+   let path=items.filter(p=>advanced.get(p[0])?.lane===lane)
+   if(path.length)html+=groupRows(label(path[0])+' path',path)
+  }
+  return html
+ }
+ function listKey(){return tab==='list'?section.title:tab}
+ function changeTab(next){
+  scrollPositions.set(listKey(),$('catalog').scrollTop)
+  if(next==='atlas'){openMap();return}
+  if(next==='list')section=sectionOf(focus)
+  tab=next;detailOpen=false;returnFocus=null
+  renderList()
+  if(wide.matches)locateSelection()
+ }
+ function renderList(){
+  updateWallet()
+  $('readyLabel').textContent='Ready · '+ready.length
+  for(let b of $('libraryTabs').children)b.setAttribute('aria-pressed',b.dataset.action===tab)
+  const el=$('catalog')
+  el.innerHTML='<div class="catalogBody">'+listContent()+'</div>'
+  el.scrollTop=scrollPositions.get(listKey())||0
+  icons(el)
+  syncDetails()
+ }
+ function syncDetails(){
+  if(!panel.classList.contains('catalogue')||modal!=='lab')return
+  if(wide.matches&&!detailOpen&&tab==='affordable'&&ready.length&&!ready.includes(focus))focus=ready[0]
+  const overlay=detailOpen&&!wide.matches
+  const visible=detailOpen||(wide.matches&&tab!=='weapons'&&(tab!=='affordable'||ready.length>0))
+  $('details').hidden=!visible
+  $('sheetShade').hidden=!overlay
+  panel.classList.toggle('withDetails',visible)
+  $('catalog').inert=overlay
+  $('libraryTabs').inert=overlay
+  panel.querySelector('.workHead').inert=overlay
+  for(let b of $('catalog').querySelectorAll('.upgradeRow'))b.setAttribute('aria-pressed',visible&&b.dataset.action==='pick-'+focus[0])
+  if(visible){
+   inspect()
+   if(wide.matches)sidePanel()
+   $('details').scrollTop=0
+   $('details').setAttribute('role',overlay?'dialog':'region')
+   $('details').setAttribute('aria-label',label(focus))
+   $('details').setAttribute('aria-modal',String(overlay))
+   if(overlay)$('details').querySelector('[data-action=dismiss]').focus({preventScroll:true})
+  }
+ }
+ function sidePanel(){
+  const s=sectionOf(focus)
+  $('contextArt').innerHTML=pic(s.group)+'<div>'+s.title+'<small>'+owned(s.items)+' / '+rankTotal(s.items)+' ranks</small>'+progressBar(s.items)+'</div>'
+  icons($('contextArt'))
+  const related=focus.children.length?focus.children:focus.parent?[focus.parent]:[]
+  let target=$('related')
+  target.hidden=!related.length||tab==='affordable'
+  if(!target.hidden){
+   target.innerHTML='<div class="groupLabel">'+(focus.children.length?'Leads to':'Requires')+'</div>'+
+    related.map(p=>btn(label(p)+'<small>'+rankOf(p)+' / '+p[4]+'</small>'+svg('next'),'node-'+p[0])).join('')
+  }
+ }
+ function closeDetails(){
+  detailOpen=false
+  syncDetails()
+  if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true})
+ }
+ function locateSelection(){
+  const el=$('catalog'),row=el.querySelector('[data-action="pick-'+focus[0]+'"]')
+  if(!row)return
+  const a=el.getBoundingClientRect(),b=row.getBoundingClientRect()
+  if(b.top<a.top||b.bottom>a.bottom)el.scrollTop+=b.top-a.top-(a.height-b.height)/2
+ }
+ wide.addEventListener('change',syncDetails)
+ function listAction(k){
+  if(k==='dismiss')closeDetails()
+  else if(['list','weapons','affordable','atlas'].includes(k))changeTab(k)
+  else if(k.startsWith('suggest-')){
+   focus=byId[k.slice(8)]
+   changeTab('list')
+   detailOpen=true
+   syncDetails();locateSelection()
+  }else if(k.startsWith('group-')){
+   let s=sections[+k.slice(6)]
+   if(sectionOf(focus)!==s)focus=s.items.find(can)||s.items.find(p=>state(p)!=='maxed')||s.items[0]
+   changeTab('list')
+  }else if(k.startsWith('pick-')||k.startsWith('node-')){
+   let jump=k.startsWith('node-')
+   focus=byId[k.slice(5)]
+   returnFocus=$('catalog').querySelector('[data-action="pick-'+focus[0]+'"]')
+   detailOpen=true
+   syncDetails()
+   if(jump||wide.matches)locateSelection()
+  }else if(k==='branches')changeTab(campaign?'weapons':'list')
+  else return false
+  return true
+ }
+ function openMap(){
+  layoutMap()
+  branchMenu=false
+  show('lab',campaign?'Workshop':'Tech lab',header()+
    '<div id="atlas"><div id="plane"></div></div>'+
-   '<div class="treeTools"><button data-action="branches">'+svg('branches')+(campaign?'Branches':'Research')+'</button><button data-action="nextReady" id="ready"></button></div>'+
+   '<div class="treeTools"><button data-action="catalog">'+svg('rows')+'List</button><button data-action="branches">'+svg('branches')+(campaign?'Branches':'Research')+'</button><button data-action="nextReady" id="ready"></button></div>'+
    '<div class="mapTools">'+iconButton('minus','zoomOut','Zoom out')+iconButton('home','fitTree','Show entire tree')+iconButton('plus','zoomIn','Zoom in')+'</div>'+
    (campaign?'<div class="pathNav">'+iconButton('back','pathPrev','Previous perk')+'<span id="pathIndex"></span>'+iconButton('next','pathNext','Next perk')+'</div>':'<div class="workHint">Drag to pan · Pinch to zoom</div>')+'<div id="inspector" aria-live="polite"></div><div id="directory" hidden></div>')
   cancelAnimationFrame(paintFrame);paintFrame=0
@@ -136,8 +342,7 @@ const workshop=(()=>{
   gestures()
  }
  function redraw(){
-  ready=data.filter(can)
-  $('funds').innerHTML=(campaign?['parts','clear','perfect']:['cores']).map(k=>'<div style="color:'+colors[k]+'">'+token(k)+'<span>'+funds(k)+'<small>'+currencyNames[k]+'</small></span></div>').join('')
+  updateWallet()
   $('ready').innerHTML=ready.length?ready.length+' ready '+svg('next'):'None ready'
   $('ready').disabled=!ready.length
   const rays=data.map(p=>{
@@ -160,22 +365,25 @@ const workshop=(()=>{
   return data.filter(p=>p.category===focus.category)
  }
  function inspect(){
-  if(campaign){
+  let list=panel.classList.contains("catalogue")
+  if(!list&&campaign){
    const path=pathNodes()
    $('pathIndex').textContent=(path.indexOf(focus)+1)+' / '+path.length
   }
   let p=focus,n=rankOf(p),s=state(p),k=p.money,full=s==='maxed',locked=s==='locked'
   if(campaign)lastChoice=p[0];else lastTech=p[0]
-  let route=new Set()
-  for(let q=p;q;q=q.parent)route.add(q[0])
-  for(let el of stage.querySelectorAll('.perk'))el.setAttribute('aria-pressed',el.dataset.action==='node-'+p[0])
-  for(let path of stage.querySelectorAll('path[data-line]'))path.classList.toggle('route',route.has(path.dataset.line))
+  if(!list){
+   let route=new Set()
+   for(let q=p;q;q=q.parent)route.add(q[0])
+   for(let el of stage.querySelectorAll('.perk'))el.setAttribute('aria-pressed',el.dataset.action==='node-'+p[0])
+   for(let path of stage.querySelectorAll('path[data-line]'))path.classList.toggle('route',route.has(path.dataset.line))
+  }
   let stat=advanced.get(p[0])?.metric||stats[p[0]],value=i=>stat?Number((stat[1]+i*stat[2]).toFixed(2))+(stat[3]||''):i?'On':'Off'
   let detail=p.unlock?kinds[p[0]][2]:tips[p[0]]||p[2]
   if(p[0]==='pierce')detail='Each extra hit keeps '+(79+4*rank('bow_mod0'))+'% of the previous hit’s damage.'
   let statLine=p.unlock?'Weapon':stat?stat[0]:'Incendiary'
   if(p.unlock)value=i=>i?'Unlocked':'Locked'
-  let priceTag=token(k)+cost(p)+' '+(cost(p)===1?currencyNames[k].slice(0,-1):currencyNames[k])
+  let priceTag=token(k)+amount(cost(p),k)
   let action=locked?'node-'+p[5]:full?'branches':(campaign?'buy-'+p[0]:'learn'+p.index)
   let child=p.children.find(can)||p.children.find(q=>state(q)!=='maxed')
   if(full&&child)action='node-'+child[0]
@@ -183,12 +391,20 @@ const workshop=(()=>{
   let gap=cost(p)-funds(k)
   if(!locked&&!full&&gap>0)name='Need '+gap+' more'
   let note=full?'Fully upgraded':locked?'Requires '+label(p.parent)+(p.parent[4]>1?' rank '+required(p):''):gap>0?earn[k]:child?'Opens '+label(child)+(required(child)>1?' at rank '+required(child):''):'Permanent upgrade'
+  if(list){
+   if(locked)name='View requirement'
+   if(full&&!child)name=campaign?'Browse weapons':'Back to upgrades'
+   if(full&&tab==='affordable'){name='See upgrades';action='list'}
+   if(!full&&!locked&&gap>0)name='Short by '+gap
+   if(!full&&!locked&&gap<=0&&child&&state(child)!=='locked')note='Permanent upgrade'
+  }
   $('inspector').style.setProperty('--tone',p.color)
   $('inspector').innerHTML='<div class="infoTop"><div class="infoImage">'+art(p)+'</div><div class="caption"><small>'+(p.unlock?'Weapon unlock':p.category+(p.mastery?' · Mastery':''))+'</small><h3>'+label(p)+'</h3></div>'+
    '<div class="levels">'+(full?'MAX':n+' / '+p[4])+'<div>'+Array.from({length:p[4]},(_,i)=>'<span class="'+(i<n?'on':'')+'"></span>').join('')+'</div></div></div>'+
    '<p>'+detail+'</p><div class="change">'+statLine+'<span>'+value(n)+(full?'':svg('next')+'<strong>'+value(n+1)+'</strong>')+'</span></div>'+
    '<div class="workNote">'+note+'</div><button class="workBuy '+s+'" data-action="'+action+'" '+(!locked&&!full&&!can(p)?'disabled':'')+'>'+name+(full?'':'<span>'+priceTag+'</span>')+'</button>'
-  icons()
+  if(list)icons($('inspector'))
+  else icons()
  }
  function showBranches(){
   branchMenu=!branchMenu
@@ -320,6 +536,9 @@ const workshop=(()=>{
   observer.observe(view)
  }
  function action(k){
+  const list=panel.classList.contains('catalogue')
+  if(k==='catalog'){openList(true);return}
+  if(list&&listAction(k))return
   if(k==='branches'){showBranches();return}
   if(k==='fitTree'){
    if(overview){zoomLevel=normalScale();reveal(focus,true);return}
@@ -352,11 +571,25 @@ const workshop=(()=>{
    if(i===1&&wave===1&&mode==='ready')gold+=30
    save();play(0)
   }else return
-  ui();redraw()
+  ui()
+  if(list){
+   scrollPositions.set(listKey(),$('catalog').scrollTop)
+   // Keep the purchased upgrade in view even if it just left Ready.
+   detailOpen=true
+   renderList()
+   $('inspector').querySelector('.workNote').textContent='Installed · '+label(focus)+'  '+rankOf(focus)+' / '+focus[4]
+   return
+  }
+  redraw()
   if(campaign&&rankOf(focus)===1&&focus.children.length)reveal(focus,true)
   stage.querySelector('[aria-pressed=true]').classList.add('bought')
   $('inspector').querySelector('.workNote').textContent='Installed · '+label(focus)+'  '+rankOf(focus)+' / '+focus[4]
  }
- return {open,action,svg}
+ function back(){
+  if(!panel.classList.contains('catalogue')&&branchMenu){showBranches();return true}
+  if(panel.classList.contains('catalogue')&&detailOpen&&!wide.matches){closeDetails();return true}
+  return false
+ }
+ return {open,action,svg,back}
 })()
 function lab(id){workshop.open(id)}

@@ -532,7 +532,10 @@ function range(t){return kinds[t.type][3]*(1+.06*skill[5]+.07*rank('reach'))+8*(
 panel.onclick=e=>{
  let b=e.target.closest('button');if(!b||b.disabled)return
  let k=b.dataset.action,a=towers[selected]
- if(modal==='lab'&&k!=='back'){workshop.action(k);return}
+ if(modal==='lab'){
+  if(k!=='back'){workshop.action(k);return}
+  if(workshop.back())return
+ }
  if(missionAction(k))return
  if(k==='back'){
  if(mode==='end'&&!trial)results(hp>0);else closePanel()
@@ -582,7 +585,11 @@ $('ice').onclick=()=>{
  freeze=4.5;cd.ice=18/(1+.15*skill[3]);play(2);ui()
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!modal&&mode==='battle')pause()})
-window.onkeydown=e=>{if(e.key==='Escape'&&(mode!=='end'||trial))modal?closePanel():draft?discard():pause()}
+window.onkeydown=e=>{
+ if(e.key!=='Escape')return
+ if(modal==='lab'){panel.querySelector('[data-action=back]').click();return}
+ if(mode!=='end'||trial)modal?closePanel():draft?discard():pause()
+}
 function burst(x,y,r,color){
  effects.push({x,y,r,color,life:.39,max:.39})
 }

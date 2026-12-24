@@ -531,8 +531,8 @@ function paintSoldier(kind,step){
  c.fillStyle='#85ebffe0';c.fillRect(0,7*tile,army.width,7*tile)
  c=old
 }
-function icons(){
- document.querySelectorAll('i[data-art]').forEach(el=>{
+function icons(root=document){
+ root.querySelectorAll('i[data-art]').forEach(el=>{
  let t=el.dataset.art
  if(trim[t])el.style.backgroundImage='url('+ (icons[t]??=imageOf(46,46,3,()=>local(-3,5,1.13,()=>tower(t,1,.58))).toDataURL())+')'
  else el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="'+({
