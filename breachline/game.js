@@ -42,7 +42,7 @@ function play(i){
  let a=sounds[i];a.volume=volume;a.currentTime=0;a.play().catch(()=>{})
  }
 }
-let strike=null,marks=[],shots=[],debris=[]
+let strike=null,shots=[],debris=[]
 let units=[],towers=[],effects=[],wave,hp,gold,kills,total,waiting,clock,freeze,cd,mode,aim,selected=-1,rate=1,modal='',spawnTime,earned,serial=0,waveKills
 const waves=[2650,3100,3800,4550,5500,6600,7900,9400,11200,13500]
 const panel=document.querySelector('article')
@@ -183,7 +183,7 @@ function init(){
 }
 function create(x,y,t){
  let hp=[1,1,3.5,145][t]*(1+.185*(wave-1))
- units.push({x,y,x0:x,y0:y,kx:0,ky:0,previous:9999,check:serial%36,repath:0,t,vx:0,vy:0,speed:([27,46,23,19][t]+wave*1.15)*(.86+Math.random()*.28),id:serial++,r:[1.64,1.59,1.86,3.4][t],inv:[1,1,.55,.14][t],hp,max:hp,flash:0,chill:0})
+ units.push({x,y,face:0,stride:serial%2,heat:false,x0:x,y0:y,kx:0,ky:0,previous:9999,check:serial%36,repath:0,t,vx:0,vy:0,speed:([27,46,23,19][t]+wave*1.15)*(.86+Math.random()*.28),id:serial++,r:[1.64,1.59,1.86,3.4][t],inv:[1,1,.55,.14][t],hp,max:hp,flash:0,chill:0})
 }
 // Feed a continuous stream into free space behind the last ranks.
 // The spawn budget cannot accumulate a burst while frozen or at capacity.
@@ -209,7 +209,7 @@ function reinforce(dt){
  }
 }
 function prepare(){
- resetTraffic();debris=[];shots=[];strike=null;marks=[];effects=[];mode='ready';clock=freeze=spawnTime=waveKills=0;cd={fire:0,ice:0};aim='';total=waiting=waves[wave-1]
+ resetTraffic();clearDamage();shots=[];strike=null;effects=[];mode='ready';clock=freeze=spawnTime=waveKills=0;cd={fire:0,ice:0};aim='';total=waiting=waves[wave-1]
  units=[]
  for(let j=0;j<35;j++){
  let y=5+j*3.32
@@ -330,15 +330,15 @@ window.onkeydown=e=>{if(e.key==='Escape'&&mode!=='end')modal?closePanel():draft?
 function burst(x,y,r,color){
  effects.push({x,y,r,color,life:.39,max:.39})
 }
-function hit(a,d){
+function hit(a,d,kind="round",u=0,v=0){
  if(a.hp<=0)return
- a.hp-=d;a.flash=.08
+ a.hp-=d;a.heat=kind==='fire';a.flash=a.heat?.045:.08
  if(a.hp<=0){
  kills++;waveKills++
- if(kills%3===0)debris.push({x:a.x,y:a.y,age:0,id:a.id})
+ casualty(a,kind,u,v)
  if(kills%900===0)reward(1)
  if(kills%42===0)gold++
- if(a.t===3){gold+=70;reward(3);burst(a.x,a.y,40,'#ffe770')}
+ if(a.t===3){gold+=70;reward(3);detonate(a.x,a.y,40)}
  }
 }
 // Rebuild after projection so targeting and projectile sweeps see exactly
@@ -374,21 +374,20 @@ function blast(x,y,r,d,air=false){
  let n=0,outer=r+16
  nearby(x,y,outer,(a,u,v,s)=>{
  let radius=Math.sqrt(s)
- if(radius<=r){hit(a,d);n++}
+ if(radius<=r){hit(a,d,'blast',u/(radius||1),v/(radius||1));n++}
  if(a.hp>0){
  let impulse=(air?155:110)*Math.min(1,(outer-radius)/16)/(radius||1)
  shove(a,u,v,impulse)
  }
  })
- burst(x,y,r,'#ff922c')
- marks.push({x,y,r,life:5})
+ detonate(x,y,r)
  return n
 }
 function chain(t,a,d){
  let x=t.x+Math.sin(t.angle)*12,y=t.y-Math.cos(t.angle)*12
  for(let j=0;a&&j<21+6*t.level;j++){
  effects.push({x,y,tx:a.x,ty:a.y,life:.15,max:.15,color:'#98faff',width:1.15})
- hit(a,1.65*d);a.chill=1.4;x=a.x;y=a.y
+ hit(a,1.65*d,"arc");a.chill=1.4;x=a.x;y=a.y
  let best=Infinity
  a=null
  const find=(b,u,v,s)=>{if(b.chill<1.39&&s<best){best=s;a=b}}
@@ -454,7 +453,7 @@ function burn(t,r,power,dt){
  nearby(t.x,t.y,r,(a,u,v,s)=>{
  let f=u*x+v*y
  if(f<=0||Math.abs(u*y-v*x)>f*.21+2||!insideSector(t,u,v))return
- hit(a,dt*power*(2.85+.4*t.level)*(1.12-.32*f/r))
+ hit(a,dt*power*(2.85+.4*t.level)*(1.12-.32*f/r),"fire",x,y)
  })
 }
 function mounts(){
@@ -553,7 +552,7 @@ function advanceShots(dt){
  })
  contacts.sort((a,b)=>a.along-b.along)
  for(let a of contacts){
- hit(a,p.d);shove(a,p.u,p.v,36);p.seen.push(a.id)
+ hit(a,p.d,"round",p.u,p.v);shove(a,p.u,p.v,36);p.seen.push(a.id)
  if(p.seen.length===1){
  effects.push({x:a.x,y:a.y,tx:a.x+p.u*4,ty:a.y+p.v*4,life:.12,max:.12,color:'#ff9635',width:1.8})
  }
@@ -573,6 +572,15 @@ function step(dt){
  for(let k of ['fire','ice'])cd[k]=Math.max(0,cd[k]-dt)
  reinforce(dt)
  crowd(dt)
+ for(let a of units){
+ let vx=a.x-a.x0,vy=a.y-a.y0,u=Math.abs(vx),v=Math.abs(vy)
+ if(u+v<.07)continue
+ a.stride+=Math.sqrt(vx*vx+vy*vy)*.29
+ // Eight headings, with no per-body rotation of the canvas.
+ let heading=u<v*.414?0:u>v*2.414?2:1
+ if(vy<0)heading=4-heading
+ a.face=vx>0?(-heading&7):heading
+ }
  indexTargets()
  advanceShots(dt)
  if(strike){
@@ -603,11 +611,158 @@ function step(dt){
  }
 }
 
-const scorch=imageOf(100,100,1,()=>{
- let g=c.createRadialGradient(0,0,0,0,0,50)
- g.addColorStop(0,'#1c1512bb');g.addColorStop(1,'#301b1000');oval(0,0,50,50,g)
- for(let i=0;i<100;i++){let a=rand()*tau,r=rand()*44;oval(r*Math.cos(a),r*Math.sin(a),rand()*2,rand()*2,'#2c211d6b')}
+// Ground residue is stamped once per casualty. Redrawing the battlefield
+// costs one blit even after thousands of hits. Resolve it below live units.
+const residue=canvas(840,1080),dust=residue.getContext('2d')
+dust.scale(2,2)
+// Use the same world coordinates as navigation. Smoke can roll across a
+// ledge, but the blast crater stays on the valley floor.
+dust.beginPath()
+for(let outline of [perimeter,...mesas]){
+ dust.moveTo(outline[0],outline[1])
+ for(let i=2;i<outline.length;i+=2)dust.lineTo(outline[i],outline[i+1])
+ dust.closePath()
+}
+dust.save()
+let lastFade=0
+function clearDamage(){
+ // Clear outside the clip as well, including antialiased cliff edges.
+ dust.restore()
+ dust.clearRect(0,0,420,540)
+ dust.save()
+ dust.clip('evenodd')
+ lastFade=0;debris.length=0
+}
+function gradient(r,colors){
+ let g=c.createRadialGradient(0,0,0,0,0,r)
+ colors.forEach((s,i)=>g.addColorStop(i/(colors.length-1),s))
+ oval(0,0,r,r,g)
+}
+const wrecks=Array.from({length:16},(_,i)=>imageOf(16,16,2,()=>{
+ let charred=i>=8
+ gradient(7,charred?['#26180fe2','#29181564','#321f1600']:['#561f1dd9','#63212272','#66302500'])
+ for(let j=0;j<13;j++){
+ let a=rand()*tau,r=rand()**1.3*7
+ oval(Math.cos(a)*r,Math.sin(a)*r,.34+rand()*.86,.28+rand()*.8,charred?'#2c211ad5':'#731914cf')
+ }
+ local(0,0,.68,()=>{
+ oval(0,0,3.3,2.4,charred?'#181a17':'#39372a')
+ oval(3,1,1.4,1.3,charred?'#483629':'#635438')
+ line([-3,2,-1,1,1,3],'#29251b',1.3)
+ line([1,-1,3,-3],charred?'#cb6025':'#9a6642',.8)
+ },rand()*tau)
+}))
+const crater=imageOf(144,144,1,()=>{
+ gradient(70,['#1c1311ed','#251c18c7','#36261e59','#52332000'])
+ for(let j=0;j<210;j++){
+ let a=rand()*tau,r=rand()**.65*55,u=r*Math.cos(a),v=r*Math.sin(a)
+ oval(u,v,.7+rand()*2.4,.5+rand()*1.6,'#21181561')
+ if(j%5===0)line([u*.5,v*.5,u,v],'#20171351',rand()*1.6)
+ }
+ for(let j=0;j<100;j++){
+ let a=rand()*tau,r=18+rand()*9,x=r*Math.cos(a),y=r*Math.sin(a)
+ oval(x,y,rand()*3,rand()*2,Math.sin(a)<0?'#130e0dc2':'#e79d4444')
+ }
 })
+function stamp(a,x,y,s){dust.drawImage(a,x-s/2,y-s/2,s,s)}
+function drawGroundDamage(){
+ if(!waveKills&&clock===0)return
+ if(clock-lastFade>.5){
+ dust.globalCompositeOperation='destination-out'
+ dust.fillStyle='rgba(0,0,0,'+(1-Math.exp(-.09*(clock-lastFade)))+')'
+ dust.fillRect(0,0,420,540)
+ dust.globalCompositeOperation='source-over'
+ lastFade=clock
+ }
+ c.globalAlpha=.88;c.drawImage(residue,0,0,420,540);c.globalAlpha=1
+}
+const hot=imageOf(64,64,1,()=>gradient(32,['#ffffed','#ffe688cd','#ff9b366b','#ff610000']))
+const ion=imageOf(48,48,1,()=>gradient(24,['#ffffff','#9ef9ffea','#44a8ff77','#2c99ff00']))
+const plume=Array.from({length:6},(_,i)=>imageOf(48,48,1,()=>{
+ let pale=i<3
+ for(let j=0;j<19;j++){
+ let a=rand()*tau,r=rand()*12
+ local(Math.cos(a)*r,Math.sin(a)*r,1,()=>{
+ gradient(6+rand()*6,pale?['#cdc4b4c2','#a0989159','#94918f00']:['#433a35e3','#50464783','#42393200'])
+ })
+ }
+}))
+function sprite(pic,x,y,size){c.drawImage(pic,x-size*.5,y-size*.5,size,size)}
+// A finite number of moving fragments. Landing marks are still drawn if
+// an airstrike hits more bodies at once than the fragment budget allows.
+function casualty(a,kind,u,v){
+ const h=Math.imul(a.id+1,0x45d9f3b)>>>0
+ const pic=wrecks[(h>>8&7)+(kind==='fire'?8:0)]
+ const thrown=kind==='blast',size=a.t===3?26:a.t===2?15:12
+ let scatter=((h>>16&255)/255-.5)*1.2,dist=thrown?6+(h%25):kind==='fire'?1:2+h%7
+ let dx=(u-scatter*v)*dist,dy=(v+scatter*u)*dist
+ if(!roadAt(a.x+dx,a.y+dy)){dx*=.28;dy*=.28}
+ let flying=debris.length<192&&(a.t===3||h%(thrown?4:3)===1)
+ if(!flying){stamp(pic,a.x+dx*.35,a.y+dy*.35,size);return}
+ debris.push({x:a.x,y:a.y,dx,dy,pic,size,kind,life:thrown?.37:kind==='fire'?.31:.18,born:clock,spin:h&7})
+}
+function drawFragments(){
+ let keep=0
+ for(let p of debris){
+ let t=(clock-p.born)/p.life
+ if(t>=1){
+ stamp(p.pic,p.x+p.dx,p.y+p.dy,p.size)
+ continue
+ }
+ debris[keep++]=p
+ let x=p.x+p.dx*t,y=p.y+p.dy*t
+ if(p.kind==='fire'){
+ c.globalAlpha=1-t
+ sprite(hot,x,y-8*t,8)
+ sprite(plume[3+p.spin%3],x+4*t,y-11*t,4+12*t)
+ }else{
+ let z=(p.kind==='blast'?36:12)*t*(1-t)
+ c.globalAlpha=.54*(1-t)
+ oval(x,y,p.size*.19,p.size*.1,'#1e1813')
+ c.globalAlpha=1-t*.62
+ c.drawImage(army,((p.spin+Math.floor(t*6))&7)*tile,2*tile,tile,tile,x-3,y-z-3,6,6)
+ if(t<.44){
+ sprite(p.kind==='arc'?ion:hot,x,y-z,11*(1-t))
+ c.drawImage(army,p.spin*tile,14*tile,tile,tile,x-3,y-z-3,6,6)
+ }
+ }
+ }
+ debris.length=keep;c.globalAlpha=1
+}
+// Bake the blast into animation frames. First a hot core, then a broken
+// outward roll of smoke and a slower, drifting center.
+const shellFrames=Array.from({length:26},(_,j)=>imageOf(144,144,1,()=>{
+ let t=j/25,q=1-(1-t)**3,r=q*45
+ if(t<.35){
+ c.globalAlpha=1-t/.35
+ sprite(hot,0,0,110+q*29)
+ for(let i=0;i<11;i++){
+ let a=i*2.4,x=Math.cos(a)*r*.65,y=Math.sin(a)*r*.65
+ oval(x,y,11+q*6,10+q*6,i%2?'#ffb734':'#ffe490')
+ }
+ oval(0,0,9+r*.48,9+r*.48,'#fffce3')
+ }
+ for(let i=0;i<23;i++){
+ let a=i*2.4,s=r*(.8+.2*Math.sin(13*i))
+ c.globalAlpha=Math.min(1,t*9)*(1-t)**1.4
+ sprite(plume[i%3],Math.sin(a)*s+7*t,Math.cos(a)*s-7*t,10+24*q+(i%3)*3)
+ }
+ for(let i=0;i<6;i++){
+ c.globalAlpha=Math.min(1,t*3.8)*(1-t)*.8
+ sprite(plume[3+i%3],Math.sin(i*2.4)*r*.4+7*t,Math.cos(i*2.4)*r*.36-13*t,17+q*40)
+ }
+ for(let i=0;i<21&&t<.62;i++){
+ let a=i*2.4,d=(i%5+6)*6*(1-(1-t/.62)**2)
+ let x=d*Math.cos(a),y=d*Math.sin(a)-t*(.62-t)*78
+ c.globalAlpha=1-t/.62
+ line([x*.86,y*.86,x,y],i%3?'#fff4ac':'#422219',1.1+i%2)
+ }
+ c.globalAlpha=1
+}))
+function detonate(x,y,r){
+ stamp(crater,x,y,r*2.75)
+ effects.push({blast:true,x,y,r,life:1.04,max:1.04})
+}
 let sx,sy,ratio,width,height
 function resize(){
  width=field.clientWidth;height=field.clientHeight;ratio=Math.min(2,Math.max(1.5,devicePixelRatio))
@@ -627,34 +782,26 @@ function render(now,dt){
  c.drawImage(bg,1500,100,300,1200,420+k,0,150,600)
  }
  
- for(let m of marks){
- m.life-=dt;c.globalAlpha=Math.max(0,Math.min(1,m.life*.4))
- c.drawImage(scorch,m.x-m.r,m.y-m.r,m.r*2,m.r*2)
- }
- c.globalAlpha=1;marks=marks.filter(m=>m.life>0)
- let visible=0
- c.fillStyle='#582d20'
- for(let p of debris){
- p.age+=dt
- if(p.age>=1.65)continue
- debris[visible++]=p
- let f=1-p.age/1.65
- c.globalAlpha=.64*f
- c.fillRect(p.x-1.8,p.y-1,3.6,2.5)
- c.fillRect(p.x+((p.id%9)-4),p.y-3,1.5,1.5)
- }
- debris.length=visible;c.globalAlpha=1
- 
+ drawGroundDamage()
  const blend=mode==='battle'?Math.min(1,acc/tick):1
+ const marching=mode==='battle'
  for(let a of units){
  if(a.y< -10)continue
- let x=a.x0+(a.x-a.x0)*blend
- let s=a.t===3?13:a.t===2?6.5:5
- let y=a.y0+(a.y-a.y0)*blend+Math.sin(now*.009+a.id*4)*.44
- c.drawImage(sprites[a.t],x-s/2,y-s/2,s,s)
- if(freeze||a.chill>0||a.flash>0){c.fillStyle=a.flash>0?'#fffad6d9':'#78edff99';c.fillRect(x-1.4,y-1.4,2.8,2.8)}
+ let x=a.x0+(a.x-a.x0)*blend,y=a.y0+(a.y-a.y0)*blend
+ let s=unitSize[a.t]*(1+((a.id%7)-3)*.032)
+ let row=a.t?a.t+3:(a.id*17%13)&3
+ let frame=a.face+((a.stride|0)&1)*8
+ if(a.flash>0&&!a.heat)row+=14
+ else if(freeze||a.chill>0)row+=7
+ if(!marching){
+ x+=Math.sin(a.id*1.73)*.47
+ y+=Math.sin(now*.003+a.id*4)*.26+Math.cos(a.id*.51)*.6
+ }
+ c.drawImage(army,frame*tile,row*tile,tile,tile,x-s/2,y-s/2,s,s)
+ if(a.flash>0&&a.heat)sprite(hot,x,y,4.6)
  if(a.t===3){box(x-15,y-12,30,3,1,ink);box(x-15,y-12,30*Math.max(0,a.hp/a.max),3,1,'#ff4848')}
  }
+ drawFragments()
  mounts()
  if(strike){
  let {x,y,time}=strike
@@ -675,16 +822,32 @@ function render(now,dt){
  }
  for(let p of effects){
  let f=p.life/p.max;c.globalAlpha=Math.max(0,f)
- if(p.width){
+ if(p.blast){
+ let size=p.r*3.1
+ c.globalAlpha=1
+ sprite(shellFrames[Math.min(25,Math.floor((1-f)*26))],p.x,p.y,size)
+ }else if(p.width){
  if(p.color==='#98faff'){
  let x=(p.x+p.tx)*.5,y=(p.y+p.ty)*.5
  let pts=[p.x,p.y,x+(p.y-p.ty)*.095,y+(p.tx-p.x)*.095,p.tx,p.ty]
- line(pts,'#48d9ff70',4);line(pts,'#e3ffff',1.4)
+ line(pts,'#48d9ff70',4.5);line(pts,'#e3ffff',1.1)
+ sprite(ion,p.tx,p.ty,12+f*5)
  }else{
- line([p.x,p.y,p.tx,p.ty],'#ff901f50',p.width*3)
- line([p.x,p.y,p.tx,p.ty],p.color,p.width)
+ let shot=p.color==='#fff1a9',spark=p.color==='#ff9635'
+ if(shot){
+ // A short hot streak moves with the leading edge of the round.
+ let x=p.tx+(p.x-p.tx)*.48,y=p.ty+(p.y-p.ty)*.48
+ line([x,y,p.tx,p.ty],'#ffad3f70',2.6)
+ line([x,y,p.tx,p.ty],'#fffad0',.95)
+ }else{
+ sprite(hot,p.tx,p.ty,spark?12:16)
+ line([p.x,p.y,p.tx,p.ty],'#fffbd7',spark?1.5:2.4)
+ if(spark)for(let i=0;i<3;i++){
+ let a=i*2.4+p.x,r=4+12*(1-f),u=Math.cos(a)*r,v=Math.sin(a)*r
+ line([p.tx+.52*u,p.ty+.52*v,p.tx+u,p.ty+v],'#fff4ad',.9)
  }
- oval(p.tx,p.ty,p.width*1.8,p.width*1.8,'#fffac5')
+ }
+ }
  }else{
  let s=(1-f*f)*p.r
  oval(p.x,p.y,s,s,p.color+'77',p.color,4*f)

@@ -126,90 +126,157 @@ function base(){
  oct(210,568,10,'#183c41','#49ded3')
  line([205,570,210,564,215,570],'#74fff2',2)
 }
+// The cliffs follow the navigation polygons. A chamfer distance map gives
+// them broken ledges without changing the walkable area.
 function terrain(){
  const w=1800,h=1400,bg=canvas(w,h)
  c=bg.getContext('2d',{willReadFrequently:true});c.scale(2,2);c.translate(240,50)
  roads(0)
- let data=c.getImageData(0,0,w,h),pixels=data.data
- let rock=new Uint8Array(w*h),n=new Float32Array(w*h)
+ const data=c.getImageData(0,0,w,h),rgba=data.data
+ const rock=new Uint8Array(w*h),depth=new Uint8Array(w*h).fill(100)
+ for(let i=0;i<rock.length;i++)rock[i]=rgba[i*4+3]<128?1:0
+ for(let i=w+1;i<rock.length-w-1;i++){
+ if(rock[i]!==rock[i-1]||rock[i]!==rock[i-w]||rock[i]!==rock[i+1]||rock[i]!==rock[i+w])depth[i]=0
+ else depth[i]=Math.min(depth[i-1]+3,depth[i-w]+3,depth[i-w-1]+4,depth[i-w+1]+4,100)
+ }
+ for(let i=rock.length-w-2;i>w;i--){
+ depth[i]=Math.min(depth[i],depth[i+1]+3,depth[i+w]+3,depth[i+w+1]+4,depth[i+w-1]+4)
+ }
+ // Sample a periodic texture so the noise is computed once at startup.
+ const n=new Float32Array(512*512),fine=n.slice(),broad=n.slice()
  for(let i=0;i<n.length;i++)n[i]=rand()-.5
  function noise(x,y,s){
- let u=x/s,v=y/s,i=(u|0)+(v|0)*w
- u%=1;v%=1
- return (n[i]*(1-u)+n[i+1]*u)*(1-v)+(n[i+w]*(1-u)+n[i+w+1]*u)*v
+ let u=x/s,v=y/s,i=u|0,j=v|0,k=512/s-1
+ u-=i;v-=j
+ let a=i&k,b=(i+1)&k,l=(j&k)*512,m=((j+1)&k)*512
+ return (n[l+a]*(1-u)+n[l+b]*u)*(1-v)+(n[m+a]*(1-u)+n[m+b]*u)*v
  }
- for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
- let j=i+Math.round(noise(x,y,12)*5)+Math.round(noise(x+41,y,8)*5)*w
- rock[i]=pixels[j*4+3]>120?0:1
+ for(let y=0,i=0;y<512;y++)for(let x=0;x<512;x++,i++){
+ fine[i]=n[i]*16+noise(x,y,4)*21+noise(x,y,8)*33+noise(x,y,16)*24
+ broad[i]=noise(x+67,y,32)*22+noise(x,y,64)*28+noise(x,y,128)*31
  }
+ const sand=[195,172,115],earth=[167,137,83],cap=[126,65,37],face=[91,43,26],seam=[55,30,21]
  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
- let k=i*4,high=rock[i],grain=n[i]*18+noise(x,y,4)*17+noise(x,y,13)*23+noise(x,y,44)*27+noise(x,y,127)*40
- let a=high?[87,72,54]:[186,158,108],f=1
- if(high){
- if(!rock[i+w]||!rock[i+1])f=.46
- else if(!rock[i+4*w+2])f=.64
- else if(!rock[i+w*9+3])f=.48
- else if(!rock[i+12*w+5])f=.77
- else if(!rock[i-w]||!rock[i-1])f=1.55
- else if(!rock[i-4*w-2])f=1.25
- else if(!rock[i-8*w-4])f=1.12
- grain+=noise(x+250,y,6)*29
+ let j=(x&511)+((y&511)<<9),f=fine[j],b=broad[j]
+ let distance=depth[i]/6,edge=distance+Math.min(1,distance*.36)*(b*.11+f*.052)
+ let tone,light=f*.7+b*.72
+ if(rock[i]){
+ let sun=depth[i+w*2+1]>depth[i-w*2-1]
+ tone=cap
+ if(distance<.65)tone=seam
+ else if(edge<3.8){
+ tone=face
+ light+=sun?44:-10
+ if(edge<1.3)light-=14
+ if(edge>2.9)light+=sun?21:10
+ }else if(edge<5.2)light+=sun?37:20
+ else if(edge<8.5)light+=7
+ else if(edge<9.1)light-=15
+ else if(edge<10.3)light+=10
+ else light+=b>.5?4:-4
  }else{
- if(rock[i-w]||rock[i-1])f=.41
- else if(rock[i-8*w-4])f=.57
- else if(rock[i-w*13-7])f=.72
- else if(rock[i+w*4]||rock[i+4])f=.86
+ const shade=depth[i-w*3-3]<depth[i]
+ tone=edge<3?earth:sand
+ light=f*.86+b*.6
+ if(distance<.5)light-=52
+ else if(shade&&edge<6)light-=75-10*edge
+ else if(edge<8)light-=9
  }
- for(let j=0;j<3;j++)pixels[k+j]=(a[j]+grain)*f
- pixels[k+3]=255
+ let k=i*4
+ rgba[k]=tone[0]+light;rgba[k+1]=tone[1]+light*.94;rgba[k+2]=tone[2]+light*.75;rgba[k+3]=255
  }
  c.putImageData(data,0,0)
- for(let j=0;j<17500;j++){
- let x=rand()*900-240,y=rand()*700-50,s=rand()**5*2.1+.22
- if(roadAt(x,y))s*=.43
- oval(x+.6*s,y+.7*s,s,s*.66,'#291e1677')
- oval(x,y,s,s*.66,'#ffdeb838')
+ // Flat chipped stone, with a shaded side and a sunlit bevel.
+ function slab(x,y,r){
+ let a=r*(.5+rand()*.44),b=r*(.65+rand()*.35)
+ path([x-r,y,x+a,y-b*.4,x+r+1,y+b*.7,x+a,y+b*1.2,x-a,y+b],'#36201793')
+ path([x-r,y,x-a,y-b*.72,x+a*.65,y-b,x+r,y+b*.26,x+a*.42,y+b*.7,x-a,y+b*.55],'#874f31','#57301e',.55)
+ path([x-r,y,x-a,y-b*.72,x+a*.65,y-b,x+r,y+b*.26,x-a*.6,y+b*.18],'#aa6941')
+ line([x-r,y,x-a,y-b*.72,x+a*.65,y-b],'#da935b',.6)
  }
- // Broken scrub and rock shadows on the high ground.
- for(let j=0;j<1050;j++){
- let x=rand()*570-75,y=rand()*540
- if(roadAt(x,y))continue
- for(let k=0;k<9;k++){
- let u=x+rand()*13,v=y+rand()*10,r=rand()*2+.4
- oval(u+1,v+1,r*1.2,r,'#28241770')
- oval(u,v,r,r*.9,rand()>.4?'#606039':'#454a31')
- oval(u-.3,v-.55,r*.65,r*.35,'#9f9b5c99')
+ for(let j=0;j<960;j++){
+ let x=rand()*900-240,y=rand()*680-42
+ let idx=((x+240)*2|0)+((y+50)*2|0)*w
+ if(!rock[idx]||depth[idx]<43)continue
+ let r=1+rand()**2*4
+ slab(x,y,r)
+ for(let a=0;a<6;a++)slab(x+(rand()-.5)*r*5,y+(rand()-.5)*r*4,.35+rand()*r*.51)
  }
+ for(let j=0;j<8300;j++){
+ let x=rand()*420,y=rand()*532,idx=((x+240)*2|0)+((y+50)*2|0)*w
+ if(rock[idx]||depth[idx]>38&&rand()>.12)continue
+ let s=.22+rand()**3*1.25
+ oval(x,y,s,s*.72,'#60412a68')
+ oval(x-.15,y-.28,s*.8,s*.44,'#f2d48a90')
  }
- for(let j=0;j<380;j++){
- let x=rand()*900-240,y=rand()*690-40
- if(roadAt(x,y))continue
- for(let k=0;k<7;k++){
- let u=x+rand()*16,v=y+rand()*12,s=rand()*3.2
- oct(u+1,v+2,s,'#24181788');oct(u,v,s,'#62553e')
- line([u-s,v,u-s*.5,v-s,u+s*.4,v-s],'#938464',.9)
+ // Faded tread marks into the checkpoint and field stores near the gate.
+ for(let side of [-1,1]){
+ for(let j=0;j<27;j++){
+ let x=210+side*(13+j*j*.05),y=534-j*2.7
+ line([x-2,y,x+2,y-.5*side],'#66503640',1.3)
  }
- }
- for(let [x,y] of [[42,241],[361,284],[135,172],[43,508],[372,481],[102,405],[306,105],[4,40],[382,228]]){
- cargo(x,y,16,7,'#624e3c',.1);cargo(x+4,y+10,14,6,'#6b7263',.1)
- }
- for(let d of [-1,1]){
  for(let j=0;j<6;j++){
- let x=210+d*46
+ let x=210+side*46
  line([x,501+j*6,x,504+j*6],'#ffefbe99',1.5)
  }
+ }
+ for(let [x,y] of [[51,507],[335,482],[355,496],[110,495],[296,514]]){
+ cargo(x,y,15,7,'#59422c',.1);cargo(x+4,y+9,14,6,'#707054',.1)
  }
  base()
  c=ctx;return bg
 }
-function monster(t){
- let color=['#65882a','#b25c28','#39503a','#b23b20'][t]
- oval(1,1.4,4,3,'#1c1713aa')
- oval(0,0,4,3.4,color,'#192111',1.25)
- oval(-.8,-1,2.35,1.8,['#9abd41','#ffae33','#718458','#ff8852'][t])
- line([3,0,4,4],'#231c16',1.2)
+// Facing is baked into a small atlas. Each moving body still costs only
+// one canvas blit, including its shadow, stride, armor and weapon.
+const unitSize=[7.05,6.55,8.2,18]
+const tile=24,army=canvas(16*tile,21*tile)
+function paintSoldier(kind,step){
+ let heavy=kind===5||kind===6,boss=kind===6,runner=kind===4
+ let skin=['#3f763c','#536e2f','#287043','#4e7142','#b16431','#677644','#c45e34'][kind]
+ let light=['#7ea94c','#98aa4c','#67a65f','#92a962','#f19d47','#98a486','#ff9f43'][kind]
+ let dark='#192916',size=heavy?1.12:runner?.86:1
+ c.scale(size,size)
+ // Front is down. Runners lean forward and carry no shield.
+ for(let side of [-1,1]){
+ let foot=side*step
+ oval(side*1.8,foot*2.3,1.55,1.9,'#2b291f')
+ oval(side*4,-foot*1.95,1.6,2.08,skin,dark,.6)
+ }
+ oval(0,-.5,4.3,3.75,skin,dark,.95)
+ if(heavy){
+ path([-5,-1,-4,-4,0,-5,4,-4,5,-1,3,1,-3,1],boss?'#a33920':'#485440','#212625',.8)
+ line([-4,-2,0,-4,4,-2],boss?'#ffc555':'#a8babc',1.1)
+ }else if(kind===1||runner)line([-3,1,2.5,-3],'#614126',1.4)
+ oval(0,1.4,2.85,2.7,skin,dark,.7)
+ oval(-.5,1,2.05,1.66,light)
+ if(!runner){
+ let y=-step*1.6
+ line([4.6,y-3,5.7,y+3.3],'#33281c',1.05)
+ path([4.6,y+2.1,6.9,y+1.1,7,y+4.3,5.2,y+4.1],heavy?'#dce1ce':'#a09e74','#263021',.45)
+ }
+ if(heavy){
+ oval(-4.5,step,2.3,3.2,boss?'#b44421':'#4a5e53','#22281f',.72)
+ line([-5.5,step-2,-5.5,step+1.8],'#c3ae7c',.8)
+ }
+ if(boss)for(let s of [-1,1])path([s*2,2,s*6,5,s*4,.5],'#ffdd9c','#5d281c',.45)
 }
-const sprites=[0,1,2,3].map(t=>imageOf(12,12,2,()=>monster(t)))
+{
+ let old=c;c=army.getContext('2d')
+ for(let k=0;k<7;k++)for(let step=0;step<2;step++)for(let d=0;d<8;d++){
+ let x=(d+step*8+.5)*tile,y=(k+.5)*tile
+ local(x,y,1.43,()=>{
+ oval(1,1.8,5.3,4.8,'#211b136b')
+ local(0,0,1,()=>paintSoldier(k,step?1:-1),d*tau/8)
+ })
+ }
+ // A frozen silhouette uses the same poses and alpha edges.
+ c.drawImage(army,0,0,army.width,7*tile,0,7*tile,army.width,7*tile)
+ c.drawImage(army,0,0,army.width,7*tile,0,14*tile,army.width,7*tile)
+ c.globalCompositeOperation='source-atop'
+ c.fillStyle='#fffbe9ef';c.fillRect(0,14*tile,army.width,7*tile)
+ c.fillStyle='#85ebffe0';c.fillRect(0,7*tile,army.width,7*tile)
+ c=old
+}
 function icons(){
  document.querySelectorAll('i[data-art]').forEach(el=>{
  let t=el.dataset.art

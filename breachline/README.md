@@ -24,4 +24,8 @@ The terrain field rebuilds on placement, relocation and sale so crowds split aro
 
 Wave ten sends 13,500 enemies over the course of the wave. Reinforcements wait when 3,800 are active. The cap also applies at double speed.
 
+## Battlefield visuals
+
+The layered sandstone cliffs follow the collision map. Enemy sprites use eight headings and two strides, with separate poses for frozen and hit units. Scorch marks and fallen equipment accumulate on a shared ground layer and fade during each wave. Starting a new wave clears the layer. Smoke and flashes use pre-rendered frames, and at most 192 moving debris pieces are active at once.
+
 Barlow Condensed is bundled under the SIL Open Font License. See Barlow-license.txt. The numbered MP3s are original sound effects generated with Sound.
