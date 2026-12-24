@@ -162,6 +162,8 @@ function crowd(dt){
  const count=units.length
  for(let i=0;i<count;i++){
  let a=units[i],j=index(a.x,a.y),speed=a.speed*(freeze>0?.15:1)*(a.chill>0?.52:1)
+ if(a.fragile>clock)speed*=1-rank('frost_ice')*.05/.52
+ if(a.burn>0&&a.burner?.type==='flame'&&rank('flame_slow'))speed*=.75
  a.chill-=dt;a.flash-=dt
  a.x0=a.x;a.y0=a.y
  let u=dx[j],v=dy[j]

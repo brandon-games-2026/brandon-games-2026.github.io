@@ -8,7 +8,7 @@ Start on Dogleg with one autocannon. Tap the map or drag a weapon from the rack 
 
 Pinch to zoom and use two fingers to pan. Tap Fit to reset the camera. Launch locks the layout for that attempt. Tap ahead of a group to fire a missile. Hold to slow time and preview the blast, slide to aim, then release to fire. The bottom bar shows enemies waiting to enter, enemies on the field and missile cooldown. Tap the pause button to review the controls.
 
-Kills earn parts at the end of each attempt, including defeats. Buy permanent upgrades in the workshop. The first victory on each map awards a weapon license and opens the next map. A perfect clear awards a medal for special upgrades. Parts are repeatable, licenses and medals are awarded once per map. The game saves purchases, results and the last deployed layout per map in local storage under breachlineOps1. Reloading returns you to planning.
+Kills earn parts at the end of each attempt, including defeats. Buy permanent upgrades in the workshop. In Standard, the first victory on each map awards a weapon license and opens the next map. A perfect clear awards a medal for special upgrades. Each license and medal can be earned once. The game saves purchases, results and the last deployed layout per map in local storage under breachlineOps1. Reloading returns you to planning.
 
 | Operation | Enemies |
 | --- | ---: |
@@ -17,6 +17,8 @@ Kills earn parts at the end of each attempt, including defeats. Buy permanent up
 | Copper run | 1,700 |
 | Fault line | 3,400 |
 | Red Basin | 6,400 |
+
+Clear Red Basin to open Veteran. Elite, Siege and Onslaught follow in order. Each tour revisits the same five routes with larger, faster and tougher hordes. The final Onslaught operation sends 21,160 attackers. New tours start with your previous layout for each map and save edits and records separately. Later first wins include a bonus of 80 to 640 parts. You can replay any unlocked operation to earn more parts.
 
 By default, focused cannons and flamethrowers sweep back and forth even when the lane empties. Keep the sweep narrow to fire along a lane or widen it to cover a junction. Switching to automatic tracking trades damage for flexibility. Burning enemies continue taking damage after leaving the flame. A new hit refreshes the burn. Mortars lead dense groups and Tesla coils chain through nearby enemies.
 
@@ -39,13 +41,15 @@ Tap Range during planning or tap a locked weapon to try it. Pick a turret, repos
 | Saw launcher | Aim along a straight stretch to hit on both passes | 13 parts |
 | Missile rack | Cover a fork with guided rockets that seek separate groups | 22 parts |
 
-A frost pulse exposes enemies for 1.8 seconds. All other attacks deal 35% more damage during that window, up to 55% with Deep freeze. The results tally shows assists separately from kills. The saw can cut through 12 enemies per pass before upgrades. Each rack launches three rockets, up to five with Extra tube. Command missiles still use a separate cooldown.
+A frost pulse exposes enemies for 1.8 seconds, up to 2.8 with Permafrost. All other attacks deal 35% more damage during that window, up to 55% with Deep freeze. The results tally shows assists separately from kills. The saw can cut through 12 enemies per pass before upgrades. Each rack launches three rockets, up to five with Extra tube. Command missiles still use a separate cooldown.
 
 ## Upgrade trees
 
-Open Workshop to explore the 40 permanent campaign upgrades. Drag the tree to pan and pinch to zoom. Use the centre control between − and + to fit the entire tree and tap it again to return to your selection. Tap any node to see its prerequisites, price, current effect and next rank. The separate Upgrade or Unlock button spends the displayed currency. A green dot marks an affordable purchase and a check marks a completed upgrade.
+Open Workshop to explore 128 permanent campaign upgrades with 404 ranks. Drag the tree to pan and pinch to zoom. Use the centre control between − and + to fit the entire tree and tap it again to return to your selection. Tap any node to see its prerequisites, price, current effect and next rank. The separate Upgrade or Unlock button spends the displayed currency. A green dot marks an affordable purchase and a check marks a completed upgrade.
 
-Tap Branches to jump to a weapon or field system. Tap the ready count to cycle through available purchases. A locked perk links to the required upgrade. You can also jump from a deployed turret or a locked weapon directly to its branch. The Survival tech lab has its own six-node tree and uses tech cores.
+Each of the ten turrets and the command missile has two specialization paths. Invest in both or focus on one. Firepower and Rangefinder (Blast casing on missiles) lead to weapon-specific modifications. Both paths end in purple mastery nodes. Unlock each mastery with three ranks of the preceding upgrade and 960 parts. For example, the laser can split its sweep, ignite enemies or do both.
+
+Tap Branches to see rank progress and jump to a weapon or field system. Use the bottom left arrows to step through that branch. Tap the ready count to cycle through available purchases. A locked perk links to the required upgrade. You can also jump from a deployed turret or a locked weapon directly to its branch. The Survival tech lab has its own six-node tree and uses tech cores.
 
 Overcharge adds 20% damage per rank. Each cannon penetration retains 79% of the previous hit’s damage in operations.
 

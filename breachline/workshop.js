@@ -54,7 +54,7 @@ const workshop=(()=>{
   tech3:['Recharge rate',100,15,'%'],tech4:['Blast radius',100,10,'%'],tech5:['Turret range',100,6,'%']
  }
  const tips={
-  guns:'Deploy an additional autocannon on every map.',rpm:'Shorten the pause between rounds and bursts.',pierce:'Each extra hit keeps 79% of the previous hit’s damage.',
+  guns:'Deploy an additional autocannon on every map.',rpm:'Shorten the pause between rounds and bursts.',
   tech0:'Raise damage for every survival turret.',tech2:'Reinforce the gate in this run and future runs.',tech4:'Widen the blast of mortars, rockets and airstrikes.',tech5:'Increase the effective range of every turret.',
   prism:'Catch more enemies along both edges of the laser.',brittle:'Other weapons deal more damage to enemies exposed by Frost.',
   bonus:'Collect extra parts after every operation, including defeats.',power:'Boost every turret and add 1 damage to command missiles.',
@@ -71,7 +71,7 @@ const workshop=(()=>{
  const can=p=>campaign?available(p):canLearn(p.index)
  const funds=k=>campaign?balance(k):meta.gems
  const label=p=>p.unlock?kinds[p[0]][0]:p[1]
- const art=p=>p.unlock||p[0]==='guns'?pic(p.group):campaign?svg(p[0]):pic(p.group)
+ const art=p=>p.unlock||p[0]==='guns'?pic(p.group):campaign?svg(advanced.get(p[0])?.icon||p[0]):pic(p.group)
  function build(){
   data=campaign?branches.flatMap(([group,category,tree])=>tree.map(n=>Object.assign([...n],{group,category,unlock:n[0]===group}))):
    talents.map(([group,title,desc],index)=>Object.assign(['tech'+index,title,desc,2,4,index<3?null:'tech'+(index-3),'cores'],{index,group,category:'Survival'}))
@@ -80,30 +80,33 @@ const workshop=(()=>{
    p.money=p[6]||'parts'
    p.children=data.filter(n=>n[5]===p[0])
    p.parent=byId[p[5]]
-   p.color=colors[p.money]
+   p.mastery=advanced.get(p[0])?.depth===3
+   p.color=p.mastery?'#db9cff':colors[p.money]
    if(p[0]==='surge')p.category='Tesla coil'
   }
   roots=campaign?spokes.map(id=>byId[id]):data.slice(0,3)
-  // Divide the second ring by the number of leaves, not by the number
-  // of branches. A three-way fork needs more room than a single path.
-  function place(p,a,r){
-   p.x=Math.round(Math.sin(a)*r);p.y=-Math.round(Math.cos(a)*r)
-  }
-  let forks=roots.flatMap(p=>p.children)
-  roots.forEach((p,i)=>place(p,tau*i/roots.length,campaign?186:105))
-  forks.forEach((p,i)=>{
-   let angle=tau*i/forks.length
-   let distance=campaign?314:212
-   for(let q=p;q;q=q.children[0]){
-    place(q,angle,distance)
-    distance+=102
+  // Keep each weapon on a spoke. Split its descendants into parallel
+  // tracks, keeping their lateral position when a sibling track ends.
+  roots.forEach((root,i)=>{
+   let a=tau*i/roots.length
+   function place(p,r,shift){
+    p.x=Math.round(Math.sin(a)*r+Math.cos(a)*shift)
+    p.y=Math.round(-Math.cos(a)*r+Math.sin(a)*shift)
+    let n=p.children.length
+    p.children.forEach((q,j)=>{
+     let offset=n===1?shift:(j-(n-1)/2)*84
+     if(n>1&&p!==root)offset+=shift
+     if(shift===42&&(root[0]==="guns"||root[0]==="radius"))offset=84
+     place(q,!campaign?212:p===root?380:r+115,offset)
+    })
    }
+   place(root,campaign?186:105,0)
   })
   extent={x:Math.max(...data.map(p=>Math.abs(p.x)))+51,y:Math.max(...data.map(p=>Math.abs(p.y)))+54}
  }
  function state(p){
   if(rankOf(p)>=p[4])return 'maxed'
-  if(p.parent&&!rankOf(p.parent))return 'locked'
+  if(p.parent&&rankOf(p.parent)<required(p))return 'locked'
   return can(p)?'ready':'open'
  }
  function iconButton(key,action,title){
@@ -119,7 +122,7 @@ const workshop=(()=>{
    '<div id="atlas"><div id="plane"></div></div>'+
    '<div class="treeTools"><button data-action="branches">'+svg('branches')+(campaign?'Branches':'Research')+'</button><button data-action="nextReady" id="ready"></button></div>'+
    '<div class="mapTools">'+iconButton('minus','zoomOut','Zoom out')+iconButton('home','fitTree','Show entire tree')+iconButton('plus','zoomIn','Zoom in')+'</div>'+
-   '<div class="workHint">Drag to pan · Pinch to zoom</div><div id="inspector" aria-live="polite"></div><div id="directory" hidden></div>')
+   (campaign?'<div class="pathNav">'+iconButton('back','pathPrev','Previous perk')+'<span id="pathIndex"></span>'+iconButton('next','pathNext','Next perk')+'</div>':'<div class="workHint">Drag to pan · Pinch to zoom</div>')+'<div id="inspector" aria-live="polite"></div><div id="directory" hidden></div>')
   view=$('atlas');stage=$('plane')
   redraw()
   cx=cy=0;overview=false
@@ -136,25 +139,34 @@ const workshop=(()=>{
    let d='M'+from.x+' '+from.y+'L'+p.x+' '+p.y
    return '<path data-line="'+p[0]+'" d="'+d+'" stroke="'+p.color+'" class="'+state(p)+(rankOf(p)?' learned':'')+'"/>'
   }).join('')
-  stage.innerHTML='<svg aria-hidden="true" class="links" viewBox="-600 -600 1200 1200">'+
-   (campaign?[186,314,416,518]:[105,212]).map(r=>'<circle r="'+r+'" />').join('')+
+  stage.innerHTML='<svg aria-hidden="true" class="links" viewBox="-1060 -1060 2120 2120">'+
+   (campaign?[186,380,495,610,725,840,955]:[105,212]).map(r=>'<circle r="'+r+'" />').join('')+
    '<g class="wires">'+rays+'</g></svg><div class="core">'+svg('hq')+'</div>'+
+   (campaign?roots.filter(p=>p.group!=='gem').map(p=>'<div class="spokeName" style="left:'+p.x*1.48+'px;top:'+p.y*1.48+'px">'+p.category+'</div>').join(''):'')+
    data.map(p=>{
     let n=rankOf(p),s=state(p)
-    return '<button data-action="node-'+p[0]+'" style="left:'+p.x+'px;top:'+p.y+'px;--tone:'+p.color+'" class="perk '+s+(n?' learned':'')+(p.unlock||p[0]==='guns'?' weapon':'')+'" aria-label="'+label(p)+', '+n+' of '+p[4]+', '+s+'">'+
+    return '<button data-action="node-'+p[0]+'" style="left:'+p.x+'px;top:'+p.y+'px;--tone:'+p.color+'" class="perk '+s+(p.mastery?' mastery':'')+(n?' learned':'')+(p.unlock||p[0]==='guns'?' weapon':'')+'" aria-label="'+label(p)+', '+n+' of '+p[4]+', '+s+'">'+
      '<span>'+art(p)+'</span><small>'+n+'/'+p[4]+'</small>'+(s==='locked'||s==='maxed'?'<em>'+svg(s==='locked'?'lock':'check')+'</em>':'')+'</button>'
    }).join('')
   inspect()
  }
+ function pathNodes(){
+  return data.filter(p=>p.category===focus.category)
+ }
  function inspect(){
+  if(campaign){
+   const path=pathNodes()
+   $('pathIndex').textContent=(path.indexOf(focus)+1)+' / '+path.length
+  }
   let p=focus,n=rankOf(p),s=state(p),k=p.money,full=s==='maxed',locked=s==='locked'
   if(campaign)lastChoice=p[0];else lastTech=p[0]
   let route=new Set()
   for(let q=p;q;q=q.parent)route.add(q[0])
   for(let el of stage.querySelectorAll('.perk'))el.setAttribute('aria-pressed',el.dataset.action==='node-'+p[0])
   for(let path of stage.querySelectorAll('path[data-line]'))path.classList.toggle('route',route.has(path.dataset.line))
-  let stat=stats[p[0]],value=i=>stat?Number((stat[1]+i*stat[2]).toFixed(2))+(stat[3]||''):i?'On':'Off'
+  let stat=advanced.get(p[0])?.metric||stats[p[0]],value=i=>stat?Number((stat[1]+i*stat[2]).toFixed(2))+(stat[3]||''):i?'On':'Off'
   let detail=p.unlock?kinds[p[0]][2]:tips[p[0]]||p[2]
+  if(p[0]==='pierce')detail='Each extra hit keeps '+(79+4*rank('bow_mod0'))+'% of the previous hit’s damage.'
   let statLine=p.unlock?'Weapon':stat?stat[0]:'Incendiary'
   if(p.unlock)value=i=>i?'Unlocked':'Locked'
   let priceTag=token(k)+cost(p)+' '+(cost(p)===1?currencyNames[k].slice(0,-1):currencyNames[k])
@@ -164,9 +176,9 @@ const workshop=(()=>{
   let name=locked?'View '+label(p.parent):full?child?'Next · '+label(child):'Max rank · Browse branches':(p.unlock?'Unlock':'Upgrade')
   let gap=cost(p)-funds(k)
   if(!locked&&!full&&gap>0)name='Need '+gap+' more'
-  let note=full?'Fully upgraded':locked?'Requires '+label(p.parent):gap>0?earn[k]:p.children.length&&!n?'Opens '+p.children.map(label).join(' · '):'Permanent upgrade'
+  let note=full?'Fully upgraded':locked?'Requires '+label(p.parent)+(p.parent[4]>1?' rank '+required(p):''):gap>0?earn[k]:child?'Opens '+label(child)+(required(child)>1?' at rank '+required(child):''):'Permanent upgrade'
   $('inspector').style.setProperty('--tone',p.color)
-  $('inspector').innerHTML='<div class="infoTop"><div class="infoImage">'+art(p)+'</div><div class="caption"><small>'+(p.unlock?'Weapon unlock':p.category)+'</small><h3>'+label(p)+'</h3></div>'+
+  $('inspector').innerHTML='<div class="infoTop"><div class="infoImage">'+art(p)+'</div><div class="caption"><small>'+(p.unlock?'Weapon unlock':p.category+(p.mastery?' · Mastery':''))+'</small><h3>'+label(p)+'</h3></div>'+
    '<div class="levels">'+(full?'MAX':n+' / '+p[4])+'<div>'+Array.from({length:p[4]},(_,i)=>'<span class="'+(i<n?'on':'')+'"></span>').join('')+'</div></div></div>'+
    '<p>'+detail+'</p><div class="change">'+statLine+'<span>'+value(n)+(full?'':svg('next')+'<strong>'+value(n+1)+'</strong>')+'</span></div>'+
    '<div class="workNote">'+note+'</div><button class="workBuy '+s+'" data-action="'+action+'" '+(!locked&&!full&&!can(p)?'disabled':'')+'>'+name+(full?'':'<span>'+priceTag+'</span>')+'</button>'
@@ -180,9 +192,9 @@ const workshop=(()=>{
   el.scrollTop=0
   let list=campaign?branches.map(([group,title])=>[group,title,data.filter(p=>p.category===title)]):data.map(p=>[p.group,label(p),[p]])
   el.innerHTML='<div class="dirHead">Choose a branch'+iconButton('close','branches','Close branches')+'</div><div class="dirGrid">'+list.map(([group,title,tree])=>{
-   let count=tree.filter(can).length
+   let count=tree.filter(can).length,owned=tree.reduce((r,p)=>r+rankOf(p),0),total=tree.reduce((r,p)=>r+p[4],0)
    let start=tree.find(can)||tree.find(p=>state(p)!=='maxed')||tree[0]
-   return '<button data-action="node-'+start[0]+'">'+pic(group)+'<span>'+title+'<small class="'+(count?'active':'')+'">'+(count?count+' ready':tree.reduce((r,p)=>r+rankOf(p),0)+' / '+tree.reduce((r,p)=>r+p[4],0)+' ranks')+'</small></span></button>'
+   return '<button data-action="node-'+start[0]+'">'+pic(group)+'<span>'+title+'<small class="'+(count?'active':'')+'">'+owned+'/'+total+(count?' · '+count+' ready':' ranks')+'</small><i class="meter"><b style="width:'+100*owned/total+'%"></b></i></span></button>'
   }).join('')+'</div>'
   icons()
  }
@@ -290,6 +302,11 @@ const workshop=(()=>{
   if(k==='zoomIn'||k==='zoomOut'){
    zoomAt(zoomLevel*(k==='zoomIn'?1.3:1/1.3));placeView(true);return
   }
+  if(k==='pathPrev'||k==='pathNext'){
+   let path=pathNodes()
+   focus=path[(path.indexOf(focus)+(k==='pathNext'?1:-1)+path.length)%path.length]
+   inspect();reveal(focus,true);return
+  }
   if(k==='nextReady'&&ready.length){
    focus=ready[(ready.indexOf(focus)+1)%ready.length]
    inspect();reveal(focus,true);return
@@ -310,6 +327,7 @@ const workshop=(()=>{
    save();play(0)
   }else return
   ui();redraw()
+  if(campaign&&rankOf(focus)===1&&focus.children.length)reveal(focus,true)
   stage.querySelector('[aria-pressed=true]').classList.add('bought')
   $('inspector').querySelector('.workNote').textContent='Installed · '+label(focus)+'  '+rankOf(focus)+' / '+focus[4]
  }
