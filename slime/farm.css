@@ -374,3 +374,7 @@ body:has(#bottom.tools) #field:has(#achT.on) #petHint{opacity:0}
 .pearl{will-change:transform}
 #achT{top:calc(var(--top) + 58px)}
 @media(max-height:540px){#achT{top:calc(var(--top) + 50px)}}
+
+/* Isolate rapid counter changes from the canvas on slower devices. */
+#top.economyPaint{transform:translateZ(0)}
+#top.economyPaint #pearls i.lit{animation:none}
