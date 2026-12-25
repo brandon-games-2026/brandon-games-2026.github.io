@@ -233,7 +233,7 @@ textarea#sv{width:100%;height:90px;border-radius:14px;border:2px solid #e4dcf7;f
 #nextPal:active{transform:scale(.94)}
 .mod .foil small{letter-spacing:.6px;text-shadow:0 1px 2px #130a27}
 </style>
-<link rel="preload" href="sanctuary.webp" as="image"><link rel="stylesheet" href="farm.css?v=hearts11"></head>
+<link rel="preload" href="sanctuary.webp" as="image"><link rel="stylesheet" href="farm.css?v=polish12"></head>
 <body>
 <div id="lookToast" role="status" hidden><canvas id="findPortrait" width="128" height="118"></canvas><div><b id="findTitle"></b><span id="findName"></span></div></div>
 <div id="top"><div id="brand"><canvas id="mascot" width="104" height="92" style="width:52px;height:46px"></canvas><span><em>Slime</em> Farm</span></div>
@@ -305,7 +305,7 @@ textarea#sv{width:100%;height:90px;border-radius:14px;border:2px solid #e4dcf7;f
 <div class="sheet" id="shAch"><div class="panel"><div class="ph"><span>🏆 Achievements</span><button class="x" data-close>✕</button></div><div class="pb" id="achBody"></div></div></div>
 <div class="sheet" id="shLvl"><div class="panel"><div class="ph"><span id="lvlT">Levels</span></div><div class="pb" id="lvlBody"></div><button class="mbtn" id="lvlX">Close</button></div></div>
 <div class="mod" id="modal"><div class="mbox" id="mbox"></div></div>
-<canvas id="fx"></canvas>
+<canvas id="fx" hidden width="1" height="1" aria-hidden="true"></canvas>
 <script>
 (function(){
 'use strict';
@@ -460,7 +460,8 @@ var PENS=[
  {k:'altar',n:'Altar Grove',icon:'🕯️',up:'pA',mult:1,feat:'altar',d:'Offer slimes at the Altar for blessings… if you dare'}];
 var NP=PENS.length,pcnt=[0,0,0,0,0];
 function penCap(i,l){if(i===0)return 6+(l===undefined?lvl('pen'):l)+2*cl('estate');var L=l===undefined?lvl(PENS[i].up):l;return L>0?L+1:0;}
-function penOpen(i){return penCap(i)>0;}
+// Fences, the pit and Forever Sanctuary are outside the production pens.
+function penOpen(i){return i>=0&&i<NP&&penCap(i)>0;}
 function penMax(){var s=0;for(var i=0;i<NP;i++)s+=penCap(i);return s;}
 function countPens(){for(var i=0;i<NP;i++)pcnt[i]=0;for(i=0;i<SL.length;i++){var p=SL[i].pn;if(p>=0&&p<NP)pcnt[p]++;}return pcnt;}
 function penRoom(i){countPens();return penOpen(i)&&pcnt[i]<penCap(i);}
@@ -819,7 +820,7 @@ function collectLook(s,quiet=false){
   if(!pendingLook||priority>=pendingLook.priority)pendingLook={k,t,priority,milestone,at:T+.4};
 }
 function showLookToast(){
-  if(!pendingLook||T<pendingLook.at||mOpen||openSheet||!receipt.hidden)return;
+  if(!pendingLook||T<pendingLook.at||mOpen||openSheet||!receipt.hidden||bnT>0||achShow>0)return;
   const {k,t,milestone}=pendingLook;
   pendingLook=null;
   const r=lookRank(k),big=!!milestone||r>=3,el=$('lookToast');
@@ -2137,14 +2138,34 @@ function render(){
 }
 // ---------- full-screen fx overlay: coin showers + confetti (pooled) ----------
 var fxc=$('fx'),fxg=fxc.getContext('2d'),FX=[],FXMAX=160,fxOn=false,fxW=0,fxH=0;
-function fxSize(){fxW=window.innerWidth;fxH=window.innerHeight;fxc.width=Math.round(fxW*DPR);fxc.height=Math.round(fxH*DPR);}
-function fxAdd(o){if(FX.length<((bm||frenzyT>0)?FXMAX>>1:FXMAX)){FX.push(o);fxOn=true;}}
+// Keep the Retina overlay out of the compositor between celebrations.
+let fxScale=1,releaseFX=0;
+function fxSize(){
+  fxW=window.innerWidth;fxH=window.innerHeight;
+  if(!fxOn)return;
+  fxScale=Math.min(1.5,DPR);
+  const w=Math.round(fxW*fxScale),h=Math.round(fxH*fxScale);
+  if(fxc.width!==w)fxc.width=w;
+  if(fxc.height!==h)fxc.height=h;
+}
+function fxAdd(o){
+  if(FX.length>=((bm||frenzyT>0)?FXMAX>>1:FXMAX))return;
+  if(!fxOn){
+    clearTimeout(releaseFX);
+    fxOn=true;fxSize();fxc.hidden=false;
+  }
+  FX.push(o);
+}
 function fxCoins(n){if(SIM)return;for(var i=0;i<n;i++)fxAdd({k:0,x:Math.random()*fxW,y:-20-Math.random()*fxH*0.6,vx:(Math.random()-0.5)*60,vy:150+Math.random()*250,r:Math.random()*6,vr:(Math.random()-0.5)*10,life:4,s:9+Math.random()*6});sCoinShower();}
 function fxConfetti(n,x,y){if(SIM||S.opt.rfx)return;x=x===undefined?fxW/2:x;y=y===undefined?fxH*0.4:y;var c=['#ff5fa2','#ffd23f','#5fd16a','#4fa8ff','#b48cff','#fff'];for(var i=0;i<n;i++){var a=Math.random()*6.283,v=200+Math.random()*500;fxAdd({k:1,x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-300,r:Math.random()*6,vr:(Math.random()-0.5)*14,life:2.5+Math.random(),s:5+Math.random()*5,c:c[i%6]});}}
-function fxStep(dt){if(!fxOn)return;var g=fxg;g.setTransform(DPR,0,0,DPR,0,0);g.clearRect(0,0,fxW,fxH);
+function fxStep(dt){if(!fxOn)return;var g=fxg;g.setTransform(fxScale,0,0,fxScale,0,0);g.clearRect(0,0,fxW,fxH);
   for(var i=FX.length-1;i>=0;i--){var o=FX[i];o.life-=dt;o.vy+=(o.k?700:200)*dt;o.vx*=o.k?0.985:1;o.x+=o.vx*dt;o.y+=o.vy*dt;o.r+=o.vr*dt;if(o.life<=0||o.y>fxH+30){FX[i]=FX[FX.length-1];FX.pop();continue;}
     g.save();g.translate(o.x,o.y);g.rotate(o.r);if(o.k){g.fillStyle=o.c;g.fillRect(-o.s/2,-o.s/4,o.s,o.s/2);}else{g.scale(Math.cos(o.r*2),1);g.fillStyle='#ffd23f';g.beginPath();g.arc(0,0,o.s,0,7);g.fill();g.strokeStyle='#c18a06';g.lineWidth=2;g.stroke();g.fillStyle='#fff6b0';g.fillRect(-o.s*0.2,-o.s*0.5,o.s*0.4,o.s);}g.restore();}
-  if(!FX.length){g.clearRect(0,0,fxW,fxH);fxOn=false;}}
+  if(!FX.length){
+    fxOn=false;fxc.hidden=true;
+    releaseFX=setTimeout(()=>{if(!fxOn)fxc.width=fxc.height=1;},2500);
+  }
+}
 
 // ---------- input: tap = squish, drag = move/merge/feed/offer, long-press = profile, pinch = zoom ----------
 var PTR={},nPtr=0,pinch=null,pan=null,lpT=null;
@@ -2166,6 +2187,16 @@ function hit(x,y){
 }
 function mergeTarget(d){var r=rad(d.tier),best=null,bd=r*1.4;for(var i=0;i<SL.length;i++){var s=SL[i];if(s===d||!canMerge(d,s))continue;var dd=Math.hypot(s.x-d.x,(s.y-d.y));if(dd<bd){bd=dd;best=s;}}return best;}
 function clearLP(){if(lpT){clearTimeout(lpT);lpT=null;}}
+// A system gesture or switching apps can interrupt a drag before pointerup.
+// Return the slime to its pen without committing a drop or a transfer.
+function cancelFarmInput(){
+  clearLP();
+  if(drag?.moved){drag.s.dragging=false;drag.s.trav=true;}
+  drag=pinch=pan=ptrW=yard.pointer=null;
+  PTR={};nPtr=0;
+  if(portrait)portrait.pointer=null;
+}
+window.addEventListener('blur',cancelFarmInput);
 cv.addEventListener('pointerdown',function(e){
   e.preventDefault();ac();lastIn=performance.now();var sp=pt(e);PTR[e.pointerId]=sp;nPtr=Object.keys(PTR).length;try{cv.setPointerCapture(e.pointerId);}catch(_){}
   if(nPtr===2){yard.pointer=null;clearLP();var ids=Object.keys(PTR),a=PTR[ids[0]],b=PTR[ids[1]];
@@ -2239,6 +2270,7 @@ function endPtr(e){
   }
 }
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
+cv.addEventListener('lostpointercapture',e=>{if(PTR[e.pointerId])cancelFarmInput();});
 cv.addEventListener('pointerleave',function(e){if(e.pointerType==='mouse'&&!drag)ptrW=null;});
 cv.addEventListener('wheel',function(e){e.preventDefault();var sp=pt(e);zoomAt(sp.x,sp.y,cam.z*Math.pow(0.998,e.deltaY));},{passive:false});
 function bigOne(s){return s.sh||s.sp||s.tier>=Math.max(6,S.maxRun-1);}
@@ -3196,7 +3228,14 @@ function achScore(){var A=aS(),p=0;ACH.forEach(function(a){if(A.got[a.id])p+=ach
 function achTitle(){var p=achScore(),t=TITLES[0][1];TITLES.forEach(function(x){if(p>=x[0])t=x[1];});return t;}
 var achT=0,achQ=[],achShow=0,tapTs=[];
 function achTick(dt){if(SIM&&!ACH_SIM)return;achT-=dt;
-  if(!SIM){if(achShow>0){var ae=$('achT'),bo=bnT>0&&!openSheet;if(bo){ae.dataset.low='1';ae.style.top=Math.round($('banner').getBoundingClientRect().bottom+6)+'px';}else if(ae.dataset.low){ae.dataset.low='';ae.style.top='';}achShow-=dt;if(achShow<=0){$('achT').classList.remove('on');}}else if(achQ.length&&!mOpen&&!(bnT>0.4&&!openSheet)){var qi=-1;for(var k=0;k<achQ.length;k++){if(!openSheet||achQ[k].tip){qi=k;break;}}if(qi>=0){var m=achQ.splice(qi,1)[0];
+  if(!SIM){
+    if(achShow>0){
+      // Wait out higher-priority notices without measuring the DOM each frame.
+      const blocked=bnT>0||mOpen||!$('lookToast').hidden;
+      if(!blocked)achShow-=dt;
+      setC('achT','on',!blocked&&achShow>0);
+    }else if(achQ.length&&!mOpen&&bnT<=0&&$('lookToast').hidden&&!pendingLook){
+      var qi=-1;for(var k=0;k<achQ.length;k++){if(!openSheet||achQ[k].tip){qi=k;break;}}if(qi>=0){var m=achQ.splice(qi,1)[0];
     // a long queue would make the last pill show up minutes late: fold extra achievements into one pill and show the rest faster
     if(m.ach){var more=achQ.filter(function(q){return q.ach;});if(more.length>=2){for(var j=achQ.length-1;j>=0;j--)if(achQ[j].ach)achQ.splice(j,1);m={i:'🏆',n:(more.length+1)+' achievements unlocked!',d:m.n+', '+more.map(function(q){return q.n;}).slice(0,2).join(', ')+(more.length>2?'…':''),c:m.c,ach:1};}}
     showAchToast(m);achShow=achQ.length>=2?1.8:achQ.length?2.4:3.2;}}}
@@ -3213,7 +3252,7 @@ function achCheck(silent){var A=aS(),news=[];
   else if(news.length>2)achQ.push({i:'🏆',n:news.length+' achievements unlocked!',d:news.slice(0,3).map(function(a){return a.n;}).join(', ')+'… · +'+fmt(rew)+' goo'});
   else news.forEach(function(a){achQ.push({i:a.i,n:a.n,d:(a.h?'🤫 Secret! ':'')+a.d+' · +'+fmt(gps()*REWS[a.t])+' goo',c:TIERC[a.t],ach:1});});
   setD('achDot','block');return news.length;}
-function showAchToast(m){var el=$('achT');el.innerHTML='<i>'+m.i+'</i><div><b>'+esc(m.n)+'</b><small>'+esc(m.d)+'</small></div>';el.style.borderColor=m.c||'#7a4fe0';el.classList.add('on');achShow=3.2;sChime();}
+function showAchToast(m){var el=$('achT');el.innerHTML='<i>'+m.i+'</i><div><b>'+esc(m.n)+'</b><small>'+esc(m.d)+'</small></div>';el.style.borderColor=m.c||'#7a4fe0';setC('achT','on',true);achShow=3.2;sChime();}
 function achOnUnlock(){var A=aS();A.seen=1;var n=0;for(var k in A.got)n++;if(n)achQ.push({i:'🏆',n:'You already have '+n+' achievement'+(n>1?'s':'')+'!',d:'Find them under ☰ More → Achievements'});}
 // hooks used around the game
 function achTap(){if(SIM)return;var t=performance.now();tapTs.push(t);if(tapTs.length>20)tapTs.shift();if(tapTs.length===20&&t-tapTs[0]<3000&&!ac_('tapz'))achInc('tapz');var h=new Date().getHours();if(h>=2&&h<5&&!ac_('owl'))achInc('owl');}
@@ -3804,7 +3843,7 @@ function buildSet(){
   var nd=S.disc.filter(Boolean).length;
   h+='<h4>🏅 Stats</h4><div class="stats">Total goo made: <b>'+fmt(S.total)+'</b> · Play time: <b>'+fmtTime(S.playT)+'</b><br>Taps: <b>'+fmt(S.squishes)+'</b> · Merges: <b>'+fmt(S.merges)+'</b> · Shinies: <b>'+S.shinies+'</b> · Golden Slimes caught: <b>'+S.goldens+'</b> · Treasure taps: <b>'+(S.rush?S.rush.taps:0)+'</b> · Mutants: <b>'+(S.mut?S.mut.n:0)+'</b><br>Slimedex: <b>'+nd+'/'+TIERS.length+'</b> · Ascensions: <b>'+S.asc+'</b> · Rebirths: <b>'+S.reb+'</b> · 🌠 <b>'+S.sd+'</b><br>Races: <b>'+S.race.races+'</b> · bets won <b>'+S.race.wins+'</b> · goo won <b>'+fmt(S.race.won)+'</b> / lost <b>'+fmt(S.race.lost)+'</b><br>Named slimes: <b>'+(S.named||0)+'</b> · Trouble fixed: <b>'+(S.fixes||0)+'</b> · Altar offerings: <b>'+S.alt.offers+'</b> · Blood Moons: <b>'+(S.bms||0)+'</b></div>';
   h+='<button class="rbtn alt" id="wnB">✨ What\'s new</button>';
-  h+='<button class="danger" id="rst">Reset all progress</button><div class="stats" style="text-align:center;padding-top:14px">Slime Farm · Update 2 · progress saves on this device</div>';
+  h+='<button class="danger" id="rst">Reset all progress</button><div class="stats" style="text-align:center;padding-top:14px">Slime Farm · Hearts &amp; Horizons · Saves on this device</div>';
   $('setList').innerHTML=h;
   $('tgS').addEventListener('click',function(){S.sound=!S.sound;this.classList.toggle('on',S.sound);ac();sBuy();save();});
   $('vS').addEventListener('input',function(){o.vol=this.value/100;setVol();});$('vS').addEventListener('change',function(){sPop(3,1);save();});
@@ -3815,7 +3854,7 @@ function buildSet(){
   $('nf0').addEventListener('click',function(){o.nf=0;buildSet();updUI();save();});$('nf1').addEventListener('click',function(){o.nf=1;buildSet();updUI();save();});
   $('a2hs').addEventListener('click',a2hsTip);
   $('exp').addEventListener('click',exportSave);$('imp').addEventListener('click',importSave);
-  $('wnB').addEventListener('click',function(){closeAll();showWhatsNew2();});
+  $('wnB').addEventListener('click',function(){closeAll();showHorizonsHelp();});
   $('rst').addEventListener('click',function(){queueModal(function(){showModal('<div style="font-size:54px">⚠️</div><h2>Reset everything?</h2><p>All goo, slimes, upgrades, Royal Jelly, Stardust, perks, the Devourer and your Slimedex will be deleted. This cannot be undone.</p><button class="mbtn red" id="mOk">Yes, reset</button><button class="mbtn alt" id="mNo">Cancel</button>',{mOk:hardReset,mNo:null});});});
 }
 function statsBreakdown(){var r=[['🐾 Slimes (base)',fmt(gpsBase())+'/s'],['💧 Goo Boost','×'+fmt2(gooMult())],['👑 Royal Jelly','×'+fmt2(rjMult())],['👥 Crowd ('+SL.length+')','×'+fmt2(crowdMult())],['🌠 Stardust','×'+fmt2(sdMult())]];
@@ -3827,15 +3866,51 @@ function statsBreakdown(){var r=[['🐾 Slimes (base)',fmt(gpsBase())+'/s'],['�
   return t;}
 function a2hsTip(){var ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);S.opt.a2hs=true;save();
   queueModal(function(){showModal('<div style="font-size:54px">📲</div><h2>Play it like an app</h2>'+(ios?'<p>In Safari tap the <b>Share</b> button <span style="font-size:20px">⬆️</span>, then <b>Add to Home Screen</b>.</p>':'<p>Open your browser menu and choose <b>Add to Home screen</b> / <b>Install app</b>.</p>')+'<p>It opens full-screen and your save stays on this device.</p><button class="mbtn" id="mOk">Got it</button>',{mOk:null});});}
-function exportSave(){saveNow();var raw='';try{raw=localStorage.getItem(KEY)||'';}catch(e){}var code='SF1:'+btoa(unescape(encodeURIComponent(raw)));
-  queueModal(function(){showModal('<div style="font-size:44px">📤</div><h2>Your save</h2><p>Copy this code and keep it somewhere safe.</p><textarea id="sv" readonly>'+code+'</textarea><button class="mbtn" id="mCp">Copy</button><button class="mbtn alt" id="mOk">Done</button>',{mCp:function(){var t=$('sv');t.focus();t.select();var ok=false;try{if(navigator.clipboard){navigator.clipboard.writeText(code);ok=true;}else ok=document.execCommand('copy');}catch(e){}$('mCp').textContent=ok?'Copied ✓':'Select & copy manually';return false;},mOk:null});});}
+function exportSave(){
+  // Always export the running farm, even when local storage is full or unavailable.
+  const raw=farmSnapshot(),code='SF1:'+btoa(unescape(encodeURIComponent(raw)));
+  const saved=!noSave&&writeFarm(raw);
+  const note=saved?'Copy this code and keep it somewhere safe.':'Storage unavailable. Copy this code now to keep your latest progress.';
+  queueModal(()=>showModal('<div style="font-size:44px">📤</div><h2>Your save</h2><p>'+note+'</p><textarea id="sv" readonly>'+code+'</textarea><button class="mbtn" id="mCp">Copy</button><button class="mbtn alt" id="mOk">Done</button>',{
+    mCp(){
+      const t=$('sv'),btn=$('mCp');
+      t.focus();t.select();
+      const report=ok=>btn.textContent=ok?'Copied ✓':'Select & copy manually';
+      try{
+        if(navigator.clipboard?.writeText)navigator.clipboard.writeText(code).then(()=>report(true),()=>report(false));
+        else report(document.execCommand('copy'));
+      }catch(e){report(false);}
+      return false;
+    },mOk:null
+  }));
+}
+// Reject incomplete pastes before replacing either saved copy.
+function completeImport(d){
+  if(!Number.isFinite(d.goo)||d.goo<0)return false;
+  if((d.v||1)<2)return Array.isArray(d.slimes)||Array.isArray(d.sl);
+  if(!Array.isArray(d.sl)||!Array.isArray(d.disc)||!Array.isArray(d.seen)||!d.up||typeof d.up!=='object')return false;
+  if(!d.sl.every(row=>Array.isArray(row)&&Number.isInteger(row[0])&&row[0]>=0&&row[0]<=MAXT))return false;
+  if(d.haven==null)return true;
+  const pets=d.haven.pets;
+  if(!Array.isArray(pets)||pets.length!==restoreHaven(d.haven).pets.length)return false;
+  return !pets.some(q=>d.sl.some(row=>row[3]===q.id));
+}
 function importSave(){queueModal(function(){showModal('<div style="font-size:44px">📥</div><h2>Import a save</h2><p>Paste a code from <b>Export save</b>. This replaces your current farm.</p><textarea id="sv" placeholder="SF1:..."></textarea><p id="ivMsg" style="color:#d6284a"></p><button class="mbtn red" id="mImp">Import</button><button class="mbtn alt" id="mNo">Cancel</button>',
   {mImp:function(){var v=$('sv').value.trim(),raw=null;try{if(v.indexOf('SF1:')===0)raw=decodeURIComponent(escape(atob(v.slice(4))));else if(v[0]==='{')raw=v;var d=JSON.parse(raw);if(!d||typeof d!=='object'||!('goo' in d))throw 0;}catch(e){$('ivMsg').textContent='That code does not look right.';return false;}
     if(!currentFarm(d)){$('ivMsg').textContent='This code predates the one-time restart. Your current farm is unchanged.';return false;}
+    if(!completeImport(d)){$('ivMsg').textContent='Incomplete save. Your current farm is unchanged.';return false;}
     if(!writeFarm(raw)){$('ivMsg').textContent='Could not save on this device. Your farm is unchanged.';return false;}
     noSave=true;location.reload();return false;},mNo:null});});}
 function hardReset(){try{localStorage.removeItem(KEY);localStorage.removeItem(CURRENT_COPY);localStorage.removeItem(BEFORE_OVERHAUL);}catch(e){}S=fresh();restoreLooks();SL=[];drops.length=0;RC=null;EV=null;bm=null;spawnSlime(0,true,0);spawnSlime(0,true,0);closeAll();saveNow();updUI();}
 // ---------- What's New ----------
+function showHorizonsHelp(){
+  queueModal(()=>showModal('<div class="rel"><h2>Hearts &amp; Horizons</h2><div class="wn calm">'+
+    '<p><b>Forever Sanctuary</b> · Drag a slime into the top middle pen to keep it as a pet. Pets there earn no goo. Drag one back to put it to work.</p>'+
+    '<p><b>Play together</b> · Tap the pen sign for toys, weather and decorations. Stroke a pet or tap its nose to learn what it likes.</p>'+
+    '<p><b>Squish streaks</b> · Keep tapping on the farm for rainbow ripples, bouncing neighbors and a celebration at 250 taps.</p>'+
+    '<p><b>Prestige</b> · Pets keep their look and bond in the sanctuary. When they return to work, they start at the new run’s breeding tier.</p>'+
+    '</div><button class="mbtn" id="mOk">Got it</button></div>',{mOk:null}));
+}
 function showWhatsNew(){queueModal(function(){showModal('<div class="rel"><span class="newtag">UPDATE 1</span><h2 style="margin-top:12px">Welcome back! 🌱</h2><div class="wn calm">'+
   '<p>Your farm is safe: every slime, upgrade and 👑 is still yours.</p>'+
   '<p>New things will unlock slowly as you play, one at a time.</p>'+
@@ -3960,10 +4035,21 @@ function readFarm(){
   return d;
 }
 function save(){if(SIM||noSave)return;saveReq=true;} // coalesced: written at most every 2s by the frame loop (and immediately on hide)
-function saveNow(){if(SIM||noSave)return;saveReq=false;lastSave=Date.now();S.sl=SL.filter(function(s){return !s.eat;}).map(function(s){return[s.tier,s.sh,s.pn,s.uid,s.ps,Math.round((s.bd||0)*10)/10,s.nm||'',(s.pin?1:0)|(s.lk?2:0),s.sp||0,s.born||0,s.bud||0,s.mu||0,coatOf(s)];});S.last=Date.now();
+function farmSnapshot(){
+  S.sl=SL.filter(function(s){return !s.eat;}).map(function(s){return[s.tier,s.sh,s.pn,s.uid,s.ps,Math.round((s.bd||0)*10)/10,s.nm||'',(s.pin?1:0)|(s.lk?2:0),s.sp||0,s.born||0,s.bud||0,s.mu||0,coatOf(s)];});S.last=Date.now();
   for(const id in S.haven.mem)if(!SL.some(s=>s.uid===+id)&&!S.haven.pets.some(p=>p.id===+id))delete S.haven.mem[id];
   S.rc=RC&&RC.state!=='done'&&(RC.bet||RC.entry)?{seed:RC.seed,rs:RC.rs,start:RC.start,bet:RC.bet,entry:RC.entry,saved:RC.saved||null}:null;
-  return writeFarm(JSON.stringify(S));}
+  return JSON.stringify(S);
+}
+let storageWarning=false;
+function saveNow(){
+  if(SIM||noSave)return;
+  saveReq=false;lastSave=Date.now();
+  const ok=writeFarm(farmSnapshot());
+  if(!ok&&!storageWarning)banner('Could not save. Export your farm in Settings before closing.','#8c344c',9);
+  storageWarning=!ok;
+  return ok;
+}
 function num(v,d){return (typeof v==='number'&&isFinite(v))?safe(v):d;}
 function migrateV1(d){var f=fresh();
   ['goo','total','run','rj','asc','bought','maxRun','tut','squishes','merges','best','last'].forEach(function(k){f[k]=num(d[k],f[k]);});
@@ -4409,7 +4495,7 @@ function petArt(g,p,q,x,y,r,idle){
   const rub=T-p.rubAt<.57,love=T-p.joy<.75;
   const roll=low||spin>=1.42?0:smoothUnit(spin/.43)*smoothUnit((1.42-spin)/.45);
   const stretch=low?0:p.squeeze|| (age<.32?jellyPress(springType(q.t,q.k),age,0)*.86:
-    (p.land>0?p.land:Math.sin(clock*(q.ps===3?2:3.8))*.046)+(rub?.085:0));
+    (p.land>.004?p.land:Math.sin(clock*(q.ps===3?2:3.8))*.046)+(rub?.085:0));
   const sway=low?0:rub?p.lean*.32:Math.sin(clock*2.3)*.052;
   g.save();g.translate(x,y);g.translate(0,-r*.8);
   g.rotate(roll*2.96+sway+(p.tilt||0));g.translate(0,r*.8);
@@ -4417,9 +4503,25 @@ function petArt(g,p,q,x,y,r,idle){
   const opts={coat:q.k,t:low?1.3:clock,lean:low?0:-p.lean*.14*Math.max(0,1-age*1.9),
     sq:stretch,spring:low?0:crestKick(age),look:p.look||0,
     love:love&&(rub||p.favorite),joy:love||roll>.2||p.hop>4,blink:blink||Math.sin(clock*1.9)>.989};
-  drawSlime(g,0,0,r,q.t,opts);
-  if(q.sh)shinyOverlay(g,0,0,r);
-  if(q.mu)mutOverlay(g,0,0,r,q.mu,clock,stretch);
+  if(p.q){
+    // Reuse the farm's bounded sprite cache. Keep the pen's expressions,
+    // elastic pose, moving crests and radiant highlights live.
+    const v=opts.love?9:opts.joy?6:opts.blink?1:opts.look<0?3:opts.look>0?4:0;
+    const sp=q.t>=NT?q.t-NT+1:0,front=q.k<=32&&((q.k-1)&7)===4;
+    const c=sprite(q.tier,q.sh,v,sp,q.mu,q.k,!low),scale=r/rad(q.tier);
+    g.save();
+    if(opts.lean)g.transform(1,0,opts.lean,1,0,0);
+    g.scale(1+stretch*.75,1-stretch);
+    if(!low&&!front)crests(g,r,q.t,q.k,clock,opts.spring);
+    g.drawImage(c,-c.ox*scale,-c.oy*scale,c.cw*scale,c.ch*scale);
+    if(!low&&front)crests(g,r,q.t,q.k,clock,opts.spring);
+    if(!low&&q.k>32){g.scale(r,r);radiantMotion(g,q.k,clock,Math.abs(stretch));}
+    g.restore();
+  }else{
+    drawSlime(g,0,0,r,q.t,opts);
+    if(q.sh)shinyOverlay(g,0,0,r);
+    if(q.mu)mutOverlay(g,0,0,r,q.mu,clock,stretch);
+  }
   g.scale(r,r);
   if(q.bond===5)loveMark(g);
   if(q.flower)bloom(g,-.66,-1.34,.24,'#ffb7db');
@@ -4534,7 +4636,8 @@ function weatherPaint(g,w,h,front,large){
     if(k===4){
       const layer=low?.56:Math.min(1,(t%65)/18+.18);
       g.globalAlpha=layer*.82;
-      for(const p of skySpots.slice(0,38)){
+      for(let i=0;i<38;i++){
+        const p=skySpots[i];
         const x=w*p.x,y=h*(.88+.14*p.y);
         oval(g,x,y,w*.047,h*.033,'#ebffff');
       }
@@ -4594,7 +4697,7 @@ function weatherPaint(g,w,h,front,large){
   g.restore();
 }
 function farmSky(g,front){
-  if(bm)return;
+  if(bm||!currentSky())return;
   g.save();g.setTransform(DPR,0,0,DPR,0,0);
   weatherPaint(g,W,H,front,false);
   g.restore();
@@ -4679,12 +4782,13 @@ function yardDecor(g,k,x,y,r,time){
   }else{
     g.fillStyle='#705573';rr(g,-1,-.41,2,.48,.12);g.fill();
     oval(g,0,-.48,1.02,.22,'#ffe477');
-    drawSlime(g,0,-.51,.98,11,{t:time,joy:true});
+    const c=sprite(11,0,6,0),scale=.98/rad(11);
+    g.drawImage(c,-c.ox*scale,-.51-c.oy*scale,c.cw*scale,c.ch*scale);
   }
   g.restore();
 }
-function gardenToys(dt,g,w,h,r,list){
-  const j=yard.toy,o=yard.prop,low=S.opt.rfx,now=low?0:T,step=dt*60;
+function gardenToys(g,w,h,r,list){
+  const j=yard.toy,o=yard.prop,low=S.opt.rfx,now=low?0:T;
   if(j<0)return;
   const x=w*.5,y=yard.floor*.91,age=T-o.at;
   const index=o.turn%Math.max(1,list.length),actor=list[index];
@@ -4847,7 +4951,7 @@ function afterMove(){
   endPlay();clearTaps();
   for(const s of SL)if(s.bud)s.budIn=SL.some(o=>o.uid===s.bud&&s.pn===o.pn&&!s.trav&&!o.trav);
   gps();countPens();save();const written=saveNow();
-  if(!written)gardenTip('Storage full. Free space before closing the farm.',6);
+  if(!written)gardenTip('Could not save. Export your farm in Settings.',6);
   return written;
 }
 function moveIn(s,point){
@@ -5011,17 +5115,7 @@ function drawHeldPet(g){
     g.lineWidth=3;g.strokeStyle=penRoom(pn)?'#eaff97':'#ff5577';
     rr(g,b.x+2,b.y+2,b.w-4,b.h-4,10);g.stroke();
   }
-  drawResident(g,p.a,x,y+r*.8,r*1.12);
-}
-function drawResident(g,a,x,y,r){
-  const q=a.q;
-  if(!q.sh&&!q.mu){petArt(g,a,q,x,y,r,true);return;}
-  // Isolate source-atop shiny and mutation overlays from the scenery.
-  if(!a.layer){a.layer=document.createElement('canvas');a.layer.width=a.layer.height=256;}
-  const c=a.layer.getContext('2d');
-  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,256,256);
-  petArt(c,a,q,128,176,48,true);
-  g.drawImage(a.layer,x-128*r/48,y-176*r/48,256*r/48,256*r/48);
+  petArt(g,p.a,p.a.q,x,y+r*.8,r*1.12,true);
 }
 function penLabel(g,w,h,n){
   const hover=drag?.moved&&ptrW&&inSanctuary(ptrW);
@@ -5073,8 +5167,9 @@ function gardenFrame(g,v){
   const low=S.opt.rfx,clock=low?0:T,sky=currentSky(),state=S.haven;
   if(sky!==yard.weather){
     yard.weather=sky;$('skyBtn').firstElementChild.textContent=SKY_ICON[sky];$('skyBtn').setAttribute('aria-label',WEATHER[sky]+' · Weather');
-    if(!(state.seen&(1<<sky))){state.seen|=1<<sky;save();}
   }
+  // A reloaded farm can have the same sky but a different set of discoveries.
+  if(!(state.seen&(1<<sky))){state.seen|=1<<sky;save();}
   if(T>yard.hintUntil&&$('petHint').textContent)$('petHint').textContent='';
   if(!vis(box,v))return;
   g.save();g.translate(box.x,box.y);
@@ -5116,7 +5211,7 @@ function gardenFrame(g,v){
       if(held)a.yy+=r*.06;
     }
   }
-  gardenToys(dt,g,w,h,r,list);
+  gardenToys(g,w,h,r,list);
   for(const a of list)a.yy=Math.max(r*1.87,a.yy);
   playCatch(g,list,r);
   for(const a of list){
@@ -5130,7 +5225,7 @@ function gardenFrame(g,v){
   for(const a of list.slice().sort((x,y)=>x.yy-y.yy)){
     const q=a.q,x=a.xx,y=a.yy;
     if(yard.pointer?.drag&&yard.pointer.a===a)continue;
-    drawResident(g,a,x,y,r);
+    petArt(g,a,q,x,y,r,true);
     if(sky===3||sky===5){g.save();g.translate(x,y);g.scale(r,r);skyShine(g,sky,clock);g.restore();}
     if(q.nm&&h>115&&list.length<=4){
       const str=petTitle(q),ty=Math.min(h-8,a.y+12);g.textBaseline="alphabetic";
@@ -5148,7 +5243,7 @@ function gardenFrame(g,v){
     }
   }
   // Soft petals floating beneath the treetop.
-  if(!low)for(let j=0;j<6;j++){
+  if(!low)for(let j=0;j<(leanPaint?3:6);j++){
     const f=(clock*.115+j*.177)%1;
     oval(g,w*(.21*skySpots[j].x+.32*f),h*f,2.3,1.24,'#ffe5e6c2',clock*3+j);
   }
@@ -5169,8 +5264,15 @@ function trackCadence(dt){
   sampleSeconds=sampleFrames=0;
 }
 function resize(){
+  const b=field.getBoundingClientRect(),w=Math.max(100,b.width),h=Math.max(100,b.height);
+  const density=Math.min(pixelLimit,window.devicePixelRatio||1);
+  if(PR.length&&W===w&&H===h&&DPR===density){
+    if(fxW!==innerWidth||fxH!==innerHeight)fxSize();
+    return;
+  }
+  if(PR.length&&(W!==w||H!==h))cancelFarmInput();
   const previous=PR.slice();
-  var b=field.getBoundingClientRect();W=Math.max(100,b.width);H=Math.max(100,b.height);DPR=Math.min(pixelLimit,window.devicePixelRatio||1);
+  W=w;H=h;DPR=density;
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);baseR=Math.max(12,Math.min(22,Math.min(W,H*1.2)*0.045));layoutWorld();clampCam();bgKey='';fxSize();
   // Rotation keeps each resident at its relative position in its own habitat.
   if(previous.length)for(const s of SL){
@@ -5217,7 +5319,7 @@ function stopLoop(){running=false;cancelAnimationFrame(rafId);}
 updUI();startLoop();
 setInterval(function(){if(running)saveNow();},5000);
 document.addEventListener('visibilitychange',function(){
-  if(document.hidden){clearTaps();saveNow();stopLoop();}          // fully paused while hidden: no rAF, no work, no threats
+  if(document.hidden){cancelFarmInput();clearTaps();saveNow();stopLoop();}          // fully paused while hidden: no rAF, no work, no threats
   else{var away=(Date.now()-(S.last||Date.now()))/1000;if(away>2){offline(away,60);greet();}saveNow();startLoop();updUI();checkUpdate();}});
 window.addEventListener('pagehide',saveNow);
 // ---------- stale-version guard: Safari / Home Screen apps can keep an old copy cached; offer a one-tap update ----------
@@ -5226,7 +5328,7 @@ document.addEventListener('pointerdown',e=>{
     ac();tone(425,323,.041,'sine',.056);buzz(4);
   }
 },true);
-var BUILD='20261225.hearts11',updT=0;
+var BUILD='20261225.polish12',updT=0;
 function checkUpdate(){if(SIM||!window.fetch||location.protocol==='file:'||Date.now()-updT<6e5)return;updT=Date.now();
   fetch(location.pathname+'?vc='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){var m=/var BUILD='([0-9a-z_.-]+)'/.exec(t||'');if(m&&m[1]!==BUILD)showUpd();}).catch(function(){});}
 function showUpd(){if($('updBar'))return;var b=document.createElement('button');b.id='updBar';b.textContent='✨ A new version of Slime Farm is ready · tap to update';b.addEventListener('click',function(){saveNow();noSave=true;location.reload();});document.body.appendChild(b);}
