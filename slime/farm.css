@@ -378,3 +378,61 @@ body:has(#bottom.tools) #field:has(#achT.on) #petHint{opacity:0}
 /* Isolate rapid counter changes from the canvas on slower devices. */
 #top.economyPaint{transform:translateZ(0)}
 #top.economyPaint #pearls i.lit{animation:none}
+
+/* Landscape HUD and sheets */
+#top,#bottom{
+  background:radial-gradient(ellipse at 24% 140%,#21456480,transparent 67%),
+             linear-gradient(110deg,#1b3350,#122039 56%,#24284b)
+}
+#top{box-shadow:inset 0 -1px #77b4ff36}
+#bottom{box-shadow:inset 0 1px #77b4ff36}
+#goal:not(.prestige,.cascade,.tapping){border-color:#5585a7;background:linear-gradient(115deg,#10283e,#193b53 50%,#1f3252)}
+#goal .book{color:#acf1e6}
+#goal canvas,#adoptArt{transform:scale(1.17)}
+#buy:not(.off){background:linear-gradient(#cdff94 0%,#91f992 49%,#62eb9d 50%,#4bd99b);box-shadow:0 4px #07836d,inset 0 2px 1px #faffd4}
+#buy.off{background:linear-gradient(#417980,#244b59)}
+#buy .bc{background:#103545bd}
+#nav #bShop{background:linear-gradient(#fff3b0,#ffda76 49%,#ffcd64 50%,#ffb64d)}
+#nav .nb{gap:5px}
+#menuPop{background:linear-gradient(120deg,#213c59,#151f3d);border-color:#819abd}
+#menuPop .nb{font-size:13px;gap:6px;background:linear-gradient(155deg,#486689,#304464)}
+#menuPop .nb i{font-style:normal}
+#menuPop .nb:disabled{opacity:.72}
+.sheet .panel,#gardenPanel{background:linear-gradient(145deg,#fffdf6,#fff6e5);overflow:hidden}
+.sheet .ph,#gardenPanel .ph{
+  background:radial-gradient(ellipse at top left,#28707985,transparent 70%),linear-gradient(120deg,#1b3350,#2b3259);
+  box-shadow:inset 0 -2px #92e9dc44;text-shadow:0 2px #0e1e3d80
+}
+.ph .x{background:#16233ebb;box-shadow:inset 0 0 0 1px #ffffff45}
+.sheet .row,.sheet .item,.racer,.ach,.story{border-color:#efdec4}
+.sheet .tab.on,.sheet .chip.on{background:linear-gradient(#157e75,#085956);box-shadow:inset 0 2px #43aa95,0 3px #083e44}
+.sheet .it .pd,.sheet .pd2,.sheet .it small,.sheet .pfi small,.sheet .ach small:not(.ok){color:#475879}
+.sheet .it b,.sheet .ach b{font-weight:900}
+.sheet .ach .at{color:#162b47;background:color-mix(in srgb,var(--medal,#d7dffa) 62%,white);border-radius:8px;align-self:flex-start;padding:2px 6px;white-space:nowrap}
+#shProf .pf{
+  background:linear-gradient(100deg,#ffffff35 11%,#fffef8f5 30%,#ffffffdf 85%),url(horizons.webp) center 58% / cover;
+  border-color:color-mix(in srgb,var(--coat) 48%,#bcbad8)
+}
+#pfc{border-radius:50%;background:radial-gradient(circle closest-side,#fffdecd9 15%,#ffffea7a 83%,transparent)}
+.pfi .hearts{color:#d73168;letter-spacing:2px}
+.pfi .hearts span{color:#8c748e}
+#dexGrid .card:enabled{
+  background:radial-gradient(ellipse at 50% 28%,#fff 8%,transparent 57%),
+    linear-gradient(150deg,#fff7 12%,transparent 13% 22%,#ffffff50 23% 30%,transparent 31%),
+    linear-gradient(color-mix(in srgb,var(--hue) 39%,white),color-mix(in srgb,var(--hue) 12%,white) 61%,#fffdf7 62%);
+  box-shadow:inset 0 0 0 2px #fffd,0 3px color-mix(in srgb,var(--hue) 50%,#9d97a4)
+}
+#dexGrid .card b{font-size:14px;font-weight:1000}
+@media(orientation:landscape) and (max-height:540px){
+  .sheet{align-items:center;justify-content:center}
+  .sheet .panel{width:min(640px,96vw);border-radius:22px;max-height:96%;padding-bottom:0}
+  .sheet .ph,#shDex .ph{padding:4px 10px 4px 15px;font-size:20px;margin-bottom:3px}
+  .sheet .ph .x{width:40px;height:40px}
+  .sheet .pb{padding-inline:12px;padding-bottom:max(18px,var(--bot))}
+  #nav .nb{gap:3px}
+  #goal canvas,#adoptArt{transform:scale(1.09)}
+  #menuPop{padding:9px 9px 13px}
+}
+@media(orientation:landscape){
+  .sheet .panel,#gardenPanel{max-width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 12px)}
+}
