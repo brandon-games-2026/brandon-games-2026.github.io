@@ -1,6 +1,6 @@
-import { prepareDrawings } from "./ward-art.js?v=43";
+import { prepareDrawings } from "./ward-art.js?v=44";
 import { doorwayView } from "./crossing-view.js?v=43";
-import { visitingHours, wardActions } from "./ward.js?v=43";
+import { visitingHours, wardActions } from "./ward.js?v=44";
 import { houseNumber } from "./lost.js?v=31";
 import { dialogue } from "./voice.js?v=41";
 import { streetChalk } from "./chalk.js?v=37";
@@ -2298,11 +2298,11 @@ function prepareWard() {
     noise,
     shoes,
     say: (line) => voice.say(line),
-    remember(renderer, frame) {
+    remember(renderer, frame, slot = 14) {
       // Borrow a free slot in the local replay. No readback or device camera.
-      tapes.remember(14);
+      tapes.remember(slot);
       tapes.record(renderer, frame, "room", false, false);
-      return tapes.photo(14);
+      return tapes.photo(slot);
     },
     close() {
       voice.clear();

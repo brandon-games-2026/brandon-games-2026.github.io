@@ -1,6 +1,7 @@
+import { wings } from "./wings.js?v=44";
 import { doorwayView } from "./crossing-view.js?v=43";
 import * as T from "./three.js";
-import { studio, drawing, heart, rand, PI, half } from "./ward-art.js?v=43";
+import { studio, drawing, heart, rand, PI, half } from "./ward-art.js?v=44";
 import { restraint } from "./restraint.js?v=43";
 
 const { abs, hypot, cos, sin, min, max } = Math,
@@ -11,6 +12,13 @@ const green = 0x36524f,
   black = 0x101816;
 const white = 0xf7f6eb;
 export const wardActions = {
+  Trace: ["hold", "trace a route", 0.55],
+  Call: ["down", "Answer call", 0.56],
+  Phone: ["up", "Lift receiver", 0.69],
+  Desk: ["up", "Lift Evie’s desk lid", 0.81],
+  One: ["hold", "ring 1", 0.32],
+  Three: ["hold", "ring 3", 0.32],
+  Five: ["hold", "ring 5", 0.32],
   Left: ["left", "Work left arm loose", 0.65],
   Right: ["right", "Pull right arm free", 0.65],
   Shed: ["up", "Slip out", 0.78],
@@ -25,7 +33,10 @@ export const wardActions = {
 export function visitingHours(options, stage = 0, wrong = false) {
   const { memory, place, tone, noise, shoes, say, remember, close, switchTo } =
     options;
-  let pending = null;
+  let pending = null,
+    wing,
+    mazeLayer,
+    padding;
   let evidence,
     copies,
     answerWindows = [],
@@ -38,6 +49,7 @@ export function visitingHours(options, stage = 0, wrong = false) {
     knockTimes = [];
   // Each observation slot holds a different moment of this playthrough.
   function capture(renderer, frame) {
+    wing?.capture(renderer, frame, remember);
     if (stage !== 0 || memory.cell || time < 0.49) return;
     memory.cell = remember(renderer, frame);
     const photos = [...memory.morning, memory.bus, memory.cell].filter(Boolean);
@@ -112,8 +124,11 @@ export function visitingHours(options, stage = 0, wrong = false) {
     )
       return false;
     if (released === -1 || leaving || time - released < 0.52) return false;
+    const within = wing?.walk(x, z);
+    if (within === false) return false;
     return (
-      bounds.some(([a, b, c, d]) => x > a && x < b && z > c && z < d) &&
+      (within === true ||
+        bounds.some(([a, b, c, d]) => x > a && x < b && z > c && z < d)) &&
       !solid.some(([u, v, w, h]) => abs(x - u) < w && abs(z - v) < h)
     );
   }
@@ -124,11 +139,13 @@ export function visitingHours(options, stage = 0, wrong = false) {
     objects = [];
     lamps = [];
     drawings = [];
-    scene.background = new T.Color([0x596561, 0x43534f, 0x202b32, 0xffdaa0][n]);
+    scene.background = new T.Color(
+      [0x596561, 0x43534f, 0x202b32, 0xffdaa0, 0x40342c][n],
+    );
     if (n === 3 && wrong) scene.background.setHex(0x737e80);
     scene.fog = new T.FogExp2(
       scene.background,
-      [0.023, 0.027, 0.039, wrong ? 0.076 : 0.021][n],
+      [0.023, 0.027, 0.039, wrong ? 0.076 : 0.021, 0.041][n],
     );
     art = studio(scene, stage);
     art.zone.value = n;
@@ -149,7 +166,34 @@ export function visitingHours(options, stage = 0, wrong = false) {
     if (n === 1) waiting();
     if (n === 2) street();
     if (n === 3) road();
+    // Separate the large batches hidden by the observation door.
     art.flush();
+    if (n !== 0 && n !== 4) return;
+    const start = scene.children.length;
+    wing = wings({
+      school: n === 4,
+      art,
+      memory,
+      panel,
+      group,
+      block,
+      bench,
+      clock,
+      contact,
+      note,
+      mark,
+      seal,
+      noise,
+      tone,
+      shoes,
+    });
+    art.flush();
+    if (n === 0) {
+      const pieces = scene.children.slice(start);
+      mazeLayer = group(0, 0, 0);
+      mazeLayer.add(...pieces);
+      mazeLayer.visible = false;
+    }
   }
   function group(x, y, z, ry = 0) {
     const g = new T.Group();
@@ -397,6 +441,8 @@ export function visitingHours(options, stage = 0, wrong = false) {
       for (let j = 0; j < 12; j++)
         box(x, 4.937, 1.73 + j * 0.05, 0.629, 0.025, 0.025, 0xaaa89a);
     }
+    padding = group(0, 0, 0);
+    art.flush(padding);
     const { box: b, print } = panel(0, -6, 0);
     b(0, 2.861, 0.022, 2, 0.293, 0.184, green);
     print(
@@ -481,11 +527,11 @@ export function visitingHours(options, stage = 0, wrong = false) {
   }
   function corridor() {
     const { box, plane, floor, lamp } = art;
-    bounds.push([-1.68, 1.68, -33.65, -6.55], [-18.48, 18.48, -33.64, -30.36]);
+    bounds.push([-1.68, 1.68, -30.3, -6.55], [-18.48, 18.48, -101.64, -97.9]);
     floor(0, 0, -18, 4, 24);
     floor(0, 3.42, -18, 4, 24, true);
-    floor(0, 0, -32, 38, 4);
-    floor(0, 3.42, -32, 38, 4, true);
+    floor(0, 0, -100, 38, 4);
+    floor(0, 3.42, -100, 38, 4, true);
     const stripe = 0x405f58;
     const run = (x, z, ry, w) => {
       const p = panel(x, z, ry);
@@ -503,7 +549,7 @@ export function visitingHours(options, stage = 0, wrong = false) {
     ];
     for (const s of [-1, 1]) {
       const p = run(2 * s, -18, -s * half, 24);
-      run(10.5 * s, -30, PI, 17);
+      run(10.5 * s, -98, PI, 17);
       for (let j = 0; j < 6; j++) {
         const u = s * (10 - j * 4);
         p.box(u, 1.22, 0.098, 1.42, 2.44, 0.086, green);
@@ -542,11 +588,11 @@ export function visitingHours(options, stage = 0, wrong = false) {
           j % 3 === 0 ? "lamp" : "normal",
         );
       }
-      const cross = run(19 * s, -32, -s * half, 4);
+      const cross = run(19 * s, -100, -s * half, 4);
       const right = s === 1;
       seal(
         19 * s,
-        -32,
+        -100,
         -s * half,
         right ? "VISITING HOURS" : "EXIT",
         right ? 1 : 0,
@@ -564,14 +610,14 @@ export function visitingHours(options, stage = 0, wrong = false) {
           0.11,
         );
       }
-      for (let j = 1; j <= 3; j++) bench(5.6 * s * j, -33.24, 3);
+      for (let j = 1; j <= 3; j++) bench(5.6 * s * j, -101.24, 3);
     }
-    run(0, -34, 0, 38);
-    clock(0, 2.52, -33.8, 0);
+    run(0, -102, 0, 38);
+    clock(0, 2.52, -101.8, 0);
     plane(
       0,
       1.787,
-      -33.894,
+      -101.894,
       3.38,
       0.502,
       sign("←   EXIT           VISITING   →", 1024, 150),
@@ -581,7 +627,7 @@ export function visitingHours(options, stage = 0, wrong = false) {
     plane(
       0,
       1.422,
-      -33.871,
+      -101.871,
       2.37,
       0.176,
       art.label(
@@ -595,17 +641,17 @@ export function visitingHours(options, stage = 0, wrong = false) {
       0,
       "glow",
     );
-    plane(1.46, 1.12, -33.888, 0.36, 0.36, mark(), 0, "ink", null, 0, -0.17);
+    plane(1.46, 1.12, -101.888, 0.36, 0.36, mark(), 0, "ink", null, 0, -0.17);
     for (let i = 0; i < 6; i++)
       lamp(0, 3.42, -8 - i * 4, half, i === 1 || i === 4);
     for (let i = -4; i <= 4; i++)
-      lamp(i * 4, 3.42, -32, 0, i === -2 || i === 2);
+      lamp(i * 4, 3.42, -100, 0, i === -2 || i === 2);
     for (const s of [-1, 1]) {
       box(s * 0.99, 0.005, -18, 0.055, 0.009, 24, green);
       box(
         9.5 * s,
         0.006,
-        -32 + s * 0.5,
+        -100 + s * 0.5,
         19,
         0.011,
         0.053,
@@ -617,7 +663,7 @@ export function visitingHours(options, stage = 0, wrong = false) {
       plane(
         1.5 + 3.5 * j,
         0.016,
-        -31.89,
+        -99.89,
         0.37,
         0.37,
         print,
@@ -765,7 +811,7 @@ export function visitingHours(options, stage = 0, wrong = false) {
     contact("Take", 0, 0.64, -26.14, 2.22, {
       point: () => card.localToWorld(new T.Vector3(0.171, 0, 0.063)),
     });
-    gate = seal(0, -42, 0, "PICK UP    /    315", 2);
+    gate = seal(0, -42, 0, "PICK UP    /    315", 4);
     clock(0, 3.748, -41.87, 0);
     gate.light = group(0, 0, -41.5);
     box(0, 3.24, 0, 0.26, 0.093, 0.109, 0xff972b, 0, gate.light, "lamp");
@@ -1225,7 +1271,13 @@ export function visitingHours(options, stage = 0, wrong = false) {
       0,
       0.386,
       0.257,
-      note(wrong ? ["I waited.", "I walked home."] : ["I found you."]),
+      note(
+        wrong
+          ? ["I waited.", "I walked home."]
+          : memory.heard === 2
+            ? ["You picked up", "both times."]
+            : ["I found you."],
+      ),
       0,
       "normal",
       card,
@@ -1268,6 +1320,8 @@ export function visitingHours(options, stage = 0, wrong = false) {
         },
       ];
     return objects.filter((o) => {
+      if (o.active && !o.active()) return false;
+      if (o.label === "Pass" && wing && !wing.canPass()) return false;
       if (o.label === "Take" && (taken || z < -26.45)) return false;
       if (o.label === "Pass" && stage === 1 && !taken) return false;
       if (o.label === "Leave" && z < -19.74) return false;
@@ -1275,6 +1329,10 @@ export function visitingHours(options, stage = 0, wrong = false) {
     });
   }
   function action(o, t) {
+    if (o.perform) {
+      o.pose?.(t);
+      return;
+    }
     if (o.label === "Push") {
       setSlit(t);
     } else if (o.label === "Pass")
@@ -1294,6 +1352,10 @@ export function visitingHours(options, stage = 0, wrong = false) {
   }
   let push = null;
   function complete(o, x, z, yaw, pitch) {
+    if (o.perform) {
+      o.perform();
+      return;
+    }
     switch (o.label) {
       case "Left":
       case "Right":
@@ -1396,7 +1458,7 @@ export function visitingHours(options, stage = 0, wrong = false) {
     // directly, and backing away never decides the route.
     if (!pending || stage === 0) {
       if (stage === 2 && z < -56) prepare({ label: "Knock" });
-      if (stage === 0 || (stage === 1 && taken)) {
+      if (wing?.canPass() || (stage === 1 && taken)) {
         const near = objects.find(
           (o) => o.label === "Pass" && hypot(x - o.a, z - o.b) < 5.3,
         );
@@ -1404,6 +1466,8 @@ export function visitingHours(options, stage = 0, wrong = false) {
       }
     }
     if (stage === 0) {
+      mazeLayer.visible = pulls === 3;
+      padding.visible = slit !== 2;
       if (pulls < 3 && grab?.target.o.fixed) {
         if (grab.value > 0.13 && grab.age > grab.next) {
           noise(0.23, 0.103, 1204);
@@ -1474,6 +1538,7 @@ export function visitingHours(options, stage = 0, wrong = false) {
           shoes.play(11, 0.41, 0.74, undefined, 0.2, 1070),
         );
     }
+    wing?.tick(dt, x, z, yaw);
     if (stage === 1) {
       if (z < -9.6) once("bag", () => say("behind"));
       if (z < -15)
@@ -1613,6 +1678,10 @@ export function visitingHours(options, stage = 0, wrong = false) {
   }
   function hint(x, z, aimed) {
     if (pulls < 3 || leaving) return "";
+    if (wing) {
+      const line = wing.hint(x, z, aimed);
+      if (line) return line;
+    }
     if (stage === 2 && knocks > 0 && knocks < 3)
       return knocks === 1 ? "•  ○  ○" : "•  •  ○";
     if (!aimed && answered < 0) {

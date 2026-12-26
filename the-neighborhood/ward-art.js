@@ -406,6 +406,7 @@ export function studio(scene, stage) {
     matrices = new T.Object3D();
   const band = { value: -100 },
     outage = { value: 0 },
+    dread = { value: 0 },
     stretch = { value: 0 },
     zone = { value: 0 };
   const own = new Set([
@@ -432,7 +433,7 @@ export function studio(scene, stage) {
     if (kind === "lamp" || kind === "halo") mat.color.multiplyScalar(1.8);
     if (kind === "halo") mat.blending = T.AdditiveBlending;
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { band, outage, zone, stretch });
+      Object.assign(s.uniforms, { band, outage, zone, stretch, dread });
       s.vertexShader =
         "varying vec3 surface;uniform float stretch;\n" +
         s.vertexShader.replace(
@@ -452,7 +453,7 @@ export function studio(scene, stage) {
       `,
         );
       s.fragmentShader =
-        "varying vec3 surface;uniform float band,outage,zone;\n" +
+        "varying vec3 surface;uniform float band,outage,zone,dread;\n" +
         s.fragmentShader.replace(
           "#include <opaque_fragment>",
           `
@@ -464,7 +465,7 @@ export function studio(scene, stage) {
         bool high=zone>.5&&zone<1.5;
         vec2 grid=cell?vec2(4.,4.):high?vec2(6.,6.):vec2(5.,4.);
         vec2 pick=mod(uv+grid*.5,grid)-grid*.5;
-        if(zone<.5 && !cell && p.z < -30.)pick=vec2(mod(p.x+2.,4.)-2.,p.z+32.);
+        if(zone<.5 && !cell && p.z < -98.)pick=vec2(mod(p.x+2.,4.)-2.,p.z+100.);
         float pool=exp(-dot(pick,pick)*(cell?.157:high?.14:.31));
         vec3 lit=cell?vec3(.74,.82,.83):vec3(.42,.55,.52);
         float edge=smoothstep(0.,.47,p.y);
@@ -475,7 +476,15 @@ export function studio(scene, stage) {
           float windows=exp(-.24*pow(abs(abs(p.x)-4.8),2.))*exp(-.24*pick.y*pick.y);
           light=vec3(.108,.151,.187)+vec3(1.,.49,.18)*windows+vec3(.19,.28,.29)*pool;
         }
-        if(zone>2.5){
+        if(zone>3.5||(zone<.5&&p.z< -30.&&p.z> -98.)){
+          vec2 tile=mod(p.xz+2.,4.)-2.;
+          float lightPool=exp(-dot(tile,tile)*.28);
+          vec3 tint=zone>3.5?vec3(.91,.62,.34):vec3(.51,.73,.71);
+          light=tint*(.34+1.12*lightPool)*foot;
+          light+=vec3(.03,.042,.035)*smoothstep(1.6,3.,p.y);
+          float dim=.34+.51*lightPool;
+          light*=mix(vec3(1.),vec3(.69,.84,.93)*dim,dread);
+        }else if(zone>2.5){
           light=mix(vec3(.85,.63,.39)+vec3(.35,.48,.61)*edge,vec3(.44,.57,.65),outage);
           // Long bands cast by the shelter, railings and trees.
           if(p.y<.044){
@@ -747,6 +756,7 @@ export function studio(scene, stage) {
     dispose,
     band,
     outage,
+    dread,
     stretch,
     zone,
   };

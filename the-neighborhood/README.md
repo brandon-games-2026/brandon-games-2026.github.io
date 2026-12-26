@@ -182,15 +182,19 @@ The photograph starts with your own view from the bench. Hold it until the shutt
 
 Your second morning begins in the same bedroom. Look around before getting up. You can go straight to the front door without fetching keys.
 
-Use the arrows to work your arms loose, then look for the gap in the door. At the junction you can walk down either hall and turn back to inspect the other. **Opening either door commits you to that route for the rest of the game.** Pausing keeps the choice. To choose again you have to start a new game from the first morning.
+Use the arrows to work your arms loose, then look for the gap in the door. The Night Ward opens beyond the observation corridor. Find the three red calls. You can answer them in any order. Pull each red handle down. If you lose your bearings, approach a wall map and hold the trace control. Follow the little arrows beside your chalk mark on the floor. The trail updates when you finish a room. You can sprint here.
+
+At the junction beyond the grille you can walk down either hall and turn back to inspect the other. **Opening either door commits you to that route for the rest of the game.** Pausing keeps the choice. To choose again you have to start a new game from the first morning.
 
 <details>
 <summary>Finding Evie and the two endings (spoilers)</summary>
 
-The padded walls borrow your first chalk mark and the address on the transfer. Evie leaves a heart if you never drew anything. Walk toward the junction and watch the far wall. Look back at a door you just passed. The observation windows reuse views from your own game, including the last minutes of the morning and the padded room. The clock at the junction reads 3:15.
+The padded walls borrow your first chalk mark and the address on the transfer. Evie leaves a heart if you never drew anything. Watch the far wall as you enter the corridor. Look back at a door you just passed. The observation windows reuse views from your own game, including the last minutes of the morning and the padded room. The Night Ward has three call points in Sleep Study, Records and the Family Room. The first answer opens a staff shortcut. Check behind you as you leave each room. Stand still for a few seconds and look down. The observation glass starts showing where you were a few seconds ago. The last call raises the grille at the north end. The clock at the junction reads 3:15.
 
 - **Exit** takes you back to the stop at 3:15. The bag is gone. Trace the small prints on the pavement and lift the note on the red seat.
-- **Visiting Hours** leads into a waiting room. Look down at the red seat next to Evie’s bag and lift the punched transfer. Check the seats behind you, then read the two boards above the aisle. The door at the far end leads to a street of identical porches. Stop walking and listen. Try spacing your three knocks unevenly at the last door and watch its windows. At the stop, watch the ground as you walk. Check the time and lift the note.
+- **Visiting Hours** leads into a waiting room. Look down at the red seat next to Evie’s bag and lift the punched transfer. Check the seats behind you, then read the two boards above the aisle. Go through the far door into the school. Find Room 315 and lift the desk lid marked EVIE. The drawing shows the order you answered the three ward calls. Hold the bells at the pickup gate in that order. A mistake clears the sequence. Check the drawing above the bells and try again. The two ringing phones, one in each maze, are optional. Answering both changes the last note.
+
+Beyond the school is a street of identical porches. Stop walking and listen. Try spacing your three knocks unevenly at the last door and watch its windows. At the stop, watch the ground as you walk. Check the time and lift the note.
 
 Hold to close your eyes after reading the note. Both endings lead to the title. There is no checkpoint or chapter selector.
 
@@ -198,7 +202,9 @@ Hold to close your eyes after reading the note. Both endings lead to the title. 
 
 ### Scene transitions
 
-The alarm carries the last view from the bus stop into the bedroom. The game holds that frame in GPU memory for the dissolve and releases it afterward. The observation windows use small in-game snapshots that stay on the device.
+The alarm carries the last view from the bus stop into the bedroom. The game holds that frame in GPU memory for the dissolve and releases it afterward. The observation windows use small in-game snapshots that stay on the device. The delayed feeds share two reusable frames. The padded room drops out of the render once the observation door closes behind you.
+
+`wings.js` builds the ward and school from two fixed grids. Each grid drives the walls, navigation, directories and optional chalk route. Evie’s drawing and the pickup bells use the same list of answered calls. A new game clears that list.
 
 `crossing-view.js` projects a second 3D view into the door frame while the door opens. The two cameras share the same lens. The second view follows the first until it fills the screen, then the game releases the previous room. The corridor and indoor street change apparent depth beyond arm’s reach. Walking and collision checks stay in the same coordinates.
 
