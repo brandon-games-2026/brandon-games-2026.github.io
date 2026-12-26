@@ -421,6 +421,11 @@ export function wings({
   }
   refresh();
   function route(x, z) {
+    // Come down the centre aisle in the classroom and Family Room. The side aisles
+    // contain chairs and the model houses that appear after the call.
+    const aisle = (c, r) =>
+      open(c, r) &&
+      (school ? r !== 12 || c > 3 || c === 2 : r > 2 || c < 15 || c === 16);
     const [c, r] = cell(x, z),
       queue = [[c, r, []]],
       seen = new Set();
@@ -436,7 +441,7 @@ export function wings({
         return path;
       for (const [i, j] of dirs)
         if (
-          open(a + i, b + j) ||
+          aisle(a + i, b + j) ||
           (a + i === sc && b + j === sr && shortcutRise >= 0)
         )
           queue.push([a + i, b + j, [...path, [a + i, b + j]]]);
@@ -873,7 +878,7 @@ export function wings({
     plane(0, -0.056, 0.353, 0.91, 0.56, sketch, 0, "glow", lid, half);
     block(x, z - 0.18, 1.54, 0.74);
     for (let d of [-1, 1])
-      for (let j = 0; j < 3; j++) desk(x + d * 3.24, z + 1 + j * 2.13, 1);
+      for (let j = 0; j < 3; j++) desk(x + d * 3.24, z + 1.45 + j * 2.13, 1);
     let opened = -1;
     action(
       "Desk",

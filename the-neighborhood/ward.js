@@ -1,4 +1,4 @@
-import { wings } from "./wings.js?v=44";
+import { wings } from "./wings.js?v=45";
 import { doorwayView } from "./crossing-view.js?v=43";
 import * as T from "./three.js";
 import { studio, drawing, heart, rand, PI, half } from "./ward-art.js?v=44";

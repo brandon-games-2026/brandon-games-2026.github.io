@@ -1,6 +1,6 @@
 import { prepareDrawings } from "./ward-art.js?v=44";
 import { doorwayView } from "./crossing-view.js?v=43";
-import { visitingHours, wardActions } from "./ward.js?v=44";
+import { visitingHours, wardActions } from "./ward.js?v=45";
 import { houseNumber } from "./lost.js?v=31";
 import { dialogue } from "./voice.js?v=41";
 import { streetChalk } from "./chalk.js?v=37";
