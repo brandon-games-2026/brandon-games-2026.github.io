@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Slime Farm · Bring Snacks!</title>
+<meta name="theme-color" content="#15233a">
+<meta name="description" content="Watch the 20-second Slime Farm trailer. Squish, feed and merge your own slimes for free.">
+<link rel="canonical" href="https://brandon-games-2026.github.io/slime/trailer/">
+<meta property="og:title" content="Slime Farm · Bring Snacks!">
+<meta property="og:type" content="video.other">
+<meta property="og:url" content="https://brandon-games-2026.github.io/slime/trailer/">
+<meta property="og:description" content="They love squishes. They love snacks. And they love each other…">
+<meta property="og:image" content="https://brandon-games-2026.github.io/slime/slime-farm.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="628">
+<meta property="og:video" content="https://brandon-games-2026.github.io/slime/trailer/SlimeFarm.mp4">
+<meta property="og:video:type" content="video/mp4">
+<meta property="og:video:width" content="720">
+<meta property="og:video:height" content="1280">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+@font-face{font-family:Nunito;src:url(../nunito.ttf);font-weight:200 1000;font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;display:grid;place-items:center;min-height:100vh;min-height:100svh;padding: max(14px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));background:#15233a radial-gradient(ellipse at 45% 12%,#24525e,transparent 74%);font:800 1rem Nunito,system-ui,sans-serif;color:#fff;text-align:center}
+main{display:grid;justify-items:center;align-items:center;gap:16px}
+video{display:block;width:min(87vw,32svh,430px);aspect-ratio:9/16;border-radius:24px;box-shadow:0 0 0 3px #ffffff38,0 10px 32px #06112680;background:#071327}
+section{width:min(90vw,345px)}
+h1{font-size:clamp(2rem,5svh,3rem);line-height:1.12;letter-spacing:-.045em;margin:0 0 4px;font-weight:1000;color:#b2f885;text-shadow:0 3px #175c49}
+h1 span{color:#ffdc73;text-shadow:0 3px #994720}
+p{margin:0 0 13px;font-size:.9rem;color:#c5dfea}
+a,button{display:flex;align-items:center;justify-content:center;gap:8px;color:#19263f;text-decoration:none;cursor:pointer;border:0;background:#a7ef77;box-shadow:0 4px #4e9a66, inset 0 2px #ffffff75;font:1000 1.07rem Nunito,system-ui,sans-serif;padding:12px 6px;border-radius:18px;width:100%}
+a:active,button:active{transform:translateY(2px)}
+#download{background:#ffda72;box-shadow:0 4px #cd843a,inset 0 2px #fff6b9;margin-bottom:14px}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+small{font-size:.85rem;font-weight:800}
+.row{display:flex;gap:10px}
+button{width:56px;flex-shrink:0;color:white;background:#38536f;box-shadow:0 4px #0f1b33,inset 0 2px #ffffff38}
+[hidden]{display:none}
+@media(min-aspect-ratio:1/1) and (min-width:530px){
+ main{grid-template-columns:auto auto;gap:6vw}
+ video{width:min(39vw,48svh,470px)}
+ section{width:min(46vw,360px)}
+}
+</style>
+</head>
+<body>
+<main>
+<video playsinline controls preload="metadata" poster="poster.jpg" src="SlimeFarm.mp4" aria-label="Slime Farm gameplay trailer"></video>
+<section>
+<h1>Slime <span>Farm</span></h1>
+<p>Gameplay trailer · 20 seconds</p>
+<a id="download" download="SlimeFarm.mp4" href="SlimeFarm.mp4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> Download video <small>· 7.3 MB</small></a>
+<div class="row">
+<a href="../">Play free</a>
+<button id="share" aria-label="Share trailer link" title="Share trailer link" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14V2m-4 4 4-4 4 4M7 10H4v11h16V10h-3"/></svg></button>
+</div>
+</section>
+</main>
+<script>
+const share=document.getElementById('share');
+if(navigator.share){
+  share.hidden=false;
+  share.onclick=async()=>{
+    try {await navigator.share({title:document.title,url:document.querySelector('link[rel=canonical]').href})}
+    catch(e){if(e.name!=='AbortError')window.prompt('Copy the trailer link',location.href)}
+  }
+}
+</script>
+</body>
+</html>
