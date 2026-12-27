@@ -233,7 +233,7 @@ textarea#sv{width:100%;height:90px;border-radius:14px;border:2px solid #e4dcf7;f
 #nextPal:active{transform:scale(.94)}
 .mod .foil small{letter-spacing:.6px;text-shadow:0 1px 2px #130a27}
 </style>
-<link rel="preload" href="sanctuary.webp" as="image"><link rel="stylesheet" href="farm.css?v=glow15"></head>
+<link rel="preload" href="sanctuary.webp" as="image"><link rel="stylesheet" href="farm.css?v=picnic17"></head>
 <body>
 <div id="lookToast" role="status" hidden><canvas id="findPortrait" width="128" height="118"></canvas><div><b id="findTitle"></b><span id="findName"></span></div></div>
 <div id="top"><div id="brand"><canvas id="mascot" width="104" height="92" style="width:52px;height:46px"></canvas><span><em>Slime</em> Farm</span></div>
@@ -245,10 +245,16 @@ textarea#sv{width:100%;height:90px;border-radius:14px;border:2px solid #e4dcf7;f
     <div style="display:flex;gap:6px"><div class="badge" id="frz">🔥 ×7</div><div class="badge" id="sdb">🌠 <b id="sd">0</b></div><div class="badge" id="rjb">👑 <b id="rj">0</b></div></div>
     <div class="badge" id="penB">🏡 <b id="pen">0/8</b></div>
   </div>
-  <div id="goalW"><button id="goal" aria-label="Open Slimedex"><canvas id="tierArt" width="96" height="96"></canvas><span class="goalCopy"><span id="stepTitle"></span><span id="goalT"></span></span><span id="pearls" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="book" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1V20"/></svg></span><span id="goalF"></span></button><span id="crowd">👥 ×1.00</span></div>
+  <div id="goalW"><button id="menuGuide" hidden aria-label="Food guide"><span role="status"><b id="plateTitle"></b><small id="plateText"></small></span><i>?</i></button><button id="goal" aria-label="Open Slimedex"><canvas id="tierArt" width="96" height="96"></canvas><span class="goalCopy"><span id="stepTitle"></span><span id="goalT"></span></span><span id="pearls" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="book" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1V20"/></svg></span><span id="goalF"></span></button><span id="crowd">👥 ×1.00</span></div>
 </div>
 <div id="field"><canvas id="c" aria-label="Farm pens. Drag a slime into Forever Sanctuary or tap its sign to play."></canvas><div id="petHint" role="status"></div><div id="banner"></div><div id="bmBar"><span id="bmTx"></span><button id="bmNo">🙅 Keep my slime</button></div><div id="achT"></div><button id="rcd"><span id="rcdT">🏁</span></button><div class="fbtns"><button class="fb" id="donB"><span id="donT">🪙 Double it?</span></button><button class="fb" id="zoomB">🔍+</button></div></div>
 <div id="bottom">
+  <div id="foodDock" hidden aria-label="Slime food store">
+    <button id="prevTray" aria-label="Previous foods">‹</button>
+    <div id="plates"></div>
+    <button id="nextTray" aria-label="Next foods">›</button>
+    <button id="endTray" aria-label="Close food store">✓<small>Done</small></button>
+  </div>
   <div id="gardenDock" hidden aria-label="Sanctuary pen tools">
     <button id="palsBtn">♥<span>Pets</span></button>
     <button id="skyBtn"><i></i><span>Sky</span></button>
@@ -259,6 +265,7 @@ textarea#sv{width:100%;height:90px;border-radius:14px;border:2px solid #e4dcf7;f
 
   <button id="buy"><canvas id="adoptArt" width="96" height="96" aria-hidden="true"></canvas><span class="bl"><span id="buyName">Buy Green Blob</span><small id="buySub">Tap to adopt a slime</small></span><span class="bc"><span class="drop sm"></span><span id="buyCost">10</span></span><span id="buyX">×1</span></button>
   <div id="nav">
+    <button class="nb" id="bFood" aria-expanded="false" aria-controls="foodDock"><canvas id="berry" width="96" height="96"></canvas>Food<span id="famished" hidden></span></button>
     <button class="nb" id="bShop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2"><path d="M4 10v11h16V10M2 9l2-6h16l2 6q-2 5-5 1-3 4-5 0-3 4-5 0-3 4-5-1Z M9 21v-6h6v6"/></svg>Shop<span class="dot" id="shopDot">!</span></button>
     <button class="nb" id="bMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>More<span class="dot" id="menuDot">!</span></button>
   </div>
@@ -473,7 +480,7 @@ function slimeMult(s){ // per-slime production multiplier
   if(s.asleep)v*=0.75;if(s.sick||s.fight)v=0;
   v*=1+0.04*hearts(s);if(s.ps===1)v*=1.1;if(s.budIn)v*=1.1;
   return v;}
-function gpsBase(){var sum=0,mx=0;for(var i=0;i<SL.length;i++){var s=SL[i],v=TG[s.tier]*slimeMult(s);sum+=v;if(s.mu)mx+=v*(mutM(s)-1);}mutX=sum>0?Math.min(mx,sum*MUT_CAP)/sum:0;return sum+Math.min(mx,sum*MUT_CAP);}
+function gpsBase(withMeals=false){var sum=0,mx=0;for(var i=0;i<SL.length;i++){var s=SL[i],v=TG[s.tier]*slimeMult(s);if(withMeals&&s.boost>0)v*=1+FOODS[s.dish].flow/100;sum+=v;if(s.mu)mx+=v*(mutM(s)-1);}mutX=sum>0?Math.min(mx,sum*MUT_CAP)/sum:0;return sum+Math.min(mx,sum*MUT_CAP);}
 var mutX=0; // current farm-wide mutant bonus (fraction, capped)
 function gps(){return safe(gpsBase()*globalMult());}
 function squishVal(s){var v=TG[s.tier]*(s.sh?5:1)*SPX[s.sp||0]*sqMult()*globalMult()*(blessOn('squish')?3:1);var p=PENS[s.pn];if(p&&!s.trav){v*=p.mult;if(p.sq)v*=p.sq;}return safe(v);}
@@ -499,7 +506,7 @@ function handValue(s){
   // Apply Tap Power and its blessing once. Auto-taps already include both.
   const farm=gps()*sqMult()*(blessOn('squish')?3:1);
   const flower=s.trav?1:(PENS[s.pn]?.sq||1);
-  return safe(2*own+HAND_SECONDS*(farm+automatic)*flower);
+  return safe((2*own+HAND_SECONDS*(farm+automatic)*flower)*(s.boost>0?1+FOODS[s.dish].tap/100:1));
 }
 function buyCost(){
   // Start only after reaching tier 6 this run and buying 36 slimes.
@@ -516,7 +523,7 @@ function spend(c){S.goo=Math.max(0,safe(S.goo-c));}
 // ---------- slimes ----------
 var baseR=18,W=320,H=420;
 function rad(t){return baseR*(1+t*0.032);}
-function mk(tier,x,y,z){return{id:nid++,uid:0,tier:tier,sh:0,sp:0,pn:0,x:x,y:y,z:z||0,vz:0,vx:0,vy:0,hop:0,hopDur:.42,hopH:0,idle:Math.random()*2+.5,s:0,sv:0,ph:Math.random()*6.28,blink:Math.random()*3+1,bl:0,dir:1,age:5,seek:null,tgt:false,lean:0,dragging:false,spk:Math.random()*2,
+function mk(tier,x,y,z){return{id:nid++,full:startingMeal(nid),dish:-1,boost:0,uid:0,tier:tier,sh:0,sp:0,pn:0,x:x,y:y,z:z||0,vz:0,vx:0,vy:0,hop:0,hopDur:.42,hopH:0,idle:Math.random()*2+.5,s:0,sv:0,ph:Math.random()*6.28,blink:Math.random()*3+1,bl:0,dir:1,age:5,seek:null,tgt:false,lean:0,dragging:false,spk:Math.random()*2,
   ps:(Math.random()*5)|0,bd:0,bdT:0,nm:'',pin:false,lk:false,born:0,bud:0,budIn:false,asleep:false,awake:40+Math.random()*80,sick:false,fight:false,trav:false,esc:false,look:0,wander:30+Math.random()*90,emo:'',emoT:0};}
 function newUid(){return S.uid++;}
 function prot(s){return !!(s.nm||s.lk||s.pin||s.sp);} // protected from auto-merge, starvation, theft and escaping
@@ -586,6 +593,11 @@ function doMerge(a,b){
   removeSlime(a);removeSlime(b);
   var keep=(a.nm&&(!b.nm||(a.bd||0)>(b.bd||0)))?a:b,other=keep===a?b:a; // the named / most loved parent carries on
   var n=mk(a.tier+1,b.x,b.y,0);n.age=0;n.s=-0.25;n.pn=b.pn;n.tgt=false;
+  if(!SIM){
+    // Inherit one meal, never add two perks or reset their timers.
+    const parent=a.boost>b.boost?a:b;
+    n.full=Math.max(n.full,a.full,b.full);n.dish=parent.dish;n.boost=parent.boost;
+  }
   if(!SIM&&keep.nm)rememberForm(keep);
   if(keep.nm){n.uid=keep.uid;n.nm=keep.nm;n.born=keep.born;n.ps=keep.ps;}else{n.uid=newUid();n.born=Date.now();n.ps=keep.ps;}
   n.bd=Math.max(a.bd||0,b.bd||0);n.pin=!!(a.pin||b.pin);n.lk=!!(a.lk||b.lk);
@@ -659,7 +671,7 @@ function earlyGain(){if(S.maxRun<EARLY_MIN||S.maxRun>=ascTier())return 0;var p=e
 function canEarly(){return !canAscend()&&S.maxRun>=EARLY_MIN&&S.maxRun<ascTier()&&earlyGain()>=1;}
 function ascendEarly(){if(!canEarly())return false;var g=earlyGain();S.rj+=g;S.rjCycle+=g;S.ascE=(S.ascE||0)+1;resetRun();if(!SIM){celebrate('Early Ascension','+'+g+' Royal Jelly',true);sNew(6);save();}return g;}
 function canRebirth(){return S.maxRun>=cycleCap()&&(S.reb<2||S.maxRun>=MAXT);}
-function resetRun(){if(!SIM){clearTaps();guide.bond=guide.last=null;passive=0;rolling=null;fusions.length=0;}
+function resetRun(){if(!SIM){clearMeals();clearTaps();guide.bond=guide.last=null;passive=0;rolling=null;fusions.length=0;}
   var k=cl('keep'),o=S.up;
   var kp=k>=4,keepers=SL.filter(function(s){return s.nm||s.sp;});
   S.up={sq:0,mult:0,pen:kp?o.pen:0,pS:kp?o.pS||0:0,pF:kp?o.pF||0:0,pT:kp?o.pT||0:0,pA:kp?o.pA||0:0,spawn:Math.min(breedMax(),cl('start')),auto:k>=2?o.auto:0,hat:k>=3?o.hat:0,am:k>=1?o.am:0};
@@ -694,7 +706,7 @@ function tickEco(dt){
   T+=dt;S.playT+=dt;
   if(frenzyT>0){frenzyT-=dt;if(frenzyT<0)frenzyT=0;}
   if(comboT>0)comboT-=dt;
-  const earned=gps()*dt;addGoo(earned);if(!SIM)passive=safe(passive+earned);
+  const earned=mealRate()*dt;addGoo(earned);if(!SIM)passive=safe(passive+earned);
   if(lvl('auto')>0&&SL.length){autoAcc+=dt*autoRate()*devAuto();var n=0;
     if(SIM&&autoAcc>=1){var c=Math.floor(autoAcc);autoAcc-=c;var avg=0;for(var i=0;i<SL.length;i++)avg+=squishVal(SL[i]);addGoo(avg/SL.length*c);S.squishes+=c;}
     while(autoAcc>=1&&n<20){autoAcc-=1;n++;squish(autoPick(),true);}if(autoAcc>1)autoAcc=1;}
@@ -2417,6 +2429,8 @@ function drawSpr(g,s,x,y,sc){
   // On slow displays, bake idle head details into the same image as the body.
   const animateCrest=!!coat&&!low&&(!leanPaint||SL.length<12||s.dragging||age<.55||merge<.55||
     coat>32&&(s.liveGlass||T-s.revealAt<2||cam.z>1.25));
+  const chew=T-s.chomp;
+  if(chew<.82&&!s.dragging&&!press)v=chew<.29?7:6;
   const c=sprite(s.tier,s.sh,v,s.sp,s.mu,coat,animateCrest);
   const rhythm=t*(2.2+(type*7%13)*.16)*(s.asleep?.55:1);
   const kick=press?(s.beat||0):0;
@@ -2432,6 +2446,10 @@ function drawSpr(g,s,x,y,sc){
     const k=s.waveSize*Math.sin(wave*23);
     sq+=k*(1-wave/.32);
     y-=Math.max(0,k)*R*1.15;
+  }
+  if(chew<.82&&!s.dragging&&!press){
+    sq=.21*Math.sin(chew*25)*(1-chew/.82);
+    if(!low)y-=R*.32*Math.max(0,Math.sin(chew*11-2.9));
   }
   if(low)sq*=.55;
   const rest=performing&&!s.asleep&&!s.hop&&!joyful;
@@ -2460,6 +2478,7 @@ function drawSpr(g,s,x,y,sc){
   if(animateCrest&&coat>32)radiantMotion(g,coat,t,press?Math.max(0,1-age/.26):0);
   if(performing)lifeDetail(g,s,t);
   petTraits(g,s,t);
+  if(chew<.69)chewMouth(g,chew);
   if(!low&&age>=.07&&age<.57&&s.reaction===9){
     const p=(age-.07)*2;
     heartGem(g,1.12+.13*Math.sin(p*5),-1.22-1.1*p,.248*Math.sin(p*Math.PI));
@@ -2760,7 +2779,7 @@ function render(){
   playProp(g);farmSky(g,true);drawMania(g);drawBond(g);drawEvent(g);drawHand(g);fusion(g);
   if(gold.on){g.fillStyle='rgba(20,70,30,.2)';g.beginPath();g.ellipse(gold.x,gold.y,18,5,0,0,7);g.fill();var gc=sprite(11,1,0,0),gs=0.75;g.save();g.translate(gold.x,gold.y-gold.z);g.scale(gold.dir*gs,gs);g.drawImage(gc,-gc.ox,-gc.oy,gc.cw,gc.ch);g.restore();
     g.strokeStyle='rgba(255,220,90,.7)';g.lineWidth=2.5;for(var l=0;l<3;l++){g.beginPath();g.moveTo(gold.x-gold.dir*(22+l*7),gold.y-12-l*7-gold.z);g.lineTo(gold.x-gold.dir*(38+l*9),gold.y-12-l*7-gold.z);g.stroke();}}
-  drawRush(g);drawHeldPet(g);
+  drawRush(g);drawHeldPet(g);drawMeals(g);
   for(i=0;i<rings.length;i++){var Rg=rings[i];g.strokeStyle='rgba(255,255,255,'+Math.max(0,Rg.life/Rg.max*0.8)+')';if(Rg.col){g.strokeStyle=Rg.col;g.globalAlpha=Rg.life/Rg.max;}
     else g.globalAlpha=1;g.lineWidth=6*Rg.life+1;g.beginPath();g.arc(Rg.x,Rg.y,Rg.r,0,7);g.stroke();}
   let lastColor,bead;
@@ -2865,6 +2884,7 @@ function clearLP(){if(lpT){clearTimeout(lpT);lpT=null;}}
 // A system gesture or switching apps can interrupt a drag before pointerup.
 // Return the slime to its pen without committing a drop or a transfer.
 function cancelFarmInput(){
+  cancelDish();
   clearLP();
   if(drag?.moved){drag.s.dragging=false;drag.s.trav=true;}
   drag=pinch=pan=ptrW=yard.pointer=null;
@@ -4161,7 +4181,7 @@ var CLS={};function setC(id,c,on){var k=id+'.'+c;if(CLS[k]!==on){CLS[k]=on;$(id)
 function esc(t){return String(t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 var openSheet=null,shopTab='u',shopSig='',rSel=-1,farmTab='q',farmSig='',profS=null;
 var SHEETS=['shGarden','shShop','shDex','shSet','shRace','shFarm','shProf','shCasino','shAch'];
-function open(id){closeAll();openSheet=id;$(id).classList.add('open');if(id==='shShop')buildShop();if(id==='shDex'){lookScope=-1;missingOnly=false;dexTab(false);}if(id==='shSet')buildSet();if(id==='shRace')buildRace();if(id==='shFarm')buildFarm();if(id==='shCasino'){S.tips=S.tips||{};S.tips.cas=(S.tips.cas||0)+1;buildCasino();}if(id==='shAch')buildAch();}
+function open(id){if(kitchen.open)showTray(false);closeAll();openSheet=id;$(id).classList.add('open');if(id==='shShop')buildShop();if(id==='shDex'){lookScope=-1;missingOnly=false;dexTab(false);}if(id==='shSet')buildSet();if(id==='shRace')buildRace();if(id==='shFarm')buildFarm();if(id==='shCasino'){S.tips=S.tips||{};S.tips.cas=(S.tips.cas||0)+1;buildCasino();}if(id==='shAch')buildAch();}
 function closeAll(){SHEETS.forEach(function(i){$(i).classList.remove('open');});openSheet=null;profS=null;}
 document.querySelectorAll('[data-close]').forEach(function(b){b.addEventListener('click',closeAll);});
 document.querySelectorAll('.sheet').forEach(function(sh){sh.addEventListener('click',function(e){if(e.target===sh)closeAll();});});
@@ -4542,10 +4562,10 @@ function refreshFarm(){if(openSheet!=='shFarm')return;if(farmSignature()!==farmS
 // ---------- slime profile ----------
 function openProfile(s){if(!s||SL.indexOf(s)<0)return;closeAll();profS=s;openSheet='shProf';$('shProf').classList.add('open');buildProf();sPoke();if(!S.feat.name){S.feat.name=1;}}
 function buildProf(){var s=profS;if(!s)return;var P=PERS[s.ps],h=hearts(s),nb=10*Math.pow(h+1,2),pb=10*h*h,bud=null;for(var i=0;i<SL.length;i++)if(SL[i].uid===s.bud)bud=SL[i];
-  var st=(S.story[s.uid]||[]).slice().reverse(),tier=s.sp?NT+s.sp-1:s.tier,prod=TG[s.tier]*slimeMult(s)*mutM(s)*globalMult();
+  var st=(S.story[s.uid]||[]).slice().reverse(),tier=s.sp?NT+s.sp-1:s.tier,prod=TG[s.tier]*slimeMult(s)*mutM(s)*globalMult()*(s.boost>0?1+FOODS[s.dish].flow/100:1);
   var x='<div class="pf" style="--coat:'+TIERS[tier].c+'"><canvas id="pfc" width="240" height="240"></canvas><div class="pfi"><div class="pnm">'+(s.nm?esc(s.nm):'<i>unnamed</i>')+'</div><small>'+coatName(coatOf(s))+' · '+TIERS[tier].n+' · '+LOOK_RANKS[lookRank(coatOf(s))]+(s.sh?' · ✨ shiny':'')+(s.sp?' · secret':'')+(s.mu?' · '+MUT[s.mu].i+' '+MUT[s.mu].n+' mutant':'')+'</small>'+
     '<div class="hearts">'+'♥'.repeat(h)+'<span>'+'♡'.repeat(5-h)+'</span></div>'+(h<5?'<div class="qb"><div style="width:'+Math.round(100*(s.bd-pb)/(nb-pb))+'%"></div></div><small>Tap, poke and cure it to grow your bond (+4% goo per ♥)</small>':'<small>Best friends forever</small>')+'</div></div>';
-  x+=profileExtras(s);
+  x+=profileExtras(s)+mealProfile(s);
   x+='<div class="nmrow"><input id="nmI" maxlength="14" placeholder="Give it a name" value="'+(s.nm?esc(s.nm):'')+'" autocomplete="off"><button class="chip" id="nmR">🎲</button><button class="bb" id="nmOk">'+(s.nm?'Rename':'Name')+'</button></div>';
   x+='<div class="row sm">'+P.i+' <b>'+P.n+'</b><span class="pd2">'+P.d+'</span></div>';
   x+='<div class="row sm">👆 <b>'+fmt2(handValue(s))+' goo per tap</b><span class="pd2">Includes the farm bonus</span></div>';
@@ -4571,7 +4591,7 @@ function buildSet(){
   var o=S.opt,h='<div class="row">🔊 Sound<button class="tg'+(S.sound?' on':'')+'" id="tgS"></button></div>';
   h+='<div class="row sm">🔉 Effects volume<input type="range" id="vS" min="0" max="100" value="'+Math.round(o.vol*100)+'"></div>';
   h+='<div class="row sm">🥁 Habitat &amp; event sounds<input type="range" id="vA" min="0" max="100" value="'+Math.round(o.amb*100)+'"></div>';
-  h+='<div class="row">🌿 Simple Mode<small style="display:block;font-size:12px;color:#8a7fa8">A calmer farm: no farm trouble, Altar or Blood Moons</small><button class="tg'+(S.opt.simple?' on':'')+'" id="tgSm"></button></div>';
+  h+='<div class="row">🌿 Simple Mode<small style="display:block;font-size:12px;color:#8a7fa8">A calmer farm: no hunger, farm trouble, Altar or Blood Moons</small><button class="tg'+(S.opt.simple?' on':'')+'" id="tgSm"></button></div>';
   h+='<div class="row">📳 Vibration (if supported)<button class="tg'+(S.vib?' on':'')+'" id="tgV"></button></div>';
   h+='<div class="row">🌙 Calmer effects (less shake &amp; sparkle)<button class="tg'+(o.rfx?' on':'')+'" id="tgR"></button></div>';
   h+='<div class="row">🔢 Numbers<span class="seg2"><button class="chip'+(o.nf?'':' on')+'" id="nf0">1.23M</button><button class="chip'+(o.nf?' on':'')+'" id="nf1">1.23e6</button></span></div>';
@@ -4639,7 +4659,7 @@ function importSave(){queueModal(function(){showModal('<div style="font-size:44p
     if(!completeImport(d)){$('ivMsg').textContent='Incomplete save. Your current farm is unchanged.';return false;}
     if(!writeFarm(raw)){$('ivMsg').textContent='Could not save on this device. Your farm is unchanged.';return false;}
     noSave=true;location.reload();return false;},mNo:null});});}
-function hardReset(){try{localStorage.removeItem(KEY);localStorage.removeItem(CURRENT_COPY);localStorage.removeItem(BEFORE_OVERHAUL);}catch(e){}S=fresh();restoreLooks();SL=[];drops.length=0;RC=null;EV=null;bm=null;spawnSlime(0,true,0);spawnSlime(0,true,0);closeAll();saveNow();updUI();}
+function hardReset(){clearMeals();try{localStorage.removeItem(KEY);localStorage.removeItem(CURRENT_COPY);localStorage.removeItem(BEFORE_OVERHAUL);}catch(e){}S=fresh();restoreLooks();SL=[];drops.length=0;RC=null;EV=null;bm=null;spawnSlime(0,true,0);spawnSlime(0,true,0);closeAll();saveNow();updUI();}
 // ---------- What's New ----------
 function showHorizonsHelp(){
   queueModal(()=>showModal('<div class="rel"><h2>Hearts &amp; Horizons</h2><div class="wn calm">'+
@@ -4675,7 +4695,8 @@ function goal(){
 }
 var gooEl=$('goo'),gpsEl=$('gps'),lastGoalP=-1,uiSlow=0;
 function updUI(){
-  document.body.classList.toggle('quiet',!!S.opt.rfx);setT('gps','+'+fmt(gps())+' goo/s');
+  document.body.classList.toggle('quiet',!!S.opt.rfx);setT('gps','+'+fmt(mealRate())+' goo/s');
+  mealHUD();
   var pm=penMax();setT('pen',SL.length+'/'+pm);setT('crowd','👥 ×'+fmt2(crowdMult()));
   var c=buyCost(),full=freePen(0)<0;
   setT('buyName','Adopt '+TIERS[lvl('spawn')].n);
@@ -4774,7 +4795,7 @@ function readFarm(){
 }
 function save(){if(SIM||noSave)return;saveReq=true;} // coalesced: written at most every 2s by the frame loop (and immediately on hide)
 function farmSnapshot(){
-  S.sl=SL.filter(function(s){return !s.eat;}).map(function(s){return[s.tier,s.sh,s.pn,s.uid,s.ps,Math.round((s.bd||0)*10)/10,s.nm||'',(s.pin?1:0)|(s.lk?2:0),s.sp||0,s.born||0,s.bud||0,s.mu||0,coatOf(s)];});S.last=Date.now();
+  S.sl=SL.filter(function(s){return !s.eat;}).map(function(s){return[s.tier,s.sh,s.pn,s.uid,s.ps,Math.round((s.bd||0)*10)/10,s.nm||'',(s.pin?1:0)|(s.lk?2:0),s.sp||0,s.born||0,s.bud||0,s.mu||0,coatOf(s),mealData(s)];});S.last=Date.now();
   for(const id in S.haven.mem)if(!SL.some(s=>s.uid===+id)&&!S.haven.pets.some(p=>p.id===+id))delete S.haven.mem[id];
   S.rc=RC&&RC.state!=='done'&&(RC.bet||RC.entry)?{seed:RC.seed,rs:RC.rs,start:RC.start,bet:RC.bet,entry:RC.entry,saved:RC.saved||null}:null;
   return JSON.stringify(S);
@@ -4808,6 +4829,7 @@ function migratePens(oldL){var E=cl('estate'),oldPM=8+oldL+2*E,u=S.up;u.pen=Math
   return oldPM;}
 var wasV2=false;
 function load(){
+  clearMeals();
   let d=readFarm();
   if(currentFarm(d)){
     var v=d.v||1,old=v<3;
@@ -4828,7 +4850,7 @@ function load(){
     sl.forEach(function(e){var t=Math.min(cycleCap(),Math.max(0,e[0]|0)),pn=e[2]|0,sp=e[8]|0;if(sp)t=Math.max(0,e[0]|0);
       if(!(pn>=0&&pn<NP)||!penOpen(pn)||!penRoom(pn))pn=freePen(0);if(pn<0){if(old){addGoo(buyCost()*2);}return;} // (only if a slime truly cannot fit: refunded)
       var p=randPos(t,pn),s=mk(t,p.x,p.y,0);s.age=5;s.sh=e[1]?1:0;s.pn=pn;s.uid=e[3]||newUid();s.ps=e[4]>=0&&e[4]<5?e[4]:(Math.random()*5)|0;s.bd=num(e[5],0);s.nm=e[6]?String(e[6]).slice(0,14):'';
-      s.pin=!!((e[7]|0)&1);s.lk=!!((e[7]|0)&2);s.sp=sp>0&&sp<3?sp:0;s.born=e[9]||Date.now();s.bud=e[10]||0;var mu=e[11]|0;s.mu=mu>0&&mu<MUT.length?mu:0;s.coat=isCoat(e[12])?e[12]:legacyCoat(s);SL.push(s);collectLook(s,true);});
+      s.pin=!!((e[7]|0)&1);s.lk=!!((e[7]|0)&2);s.sp=sp>0&&sp<3?sp:0;s.born=e[9]||Date.now();s.bud=e[10]||0;var mu=e[11]|0;s.mu=mu>0&&mu<MUT.length?mu:0;s.coat=isCoat(e[12])?e[12]:legacyCoat(s);restoreMeal(s,e[13]);SL.push(s);collectLook(s,true);});
     S.haven.pets=S.haven.pets.filter(q=>!SL.some(s=>s.uid===q.id));
     for(const q of S.haven.pets)S.uid=Math.max(S.uid||1,q.id+1);
     S.uid=Math.max(S.uid||1,SL.reduce(function(m,s){return Math.max(m,s.uid+1);},1));
@@ -5135,7 +5157,7 @@ function restoreHaven(raw){
   for(const p of Array.isArray(raw.pets)?raw.pets:[]){
     if(!p||!Number.isInteger(p.t)||!TIERS[p.t]||!isCoat(p.k))continue;
     if(!Number.isSafeInteger(p.id)||p.id<=0||h.pets.some(q=>q.id===p.id))continue;
-    h.pets.push({tier:capNum(p.tier,0,MAXT)|0,pn:capNum(p.pn,0,NP-1)|0,born:capNum(p.born,0,9e15),
+    h.pets.push({meal:cleanMeal(p.meal,p.id),tier:capNum(p.tier,0,MAXT)|0,pn:capNum(p.pn,0,NP-1)|0,born:capNum(p.born,0,9e15),
       bd:capNum(p.bd,0,1e10),bud:capNum(p.bud,0,1e14),lk:!!p.lk,pin:!!p.pin,
       asleep:!!p.asleep,awake:capNum(p.awake,0,160),slT:capNum(p.slT,0,65),
       homeTier:p.homeTier==null?undefined:capNum(p.homeTier,0,MAXT)|0,t:p.t,k:p.k,id:capNum(p.id,0,1e14),nm:String(p.nm||'').slice(0,14),
@@ -5630,6 +5652,7 @@ function inSanctuary(p){
   return p.x>x&&p.x<x+w&&p.y>y&&p.y<y+h;
 }
 function toggleTools(show){
+  if(show&&kitchen.open)showTray(false);
   $('gardenDock').hidden=!show;
   $("bottom").classList.toggle("tools",show);
   $('buy').inert=$('nav').inert=show;
@@ -5703,13 +5726,14 @@ function transferBlock(s){
 }
 function packPet(s){
   const q=petSnapshot(s);
-  return {...q,tier:s.tier,pn:s.pn,born:s.born,bd:s.bd||0,bud:s.bud||0,lk:s.lk,pin:s.pin,
+  return {...q,meal:mealData(s),tier:s.tier,pn:s.pn,born:s.born,bd:s.bd||0,bud:s.bud||0,lk:s.lk,pin:s.pin,
     asleep:s.asleep,awake:s.awake,slT:s.slT||0,flower:!!S.haven.mem[s.uid]?.flower};
 }
 function unpackPet(q,pn){
   const tier=q.homeTier??q.tier,p=randPos(tier,pn),s=mk(tier,p.x,p.y,0);
   Object.assign(s,{tier,pn,uid:q.id,coat:q.k,sh:q.sh,mu:q.mu,ps:q.ps,nm:q.nm,sp:q.t>=NT?q.t-NT+1:0,
     born:q.born,bd:q.bd,bud:q.bud,lk:q.lk,pin:q.pin,asleep:q.asleep,awake:q.awake,slT:q.slT,age:5,s:.21});
+  restoreMeal(s,q.meal);
   Object.assign(petMemory(s),{rub:q.rub,pat:q.pat,flower:q.flower});
   return s;
 }
@@ -6039,6 +6063,429 @@ function gardenFrame(g,v){
   g.restore();
 }
 
+// Picnic shop. Persist the index, not a multiplier. Keep the menu order stable.
+// Name, minimum goo, price in seconds of ordinary output, minutes, tap %, production %.
+const FOODS=[
+  ['Berry', 2, .6, 5, 1,0], ['Citrus', 4, 1.2, 7, 0,2],
+  ['Plum', 7, 2, 8, 2,0], ['Melon', 10, 3, 10, 1,1],
+  ['Bao', 16, 5, 12, 0,3], ['Rice ball', 24, 7, 15, 3,0],
+  ['Sushi', 35, 10, 18, 2,2], ['Toast', 48, 14, 20, 0,4],
+  ['Cookie', 65, 18, 22, 4,0], ['Flan', 85, 24, 25, 0,5],
+  ['Cake', 110, 32, 28, 5,0], ['Donut', 140, 42, 30, 3,3],
+  ['Sun puff', 200, 60, 40, 5,0], ['Moon pie', 280, 85, 45, 0,5],
+  ['Love jam', 380, 115, 50, 3,3], ['Prism', 520, 155, 60, 3,3]
+].map(([name,min,seconds,minutes,tap,flow])=>({name,min,seconds,minutes,tap,flow,
+  label:'+'+(tap||flow)+'% '+(tap&&flow?'both':tap?'taps':'goo/s')}));
+const trays=['Orchard','Lunchbox','Bakery','Starlight'];
+const kitchen={open:false,page:0,prices:[],held:null,pick:-1,notice:0,loss:null,
+  elapsed:0,last:-Infinity,grace:20,cool:0,hungry:0,urgent:0};
+const FULL=7200,LOW_MEAL=300;
+function startingMeal(seed){return 1800+((seed*137)%601);}
+function mealData(s){return [s.full,s.dish,s.boost];}
+function cleanMeal(raw,uid){
+  if(!Array.isArray(raw)||!Number.isFinite(raw[0]))return [startingMeal(uid),-1,0];
+  const full=capNum(raw[0],0,FULL),i=raw[1],food=Number.isInteger(i)&&FOODS[i];
+  const left=food?capNum(raw[2],0,Math.min(full,food.minutes*60)):0;
+  return [full,left?i:-1,left];
+}
+function restoreMeal(s,raw){[s.full,s.dish,s.boost]=cleanMeal(raw,s.uid);}
+function mealSafe(s){return !!(S.opt.simple||SL.length===1||prot(s)||s.sh||s.mu||s.coat>24);}
+// Only credit passive bonuses on foreground ticks. Other systems (including
+// offline(), costs, quests, frenzy and handValue's farm component) use base GPS.
+function mealRate(){return safe(gpsBase(true)*globalMult());}
+function mealProfile(s){
+  return '<div class="row sm"><b>'+(mealSafe(s)?'Safe from hunger':'Fed for '+fmtClock(s.full))+'</b><span class="pd2">'+
+    (s.boost>0?FOODS[s.dish].name+' · '+FOODS[s.dish].label+' · '+fmtClock(s.boost):'Drag a meal from Food for a boost')+'</span></div>';
+}
+function clearMeals(){
+  if(kitchen.open)showTray(false);
+  Object.assign(kitchen,{loss:null,grace:20,cool:0,last:-Infinity,elapsed:0,hungry:0,urgent:0});
+}
+function mealActive(now,covered){
+  return !covered&&!document.hidden&&document.hasFocus()&&now-kitchen.last<30000&&
+    innerWidth>innerHeight&&!kitchen.open&&$('gardenDock').hidden&&!$('menuPop').classList.contains('open');
+}
+function mealTick(dt,now,covered){
+  if(SIM||dt<=0)return;
+  kitchen.elapsed+=dt;
+  if(kitchen.elapsed<.25)return;
+  const step=kitchen.elapsed;
+  kitchen.elapsed=0;
+  const active=mealActive(now,covered)&&!S.opt.simple;
+  // Buff time follows the same foreground clock as the goo it earns, including
+  // when panels cover the farm. Fullness only advances during hands-on play.
+  let risk=null;
+  for(const s of SL){
+    if(s.boost>0){
+      s.boost=Math.max(0,s.boost-step);
+      if(!s.boost)s.dish=-1;
+    }
+    if(!active||mealSafe(s))continue;
+    s.full=Math.max(0,s.full-step);
+    if(!s.full&&!risk&&!transferBlock(s)&&!s.trav)risk=s;
+  }
+  if(!active)return;
+  if(SL.length===1){kitchen.grace=20;return;}
+  kitchen.cool=Math.max(0,kitchen.cool-step);
+  kitchen.grace=Math.max(0,kitchen.grace-step);
+  if(!risk||kitchen.cool||kitchen.grace||nPtr||drag||yard.pointer||now-kitchen.last>1000||
+      EV||bm||RC?.state==='run'||SL.filter(s=>!s.eat).length<2)return;
+  hungerLoss(risk);
+}
+function hungerLoss(s){
+  // A well-fed slime can never be prey. Pick the nearest eligible pen mate.
+  let prey=null,best=Infinity;
+  for(const o of SL){
+    if(o===s||o.pn!==s.pn||o.tier>s.tier||o.full>LOW_MEAL||o.boost>0||mealSafe(o)||o.trav||transferBlock(o))continue;
+    const d=Math.hypot(o.x-s.x,o.y-s.y);
+    if(d<best){best=d;prey=o;}
+  }
+  const gulp=prey&&Math.random()<.5,victim=gulp?prey:s;
+  const title=TIERS[victim.tier].n,eater=TIERS[s.tier].n;
+  kitchen.loss={at:T,x:victim.x,y:victim.y-victim.z,r:rad(victim.tier),eater:gulp?s:null,
+    ink:TIERS[victim.tier].c,art:sprite(victim.tier,victim.sh,2,0,0,coatOf(victim))};
+  if(gulp){
+    s.full=1800;startBite(s,-1);story(s,'Ate a hungry '+title+' in the '+PENS[s.pn].n);
+  }else{
+    tone(390,104,.44,'sine',.125);noise(.31,1700,230,.7,.055,.16);
+  }
+  memorial(victim,gulp?'eaten by a hungry '+eater:'faded from hunger');
+  removeSlime(victim);delete S.story[victim.uid];
+  for(const o of SL)if(o.bud===victim.uid){o.bud=0;o.budIn=false;}
+  for(const q of S.haven.pets)if(q.bud===victim.uid)q.bud=0;
+  kitchen.cool=90;
+  countPens();saveNow();buzz(12);
+  banner((gulp?'Hungry '+eater+' ate a '+title:title+' faded from hunger')+' · '+PENS[s.pn].n,'#86314a',4);
+}
+function mealHUD(){
+  let hungry=0,urgent=0;
+  for(const s of SL)if(s.full<=LOW_MEAL&&!mealSafe(s)){hungry++;if(s.full<=60)urgent++;}
+  if(hungry!==kitchen.hungry||urgent!==kitchen.urgent){
+    if((!kitchen.urgent&&urgent)||(!kitchen.hungry&&hungry)){
+      banner(urgent?'Feed now! Slimes may fade or eat a hungry neighbor':'Hungry slimes! Drag a meal from Food to feed them',urgent?'#a52b48':'#92501d',4);
+      kitchen.grace=Math.max(kitchen.grace,15);
+    }
+    kitchen.hungry=hungry;kitchen.urgent=urgent;
+  }
+  const badge=$('famished');
+  badge.hidden=!hungry;setT('famished',String(hungry));
+  badge.classList.toggle('urgent',!!urgent);
+  if(!kitchen.open)return;
+  for(const b of $('plates').children)b.classList.toggle('short',S.goo<kitchen.prices[b.value]);
+  if(T<kitchen.notice)return;
+  const i=kitchen.pick,f=FOODS[i],target=kitchen.held?.target;
+  const heading=f?f.name+' · '+fmt(kitchen.prices[i])+' goo · '+f.label+' · '+f.minutes+'m':
+    trays[kitchen.page]+'  '+(kitchen.page+1)+' / 4'+(hungry?'   ·   '+hungry+' hungry':'');
+  const text=target?(target.q?'Safe pet · Buff starts back on the farm':
+    (target.nm||TIERS[speciesOf(target)].n)+' · '+(target.boost>0?'Replaces '+FOODS[target.dish].label:mealSafe(target)?'Protected':'Fed for '+fmtClock(target.full))):
+    f?'Drop or tap a slime · Replaces its buff':'Drag to feed · Pay on drop · One buff per slime';
+  setT('plateTitle',heading);setT('plateText',text);
+}
+function noticeMeal(title,info){
+  kitchen.notice=T+2;
+  setT('plateTitle',title);setT('plateText',info);
+}
+function showTray(on){
+  cancelFarmInput();
+  closeMenu();kitchen.open=on;
+  $('bottom').classList.toggle('picnic',on);
+  $('buy').inert=$('nav').inert=on;
+  $('foodDock').hidden=$('menuGuide').hidden=!on;
+  $('goal').style.visibility=on?'hidden':'';
+  $('bFood').setAttribute('aria-expanded',String(on));
+  if(on){
+    const rate=safe(gpsBase()*offMult());
+    kitchen.prices=FOODS.map(f=>Math.max(f.min,Math.ceil(safe(rate*f.seconds))));
+    fillTray(0);
+  }
+}
+function fillTray(by){
+  cancelDish();
+  kitchen.notice=0;kitchen.page=(kitchen.page+by+trays.length)%trays.length;
+  const row=$('plates');
+  row.replaceChildren();
+  for(let i=4*kitchen.page;i<4*kitchen.page+4;i++){
+    const f=FOODS[i],b=document.createElement('button'),price=fmt(kitchen.prices[i]);
+    b.value=i;
+    b.innerHTML='<span><b>'+f.name+'</b><strong><i class="drop"></i>'+price+'</strong><small>'+f.minutes+'m · '+f.label+'</small></span>';
+    b.prepend(foodArt(i));
+    b.setAttribute('aria-label',f.name+', '+price+' goo, '+f.minutes+' minutes, '+f.label);
+    row.appendChild(b);
+    b.onpointerdown=liftDish;
+    b.onpointermove=carryDish;
+    b.onpointerup=dropDish;
+    b.onlostpointercapture=b.onpointercancel=e=>{if(kitchen.held?.id===e.pointerId)cancelDish();};
+    b.onclick=e=>{if(!e.detail&&!e.pointerType&&!kitchen.held)selectDish(i);};
+  }
+  mealHUD();
+}
+function selectDish(i){
+  kitchen.pick=i;kitchen.notice=0;
+  for(const b of $('plates').children)b.classList.toggle('chosen',+b.value===i);
+  if(kitchen.open)mealHUD();
+}
+function cancelDish(){
+  kitchen.held=null;
+  if(kitchen.pick>=0)selectDish(-1);
+}
+function foodAt(p){
+  if(inSanctuary(p)){
+    let found=null,dist=Math.max(18,yard.r*1.45);
+    for(const a of yard.actors){
+      const d=Math.hypot(p.x-yard.box.x-a.xx,p.y-yard.box.y-a.yy+yard.r*.82);
+      if(d<dist){found=a;dist=d;}
+    }
+    return found;
+  }
+  return hit(p.x,p.y);
+}
+function liftDish(e){
+  e.preventDefault();
+  if(kitchen.held||!e.isPrimary||mOpen||openSheet||nPtr)return;
+  ac();const b=e.currentTarget;
+  b.setPointerCapture(e.pointerId);
+  kitchen.held={id:e.pointerId,x:e.clientX,y:e.clientY,point:null,target:null};
+  selectDish(+b.value);
+  tone(320,490,.08,'sine',.065);
+}
+function carryDish(e){
+  const d=kitchen.held;
+  if(!d||d.id!==e.pointerId)return;
+  if(!d.point&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;
+  const screen=pt(e);
+  d.point=toWorld(screen.x,screen.y);
+  d.target=screen.y>=0&&screen.y<H&&screen.x>=0&&screen.x<W?foodAt(d.point):null;
+}
+function dropDish(e){
+  const d=kitchen.held;
+  if(!d||d.id!==e.pointerId)return;
+  carryDish(e);
+  kitchen.held=null;
+  if(d.point)buyMeal(d.target);
+}
+function buyMeal(s){
+  const i=kitchen.pick,f=FOODS[i],price=kitchen.prices[i];
+  cancelDish();
+  if(!f||!kitchen.open||mOpen||openSheet||document.hidden)return;
+  if(!s||(s.q?!S.haven.pets.includes(s.q):!SL.includes(s)||s.eat||s.dragging)){
+    noticeMeal('No charge','Drop food directly on a slime');return;
+  }
+  const q=s.q,meal=q?cleanMeal(q.meal,q.id):mealData(s);
+  if(meal[0]>=FULL-1&&meal[2]>0){
+    noticeMeal('Full belly · No charge','Try another slime');return;
+  }
+  if(S.goo<price){
+    sErr();noticeMeal('Need '+fmt(price-S.goo)+' more goo','No charge · Tap slimes to earn goo');return;
+  }
+  spend(price);
+  const full=Math.min(FULL,meal[0]+f.minutes*60);
+  if(q){q.meal=[full,i,f.minutes*60];petJump(s,3,true);}
+  else{s.full=full;s.dish=i;s.boost=f.minutes*60;}
+  startBite(s,i);
+  saveNow();buzz(8);updUI();
+  noticeMeal(f.name+' · −'+fmt(price)+' goo',f.label+' for '+f.minutes+'m'+(q?' on return':' · '+Math.ceil(full/60)+'m fed'));
+}
+$('bFood').onclick=()=>{ac();showTray(true);sBuy();};
+$('prevTray').onclick=()=>{fillTray(-1);sBuy();};
+$('nextTray').onclick=()=>{fillTray(1);sBuy();};
+$('endTray').onclick=()=>showTray(false);
+$('menuGuide').onclick=()=>queueModal(()=>showModal(
+  '<h2>Feeding time</h2><p>Drag food onto a slime, or tap a food and then a slime. Only a successful feed costs goo. Prices follow your farm’s output.</p>'+
+  '<p>Meals add time up to 2 hours. The newest boost replaces the old one. <b>Taps</b> boosts finger taps, <b>goo/s</b> boosts this slime’s production and <b>both</b> does both. Sanctuary pets keep their meal for their return.</p>'+
+  '<p>Hunger runs only while playing on the farm. At zero, a slime may fade away or eat another hungry slime in its pen. Amber timers mean five minutes left. Feed red timers first!</p>'+
+  '<p>Names, pins, locks, shiny, mutant, secret and the two rarest coat ranks protect slimes. Your last slime is safe. Simple Mode pauses hunger.</p>'+
+  '<button class="mbtn" id="gotFood">Back to food</button>',{gotFood:null}));
+cv.addEventListener('pointerdown',e=>{
+  if(!kitchen.open)return;
+  e.stopImmediatePropagation();e.preventDefault();
+  if(kitchen.held||!e.isPrimary)return;
+  if(kitchen.pick>=0){
+    const p=pt(e);buyMeal(foodAt(toWorld(p.x,p.y)));
+  }else noticeMeal('Pick a snack below','Drag onto a slime or tap food first');
+},true);
+document.addEventListener('pointerdown',()=>{
+  const now=performance.now();
+  if(now-kitchen.last>=30000)kitchen.grace=20;
+  kitchen.last=now;
+},{capture:true,passive:true});
+function restMeals(){kitchen.last=-Infinity;cancelDish();}
+window.addEventListener('blur',restMeals);
+document.addEventListener('visibilitychange',restMeals);
+
+// Each tiny illustration is painted once and shared by the shelf and the field.
+const platesArt=[];
+function foodArt(i){
+  if(platesArt[i])return platesArt[i];
+  const c=document.createElement('canvas');c.width=c.height=120;
+  const g=c.getContext('2d');g.scale(5,5);g.lineJoin=g.lineCap='round';
+  const edge='#632e42',lit='#fffce5',red='#fc3b60',gold='#ffb51b';
+  const paint=(path,a,b,outline=edge)=>{
+    const p=new Path2D(path),v=g.createLinearGradient(4,4,15,22);
+    v.addColorStop(0,a);v.addColorStop(.5,b||a);v.addColorStop(1,b||a);
+    if(outline){g.lineWidth=1.65;g.strokeStyle=outline;g.stroke(p);}
+    g.fillStyle=v;g.fill(p);
+  };
+  const dot=(x,y,r,col=lit)=>oval(g,x,y,r,r,col);
+  const shine=()=>oval(g,7,9,2.3,1,lit,-.77);
+  const leaf=()=>paint('M12 8Q2 7 5 3Q10 2 12 6Q13 1 20 2Q18 7 14 7L16 10L11 8L8 11L9 7Z','#bcff62','#27bc76','#214936');
+  oval(g,12,21,9,2,'#0b123946');
+  if(i===0){
+    paint('M12 22C8 22 -3 7 8 6Q12 5 16 6C27 8 16 22 12 22','#ffb596','#dc194d');
+    paint('M4 10Q8 15 14 16Q19 15 20 10Q21 6 12 6Q4 6 4 10','#ffad91',red,null);
+    for(const [x,y] of [[7,13],[11,12],[16,12],[10,16],[15,16],[12,19]])oval(g,x,y,.55,.9,'#ffe397');
+    leaf();oval(g,6,9.7,1.55,.85,lit,-.7);
+  }else if(i<3){
+    paint('M12 5C0 2 -1 22 12 22S25 2 12 5',i===1?'#fff277':'#fbb7ff',i===1?'#ff8b0d':'#773cda');
+    leaf();oval(g,6,10,1.65,1,lit,-.9);dot(8,8,.65);
+    if(i===1)for(let k=0;k<4;k++)dot(12+k*1.7,18-(k%2)*1.8,.74,'#dc541c');
+    else{g.fillStyle='#ffc8fb';star4(g,15,16,3);}
+  }else if(i===3){
+    paint('M12 3L23 16Q12 28 1 16Z','#cafa61','#10af77','#125a4a');
+    paint('M12 3L21 15Q12 23 3 15Z','#ffbd96',red,'#fff8b3');
+    for(let k=0;k<3;k++)oval(g,8+4*k,13+(k%2),.7,1.25,edge);
+  }else if(i<6){
+    paint(i===4?'M8 6Q12 1 16 6Q24 11 22 17Q20 23 6 21Q-3 18 4 10Z':'M9 4Q12 1 15 4L22 16Q24 21 18 21H6Q0 21 2 16Z',lit,i===4?'#ffc477':'#fff2d4');
+    if(i===5)paint('M8 14H16V21H8Z','#578488','#12313f');
+    else paint('M7 5L11 9L12 3L14 8L18 5L14 11H10Z','#e59344','#b7602d',null);
+    shine();
+  }else if(i===6){
+    paint('M2 15Q3 6 15 6Q25 7 21 16Q18 21 6 20Q2 20 2 15',lit,'#ffe2aa');
+    paint('M1 15Q1 5 14 4Q24 4 23 11L20 14Q17 8 1 15','#ffbd84','#fb4e45');
+    for(let k=0;k<3;k++)paint('M'+(5+k*5)+' 11l4 -5l-2 5Z',lit,null,null);
+    paint('M9 6L13 5L16 18L12 19Z','#457c75','#152b40');
+  }else if(i===7){
+    paint('M5 21L4 12Q-2 3 12 3Q26 3 20 12L19 21Z','#ffb23e','#bb5426');
+    paint('M7 19L6 11Q2 5 12 5Q22 5 18 11L17 19Z',lit,'#ffd487',null);
+    heartGem(g,12,12,4);
+  }else if(i===8||i===11){
+    paint('M2 12C1 0 21 -2 22 11C24 25 1 26 2 12','#ffd574','#c96027');
+    paint('M2 11C2 0 21 -1 22 10Q22 15 18 15Q16 20 12 17Q5 20 5 15Q1 15 2 11',i===8?'#ffeda6':'#ffdbfd',i===8?'#ee9e35':'#fd639a',null);
+    if(i===11){dot(12,10,3.9,edge);dot(12,11,2.85,'#243856');}
+    for(let k=0;k<7;k++)oval(g,12+7*Math.cos(.9*k),10+6*Math.sin(.9*k),1.18,.84,i===8?edge:['#caff52',lit,'#80efed'][k%3],k);
+  }else if(i===9){
+    paint('M5 7Q12 3 19 7L22 18Q12 25 2 18Z',lit,'#ffc541');
+    paint('M5 7Q12 3 19 7L20 12Q17 15 16 10Q8 14 5 10Z','#ffc874','#a94318');
+    dot(12,5,3.2,edge);dot(12,5,2.6,red);dot(11,4,.9);
+  }else if(i===10){
+    paint('M2 11L14 5L22 10V20L2 21Z',lit,'#ffce79');
+    paint('M3 15L21 14V17L3 18Z',red,null,null);
+    paint('M2 11L14 5L22 10V12Q18 16 16 12Q8 15 2 12',lit,'#ffe5da');
+    heartGem(g,13,6,4);
+  }else if(i===12){
+    paint('M12 1L15 8L23 9L17 15L19 23L12 19L5 23L7 15L1 9L9 8Z','#ffff99',gold);
+    dot(9,12,1,edge);dot(15,12,1,edge);dot(12,7,1);
+  }else if(i===13){
+    paint('M15 2C-5 0 0 30 18 20Q22 17 22 14C13 19 6 7 15 2','#fff79b','#f79236');
+    g.fillStyle='#9deaff';star4(g,17,8,5);dot(17,8,1.8);
+  }else if(i===14){
+    paint('M6 5H18L21 10V19Q19 23 3 20V10Z','#ffbfec','#f02670');
+    paint('M5 3H19V7H5Z',lit,gold);dot(12,14,5,lit);heartGem(g,12,14,3.3);
+  }else{
+    paint('M2 9L7 3H17L22 9L12 22Z','#c6fffd','#9c6bff','#552979');
+    paint('M2 9H22L12 22Z','#82fdff','#5477fa',null);
+    paint('M7 9L12 3L17 9L12 22Z',lit,'#ff92d9',null);
+    g.fillStyle=lit;star4(g,6,8,4);star4(g,18,13,3);
+  }
+  platesArt[i]=c;return c;
+}
+$('berry').getContext('2d').drawImage(foodArt(0),0,0,96,96);
+function startBite(s,i){
+  s.chomp=T;s.snack=i;
+  if(!s.q){s.asleep=false;s.awake=Math.max(s.awake,15);s.cheer=T+.3;}
+  const pitch=i<0?.64:1+(i%4)*.06;
+  tone(240*pitch,510*pitch,.13,'sine',.085);
+  for(const d of [.29,.49]){
+    noise(.062,1750,620,1,.09,d);
+    tone(430*pitch,190*pitch,.1,'triangle',.105,d);
+  }
+  tone(550*pitch,830*pitch,.19,'sine',.095,.61);
+}
+function chewMouth(g,t){
+  const open=t<.33?Math.sin(Math.PI*t/.33):.38*Math.abs(Math.sin((t-.33)*17));
+  oval(g,0,-.5,.19+open*.1,.056+open*.17,'#42152d');
+  oval(g,0,-.48+open*.086,.113+open*.05,.029+open*.06,'#fd798b');
+}
+function crumbTrail(g,s,x,y,r){
+  const t=T-s.chomp;
+  if(!(t<1.12))return;
+  const small=S.opt.rfx;
+  if(s.q&&t<.69){g.save();g.translate(x,y);g.scale(r,r);chewMouth(g,t);g.restore();}
+  if(t<.315&&s.snack>=0){
+    const p=t/.315,a=r*(1-p*p)*1.67;
+    g.save();g.translate(x+(small?0:.6*r*(1-p)),y-r*(.6+(small?0:1.25*(1-p)+.58*Math.sin(Math.PI*p))));
+    g.rotate((p-1)*.55);g.drawImage(foodArt(s.snack),-a/2,-a/2,a,a);g.restore();
+  }
+  if(t>.25&&t<.81&&!small){
+    const p=(t-.25)/.56;
+    for(let j=0;j<9;j++){
+      const side=(j%2?1:-1),k=(j*7%9)/9;
+      oval(g,x+side*p*r*(.72+k*1.55),y-r*(.6+p*(3.7+k)-5*p*p),r*.11*(1-p),r*.16*(1-p),['#fffca5','#ffac61','#fff'][j%3],j+p*6);
+    }
+  }
+  if(t>.55){
+    const p=(t-.55)/.57;
+    heartGem(g,x+.91*r,y-r*(1.85+(small?0:.72*p)),r*.45*Math.sin(p*Math.PI));
+  }
+}
+function drawHungerLoss(g,e){
+  const t=T-e.at,c=e.art,r=e.r;
+  if(t>=1){kitchen.loss=null;return;}
+  g.save();
+  if(e.eater){
+    const p=Math.min(1,t/.31),s=e.eater,b=rad(s.tier);
+    g.translate(e.x+(s.x-e.x)*p*p,e.y+(s.y-s.z-b*.53-e.y)*p-r*Math.sin(Math.PI*p));
+    g.scale((1-p*p)*(1+p*.9),(1-p)*(1-p*.33));
+    g.drawImage(c,-c.ox,-c.oy,c.cw,c.ch);
+  }else{
+    // Lift dissolving tiles out of the actual coat sprite, from the crest down.
+    g.translate(e.x,e.y);g.scale(1+.17*Math.sin(t*6),1-.28*t);
+    const cols=S.opt.rfx?1:9,rows=S.opt.rfx?1:10;
+    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+      const h=(i*13+j*71)%17/17,p=S.opt.rfx?t:capNum((t-.09-j*.027-h*.17)*2.2,0,1);
+      if(p>=1)continue;
+      const x=i*c.cw/cols-c.ox+(S.opt.rfx?0:(h-.5)*r*p*4);
+      const y=j*c.ch/rows-c.oy-(S.opt.rfx?0:r*p*p*(1+h*2));
+      g.globalAlpha=1-p;
+      g.drawImage(c,i*c.width/cols,j*c.height/rows,c.width/cols,c.height/rows,x,y,c.cw/cols*(1-p*.6),c.ch/rows*(1-p*.6));
+      if(!S.opt.rfx&&i>1&&i<7&&j>3&&h>.64&&p>.15){g.fillStyle=i%2?e.ink:'#fff6b5';star4(g,x,y,r*.21);}
+    }
+  }
+  g.restore();
+}
+function drawMeals(g){
+  if(kitchen.loss)drawHungerLoss(g,kitchen.loss);
+  const dock=kitchen.open,held=kitchen.held,z=cam.z;
+  for(const s of SL){
+    const chew=T-s.chomp<1.12;
+    if(!dock&&!chew&&(s.full>LOW_MEAL||mealSafe(s)))continue;
+    const r=rad(s.tier),x=s.x+(s.dxArt||0),y=s.y-s.z+(s.dyArt||0);
+    if(chew){crumbTrail(g,s,x,y,r);continue;}
+    if(s===held?.target)continue;
+    const safe=mealSafe(s),low=!safe&&s.full<=LOW_MEAL,red=low&&s.full<=60;
+    if(!dock&&!low)continue;
+    const label=red?'! '+Math.ceil(s.full)+'s':safe?'Safe':Math.ceil(s.full/60)+'m';
+    g.save();g.translate(x,Math.max(cam.y+9/z,y-r*2.1-5/z));g.scale(1/z,1/z);
+    const w=red?43:36;
+    g.fillStyle=red?'#a51f47':low?'#874012':'#112947ef';
+    rr(g,-w/2,-8,w,16,8);g.fill();
+    g.lineWidth=1.2;g.strokeStyle=low?'#ffdf88':'#c7ffffb3';g.stroke();
+    g.fillStyle=low?'#fff8c8':'white';g.textAlign='center';g.textBaseline='middle';g.font='1000 11px Nunito,system-ui';
+    g.fillText(label,0,.7);
+    if(s.boost>0)g.drawImage(foodArt(s.dish),-w/2-13,-9,18,18);
+    g.restore();
+  }
+  for(const a of yard.actors)if(T-a.chomp<1.12)crumbTrail(g,a,yard.box.x+a.xx,yard.box.y+a.yy,yard.r);
+  if(!held?.point)return;
+  const s=held.target;
+  if(s){
+    const r=s.q?yard.r:rad(s.tier),x=s.q?yard.box.x+s.xx:s.x,y=s.q?yard.box.y+s.yy:s.y-s.z;
+    g.save();g.lineWidth=3/z;g.strokeStyle='#fff3ab';
+    g.beginPath();g.arc(x,y-r*.89,r*1.58,0,Math.PI*2);g.stroke();g.restore();
+  }
+  const w=40/z;
+  g.drawImage(foodArt(kitchen.pick),held.point.x-w/2,held.point.y-w*1.56,w,w);
+}
+
 // ---------- boot ----------
 // Sample active frames only. Shed work quickly, then require sustained
 // headroom to restore a level. Back off after an unsuccessful upgrade.
@@ -6139,7 +6586,7 @@ function frame(now){
   if(dt>3){offline(dt,60);dt=0;}
   dt=Math.max(0,Math.min(dt,0.05));
   var ts=dvEvo>0||burpSlow>0?0.35:1; // slow-motion during the Devourer's evolution (visuals only; the economy runs at real speed)
-  tickEco(dt);physics(dt*ts);raceTick(dt);
+  tickEco(dt);mealTick(dt,now,covered);physics(dt*ts);raceTick(dt);
   // Save redraws, never simulation ticks. Keep the deadline on a fixed
   // cadence so fractional frame intervals don't turn 30 Hz into 20 Hz.
   const interval=fusions.length?0:covered?180:resting?1000/30:0;
@@ -6170,7 +6617,7 @@ document.addEventListener('pointerdown',e=>{
     ac();tone(425,323,.041,'sine',.056);buzz(4);
   }
 },true);
-var BUILD='20261227.forms16',updT=0;
+var BUILD='20261227.picnic17',updT=0;
 function checkUpdate(){if(SIM||!window.fetch||location.protocol==='file:'||Date.now()-updT<6e5)return;updT=Date.now();
   fetch(location.pathname+'?vc='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){var m=/var BUILD='([0-9a-z_.-]+)'/.exec(t||'');if(m&&m[1]!==BUILD)showUpd();}).catch(function(){});}
 function showUpd(){if($('updBar'))return;var b=document.createElement('button');b.id='updBar';b.textContent='✨ A new version of Slime Farm is ready · tap to update';b.addEventListener('click',function(){saveNow();noSave=true;location.reload();});document.body.appendChild(b);}

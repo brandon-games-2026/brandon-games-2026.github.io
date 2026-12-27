@@ -436,3 +436,62 @@ body:has(#bottom.tools) #field:has(#achT.on) #petHint{opacity:0}
 @media(orientation:landscape){
   .sheet .panel,#gardenPanel{max-width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 12px)}
 }
+
+/* The food shelf replaces the adopt bar without moving the pens or the HUD. */
+#nav{grid-template-columns:repeat(3,clamp(62px,12.4vw,117px))}
+#nav #bFood{background:linear-gradient(#ffdccd,#ffab99 48%,#ff9789 49%,#fa8ba0);color:#602037;box-shadow:0 4px #aa3b63,inset 0 2px #fff5d9}
+#berry{width:30px;height:30px}
+#famished{position:absolute;top:-6px;right:-4px;min-width:20px;border:2px solid white;background:#994110;color:#fff;font-size:12px;line-height:16px;border-radius:12px}
+#famished.urgent{background:#bc123b}
+#bottom.picnic #buy,#bottom.picnic #nav{visibility:hidden}
+#foodDock:not([hidden]){display:flex;gap:7px;position:absolute;inset:7px max(8px,env(safe-area-inset-right)) max(10px,var(--bot)) max(8px,env(safe-area-inset-left));z-index:4;max-width:1100px;margin:auto}
+#foodDock button,#menuGuide{border-radius:14px;background:linear-gradient(#41628a,#233859);box-shadow:0 3px #0c142c,inset 0 1px 1px #cbfaff69;color:white;display:flex;align-items:center;justify-content:center;line-height:1;font-size:28px;font-weight:1000}
+#menuGuide[hidden]{display:none}
+#goalW{position:relative}
+#menuGuide{position:absolute;inset:0;width:100%;height:100%;background:linear-gradient(120deg,#21445c,#1c3351);padding:0 39px 0 7px;color:#a6ffe8;border:1px solid #578aa7;font-size:15px;line-height:1.18}
+#menuGuide i{position:absolute;right:7px;font-size:17px;font-style:normal;background:#ffffff1c;border-radius:50%;width:26px;line-height:26px}
+#menuGuide small{display:block;color:#fff2cd;font-size:13px}
+#foodDock>button{width:clamp(39px,5.4vw,60px);flex-shrink:0}
+#foodDock #endTray{background:linear-gradient(#24a587,#147269);flex-direction:column;font-size:21px}
+#endTray small{font-size:12px}
+#plates{display:grid;flex:1;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;min-width:0}
+#plates button{gap:7px;padding:0 4px;touch-action:none;color:#183457;font-size:14px;line-height:1.08;background:linear-gradient(#fffceb,#ffdda1);box-shadow:0 3px #b36d48,inset 0 2px #fff;border:1px solid #ffe89a}
+#plates button>*{pointer-events:none}
+#plates button.chosen{background:linear-gradient(#fcffb3,#72f9b2);box-shadow:0 2px #087655,inset 0 0 0 2px white;border-color:#5affac}
+#plates canvas{width:clamp(26px,4.8vw,49px);height:auto;flex:none}
+#plates span{text-align:left;white-space:nowrap}
+#plates b,#plates strong,#plates small{display:block;font-weight:1000}
+#plates strong{color:#00624f}
+#plates .short strong{color:#aa2843}
+#plates .drop{width:10px;height:10px;margin-right:4px;box-shadow:inset -1px -1px 1px #036864}
+#plates small{font-size:12px;color:#784329}
+@media(max-height:540px){
+  #foodDock:not([hidden]){inset-block:3px max(6px,var(--bot));gap:5px}
+  #plates{gap:5px}
+  #plates button{font-size:12px;gap:4px}
+  #plates small{font-size:11px}
+  #plates canvas{width:clamp(24px,4vw,37px)}
+  #menuGuide{font-size:14px}
+  #menuGuide small{font-size:12px}
+  #berry{width:23px;height:23px}
+}
+@media(max-width:740px){
+  #nav #bFood{gap:1px}
+  #foodDock:not([hidden]),#plates{gap:3px}
+  #foodDock button{border-radius:10px}
+  #foodDock>button{width:36px}
+  #plates button{position:relative;padding:0;font-size:11px}
+  #plates span{width:100%;padding:0 3px}
+  #plates canvas{position:absolute;top:2px;right:2px;width:23px}
+  #plates small{font-size:10px;letter-spacing:-.2px;text-align:center;margin-top:2px}
+  #plates .drop{width:8px;height:8px}
+  #menuGuide{font-size:12px;padding-right:27px}
+  #menuGuide small{font-size:11px}
+  #menuGuide i{right:4px;width:20px;line-height:20px;font-size:14px}
+  #endTray small{font-size:10px}
+}
+/* Keep the capture surface fixed during a drag in WebKit. Depress the
+   contents inside it and use the selected color as the release cue. */
+#plates button,#plates button:enabled:active,#plates button:enabled:hover{transform:none;filter:none;transition:none}
+#plates button:active{box-shadow:inset 0 3px #0e66473d}
+#plates button:active span{padding-top:2px}
