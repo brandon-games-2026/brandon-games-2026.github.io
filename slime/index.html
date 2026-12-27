@@ -553,6 +553,7 @@ function gotShiny(s){S.shinies++;if(SIM)return;sShiny();addText(s.x,s.y-rad(s.ti
 function discover(t){
   if(t>S.maxRun)S.maxRun=t;
   if(t>S.best)S.best=t;
+  unlockHotSpring();
   if(!S.disc[t]){
     S.disc[t]=true;if(!S.firstSeen)S.firstSeen={};S.firstSeen[t]=Math.round(S.playT);
     var bonus=safe(tierGps(t)*10*globalMult());addGoo(bonus);
@@ -1956,7 +1957,7 @@ function penCrest(g,x,y,i){
 function lockedSign(g,R,i){
   const {x,y,w,h}=R,c=x+w/2,m=y+h/2,pit=i===NP;
   const title=pit?'The Pit':PENS[i].n;
-  const hint=pit?'Unlocks at tier '+(featTier('devourer')+1):penHint(i).replace('Build in Shop: ','Build · ');
+  const hint=pit?'Unlocks at tier '+(featTier('devourer')+1):penHint(i).replace('Build in Shop: ',i===1?'Shop · ':'Build · ');
   if(h<34){
     g.save();g.textAlign='center';g.textBaseline='middle';g.font='1000 11px Nunito,system-ui';
     g.fillStyle='#101933da';rr(g,x+4,y+1,w-8,h-2,(h-2)/2);g.fill();
@@ -3509,6 +3510,13 @@ function evSlimeTap(s){var e=EV;
   if(s.esc){s.esc=false;s.vx=s.vy=0;s.hop=0;moveToPen(s,s.pn);addText(s.x,s.y-rad(s.tier)*2,'Caught! 💗',1.2,'#e0408a',16);const beforeHeart=hearts(s);s.bd+=3;bondFeedback(s,beforeHeart);story(s,'Tried to run away, but you caught it');if(e&&e.k==='escape')endEvent(true);return true;}
   return false;}
 
+// Hot Spring goes straight into the Shop at tier 6, outside the timed queue.
+// S.best is zero-based and persists through ascension. Building still costs goo.
+const SPRING_TIER=6;
+function hotSpringReady(){return S.best+1>=SPRING_TIER;}
+function unlockHotSpring(){
+  if(!S.feat.spring&&hotSpringReady())S.feat.spring=1;
+}
 // ---------- gradual feature unlocks (each with a reveal moment) ----------
 var FEATS=[
  {k:'name',n:'Your Slimes',i:'🏷️',c:function(){return S.best>=2;},d:'Press and hold any slime to open its profile: give it a name, meet its personality, grow its hearts and read its life story. Named slimes are pinned and protected.'},
@@ -3517,7 +3525,7 @@ var FEATS=[
  {k:'races',n:'Slime Races',i:'🏁',c:function(){return S.best>=4||S.race.races>0;},d:'A race every 3 minutes. Bet a little goo on a racer (up to 25%), or race your best slime for free prizes. Find them under ☰ More.'},
  {k:'eggs',n:'Mystery Eggs & Goo Puddles',i:'🥚',c:function(){return S.best>=4;},d:'Eggs, puddles and bubbles appear around the farm. Tap them!'},
  {k:'ev1',n:'Farm Trouble',i:'🤒',c:function(){return S.best>=5;},d:'Sometimes things go wrong: slime flu, escapees… Fix trouble fast for a reward. Nothing bad happens while you are away.'},
- {k:'spring',n:'Hot Spring',i:'♨️',c:function(){return S.best>=5;},d:'A new pen! Build it in the Shop. ×2 goo, but its slimes doze off. Poke them awake.'},
+ {k:'spring',n:'Hot Spring',i:'♨️',c:hotSpringReady,d:'A new pen! Build it in the Shop. ×2 goo, but its slimes doze off. Poke them awake.'},
  {k:'casino',n:'Slime Casino',i:'🎰',c:function(){return S.best>=7;},d:'Feeling lucky? Mystery Egg Gacha, Scratch Cards, the All-In Table, Bet Your Slime and Double or Nothing. Small house edge, wins are capped. Find it under ☰ More.'},
  {k:'slots',n:'Slime Slots',i:'🎰',c:function(){return S.best>=8&&!!S.feat.casino;},d:'Three reels, a growing jackpot, a free spin every day and Golden Frenzy on three golds. In the Casino.'},
  {k:'devourer',n:'The Devourer',i:'👄',c:function(){return S.best>=6;},d:'Something hungry woke up in the pit. Drag slimes into it: it grows, evolves and grants permanent bonuses. Keep it fed… or it feeds itself.'},
@@ -4461,7 +4469,7 @@ function albumCard(t,bonus){
   const stage=secret?'SECRET':t===MAXT?'PRIMORDIAL':t>=15?'BEYOND':'TIER '+(t+1);
   const stat=secret?'×'+SPX[t-NT+1]+' source production':fmt(tierGps(t))+' base goo/s';
   const next=t+1;
-  const hint=secret?'From the Altar':t===MAXT?'Final evolution':next>cycleCap()?'Rebirth opens the next tier':'Next evolution · Tier '+(next+1);
+  const hint=discovery&&t+1===SPRING_TIER?'Hot Spring unlocked in the Shop':secret?'From the Altar':t===MAXT?'Final evolution':next>cycleCap()?'Rebirth opens the next tier':'Next evolution · Tier '+(next+1);
   const mastered=S.looks[t].length===LOOK_MAX;
   const title=discovery?'✦  NEW SPECIES  ✦':mastered?'✦  MASTER SET  ✦':'SLIMEDEX  ·  '+unlocked+' / '+TIERS.length;
   const reward=discovery?'+'+fmt(bonus)+' discovery bonus':current.length+' on the farm';
@@ -4865,6 +4873,7 @@ function load(){
     if(!SL.length){spawnSlime(lvl('spawn'),false,0);spawnSlime(lvl('spawn'),false,0);}
     if(S.rc&&S.rc.rs&&S.rc.rs.length===4){RC={seed:S.rc.seed,rs:S.rc.rs,start:S.rc.start,bet:S.rc.bet,entry:S.rc.entry,saved:S.rc.saved,state:'open',p:[0,0,0,0],odds:[1,1,1,1]};raceOdds();}
     if(old){S.feat={};if(lvl('pS')>0)S.feat.spring=1;if(lvl('pF')>0)S.feat.flower=1;if(lvl('pT')>0)S.feat.star=1;if(S.race&&S.race.races>0||S.best>=4)S.feat.races=1;S.lad={on:1,el:0,mr:S.maxRun};S.tut=3;}
+    unlockHotSpring();
     return true;}
   S=fresh();restoreLooks();S.wn=3;SL=[];
   if(d){
@@ -6816,7 +6825,7 @@ document.addEventListener('pointerdown',e=>{
     ac();tone(425,323,.041,'sine',.056);buzz(4);
   }
 },true);
-var BUILD='20261227.chomp18',updT=0;
+var BUILD='20261227.spring19',updT=0;
 function checkUpdate(){if(SIM||!window.fetch||location.protocol==='file:'||Date.now()-updT<6e5)return;updT=Date.now();
   fetch(location.pathname+'?vc='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){var m=/var BUILD='([0-9a-z_.-]+)'/.exec(t||'');if(m&&m[1]!==BUILD)showUpd();}).catch(function(){});}
 function showUpd(){if($('updBar'))return;var b=document.createElement('button');b.id='updBar';b.textContent='✨ A new version of Slime Farm is ready · tap to update';b.addEventListener('click',function(){saveNow();noSave=true;location.reload();});document.body.appendChild(b);}
