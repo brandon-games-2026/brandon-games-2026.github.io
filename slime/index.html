@@ -233,7 +233,7 @@ textarea#sv{width:100%;height:90px;border-radius:14px;border:2px solid #e4dcf7;f
 #nextPal:active{transform:scale(.94)}
 .mod .foil small{letter-spacing:.6px;text-shadow:0 1px 2px #130a27}
 </style>
-<link rel="preload" href="sanctuary.webp" as="image"><link rel="stylesheet" href="farm.css?v=picnic17"><link rel="stylesheet" href="showdown.css?v=20"></head>
+<link rel="preload" href="sanctuary.webp" as="image"><link rel="stylesheet" href="farm.css?v=picnic17"><link rel="stylesheet" href="showdown.css?v=21"></head>
 <body>
 <div id="lookToast" role="status" hidden><canvas id="findPortrait" width="128" height="118"></canvas><div><b id="findTitle"></b><span id="findName"></span></div></div>
 <div id="top"><div id="brand"><canvas id="mascot" width="104" height="92" style="width:52px;height:46px"></canvas><span><em>Slime</em> Farm</span></div>
@@ -6771,7 +6771,7 @@ const showdown=(()=>{
  const names=['Sprout Parade','Tidal Waltz','Bubble Bouquet','Lemon Sunrise','Caldera Cannon','Frost Cathedral','Fizzy Reactor','Amethyst Crown','Phantom Chorus','Pixel Overdrive','Spiral Galaxy','Gilded Shower','Prism Bridge','Royal Salute','Saturn Ascending','Cloud Ballet','Solar Eclipse','Meteor Express','Event Horizon','Twin Paradox','Time Rewind','Dragon Breath','Halo Choir','Watcher Awakens','Genesis Bloom','Rattle Rally','Midnight Veil'];
  const tricks=['Flip','Puddle','Hearts','Spin','Splash'];
  const glyph=['↟','◉','♥','⟳','↠'];
- const cues=['Swipe up on green','Hold now · release on green','Tap 3 times · finish on green','Trace a circle · lift on green','Swipe right on green'];
+ const cues=['Swipe up on green','Hold now · release on green','Tap once on each green beat','Trace a circle · lift on green','Swipe right on green'];
  const pi=Math.PI,sin=Math.sin,cos=Math.cos,clip=v=>Math.max(0,Math.min(1,v));
  let active=false,mode,roster,idx=0,cat=0,rank=0,q,stats,clock,round,move,gesture,hit,score,prev,combo,burst,grade,casts,result,playing=false;
  let routine,uses,charge=0,lastCue,points;
@@ -6804,7 +6804,7 @@ const showdown=(()=>{
  }
  function help(){
    pause();
-   showBook('The judges’ guide','<p>Pick any pet, including a Sanctuary resident. Your farm pauses while you’re here. No entry fee or risk to pets.</p><p>Choose a trick each turn. Use the stage or purple pad. Finish as the white marker crosses the green zone. Repeats and using a trick more than three times cost points. Follow the three finale cues to charge your special.</p><p>60 points for timing and variety, 20 for bond and personality, 15 for category fit and 5 for looks. Every species can win.</p><p>Win to unlock the next rank in your category. Earn a ribbon, a victory outfit and up to five seconds of base goo (5,000 max). Ties favor you.</p>'+button('resume','Got it','gold'));
+   showBook('The judges’ guide','<p>Pick any pet, including a Sanctuary resident. Your farm pauses while you’re here. No entry fee or risk to pets.</p><p>Use the pad or stage. Aim for the bright center of each green zone. Flip and Splash need a quick swipe. Hold Puddle for half a second or draw a loop for Spin, then lift on green. For Hearts, tap once per beat. Tap each finale cue to charge your special.</p><p>Each of 15 cues earns up to 5 points. Follow the suggested routine or switch early. Consecutive repeats earn 40%. A third use before landing all five tricks, or a fourth use anytime, earns 25%.</p><p>Skill earns 75 points, bond and personality 16, category fit 7 and looks 2. Higher ranks have tighter timing and stronger rivals. Every species can win.</p><p>Win to unlock the next rank in your category. Earn a ribbon, a victory outfit and up to five seconds of base goo (5,000 max). Ties favor you.</p>'+button('resume','Got it','gold'));
  }
  function cabinet(){
    let html='<div class="shelf"><span></span>'+['B','S','G','Pt','GC'].map((n,i)=>'<strong style="color:'+metals[i]+'">'+n+'</strong>').join('');
@@ -6832,7 +6832,7 @@ const showdown=(()=>{
  function base(a){
    const affinity=[0,3,2,1,0][a.ps]===cat||cat===4&&a.bond>=2;
    const match=a.t%5===cat||[0,1,0,1,2,1,2,4,3,3,4,4,4,3,2,0,2,3,2,3,3,2,1,2,4,3,1][a.t]===cat;
-   return [12+a.bond+(affinity?3:0),match?15:11,Math.min(5,lookRank(a.k)+Number(!!a.sh)+Number(!!a.mu))];
+   return [12+Math.round(a.bond*.6)+(affinity?1:0),match?7:5,Math.max(0,Math.min(2,Math.ceil(lookRank(a.k)/2)+Number(!!a.sh)+Number(!!a.mu)))];
  }
  function choices(list,symbols,selected){
    return '<div class="choices">'+list.map((n,i)=>button('pick'+i,'<i>'+symbols[i]+'</i>'+n,selected===i?'sel':'')).join('')+'</div>';
@@ -6843,7 +6843,7 @@ const showdown=(()=>{
    const b=base(q);
    info(q.nm||TIERS[q.t].n,names[q.t]);
    deck.innerHTML='<div class="lineup">'+button('prev','‹')+'<div><strong>'+label(q)+'</strong><small>'+(q.garden?'Sanctuary':'Farm')+' · '+(idx+1)+'/'+roster.length+' · '+q.bond+' ♥</small></div>'+button('next','›')+'</div>'+
-     choices(cats,icons,cat)+'<small>'+PERS[q.ps].n+' · Bond '+b[0]+'/20 · Fit '+b[1]+'/15 · Looks '+b[2]+'/5</small>'+
+     choices(cats,icons,cat)+'<small>'+PERS[q.ps].n+' · Bond '+b[0]+'/16 · Fit '+b[1]+'/7 · Looks '+b[2]+'/2</small>'+
      '<div class="duo">'+button('rank',ranks[rank]+' '+(rung()?'↻':'')+'<small>'+cats[cat]+' cup</small>')+button('cabinet','🏆 Awards<small>'+stats.wins.filter(Boolean).length+' / 25 ribbons</small>')+'</div>'+
      button('start','Take the stage · 90s','gold')+'<small>'+((ribbon(q.id)||'Win a ribbon + goo')+' · Farm paused')+'</small>';
  }
@@ -6861,23 +6861,25 @@ const showdown=(()=>{
    }
    clock=score=combo=0;mode='run';playing=true;prev=move=-1;round=-2;burst=-10;gesture=null;result=null;
    const pool=TIERS.map((_,i)=>i).filter(i=>i!==q.t&&i<Math.min(NT,Math.max(8,S.best+2)));
-   casts=[q,...['Pip','Boba','Zuzu'].map((nm,i)=>({t:pool.splice(Math.floor(Math.random()*pool.length),1)[0],nm,k:1+Math.floor(Math.random()*32),points:Math.round(48+[0,5,10,16,21][rank]+i*3+Math.random()*9)}))];
+   casts=[q,...['Pip','Boba','Zuzu'].map((nm,i)=>({t:pool.splice(Math.floor(Math.random()*pool.length),1)[0],nm,k:1+Math.floor(Math.random()*32),points:Math.round([55,62,70,78,85][rank]+(i-2)*3+Math.random()*[8,8,8,7,7][rank])}))];
+   // Even the least favored pet can tie the strongest rival with a perfect routine.
+   goal=Math.max(...casts.slice(1).map(a=>a.points))-base(q).reduce((a,b)=>a+b,0);
    text('stageExit','Ⅱ');song();turn(-1);
  }
  function turn(n){
-   round=n;gesture=null;hit=false;grade='';lastCue=-1;
+   round=n;gesture=null;hit=false;grade='';lastCue=-1;burst=-10;
    move=n>=0&&n<12?routine[n]:-1;
-   if(move>=0&&(move===prev||uses[move]>=3)){
-     const alt=uses.findIndex((v,i)=>i!==prev&&v<3);
-     if(alt>=0)move=alt;
+   if(move>=0&&penalty(move)<1){
+     move=uses.reduce((best,v,i)=>penalty(i)>penalty(best)||penalty(i)===penalty(best)&&v<uses[best]?i:best,move);
    }
-   if(n<0){deck.innerHTML='<strong>'+icons[cat]+' '+cats[cat]+' · '+ranks[rank]+'</strong><div>Pick a trick. Finish on green!</div><small>Use the stage or pad. Change tricks for full points.</small>'+choices(tricks,glyph,cat);return;}
+   if(n<0){deck.innerHTML='<strong>'+icons[cat]+' '+cats[cat]+' · '+ranks[rank]+'</strong><div>Aim for '+goal+' / 75 skill points</div><small>Follow the routine or pick a trick. Finish on green!</small>'+choices(tricks,glyph,cat);return;}
    if(n<15){
-     deck.innerHTML='<strong id="stageCue"></strong><div class="hit" id="stagePad"><div id="stageHint"></div><div class="beats"><i id="stageHand"></i></div><small id="stageGuide"></small></div>'+
+     deck.innerHTML='<strong id="stageCue"></strong><div class="hit" id="stagePad"><div id="stageHint"></div><div class="beats"><b></b><b></b><b></b><i id="stageHand"></i></div><small id="stageGuide"></small><svg aria-hidden="true"><polyline fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>'+
       (n<12?choices(tricks,glyph,move):'<strong>'+names[q.t]+'</strong>')+'<small id="stageScore"></small>';
+     trail=deck.querySelector('svg');resetPad();
    }else if(n===15){
      sNew(q.t);buzz([20,45,30]);
-     deck.innerHTML='<strong>'+names[q.t]+'</strong><div>Signature finale</div><small>'+Math.round(score)+' / 60 performance points</small>';
+     deck.innerHTML='<strong>'+names[q.t]+'</strong><div>Signature finale</div><small>'+Math.round(score)+' / 75 performance points</small>';
    }else{
      result=Math.round(score)+base(q).reduce((a,b)=>a+b,0);
      deck.innerHTML='<strong>Judges’ scores</strong>'+casts.map((a,i)=>'<div class="placing '+(i?'':'mine')+'">'+(i?label(a):'You')+'<b id="jury'+i+'">…</b></div>').join('');
@@ -6898,7 +6900,7 @@ const showdown=(()=>{
      addGoo(bonus);prize='🏵 '+ranks[rank]+' · '+cats[cat]+'  +'+fmt(bonus)+' goo';
      sWin();buzz([25,60,45]);
    }else sPop(3,.8);
-   saveNow();info(won?'Champion!':['','2nd place','3rd place','4th place'][place],won?prize:'Try a different trick next turn');
+   saveNow();info(won?'Champion!':['','2nd place','3rd place','4th place'][place],won?prize:(goal-Math.round(score))+' more skill to win');
    deck.innerHTML='<strong>'+icons[cat]+' '+cats[cat]+' · '+ranks[rank]+'</strong>'+rows.map((r,i)=>'<div class="placing '+(r.i?'':'mine')+'">'+(i+1)+'. '+r.n+'<b>'+r.v+'</b></div>').join('')+
    '<small>Skill '+Math.round(score)+' · Bond '+base(q)[0]+' · Fit '+base(q)[1]+' · Looks '+base(q)[2]+'</small>'+
    '<div class="duo">'+button('cabinet','🏆 Awards')+button(won&&rank<4?'promote':'again',won&&rank<4?'Next rank':'Play again','gold')+'</div>';
@@ -6926,78 +6928,194 @@ const showdown=(()=>{
      else if(round===-1){
        routine[0]=i;
        deck.querySelectorAll('.choices button').forEach((b,j)=>b.classList.toggle('sel',i===j));
-     }else if(round>=0&&round<12&&!hit&&!gesture&&phase()<3.75){
-       move=i;grade='';taps=0;deck.querySelectorAll('.choices button').forEach((b,j)=>b.classList.toggle('sel',i===j));
+     }else if(round>=0&&round<12&&!hit&&!gesture&&phase()<1.75&&move!==i){
+       move=i;resetPad();
      }
    }
  });
+ // Positions are in CSS pixels and timings in seconds of active show time.
+ // Use the event timestamp between paints, even if Safari delivers a batch of moves.
  const phase=()=>round<12?clock-8-round*5:clock-68-(round-12)*2.5;
  const target=()=>round<12?3:1.5;
- let taps=0,trace=[];
- function strike(quality){
-   if(hit)return;
-   hit=true;gesture=null;
-   const repeat=move>=0&&prev===move;
-   const stale=move>=0&&++uses[move]>3;
-   if(move<0&&quality>.5)charge++;
-   quality*=repeat ? .58 : stale ? .72 : 1;
-   points=4*quality;
-   score+=points;combo=quality>=.72?combo+1:0;
-   grade=repeat||stale?'Mix it up!':quality>.91?'Perfect!':quality>.71?'Brilliant!':quality>.4?'Nice!':'Off beat';
-   prev=move;burst=clock;sMerge(Math.min(q.t,9),Math.max(1,combo));buzz(quality>.91?22:11);
+ const inputTime=e=>phase()+Math.max(-.08,Math.min(.08,((e.timeStamp>1e12?e.timeStamp-performance.timeOrigin:e.timeStamp)-lastT)/1000));
+ const perfect=()=>.12-.01*rank;
+ const green=()=>move===2 ? .19-.01*rank : .32-.025*rank;
+ const limit=()=>move===2 ? .25 : .72-.03*rank;
+ const accuracy=error=>clip((limit()-Math.abs(error))/(limit()-perfect()));
+ let beats,attempts,lastHeart,marker,advice,goal,trail;
+ function penalty(i){
+   if(i<0)return 1;
+   if(uses[i]>=3||uses[i]>=2&&uses.includes(0))return .25;
+   return i===prev ? .4 : 1;
  }
- function accuracy(at){return clip(1-Math.max(0,Math.abs(phase()-at)-.18)*1.12);}
+ function resetPad(){
+   attempts=0;beats=[null,null,null];lastHeart=-10;marker=null;advice='';
+   const meter=deck.querySelector('.beats');
+   meter.style.setProperty('--zone',green()*75/target()+'%');
+   meter.style.setProperty('--bright',perfect()*50/green()+'%');
+   meter.classList.toggle('triple',move===2);
+   deck.querySelectorAll('.choices button').forEach((b,i)=>{
+     b.classList.toggle('sel',move===i);b.classList.toggle('repeat',penalty(i)<1);
+   });
+ }
+ function strike(quality,at=phase()){
+   if(hit)return;
+   hit=true;gesture=null;marker=at;
+   const factor=penalty(move);
+   if(quality>0&&move>=0){uses[move]++;prev=move;}
+   if(move<0&&quality>.5)charge++;
+   quality*=factor;
+   points=5*quality;
+   score+=points;combo=quality>=.72?combo+1:0;
+   grade=!quality?'Missed!':factor<1?'Repeat':quality>=.999?'Perfect!':quality>=.72?'Brilliant!':quality>.4?'Nice!':'Off beat';
+   if(factor<1&&quality)advice='Vary your tricks';
+   else if(move===2)advice=beats.filter(v=>v>0).length+' / 3 hearts';
+   else if(quality)advice=quality>=.999?'Right on time':at<target()?'Early':'Late';
+   else if(!advice)advice=at<target()?'Too early':'Catch the next cue';
+   if(quality){
+     burst=clock;sMerge(Math.min(q.t,9),Math.max(1,combo));buzz(quality>=.999?22:11);
+   }else{burst=-10;tone(330,230,.12,'sine',.065);}
+ }
  function canPlay(){return playing&&!paused&&!hit&&round>=0&&round<15;}
+ function heartTap(p){
+   if(p<1.75){advice='Wait for the first beat';return;}
+   if(attempts>=3||p>=3.25)return;
+   attempts++;
+   const i=Math.floor((p-1.75)*2);
+   if(beats[i]===null){
+     beats[i]=accuracy(p-2-i*.5);
+     deck.querySelectorAll('.beats b')[i].classList.add('caught');
+     lastHeart=clock;advice='';buzz(8);
+     tone(740+165*i,800+165*i,.13,'sine',.09);
+   }else advice='One tap per beat';
+   if(i===2||attempts===3)scoreHearts(p);
+ }
+ function scoreHearts(p){strike(beats.reduce((a,b)=>a+(b||0),0)/3,p);}
+ // A closed, rounded loop in either direction. Area rejects backtracking,
+ // flat scribbles and crossed loops without demanding a perfect circle.
+ function loopReady(a){
+   const w=a.right-a.left,h=a.bottom-a.top;
+   if(a.path.length<8||Math.min(w,h)<28||Math.min(w,h)<.43*Math.max(w,h))return false;
+   const gap=Math.hypot(a.dx,a.dy),length=a.length+gap;
+   return gap<=Math.max(w,h)*.55&&2*pi*Math.abs(a.area2)>.61*length*length;
+ }
+ function ready(a){
+   if(a.ready)return;
+   a.ready=true;buzz(8);tone(630,880,.08,'sine',.055);
+ }
+ function sample(a,e){
+   const x=e.clientX,y=e.clientY,dx=x-a.x,dy=y-a.y;
+   const d=Math.hypot(dx-a.dx,dy-a.dy);
+   if(d<2)return;
+   a.area2+=a.dx*dy-a.dy*dx;
+   a.length+=d;a.dx=dx;a.dy=dy;
+   a.left=Math.min(a.left,x);a.right=Math.max(a.right,x);
+   a.top=Math.min(a.top,y);a.bottom=Math.max(a.bottom,y);
+   if(a.path.length>=192)a.path=a.path.filter((_,i)=>i%2===0);
+   a.path.push([x,y]);a.dirty=true;
+   if(move===3&&loopReady(a))ready(a);
+ }
  root.addEventListener('pointerdown',e=>{
-   if(!canPlay()||gesture||!e.target.closest('#theatre,#stagePad'))return;
-   e.preventDefault();root.setPointerCapture(e.pointerId);
-   const x=e.clientX,y=e.clientY;
-   gesture={x,y,id:e.pointerId,start:clock,length:0,angle:0};
-   trace=[[x,y]];sPop(q.t,.55);buzz(6);
-   if(move<0)strike(accuracy(target()));
-   else if(move===2&&phase()>=1.1){
-
-     const beat=2+taps*.5;
-     if(phase()>=beat-.38){taps++;if(taps===3)strike(accuracy(3));}
+   if(!canPlay()||gesture||!e.isPrimary||!e.target.closest('#theatre,#stagePad'))return;
+   e.preventDefault();
+   const p=inputTime(e);
+   if(p>=target()+limit())return;
+   if(move<0){
+     if(p<target()-limit()){advice='Wait for green';return;}
+     advice='';strike(accuracy(p-target()),p);return;
    }
+   if(move===2){heartTap(p);return;}
+   root.setPointerCapture(e.pointerId);
+   const x=e.clientX,y=e.clientY,pad=e.target.closest('#stagePad');
+   const box=(pad?trail:art).getBoundingClientRect();
+   gesture={x,y,id:e.pointerId,start:p,length:0,area2:0,dx:0,dy:0,left:x,right:x,top:y,bottom:y,
+     path:[[x,y]],pad:!!pad,box,dirty:true};
+   advice='';sPop(q.t,.55);buzz(6);
  });
  root.addEventListener('pointermove',e=>{
-   if(!gesture||gesture.id!==e.pointerId)return;
-   const a=gesture,x=e.clientX,y=e.clientY,last=trace[trace.length-1],dx=x-last[0],dy=y-last[1],v=Math.hypot(dx,dy);
-   if(v<3)return;
-   const angle=Math.atan2(dy,dx);
-   if(a.dir!=null)a.angle+=Math.atan2(sin(angle-a.dir),cos(angle-a.dir));
-   a.dir=angle;a.length+=v;trace.push([x,y]);
+   if(!gesture||gesture.id!==e.pointerId||move===1)return;
+   const batch=e.getCoalescedEvents?.();
+   if(batch)for(const point of batch)sample(gesture,point);
+   sample(gesture,e);
  });
- root.addEventListener('pointercancel',()=>{gesture=null;});
+ function cancelInput(e){
+   if(gesture&&gesture.id===e.pointerId){gesture=null;advice='Try again';}
+ }
+ root.addEventListener('pointercancel',cancelInput);
+ root.addEventListener('lostpointercapture',cancelInput);
  root.addEventListener('pointerup',e=>{
-   if(!gesture||gesture.id!==e.pointerId)return;
-   const a=gesture;gesture=null;if(!canPlay()||move===2)return;
-   const dx=e.clientX-a.x,dy=e.clientY-a.y;
-   const ok=[dy < -24&&-dy>Math.abs(dx)*.6,clock-a.start>=.52,false,a.length>84&&Math.abs(a.angle)>4.1,dx>26&&dx>Math.abs(dy)*.6][move];
-   if(ok)strike(accuracy(3));else grade=['Swipe higher','Hold longer','','Make a full circle','Swipe farther'][move];
+   if(!gesture||gesture.id!==e.pointerId||!canPlay())return;
+   const a=gesture,p=inputTime(e),duration=p-a.start;
+   sample(a,e);gesture=null;
+   const along=move===0?-a.dy:a.dx,across=move===0?a.dx:a.dy;
+   const swipe=along>=25&&along>Math.abs(across)*1.08&&along>=.6*a.length&&duration<=.62;
+   const ok=move===1?duration>=.5:move===3?a.ready:swipe;
+   if(!ok){
+     advice=move===1?'Hold for half a second':move===3?'Draw a wider, closed loop':duration>.62?'Swipe more quickly':move===0?'Flick straight up':'Flick to the right';
+   }else if(p<target()-limit())advice='Too early · try again';
+   else strike(accuracy(p-target()),p);
  });
+ function inZone(p){
+   const i=move===2?Math.max(0,Math.min(2,Math.round((p-2)*2))):2;
+   return Math.abs(p-(target()-1+i*.5))<=green()&&(move!==2||beats[i]===null);
+ }
+ function prompt(p){
+   if(move<0)return 'Tap on green';
+   if(move===2)return p<1.75?cues[2]:beats.map((v,i)=>v>0?'♥':p>2.25+i*.5?'×':'♡').join('   ')+'  ·  '+(attempts===2?'1 tap left':(3-attempts)+' taps left');
+   if(gesture){
+     if(gesture.ready)return 'Ready! Lift on green';
+     if(move===1)return 'Hold… '+Math.floor(clip((p-gesture.start)*2)*100)+'%';
+     if(move===3)return 'Close the circle';
+   }
+   return cues[move];
+ }
+ function updatePad(n){
+   const p=phase(),v=target(),beat=Math.floor((p-v)*2+2.02);
+   if(!hit&&p>=v+limit()){
+     if(move===2)scoreHearts(p);else strike(0,p);
+   }
+   if(gesture&&move===1&&p-gesture.start>=.5)ready(gesture);
+   if(!hit&&beat>=0&&beat<=2&&lastCue!==beat){
+     lastCue=beat;tone(beat===2?1046:660,beat===2?1046:660,.095,'sine',beat===2 ? .14 : .066);
+   }
+   const lit=!hit&&inZone(p),pad=$('stagePad');
+   const action=move===2||move<0?'TAP!':move===1||move===3?'LIFT!':'SWIPE!';
+   const readyNow=lit&&(move!==1&&move!==3||gesture?.ready);
+   const hint=hit?grade:readyNow&&move!==2?action:prompt(p);
+   if(n<12){
+     const buttons=deck.querySelector('.choices'),locked=hit||!!gesture||p>=1.75;
+     if(buttons.firstElementChild.disabled!==locked){
+       for(const b of buttons.children)b.disabled=locked;
+     }
+   }
+   $('stageHand').style.transform='translateX('+Math.min(98,(marker??p)/v*75)+'%)';
+   pad.classList.toggle('lit',lit);
+   pad.classList.toggle('landed',hit&&points>0);
+   pad.classList.toggle('miss',hit&&points===0);
+   text('stageHint',hint);
+   text('stageGuide',hit?advice+' · +'+points.toFixed(1):advice||(penalty(move)<1?'Repeat penalty · switch tricks':'Use the pad or stage'));
+   const need=goal-Math.round(score);
+   text('stageScore','Skill '+Math.round(score)+'/75 · '+(need>0?need+' to win':'In first!')+' · '+combo+' streak');
+   text('stageCue',n<12?'Trick '+(n+1)+' / 12 · '+tricks[move]:'Finale · '+(n-11)+' / 3');
+   info(hit?grade:move<0?'Charge your special':tricks[move],hit?'+'+points.toFixed(1)+' · '+(move<0?charge+'/3 charged':combo+' streak'):readyNow?action:hint);
+   if(!gesture?.pad)trail.style.visibility='hidden';
+   else if(gesture.dirty){
+     const a=gesture;
+     trail.style.visibility='visible';a.dirty=false;
+     trail.firstChild.setAttribute('points',a.path.map(([x,y])=>(x-a.box.left)+','+(y-a.box.top)).join(' '));
+     trail.firstChild.setAttribute('stroke',a.ready?'#89ffcd':'#ffda7d');
+   }
+ }
  function update(){
    const n=clock<8?-1:clock<68?Math.floor((clock-8)/5):clock<75.5?12+Math.floor((clock-68)/2.5):clock<84?15:16;
-   if(round!==n){if(round>=0&&round<15&&!hit)combo=0;taps=0;turn(n);}
+   if(round!==n){if(round>=0&&round<15&&!hit)combo=0;turn(n);}
    text('stageTitle',cats[cat]+' · '+fmtClock(90-clock));
    if(n<0){const i=Math.floor(clock/2);info(['Grand entrance','Meet your rivals','Meet your rivals','Meet your rivals'][i],(i?casts[i].nm:'You')+' · '+TIERS[casts[i].t].n);}
    else if(n<15){
-     const p=phase(),v=target(),late=p>v+.84;
-     const beat=Math.floor((p-v)*2+2.02);
-     if(!hit&&beat>=0&&beat<=2&&lastCue!==beat){
-       lastCue=beat;tone(beat===2?1046:660,beat===2?1046:660,.095,'sine',beat===2 ? .14 : .066);
-     }
-     const hand=$('stageHand');hand.style.transform='translateX('+Math.min(98,p/v*74)+'%)';
-     $('stagePad').classList.toggle('lit',Math.abs(p-v)<.48);
-     text('stageHint',hit?grade:late?'Missed!':move===2?'♥'.repeat(taps)+'♡'.repeat(3-taps)+' · '+(p<1.76?'Get ready':p<2.25?'One':p<2.75?'Two':'Three!'):move===3&&gesture?'Keep circling':move===1&&gesture?'Release on green':move<0?'Tap on green':cues[move]);
-     text('stageGuide',hit||late?'Next cue coming up':grade||(move>=0&&(move===prev||uses[move]>=3)?'Repeat penalty · switch tricks':'Gesture here or on stage'));
-     text('stageScore','Skill '+Math.round(score)+' / 60   ·   '+combo+' streak');
-     text('stageCue',n<12?'Trick '+(n+1)+' / 12 · '+tricks[move]:'Finale · '+(n-11)+' / 3');
-     info(hit?grade:late?'Missed!':move<0?'Charge your special':tricks[move],hit?'+'+points.toFixed(1)+' · '+(move<0?charge+'/3 charged':combo+' streak'):late?'Keep going!':Math.abs(p-v)<.36?'NOW!':move<0?'Tap on green':cues[move]);
+     updatePad(n);
    }else if(n===15)info('✦ '+names[q.t]+' ✦',charge===3?'★ Full power ★':(q.nm||TIERS[q.t].n));
    else{
-     info('The verdict','Crowd score · '+Math.round(score)+'/60');
+     info('The verdict','Crowd score · '+Math.round(score)+'/75');
      casts.forEach((a,i)=>{const u=clip((clock-84-.85*i)/1.45);if(u)text('jury'+i,String(Math.round((i?a.points:result)*(1-(1-u)**3))));});
    }
    if(clock>=90)finish();
@@ -7175,7 +7293,17 @@ const showdown=(()=>{
      if(q.t===20)rot=-t*2;
      if(q.t===24)scale=.74+.52*sin(pi*p);
    }
-   if(gesture&&canPlay()){sq+=move===1 ? .36 : .13;if(move===3)rot=gesture.angle;}
+   if(gesture&&canPlay()){
+     const a=gesture;
+     sq+=move===1 ? .1+.28*clip((phase()-a.start)*2) : .12;
+     if(move===3)rot=Math.sign(a.area2)*Math.min(2*pi,a.length/Math.max(18,(a.right-a.left+a.bottom-a.top)*.25));
+     if(move===4)rot=.24*clip(a.dx/45);
+     if(move===0)sq-=.24*clip(-a.dy/42);
+   }
+   if(playing&&move===2&&!hit&&clock-lastHeart<.36){
+     const hop=sin(pi*(clock-lastHeart)/.36);
+     y-=r*.26*hop;heartGem(g,r*.8,-r*(.7+hop*.3),r*.25*hop);
+   }
    if(u<1){
      if(!low&&move>=0&&move!==2){
        for(let j=1;j<6;j++){
@@ -7218,8 +7346,16 @@ const showdown=(()=>{
      }
    }else actor(a,x,y,r*scale,sq,rot,f||win||intro||u<1);
    if(playing&&nActive()&&!hit){
-     const diff=target()-phase();
-     if(diff>-.51)ring(0,0,r*(1.14+clip(diff/target())*.75),Math.abs(diff)<.46?'#91ffcf':'#fff7dd91',3);
+     const p=phase(),lit=inZone(p);
+     // Repeat the countdown on the slime so a thumb can cover either surface.
+     const next=move!==2?target():p<2.25?2:p<2.75?2.5:3;
+     const radius=r*(1.14+clip((next-p)/(move===2 ? .7 : target()))*.75);
+     ring(0,0,radius,lit?'#91ffcf':'#fff7dd91',lit?5:3);
+     if(Math.abs(next-p)<perfect())ring(0,0,radius+6,white,2);
+     if(gesture&&move===1){
+       g.beginPath();g.arc(0,0,r*1.08,-pi/2,2*pi*clip((phase()-gesture.start)*2)-pi/2);
+       g.strokeStyle=gesture.ready?'#89ffcd':gold;g.lineWidth=5;g.stroke();
+     }
    }
    g.restore();
    if(win||f&&!low){
@@ -7230,9 +7366,9 @@ const showdown=(()=>{
    if(win&&!low){
      for(let i=0;i<3;i++)starburst(w*(.22+.28*i),h*(i===1 ? .24 : .4),((clock-90)*.66+i/3)%1,15,hues[(cat+i)%5]);
    }
-   if(gesture&&trace.length>1){
-     const box=art.getBoundingClientRect();g.strokeStyle='#ffed85';g.lineWidth=4;g.beginPath();
-     for(const [x,y] of trace)g.lineTo(x-box.x,y-box.y);g.stroke();
+   if(gesture&&!gesture.pad&&gesture.path.length>1){
+     const box=gesture.box;g.strokeStyle=gesture.ready?'#89ffcd':gold;g.lineWidth=4;g.beginPath();
+     for(const [x,y] of gesture.path)g.lineTo(x-box.left,y-box.top);g.stroke();
    }
  }
  function nActive(){return round>=0&&round<15;}
@@ -7323,7 +7459,7 @@ document.addEventListener('pointerdown',e=>{
     ac();tone(425,323,.041,'sine',.056);buzz(4);
   }
 },true);
-var BUILD='20261228.show20',updT=0;
+var BUILD='20261228.show21',updT=0;
 function checkUpdate(){if(SIM||!window.fetch||location.protocol==='file:'||Date.now()-updT<6e5)return;updT=Date.now();
   fetch(location.pathname+'?vc='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){var m=/var BUILD='([0-9a-z_.-]+)'/.exec(t||'');if(m&&m[1]!==BUILD)showUpd();}).catch(function(){});}
 function showUpd(){if($('updBar'))return;var b=document.createElement('button');b.id='updBar';b.textContent='✨ A new version of Slime Farm is ready · tap to update';b.addEventListener('click',function(){saveNow();noSave=true;location.reload();});document.body.appendChild(b);}
