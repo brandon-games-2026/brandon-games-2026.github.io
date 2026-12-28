@@ -243,6 +243,18 @@ body.quiet *{animation-duration:.001ms!important;transition-duration:.001ms!impo
 #lookScope,#missingLooks{font:900 15px Nunito,sans-serif;min-height:40px;border:1px solid #cdd9df;background:#fff;color:#203954;padding:3px 12px;border-radius:14px}
 #lookScope{width:34%;font-size:16px}
 #missingLooks[aria-pressed=true]{background:#166f6b;color:#fff;border-color:#09534c}
+#lookFilters,#editions{display:flex;align-items:center}
+#lookFilters{gap:9px;margin:0 0 10px}
+#editions{flex:1;background:#e6e4ed;border-radius:14px;padding:3px;gap:3px;box-shadow:inset 0 1px 4px #26315920}
+#editions button,#rankScope{font:900 15px Nunito,sans-serif;min-height:36px;min-width:0;border:none;border-radius:11px;color:#334669}
+#editions button{flex:1;background:transparent;padding:0 3px}
+#editions [aria-pressed=true]{background:#293f66;color:#fff;box-shadow:0 2px 3px #20263f35}
+#editions [data-edition="2"]{color:#653b92}
+#editions [data-edition="2"][aria-pressed=true]{color:#fff2b9;background:linear-gradient(115deg,#6046ad,#883877)}
+#rankScope{width:34%;padding:0 8px;border:1px solid #cdd9df;min-height:40px;background:white;font-size:16px}
+.lookTile{min-width:0}
+.lookTile span{max-width:100%;overflow-wrap:anywhere}
+@media(max-width:420px){#editions button{font-size:13px}#rankScope{padding:0 3px;width:36%}#lookFilters{gap:5px}#lookScope{padding:3px 5px}#missingLooks{padding-inline:6px}}
 .lookMeter{flex:1;border-radius:12px;background:#dee2e4;box-shadow:inset 0 1px 3px #35416533;overflow:hidden}
 #scopeFill{display:block;background:linear-gradient(to right,#169782,#69dda0);height:11px}
 [data-rank="0"]{--trim:#66dab2;--wash:#ddfaed;--text:#106052}
