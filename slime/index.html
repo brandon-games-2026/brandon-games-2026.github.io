@@ -233,7 +233,7 @@ textarea#sv{width:100%;height:90px;border-radius:14px;border:2px solid #e4dcf7;f
 #nextPal:active{transform:scale(.94)}
 .mod .foil small{letter-spacing:.6px;text-shadow:0 1px 2px #130a27}
 </style>
-<link rel="preload" href="sanctuary.webp" as="image"><link rel="stylesheet" href="farm.css?v=picnic17"><link rel="stylesheet" href="showdown.css?v=21"></head>
+<link rel="preload" href="sanctuary.webp" as="image"><link rel="stylesheet" href="farm.css?v=fusion23"><link rel="stylesheet" href="showdown.css?v=21"></head>
 <body>
 <div id="lookToast" role="status" hidden><canvas id="findPortrait" width="128" height="118"></canvas><div><b id="findTitle"></b><span id="findName"></span></div></div>
 <div id="top"><div id="brand"><canvas id="mascot" width="104" height="92" style="width:52px;height:46px"></canvas><span><em>Slime</em> Farm</span></div>
@@ -243,7 +243,7 @@ textarea#sv{width:100%;height:90px;border-radius:14px;border:2px solid #e4dcf7;f
   </div>
   <div class="gr">
     <div style="display:flex;gap:6px"><div class="badge" id="frz">🔥 ×7</div><div class="badge" id="sdb">🌠 <b id="sd">0</b></div><div class="badge" id="rjb">👑 <b id="rj">0</b></div></div>
-    <div class="badge" id="penB">🏡 <b id="pen">0/8</b></div>
+    <div class="badge" id="penB"><span id="hatchHud" hidden><canvas id="hatchArt" width="96" height="96" role="img" aria-label="Slime Hatchery"></canvas><b id="hatchTime"></b></span>🏡 <b id="pen">0/8</b></div>
   </div>
   <div id="goalW"><button id="menuGuide" hidden aria-label="Food guide"><span role="status"><b id="plateTitle"></b><small id="plateText"></small></span><i>?</i></button><button id="goal" aria-label="Open Slimedex"><canvas id="tierArt" width="96" height="96"></canvas><span class="goalCopy"><span id="stepTitle"></span><span id="goalT"></span></span><span id="pearls" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="book" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1V20"/></svg></span><span id="goalF"></span></button><span id="crowd">👥 ×1.00</span></div>
 </div>
@@ -302,7 +302,7 @@ textarea#sv{width:100%;height:90px;border-radius:14px;border:2px solid #e4dcf7;f
       </div>
       <div id="lookGrid"></div>
       <button id="rareFind" hidden></button><div id="lookSummary"></div>
-      <p class="lookHelp">Tap any look for its odds. Radiant looks have individual chances. Looks are cosmetic. Your starter pair is fixed. Named slimes keep their look when they evolve. Your collection survives merges, Ascensions and Rebirths.</p>
+      <p class="lookHelp">Tap a look for its odds. Fusion looks can only roll when you merge two unnamed slimes by hand. The original 40 looks earn a species Master Set. Fusion looks are cosmetic extras. Named slimes keep their look when they evolve. Your collection survives merges, Ascensions and Rebirths.</p>
     </div>
   </div>
 </div></div>
@@ -325,7 +325,7 @@ textarea#sv{width:100%;height:90px;border-radius:14px;border:2px solid #e4dcf7;f
 var KEY='slimefarm_v1';
 // The overhaul is a single restart, independent of BUILD and save format versions.
 const FARM_ERA=1, BEFORE_OVERHAUL=KEY+'_before_overhaul', CURRENT_COPY=KEY+'_current';
-var VER=3;
+var VER=4;
 var TIERS=[
  {n:'Green Blob',c:'#7be36b',d:'#35a332',f:'',t:'The classic. Smells faintly of lime.'},
  {n:'Blue Jelly',c:'#62bcff',d:'#2a78d0',f:'drop',t:'Wobbles at the slightest breeze.'},
@@ -391,7 +391,7 @@ var SIM=false; // headless pacing simulation: no modals, sounds or particles
 
 // ---------- state ----------
 function fresh(){return{v:VER,farmEra:FARM_ERA,goo:0,total:0,run:0,rj:0,asc:0,ascC:0,rjCycle:0,sd:0,reb:0,
- up:{sq:0,mult:0,pen:0,spawn:0,auto:0,hat:0,am:0},cr:{start:0,keep:0,amf:0,luck:0,jelly:0,estate:0,dream:0,hatch:0,jar:0},
+ up:{sq:0,mult:0,pen:0,spawn:0,auto:0,hat:0},cr:{start:0,keep:0,luck:0,jelly:0,estate:0,dream:0,hatch:0,jar:0},
  bought:0,sl:[[0,0],[0,0]],disc:[true],seen:[true],maxRun:0,tut:0,sound:true,vib:true,last:Date.now(),squishes:0,merges:0,best:0,
  shinies:0,goldens:0,playT:0,race:{streak:0,lastDay:'',wins:0,races:0,won:0,lost:0,best:0,entries:0,champ:0},raceNext:0,firstSeen:{},
  uid:1,haven:newHaven(),looks:TIERS.map(()=>[]),newLooks:[],lookLog:{},story:{},dv:{mass:0,stage:0,hunger:80,tr:{nib:0,glut:0,cos:0,glit:0},eaten:0},alt:{mood:0,bl:{},cand:[1,1,1,1,1],offers:0},bm:2700,bms:0,
@@ -421,15 +421,13 @@ var UPS=[
  {k:'pF',n:'Flower Bed',pen:2,feat:'flower',i:'🌸',mx:function(){return 5;},cost:function(l){return 3e6*Math.pow(10,l);},v:function(l){return l?penCap(2,l)+' slots':'not built';},tip:'Taps (and the Auto-Tapper) give triple goo here. Shoo the pests!',d:function(l){return l?'Room: '+this.v(l)+' → '+this.v(l+1):'Plant it: taps here give ×3 goo, but pests visit';}},
  {k:'pT',n:'Star Pool',pen:3,feat:'star',i:'🌟',mx:function(){return 5;},cost:function(l){return 2e9*Math.pow(12,l);},v:function(l){return l?penCap(3,l)+' slots':'not built';},tip:'The richest pen: triple goo and more shiny slimes, but storms slow it down.',d:function(l){return l?'Room: '+this.v(l)+' → '+this.v(l+1):'Fill it: ×3 goo and 2× shinies here, but storms roll in';}},
  {k:'pA',n:'Altar Grove',pen:4,feat:'altar',i:'🕯️',mx:function(){return 4;},cost:function(l){return 5e7*Math.pow(10,l);},v:function(l){return l?penCap(4,l)+' slots':'sealed';},tip:'Offer slimes at the Altar for big blessings. Blood Moons may follow.',d:function(l){return l?'Room: '+this.v(l)+' → '+this.v(l+1):'Unseal it: offer slimes for blessings';}},
- {k:'spawn',n:'Better Breeding',i:'🥚',mx:breedMax,cost:function(l){return breedingCost(l);},v:function(l){return l<=MAXT?(S.disc[l]||l===0?TIERS[l].n:'??? (tier '+(l+1)+')'):'—';},tip:'Slimes you adopt start at a higher tier.',d:function(l){return 'New slimes: '+this.v(l)+(l<breedMax()?' → '+this.v(l+1):' (max '+breedMax()+(S.reb<2?', more after a Rebirth':'')+')');}},
+ {k:'spawn',n:'Better Breeding',i:'🥚',mx:breedMax,cost:function(l){return breedingCost(l);},v:function(l){return l<=MAXT?(S.disc[l]||l===0?TIERS[l].n:'??? (tier '+(l+1)+')'):'—';},tip:'Adopt a higher tier. With room for two, 1 in 3 adoptions gives twins one tier lower. Merge them to reach the usual tier.',d:function(l){return 'New slimes: '+this.v(l)+(l<breedMax()?' → '+this.v(l+1):' (max '+breedMax()+(S.reb<2?', more after a Rebirth':'')+')');}},
  {k:'auto',n:'Auto-Tapper',i:'🤖',mx:function(){return 25;},cost:function(l){return 400*Math.pow(2.7,l);},v:function(l){return fmt2(autoRate(l))+'/s';},tip:'Taps slimes for you, even while you do other things.',d:function(l){return (l?this.v(l):'Off')+' → '+this.v(l+1)+' taps per second'+(l>=10?' (+15%)':'');}},
- {k:'hat',n:'Slime Hatchery',i:'🐣',mx:function(){return 12;},cost:function(l){return 5000*Math.pow(6,l);},v:function(l){return l?fmt2(hatInt(l))+'s':'off';},tip:'Free slimes pop out on their own.',d:function(l){return (l?'A free slime every '+this.v(l):'Off')+' → every '+this.v(l+1);}},
- {k:'am',n:'Auto-Merge',i:'🧲',mx:function(){return 6;},cost:function(l){return 5000*Math.pow(5,l);},v:function(l){return l?fmt2(amInt(l))+'s':'off';},tip:'Merges matching slimes for you.',d:function(l){return (l?'Merges every '+this.v(l):'Off')+' → every '+this.v(l+1);}}
+ {k:'hat',n:'Slime Hatchery',i:'🐣',mx:function(){return 12;},cost:function(l){return 5000*Math.pow(6,l);},v:function(l){return l?fmt2(hatInt(l))+'s':'off';},tip:'Hatches free slimes. Tap slimes to warm the egg and hatch up to 10% faster.',d:function(l){return l>=this.mx()?'A free slime every '+this.v(l):(l?'Every '+this.v(l):'Off')+' → every '+this.v(l+1);}},
 ];
 var CR=[
  {k:'start',n:'Royal Nursery',i:'🍼',max:3,cost:function(l){return [5,30,150][l];},v:function(l){return 'Lv '+l;},tip:'Skip the slow start after each Ascension.',d:function(l){return 'Start every restart with Better Breeding '+this.v(l)+' → '+this.v(l+1);}},
- {k:'keep',n:'Heirloom',i:'💎',max:4,cost:function(l){return [10,50,200,800][l];},v:function(l){var a=['Auto-Merge','Auto-Tapper','Hatchery','Bigger Pen'];return l?a.slice(0,l).join(', '):'nothing';},tip:'Keep some upgrades when you restart.',d:function(l){return 'Kept when you ascend: '+this.v(l)+' → '+this.v(l+1);}},
- {k:'amf',n:'Magnet Polish',i:'✨',max:5,cost:function(l){return 8*Math.pow(3,l);},v:function(l){return '+'+(25*l)+'%';},tip:'Auto-Merge works faster.',d:function(l){return 'Auto-Merge '+this.v(l)+' → '+this.v(l+1)+' faster';}},
+ {k:'keep',n:'Heirloom',i:'💎',max:3,cost:function(l){return [50,200,800][l];},v:function(l){var a=['Auto-Tapper','Hatchery','Bigger Pen'];return l?a.slice(0,l).join(', '):'nothing';},tip:'Keep some upgrades when you restart.',d:function(l){return 'Kept when you ascend: '+this.v(l)+' → '+this.v(l+1);}},
  {k:'luck',n:'Four-Leaf Goo',i:'🍀',max:5,cost:function(l){return 12*Math.pow(3,l);},v:function(l){return fmt2(shinyP(l)*100)+'%';},tip:'More shiny slimes (×5 goo) and more Golden Slimes.',d:function(l){return 'Shiny chance '+this.v(l)+' → '+this.v(l+1)+', Golden Slime more often';}},
  {k:'hatch',n:'Golden Incubator',i:'🪺',max:5,cost:function(l){return 20*Math.pow(3,l);},v:function(l){return fmt2((1/Math.pow(0.88,l)-1)*100)+'% faster, '+(10*l)+'% +1 tier';},tip:'A faster Hatchery that sometimes hatches bigger slimes.',d:function(l){return 'Hatchery '+this.v(l)+' → '+this.v(l+1);}},
  {k:'estate',n:'Royal Estate',i:'🏰',max:5,cost:function(l){return 15*Math.pow(3,l);},v:function(l){return '+'+(2*l);},tip:'More room everywhere. More slimes = more crowd bonus.',d:function(l){return this.v(l)+' → '+this.v(l+1)+' extra pen slots';}},
@@ -447,7 +445,6 @@ function rjMult(){return 1+(0.1+0.02*cl('jelly'))*(S.rjCycle||0);}
 function sdMult(){return Math.pow(2,S.sd||0);}
 function crowdMult(n){if(n===undefined)n=SL.length;return Math.pow(1.03,n);}
 function autoRate(l){if(l===undefined)l=lvl('auto');return l<=10?0.3*l:3*Math.pow(1.15,l-10);}
-function amInt(l){if(l===undefined)l=lvl('am');return l<=0?1e9:3*Math.pow(0.68,l-1)/(1+0.25*cl('amf'));}
 const HATCH_PER_DUST=0.13;
 function hatInt(l){
   if(l===undefined)l=lvl('hat');
@@ -529,10 +526,10 @@ function spend(c){S.goo=Math.max(0,safe(S.goo-c));}
 // ---------- slimes ----------
 var baseR=18,W=320,H=420;
 function rad(t){return baseR*(1+t*0.032);}
-function mk(tier,x,y,z){return{id:nid++,full:startingMeal(nid),dish:-1,boost:0,uid:0,tier:tier,sh:0,sp:0,pn:0,x:x,y:y,z:z||0,vz:0,vx:0,vy:0,hop:0,hopDur:.42,hopH:0,idle:Math.random()*2+.5,s:0,sv:0,ph:Math.random()*6.28,blink:Math.random()*3+1,bl:0,dir:1,age:5,seek:null,tgt:false,lean:0,dragging:false,spk:Math.random()*2,
+function mk(tier,x,y,z){return{id:nid++,full:startingMeal(nid),dish:-1,boost:0,uid:0,tier:tier,sh:0,sp:0,pn:0,x:x,y:y,z:z||0,vz:0,vx:0,vy:0,hop:0,hopDur:.42,hopH:0,idle:Math.random()*2+.5,s:0,sv:0,ph:Math.random()*6.28,blink:Math.random()*3+1,bl:0,dir:1,age:5,lean:0,dragging:false,spk:Math.random()*2,
   ps:(Math.random()*5)|0,bd:0,bdT:0,nm:'',pin:false,lk:false,born:0,bud:0,budIn:false,asleep:false,awake:40+Math.random()*80,sick:false,fight:false,trav:false,esc:false,look:0,wander:30+Math.random()*90,emo:'',emoT:0};}
 function newUid(){return S.uid++;}
-function prot(s){return !!(s.nm||s.lk||s.pin||s.sp);} // protected from auto-merge, starvation, theft and escaping
+function prot(s){return !!(s.nm||s.lk||s.pin||s.sp);} // protected from starvation, theft and escaping
 function story(s,txt){if(SIM||!s.uid)return;var a=S.story[s.uid]||(S.story[s.uid]=[]);a.push([Date.now(),txt]);if(a.length>7)a.splice(1,1);}
 var PR=[];
 function randPos(t,pn){var r=rad(t),R=PR[pn||0];if(R&&R.w){return{x:R.x+r+4+Math.random()*Math.max(1,R.w-2*r-8),y:R.y+r*1.9+Math.random()*Math.max(1,R.h-r*1.9-6)};}
@@ -570,7 +567,25 @@ function discover(t){
     }
   }
 }
-var combo=0,comboT=0;
+// Merge Frenzy is entirely local to this run. No goo or extra rarity rolls.
+const MERGE_WINDOW=3;
+let combo=0,comboT=0,mergeShow=null;
+function clearMergeFrenzy(){
+  combo=comboT=0;mergeShow=guide.last=null;
+  fusions.length=0;
+  for(const x of texts)if(x.tag==='combo'||x.tag==='evolved')x.life=0;
+}
+function advanceChain(s,cy){
+  combo=comboT>0?combo+1:1;
+  comboT=MERGE_WINDOW;
+  guide.last=s;
+  if(!S.opt.rfx&&combo>=2){
+    // Only the latest merge gets the additional flourishes, even on a busy farm.
+    mergeShow={x:s.x,y:cy,r:rad(s.tier),count:combo,at:T};
+    $('goal').animate([{transform:'scale(.97)'},{transform:'scale(1.035)'},{transform:'none'}],{duration:225});
+  }
+  return combo;
+}
 function squish(s,auto){
   var v=auto?squishVal(s):handValue(s);addGoo(v);S.squishes++;
   if(SIM)return v;const oldHearts=hearts(s);if(!auto)achTap();
@@ -593,13 +608,13 @@ function squish(s,auto){
   if(S.tut===0&&!auto)S.tut=1;
   return v;
 }
-function removeSlime(a){var i=SL.indexOf(a);if(i>=0)SL.splice(i,1);if(a.seek)a.seek.tgt=false;for(var k=0;k<SL.length;k++)if(SL[k].seek===a){SL[k].seek=null;}}
+function removeSlime(a){var i=SL.indexOf(a);if(i>=0)SL.splice(i,1);}
 function canMerge(a,b){return !!a&&!!b&&a!==b&&a.tier===b.tier&&a.tier<cycleCap()&&!a.sp&&!b.sp;}
-function doMerge(a,b){
+function doMerge(a,b,manual=true){
   if(!canMerge(a,b))return false;
   removeSlime(a);removeSlime(b);
   var keep=(a.nm&&(!b.nm||(a.bd||0)>(b.bd||0)))?a:b,other=keep===a?b:a; // the named / most loved parent carries on
-  var n=mk(a.tier+1,b.x,b.y,0);n.age=0;n.s=-0.25;n.pn=b.pn;n.tgt=false;
+  var n=mk(a.tier+1,b.x,b.y,0);n.age=0;n.s=-0.25;n.pn=b.pn;
   if(!SIM){
     // Inherit one meal, never add two perks or reset their timers.
     const parent=a.boost>b.boost?a:b;
@@ -615,43 +630,79 @@ function doMerge(a,b){
     for(var q=0;q<SL.length;q++){var o=SL[q];if(o.bud===keep.uid)o.bud=n.uid;else if(o.bud===other.uid)o.bud=0;}}
   var shChance=(a.sh||b.sh)?0.5:shinyP()*shinyMul(n.pn);
   n.sh=Math.random()<shChance?1:0;var mr=mutMerge(a,b);n.mu=mr.mu;SL.push(n);S.merges++;
-  if(!SIM){n.coat=keep.nm?coatOf(keep):rollCoat();if(!keep.nm)recordFind(n.coat);collectLook(n);}
+  if(!SIM){n.coat=keep.nm?coatOf(keep):rollCoat(manual===true);if(!keep.nm)recordFind(n.coat);collectLook(n);}
   if(n.sh&&!(a.sh&&b.sh))gotShiny(n);if(mr.fresh)gotMutant(n,mr.up?'up':'merge');else if(n.mu)keptMutant(n);
   if(!SIM){
     var r=rad(n.tier),cy=n.y-r*0.9;
-    combo=comboT>0?combo+1:1;comboT=1.6;
-    n.fused=T;springWave(n);
+    const chain=manual?advanceChain(n,cy):1;
+    n.fused=T;springWave(n,chain);
     if(!S.opt.rfx)n.parents=[a,b].map(s=>sprite(s.tier,s.sh,2,s.sp,s.mu,coatOf(s)));
-    fusions.push({s:n,x:n.x,y:cy,start:T,combo});
+    fusions.push({s:n,x:n.x,y:cy,start:T,combo:chain});
     for(const x of texts){
       if(x.tag==='combo'||((x.tag==='evolved'||x.tag==='tap')&&Math.abs(x.x-n.x)<155&&Math.abs(x.y-cy)<155))x.life=0;
     }
-    const label=TIERS[n.tier].n+' · '+fmt(tierGps(n.tier))+' base goo/s';
-    addText(n.x,cy-r*1.55,label,1.13,TIERS[n.tier].o,15,'evolved');
-    if(combo>=2)addText(n.x,cy-r*1.55-24,'COMBO ×'+combo,1.04,'#ad266c',16+Math.min(6,combo),'combo');
-    if(!S.opt.rfx)shake=Math.min(5,1.3+n.tier*.09+combo*.4);
-    sMerge(n.tier,combo);buzz(25);qProg('merge',1);
+    const compact=H<310;
+    const label=(compact&&chain>1?'×'+chain+' · ':'')+TIERS[n.tier].n+' · '+fmt(tierGps(n.tier))+' base goo/s';
+    // Keep a shiny or mutation announcement legible above the slime.
+    const above=cy-r*1.65,short=above<cam.y+72/cam.z||n.mu||n.sh;
+    addText(n.x,short?n.y+50/cam.z:above,label,1.13,TIERS[n.tier].o,15/cam.z,'evolved');
+    if(chain>=2&&!compact&&!n.mu&&!n.sh)addText(n.x,short?n.y+76/cam.z:above-24/cam.z,'FRENZY ×'+chain,1.04,
+      chain>=10?'#b55604':chain>=5?'#7731bc':'#ad266c',(16+Math.min(6,chain))/cam.z,'combo');
+    if(!S.opt.rfx)shake=Math.min(5,1.3+n.tier*.09+chain*.4);
+    sMerge(n.tier,chain,manual);buzz(chain===10?[25,42,35]:chain===5||chain===8?[16,32,18]:25);qProg('merge',1);
     if(S.tut===1)S.tut=2;
   }
   discover(n.tier);
   return n;
 }
 var byT=[];for(var _i=0;_i<=MAXT;_i++)byT.push(null);
-function mergeable(s,cap){return !(s.dragging||s.seek||s.tgt||s.tier>=cap||prot(s)||s.trav||s.esc||s.sick||s.fight||s.eat);}
-function tryAutoMerge(){
-  var cap=cycleCap();
-  for(var t=0;t<cap;t++)byT[t]=null;
-  for(var i=0;i<SL.length;i++){var s=SL[i];if(!mergeable(s,cap))continue;
-    var o=byT[s.tier];if(o){ // move the one in the plainer pen onto the one in the better pen
-      var mover=(PENS[o.pn].mult>=PENS[s.pn].mult)?s:o,target=mover===s?o:s;mover.seek=target;target.tgt=true;mover.hop=0;return true;}
-    byT[s.tier]=s;}
-  return false;
+// One adoption, split into a pair exactly one merge below its normal tier.
+// Twins get their shiny roll at fusion instead of twice at the door.
+const TWIN_CHANCE=1/3;
+let lastTwins=-1;
+function adoptTwins(t,pn){
+  const a=spawnSlime(t-1,false,0,pn,'Arrived with a twin');
+  const b=spawnSlime(t-1,false,0,pn,'Arrived with a twin');
+  if(SIM)return;
+  const bounds=penBounds(a),r=rad(t-1);
+  const gap=Math.min(1.26*r,(bounds.x1-bounds.x0)/2);
+  let cx,cy,best=-1;
+  // Choose an open landing spot for both siblings, even in a busy pen.
+  for(let i=0;i<8;i++){
+    const x=bounds.x0+gap+Math.random()*(bounds.x1-bounds.x0-2*gap);
+    const y=bounds.y0+(bounds.y1-bounds.y0)*(.24+Math.random()*.68);
+    let space=Infinity;
+    for(const s of SL){
+      if(s===a||s===b||s.pn!==pn)continue;
+      space=Math.min(space,Math.hypot(Math.abs(s.x-x)-gap,(s.y-y)*1.5)/rad(s.tier));
+    }
+    if(space>best){best=space;cx=x;cy=y;}
+    if(best>2.4)break;
+  }
+  for(const s of [a,b]){
+    const side=s===a?-1:1;
+    s.twinSide=side;s.idle=1.55;s.y=cy;s.x=cx+side*gap;
+    if(!S.opt.rfx){
+      s.x=cx+side*gap*.52;
+      hopTo(s,cx+side*gap,cy,2*r,r*(s===a?1.15:1.42));
+    }
+  }
+  if(T-lastTwins>.18){
+    lastTwins=T;
+    addText(cx,cy-r*1.96,'Twins!',1.18,'#943982',17,'twins');
+    tone(590,780,.115,'sine',.09,.13);
+    tone(780,1040,.14,'sine',.08,.23);
+    if(!S.opt.rfx)burst(cx,cy-r,'#fff09a',9,115,true);
+  }
 }
 function buySlime(){
-  var c=buyCost();
-  if(freePen(0)<0){if(!SIM){toast('Pens full! Merge slimes 🧲');sErr();}return false;}
+  const c=buyCost(),pn=freePen(0),t=lvl('spawn');
+  if(pn<0){if(!SIM){toast('Pens full! Merge matching slimes');sErr();}return false;}
   if(S.goo<c){if(!SIM)sErr();return false;}
-  spend(c);S.bought++;spawnSlime(lvl('spawn'),true,undefined,0,'Adopted into the Meadow');if(!SIM&&T-lastBuy>.055){lastBuy=T;sBuy();buzz(10);}
+  spend(c);S.bought++;
+  if(t>0&&pcnt[pn]+2<=penCap(pn)&&Math.random()<TWIN_CHANCE)adoptTwins(t,pn);
+  else spawnSlime(t,true,undefined,pn,'Adopted into the '+PENS[pn].n);
+  if(!SIM&&T-lastBuy>.055){lastBuy=T;sBuy();buzz(10);}
   if(S.tut===2&&S.bought>=2)S.tut=3;
   return true;
 }
@@ -678,17 +729,17 @@ function earlyGain(){if(S.maxRun<EARLY_MIN||S.maxRun>=ascTier())return 0;var p=e
 function canEarly(){return !canAscend()&&S.maxRun>=EARLY_MIN&&S.maxRun<ascTier()&&earlyGain()>=1;}
 function ascendEarly(){if(!canEarly())return false;var g=earlyGain();S.rj+=g;S.rjCycle+=g;S.ascE=(S.ascE||0)+1;resetRun();if(!SIM){celebrate('Early Ascension','+'+g+' Royal Jelly',true);sNew(6);save();}return g;}
 function canRebirth(){return S.maxRun>=cycleCap()&&(S.reb<2||S.maxRun>=MAXT);}
-function resetRun(){if(!SIM){clearMeals();clearTaps();guide.bond=guide.last=null;passive=0;rolling=null;fusions.length=0;}
+function resetRun(){if(!SIM){clearMeals();clearTaps();guide.bond=null;passive=0;rolling=null;clearMergeFrenzy();}
   var k=cl('keep'),o=S.up;
-  var kp=k>=4,keepers=SL.filter(function(s){return s.nm||s.sp;});
-  S.up={sq:0,mult:0,pen:kp?o.pen:0,pS:kp?o.pS||0:0,pF:kp?o.pF||0:0,pT:kp?o.pT||0:0,pA:kp?o.pA||0:0,spawn:Math.min(breedMax(),cl('start')),auto:k>=2?o.auto:0,hat:k>=3?o.hat:0,am:k>=1?o.am:0};
+  var kp=k>=3,keepers=SL.filter(function(s){return s.nm||s.sp;});
+  S.up={sq:0,mult:0,pen:kp?o.pen:0,pS:kp?o.pS||0:0,pF:kp?o.pF||0:0,pT:kp?o.pT||0:0,pA:kp?o.pA||0:0,spawn:Math.min(breedMax(),cl('start')),auto:k>=1?o.auto:0,hat:k>=2?o.hat:0};
   S.goo=0;S.run=0;S.bought=0;S.maxRun=0;S.tut=3;frenzyT=0;
   SL=[];var st=lvl('spawn');
   if(!SIM)for(const q of S.haven.pets)q.homeTier=st;
   keepers.slice(0,Math.max(0,penMax()-2)).forEach(function(o2){var n=spawnSlime(st,true,0,0,null,{keeper:o2});if(!n)return;delete S.story[n.uid];n.uid=o2.uid;n.nm=o2.nm;n.ps=o2.ps;n.bd=o2.bd;n.pin=o2.pin;n.lk=o2.lk;n.born=o2.born;n.sp=o2.sp;n.sh=o2.sh;n.mu=o2.mu||0;
     story(n,'Reborn as a '+TIERS[st].n+(n.mu?' (still '+MUT[n.mu].n+'!)':'')+' after the farm reset, and still remembers you');}); // named & secret slimes come along (as starting slimes)
   spawnSlime(st,true,0);spawnSlime(st,true,0);
-  if(typeof drops!=='undefined')drops.length=0;autoAcc=amAcc=hatAcc=0;
+  if(typeof drops!=='undefined')drops.length=0;autoAcc=hatAcc=0;
 }
 function ascend(){
   if(!canAscend())return false;var g=rjGain();
@@ -702,32 +753,56 @@ function rebirth(){
 }
 
 // ---------- economy tick (shared by the game loop and the headless sim) ----------
-var autoAcc=0,amAcc=0,hatAcc=0,dropT=45,goldT=90,T=0,lastAutoSnd=0;
+var autoAcc=0,hatAcc=0,dropT=45,goldT=90,T=0,lastAutoSnd=0;
 function goldInt(){return (120+Math.random()*120)*Math.pow(0.88,cl('luck'));}
 function startFrenzy(){frenzyT=15;S.goldens++;}
 function hatchTier(){var t=lvl('spawn');if(Math.random()<0.1*cl('hatch'))t++;return Math.min(t,cycleCap());}
+// A manual tap refreshes a short patch of warmth. Overlaps never stack.
+// Use active farm time so no tap credit accrues while away or in a contest.
+const eggHeat={run:null,pressed:-1,opened:-1,paintAt:0};
+const HEAT_TIME=.4,HATCH_BOOST=.1;
+function stepHatchery(dt,simTaps){
+  if(!SIM&&eggHeat.run!==S.up){
+    eggHeat.run=S.up;eggHeat.pressed=eggHeat.opened=-1;eggHeat.paintAt=0;
+  }
+  const warm=SIM?dt*Math.min(1,simTaps*HEAT_TIME):Math.max(0,Math.min(dt,eggHeat.pressed+HEAT_TIME-(T-dt)));
+  hatAcc+=dt+warm*HATCH_BOOST;
+  const every=hatInt();
+  for(let i=0;hatAcc>=every&&i<50;i++){
+    if(freePen(0)<0){hatAcc=every;break;}
+    hatAcc-=every;
+    const s=spawnSlime(hatchTier(),true,undefined,0,'Hatched in the Hatchery');
+    if(!SIM&&s&&T-eggHeat.opened>.9){
+      eggHeat.opened=T;eggHeat.paintAt=0;
+      if(!mOpen&&!openSheet){
+        tone(540,860,.12,'sine',.08);tone(1080,1280,.18,'sine',.06,.06);
+        if(!S.opt.rfx){addRing(s.x,s.y,rad(s.tier),.62,'#ffe68a');burst(s.x,s.y,'#fff1a6',7,145,true);}
+      }
+    }
+  }
+}
 function autoPick(){ // auto-squish favours the Flower Bed when it is unlocked
   if(penOpen(2)&&pcnt[2]>0){for(var i=0;i<4;i++){var s=SL[(Math.random()*SL.length)|0];if(s.pn===2)return s;}}
   return SL[(Math.random()*SL.length)|0];}
-function tickEco(dt){
+function tickEco(dt,simTaps=0){
   T+=dt;S.playT+=dt;
   if(frenzyT>0){frenzyT-=dt;if(frenzyT<0)frenzyT=0;}
-  if(comboT>0)comboT-=dt;
+  // Discovery cards and other overlays must not use up the player's window.
+  if(comboT>0&&!SIM&&!mOpen&&!openSheet)comboT=Math.max(0,comboT-dt);
   const earned=mealRate()*dt;addGoo(earned);if(!SIM)passive=safe(passive+earned);
   if(lvl('auto')>0&&SL.length){autoAcc+=dt*autoRate()*devAuto();var n=0;
     if(SIM&&autoAcc>=1){var c=Math.floor(autoAcc);autoAcc-=c;var avg=0;for(var i=0;i<SL.length;i++)avg+=squishVal(SL[i]);addGoo(avg/SL.length*c);S.squishes+=c;}
     while(autoAcc>=1&&n<20){autoAcc-=1;n++;squish(autoPick(),true);}if(autoAcc>1)autoAcc=1;}
-  if(lvl('am')>0){amAcc+=dt;var guard=0;while(amAcc>=amInt()&&guard++<50){amAcc-=amInt();if(SIM){simMergeOne();}else{tryAutoMerge();amAcc=Math.min(amAcc,amInt());}}}
-  if(lvl('hat')>0){hatAcc+=dt;var g2=0;while(hatAcc>=hatInt()&&g2++<50){if(freePen(0)<0){hatAcc=Math.min(hatAcc,hatInt());break;}hatAcc-=hatInt();spawnSlime(hatchTier(),true,undefined,0,'Hatched in the Hatchery');}}
+  if(lvl('hat')>0)stepHatchery(dt,simTaps);
   goldT-=dt;if(goldT<=0&&!SIM&&rush.on)goldT=12;if(goldT<=0){goldT=goldInt();if(SIM){if(Math.random()<SIMG.goldTap)startFrenzy();}else spawnGolden();}
   if(!SIM){dropT-=dt;if(dropT<=0){dropT=50+Math.random()*50;if(drops.length<1){var R0=PR[0]||{x:0,y:0,w:W,h:H};drops.push({x:R0.x+20+Math.random()*(R0.w-40),y:R0.y+20+Math.random()*(R0.h-30),z:H,vz:0,life:12});}}}
   tickExtra(dt);
 }
 var SIMG={goldTap:0.7};
-function simMergeOne(){var cap=cycleCap();for(var t=0;t<cap;t++)byT[t]=null;for(var i=0;i<SL.length;i++){var s=SL[i];if(s.tier>=cap||s.sp)continue;var o=byT[s.tier];if(o){doMerge(s,o);return true;}byT[s.tier]=s;}return false;}
+function simMergeOne(){var cap=cycleCap();for(var t=0;t<cap;t++)byT[t]=null;for(var i=0;i<SL.length;i++){var s=SL[i];if(s.tier>=cap||s.sp)continue;var o=byT[s.tier];if(o){doMerge(s,o,false);return true;}byT[s.tier]=s;}return false;}
 
 // Species contours in hundredths of a gameplay radius, with the ground at y=0.
-// Keep the paths independent of the 40 coats. Cache just the unit outlines,
+// Keep the paths independent of the coats. Cache just the unit outlines,
 // not a separate texture for every combination of size, coat and reaction.
 const forms = {
   blob: 'M0 -159 C-51 -156 -85 -112 -91 -77 C-97 -45 -124 -43 -112 -18 C-103 6 -62 -7 -38 -4 Q0 3 38 -4 C75 -7 112 9 113 -24 C114 -47 95 -48 89 -81 Q65 -159 0 -159Z',
@@ -782,19 +857,50 @@ const RADIANT=[
   {n:'Living Galaxy',w:2,tip:'#98eeff',body:'#7454d5',base:'#251558',edge:'#171344',accent:'#ff96dc',hint:'Two tiny planets chase each other around its rings.'},
   {n:'Prismatic',w:1,tip:'#fcffa7',body:'#75f6f7',base:'#9870ff',edge:'#53408b',accent:'#ff8edb',hint:'Crystal facets split each ray into a rainbow.'}
 ];
-const LOOK_MAX=32+RADIANT.length;
+// IDs 41–48 can replace only Common rolls when two unnamed slimes are
+// merged by hand. A named pet carries its old coat instead of rolling again.
+const FUSION_LOOKS=[
+  {n:'Bubble Tea',w:500,tip:'#fff0bc',body:'#edaf73',base:'#9a415c',edge:'#502340',accent:'#ff7083',hint:'Tapioca pearls bounce in a pool of milk tea.'},
+  {n:'Cherry Pop',w:250,tip:'#ffec92',body:'#ff6879',base:'#bb225e',edge:'#6b194e',accent:'#a9ff78',hint:'Tiny hearts fizz up between twin cherries.'},
+  {n:'Pinwheel',w:200,tip:'#fff684',body:'#58efe0',base:'#3b7ade',edge:'#30477e',accent:'#ff6b95',hint:'Candy pinwheels spin on two slender stems.'},
+  {n:'Storm Puff',w:100,tip:'#abfbff',body:'#7374e3',base:'#34338d',edge:'#25234f',accent:'#ffed65',hint:'Little storm clouds crackle with lightning.'},
+  {n:'Fire & Frost',w:50,tip:'#a8fcff',body:'#569fff',base:'#3534a2',edge:'#461b64',accent:'#ff5234',hint:'Ice crystals and sparks rise on opposite sides.'},
+  {n:'Moon Garden',w:20,tip:'#b3ffd4',body:'#159990',base:'#214382',edge:'#133456',accent:'#fff39a',hint:'Golden crescents shelter a garden of fireflies.'},
+  {n:'Monarch',w:10,tip:'#fff49f',body:'#ff9931',base:'#eb4858',edge:'#2e2356',accent:'#ff5c29',hint:'Painted wings scatter a trail of golden dust.'},
+  {n:'Twin Souls',w:5,tip:'#ddffff',body:'#b3a0ff',base:'#5354b2',edge:'#3b216e',accent:'#ff9bd8',hint:'Two little spirits chase each other around a silver halo.'}
+];
+const BASE_LOOKS=32+RADIANT.length,LOOK_MAX=BASE_LOOKS+FUSION_LOOKS.length;
+const fusionWeight=FUSION_LOOKS.reduce((n,r)=>n+r.w,0);
+const specialLook=k=>k>BASE_LOOKS?FUSION_LOOKS[k-BASE_LOOKS-1]:RADIANT[k-33];
+// Altar secrets cannot merge. Named slimes can return as tier one after a reset.
+const looksFor=t=>t>=NT?BASE_LOOKS:LOOK_MAX;
+// Tier one cannot be a merge result. A named keeper may bring a Fusion
+// look back to it, but these bonus forms never block collection completion.
+const lookPairs=(NT-1)*LOOK_MAX+(TIERS.length-NT+1)*BASE_LOOKS;
+const standardCount=t=>S.looks[t].filter(k=>k<=BASE_LOOKS).length;
+const masterSet=t=>standardCount(t)===BASE_LOOKS;
+const albumCap=t=>t===0?BASE_LOOKS:looksFor(t);
+const albumCount=t=>t===0?standardCount(t):S.looks[t].length;
 const radiantWeight=RADIANT.reduce((n,r)=>n+r.w,0);
-const LOOK_RANKS=['Common','Uncommon','Rare','Legendary','Radiant'];
-const LOOK_ODDS=[(6000-radiantWeight)/100,28,10,2,radiantWeight/100];
+const LOOK_RANKS=['Common','Uncommon','Rare','Legendary','Radiant','Fusion'];
+const LOOK_ODDS=[(6000-radiantWeight)/100,28,10,2,radiantWeight/100,fusionWeight/100];
 const lookRank=k=>(k-1)>>3;
 const isCoat=k=>Number.isInteger(k)&&k>=1&&k<=LOOK_MAX;
-const lookChance=k=>k>32?RADIANT[k-33].w/100:LOOK_ODDS[lookRank(k)]/8;
-function rollCoat(){
+const lookChance=k=>k>32?specialLook(k).w/100:LOOK_ODDS[lookRank(k)]/8;
+function rollCoat(manual=false){
   // Independent of the gameplay RNG. Nothing about a look modifies rewards.
   let roll=window.crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*10000;
   if(roll<6000){
     const common=6000-radiantWeight;
-    if(roll<common)return 1+Math.floor(8*roll/common);
+    if(roll<common){
+      const plain=manual?common-fusionWeight:common;
+      if(roll<plain)return 1+Math.floor(8*roll/plain);
+      let offset=roll-plain;
+      for(let i=0;i<FUSION_LOOKS.length;i++){
+        if(offset<FUSION_LOOKS[i].w)return BASE_LOOKS+1+i;
+        offset-=FUSION_LOOKS[i].w;
+      }
+    }
     roll-=common;
     for(let i=0;i<RADIANT.length;i++){
       if(roll<RADIANT[i].w)return 33+i;
@@ -817,8 +923,8 @@ function lookHistory(k){
   return when+' · '+entry.count+(entry.date?'':'+')+' found';
 }
 function speciesMedal(i){
-  const n=S.looks[i].length;
-  return n===LOOK_MAX?'🏅 Master set':n+'/'+LOOK_MAX+' looks'+(n>=32?' ✦':'');
+  const n=albumCount(i);
+  return masterSet(i)?'🏅 Master set':n+'/'+albumCap(i)+' looks'+(n>=32?' ✦':'');
 }
 function coatOf(s){return isCoat(s?.coat)?s.coat:legacyCoat(s);}
 function speciesOf(s){return s.sp?NT+s.sp-1:s.tier;}
@@ -829,7 +935,7 @@ function knowSpecies(t){
 }
 let pendingLook=null,lookTimer=0,lookDirty=false;
 function restoreLooks(){
-  S.looks=TIERS.map((_,i)=>validLooks(S.looks?.[i]));
+  S.looks=TIERS.map((_,i)=>validLooks(S.looks?.[i]).filter(k=>k<=looksFor(i)));
   const found=allLooks();
   const prev=S.lookLog;
   S.lookLog={};
@@ -844,7 +950,7 @@ function restoreLooks(){
 function collectLook(s,quiet=false){
   if(SIM)return;
   const k=coatOf(s),t=speciesOf(s),list=S.looks[t];
-  if(!list||!isCoat(k)||list.includes(k))return;
+  if(!list||!isCoat(k)||k>looksFor(t)||list.includes(k))return;
   const freshLook=!S.looks.some(row=>row.includes(k));
   list.push(k);
   if(!S.lookLog[k])S.lookLog[k]={count:1,date:quiet?0:Date.now()};
@@ -852,12 +958,14 @@ function collectLook(s,quiet=false){
   if(quiet)return;
   if(freshLook)S.newLooks.push(k);
   if(k>32)s.revealAt=T;
-  if(!freshLook&&list.length<LOOK_MAX)return;
+  const mastered=k<=BASE_LOOKS&&masterSet(t);
+  const complete=t>0&&list.length===looksFor(t);
+  if(!freshLook&&!mastered&&!complete)return;
   const found=allLooks(),r=lookRank(k);
   let count=0;
   for(const id of found)if(lookRank(id)===r)count++;
-  const milestone=freshLook&&found.size===LOOK_MAX?'All 40 looks collected!':
-    list.length===LOOK_MAX?TIERS[t].n+' set complete':freshLook&&count===8?(r===4?'Radiant':GLAZES[r])+' set complete':'';
+  const milestone=freshLook&&found.size===LOOK_MAX?'All '+LOOK_MAX+' looks collected!':
+    complete?TIERS[t].n+' set complete':mastered?TIERS[t].n+' master set':freshLook&&count===8?(r>=4?LOOK_RANKS[r]:GLAZES[r])+' set complete':'';
   // Combine rapid hatches. Prioritize a completed set or the rarest new find.
   const priority=(freshLook&&found.size===LOOK_MAX?16:milestone?8:0)+r;
   if(!pendingLook||priority>=pendingLook.priority)pendingLook={k,t,priority,milestone,at:T+.4};
@@ -868,7 +976,7 @@ function showLookToast(){
   pendingLook=null;
   const r=lookRank(k),big=!!milestone||r>=3,el=$('lookToast');
   el.dataset.rank=r;
-  $('findTitle').textContent=milestone||(r===4?'Radiant · 1 in '+(10000/RADIANT[k-33].w).toLocaleString('en-US'):'New look · '+LOOK_RANKS[r]);
+  $('findTitle').textContent=milestone||(r>=4?LOOK_RANKS[r]+' · 1 in '+(10000/specialLook(k).w).toLocaleString('en-US'):'New look · '+LOOK_RANKS[r]);
   $('findName').textContent=coatName(k)+'  ·  '+allLooks().size+'/'+LOOK_MAX;
   const g=$('findPortrait').getContext('2d');
   g.clearRect(0,0,128,118);
@@ -879,7 +987,7 @@ function showLookToast(){
   notes.forEach((f,i)=>tone(f,f,.18,'sine',.074,i*.068));
   if(big){buzz([10,36,13]);if(!S.opt.rfx)fxConfetti(22,innerWidth/2,70);}
   clearTimeout(lookTimer);
-  lookTimer=setTimeout(()=>el.hidden=true,r===4?3100:big?2450:1650);
+  lookTimer=setTimeout(()=>el.hidden=true,r>=4?3100:big?2450:1650);
 }
 function legacyCoat(s){
   if(!s?.uid)return 0;
@@ -887,7 +995,7 @@ function legacyCoat(s){
   const seed=Math.imul(group,0x9e3779b1)>>>0;
   return 1+((i*(1+2*(seed>>>30))+(seed>>>15))&7)+8*((i+(seed>>>24))&3);
 }
-function coatName(k){return k>32?RADIANT[k-33].n:GLAZES[(k-1)>>3]+' '+CRESTS[(k-1)&7];}
+function coatName(k){return k>32?specialLook(k).n:GLAZES[(k-1)>>3]+' '+CRESTS[(k-1)&7];}
 const coatColors=TIERS.map(info=>GLAZES.map((_,i)=>{
   const hue=['#c4ff90','#ff9474','#39edff','#bc74ff'][i];
   return {
@@ -897,7 +1005,7 @@ const coatColors=TIERS.map(info=>GLAZES.map((_,i)=>{
     accent:['#ff90ae','#ffa149','#64edff','#e99dff'][i]
   };
 }));
-function paletteFor(t,k){return k>32?RADIANT[k-33]:coatColors[t][(k-1)>>3];}
+function paletteFor(t,k){return k>32?specialLook(k):coatColors[t][(k-1)>>3];}
 // Draw in radius units inside the jelly, behind the face and highlights.
 function markings(g,R,t,k){
   const family=(k-1)&7,c=paletteFor(t,k);
@@ -966,7 +1074,182 @@ function facet(g,x,y,r,c){
   polygon(g,'#ffffffa3',x-r*.75,y,x,y-r,x,y+r);
   polygon(g,'#56379a68',x-r*.75,y,x+r*.75,y,x,y+r);
 }
+// Pair motifs. Bake the large shapes into the existing sprite cache and
+// spend the live glass budget only on small reactive details.
+function fusionCrest(g,k,c){
+  g.lineWidth=.056;g.lineJoin=g.lineCap='round';g.strokeStyle=c.edge;
+  const gem=(x,y,w,h,color,tilt=0)=>{oval(g,x,y,w,h,color,tilt);g.stroke();};
+  if(k===41){
+    g.translate(.54,-1.44);g.rotate(.4);
+    g.fillStyle='#fff7de';g.fillRect(-.104,-.79,.208,.86);g.strokeRect(-.104,-.79,.208,.86);
+    for(let j=0;j<3;j++)polygon(g,c.accent,-.082,-.72+.25*j,.082,-.62+.25*j,.082,-.49+.25*j,-.082,-.59+.25*j);
+    gem(0,-.79,.104,.049,c.base);
+    gem(.31,-.21,.188,.188,c.tip);oval(g,.26,-.28,.064,.046,'#fff');
+  }else if(k===42){
+    g.lineWidth=.095;g.beginPath();g.moveTo(.34,-1.35);g.quadraticCurveTo(.43,-2,.88,-1.98);g.lineTo(.86,-1.59);g.stroke();
+    gem(.544,-2,.34,.135,c.accent,.44);
+    gem(.87,-1.56,.357,.369,'#ff254f');
+    oval(g,.77,-1.68,.135,.071,'#fff2dd',-.51);
+  }else if(k===43){
+    g.lineWidth=.11;g.beginPath();g.moveTo(.43,-1.15);g.lineTo(.91,-1.8);g.stroke();
+    g.lineWidth=.047;g.strokeStyle=c.tip;g.stroke();
+    gem(.91,-1.8,.077,.077,c.tip);
+  }else if(k===44){
+    for(const color of [c.edge,'#d8f8ff']){
+      for(let j=0;j<3;j++){
+        const r=(j===1?.385:.268)+(color===c.edge?.058:0);
+        oval(g,.5+j*.36,-1.46-(j===1?.211:0),r,r,color);
+      }
+    }
+    oval(g,.76,-1.79,.15,.07,'#fff',-.43);
+    polygon(g,c.accent,.91,-1.51,1.22,-1.51,1.05,-1.16,1.31,-1.16,.86,-.52,.95,-.99,.72,-.99);g.stroke();
+  }else if(k===45){
+    // The parent transform mirrors this sprite. A split body supplies the
+    // two temperatures, while both tips carry a crystalline flame.
+    g.beginPath();g.moveTo(.52,-1.05);
+    g.bezierCurveTo(.23,-1.76,.87,-1.66,.91,-2.3);
+    g.bezierCurveTo(1.49,-1.7,1.2,-1.27,.91,-1.05);
+    g.fillStyle=c.tip;g.fill();g.stroke();
+    polygon(g,'#ff8444',.52,-1.19,1.01,-1.92,.91,-1.07);g.stroke();
+    polygon(g,'#fff3a3',.62,-1.28,.897,-1.67,.82,-1.21);
+  }else if(k===46){
+    g.beginPath();g.moveTo(.99,-2.21);g.bezierCurveTo(.14,-2.17,.14,-1.03,1.29,-1.25);
+    g.bezierCurveTo(.67,-1.34,.61,-1.99,.99,-2.21);g.fillStyle=c.accent;g.fill();g.stroke();
+    for(let j=0;j<3;j++)gem(.78+j*.19,-1.19+j*.059,.102,.316,j%2?c.tip:'#74df75',.17+.49*j);
+  }else if(k===47){
+    g.translate(.58,-1);
+    for(const a of [.54,1.15]){
+      g.save();g.rotate(a);const wing=a<1?1:.74;
+      g.scale(wing,wing);
+      g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(-.42,-1.23,0,-1.4);g.bezierCurveTo(.48,-1.31,.84,-.73,0,0);
+      g.fillStyle=c.edge;g.fill();
+      for(let j=0;j<3;j++)oval(g,.006+.14*j,-.69+.047*j,.087,.426-.061*j,j%2?c.accent:c.body,.077+.28*j);
+      for(let j=0;j<3;j++)oval(g,-.084+.169*j,-1.212+.055*j*j,.05,.05,c.tip);
+      g.restore();
+    }
+  }else{
+    for(let j=0;j<3;j++){
+      const x=.52+.249*j,y=-1.63+.19*j;
+      gem(x,y,.179,.53-.045*j,j===1?c.accent:c.tip,.35+.366*j);
+      oval(g,x-.05,y-.15,.06,.11,'#fff',.53);
+    }
+  }
+}
+function pinwheel(g,x,y,a,c){
+  g.save();g.translate(x,y);g.rotate(a);g.lineWidth=.038;g.strokeStyle=c.edge;
+  for(const color of [c.accent,c.tip,'#79fdeb','#bb8bff']){
+    polygon(g,color,0,.012,-.11,-.21,.052,-.47,.283,-.266);g.stroke();
+    polygon(g,'#ffffff97',.052,-.47,.283,-.266,.122,-.334);
+    g.rotate(Math.PI/2);
+  }
+  oval(g,0,0,.095,.095,'#fff4ad');g.stroke();g.restore();
+}
+function fusionGlass(g,k,c){
+  const ivory='#fff6dd';
+  if(k===41||k===42){
+    g.fillStyle=k===41?'#efa264':'#f94169';
+    g.fillRect(-1.4,-2.6,2.8,2.7);
+    for(let j=-3;j<=3;j++)oval(g,j*.372,-1.63,.286,.358+.178*Math.cos(4*j),ivory);
+    if(k===41){
+      for(let j=-4;j<=4;j++){
+        const x=j*.214,y=-.126-.143*(j%2===0);
+        oval(g,x,y,.135,.131,c.edge);oval(g,x-.037,y-.046,.046,.033,'#ffa5ac');
+      }
+    }else{
+      for(let j=-2;j<=2;j++)oval(g,j*.44,0,.325,.238+.096*Math.sin(4*j),'#ffb7b1');
+    }
+  }else if(k===43||k===48){
+    g.translate(0,-.64);
+    for(let j=0;j<8;j++){
+      g.beginPath();g.moveTo(0,0);g.bezierCurveTo(.31,-.42,-.17,-.79,-.71,-1.61);
+      g.lineTo(.42,-1.74);g.quadraticCurveTo(.5,-.62,0,0);
+      g.fillStyle=(k===43?[c.tip,c.accent,c.body,'#b288ff']:[c.accent,c.tip])[j%(k===43?4:2)]+'a6';g.fill();g.rotate(Math.PI/4);
+    }
+  }else if(k===44){
+    g.fillStyle='#323476a1';g.fillRect(-1.3,-2.6,2.6,2.7);
+    for(let j=-2;j<=2;j++){
+      const x=j*.386;
+      oval(g,x,-1.64,.312,.29+.078*Math.sin(5*j),c.tip);
+      polygon(g,c.accent,x-.04,-.38,x+.14,-.38,x+.034,-.23,x+.13,-.23,x-.14,.04,x-.035,-.17,x-.14,-.17);
+    }
+  }else if(k===45){
+    g.fillStyle='#098bed';g.fillRect(-1.4,-2.6,2.8,2.7);
+    g.fillStyle=c.accent;g.beginPath();g.moveTo(-.21,-2.6);g.bezierCurveTo(-.71,-1.1,.77,-1.14,-.27,.1);g.lineTo(-1.4,.1);g.lineTo(-1.4,-2.6);g.fill();
+    for(let j=0;j<4;j++){
+      const x=.093+j*.229;
+      facet(g,x,-.164,.188,c.tip);
+      oval(g,-x,-.068,.122,.223+.105*(j%2),'#ffce56',.28);
+    }
+  }else if(k===46){
+    g.fillStyle='#1b4066d1';g.fillRect(-1.4,-2.6,2.8,2.7);
+    for(let j=-4;j<=4;j++)oval(g,j*.228,-.051,.125,.298+.078*Math.sin(3*j),j%2?c.tip:'#4fad71',.37*j);
+    for(let j=0;j<14;j++)oval(g,Math.sin(5*j)*.85,-1.21-.36*Math.sin(31*j),.04,.04,c.accent);
+  }else{
+    for(let j=-2;j<=2;j++)oval(g,.48*j,.02,.281,.403,c.edge);
+    for(let j=-4;j<=4;j++)oval(g,.218*j,-.191,.055,.055,c.tip);
+    for(let j=-1;j<=1;j++)oval(g,.34*j,-1.66,.121,.439,c.edge,.4*j);
+  }
+}
+function fusionMotion(g,k,c,t,amp){
+  const wave=Math.sin(3*t),reach=1+.21*amp;
+  if(k===43){
+    for(const d of [-1,1])pinwheel(g,d*.91,-1.8,d*(t*2.88+amp*1.62),c);
+    return;
+  }
+  if(k===48){
+    g.lineWidth=.037;g.strokeStyle='#fff9c5';
+    g.beginPath();g.ellipse(0,-1.98,.937,.167,0,0,2*Math.PI);g.stroke();
+  }
+  for(const d of [-1,1]){
+    const a=t*2.1+d*Math.PI*.5,x=d*reach;
+    if(k===41){
+      for(let j=0;j<3;j++){
+        const p=(t*.6+j/3+.125*d+1)%1;
+        const px=x*(.78+.099*Math.sin(p*7)),py=-.251-p*.95;
+        oval(g,px,py,.083,.083,c.edge);oval(g,px-.022,py-.028,.027,.027,'#ffc3a4');
+      }
+    }else if(k===42){
+      const p=(t*.77+.23*d+1)%1;
+      heartGem(g,x*(1.17+.11*Math.sin(p*5)),-.37-1.05*p,.18*Math.sin(Math.PI*p));
+    }else if(k===44){
+      const flash=Math.max(amp,Math.pow(.5+.5*Math.cos(4*t+2*d),6));
+      const px=1.17*x,py=-.87;
+      g.fillStyle='#fff7b8';star4(g,px,py,.062+.178*flash);
+      for(let j=0;j<3;j++){
+        const p=(t*1.6+j/3)%1;
+        oval(g,x*(.96+.323*p),-1.41+1.02*p,.035,.093,c.tip,-.32*d);
+      }
+    }else if(k===45){
+      for(let j=0;j<3;j++){
+        const p=(t*.72+j/3)%1,px=x*(1.02+.127*Math.sin(9*p)),py=-.26-1.3*p;
+        if(d<0)oval(g,px,py,.065,.16,j%2?'#ff7530':'#ffce45',Math.sin(a)*.3);
+        else{g.fillStyle=c.tip;star4(g,px,py,.159);}
+      }
+    }else if(k===46){
+      for(let j=0;j<3;j++){
+        const px=x*(.76+.5*Math.sin(a+2*j)),py=-1.26+.81*Math.cos(a*.68+2*j);
+        oval(g,px,py,.148,.148,'#dcff7c65');
+        oval(g,px,py,.06+.025*wave,.06+.025*wave,c.accent);
+      }
+    }else if(k===47){
+      for(let j=0;j<3;j++){
+        const p=(t*.53+j/3+.2*d+1)%1;
+        g.fillStyle=j%2?c.tip:'#ffb246';
+        star4(g,x*(1.08+.31*p),-1.15+.97*p,.1*Math.sin(Math.PI*p));
+      }
+    }else{
+      const px=x*(1.13+.15*Math.cos(a)),py=-1.13+.39*Math.sin(a);
+      const color=d<0?c.accent:c.tip;
+      g.lineWidth=.04;g.strokeStyle=c.edge;
+      oval(g,px,py,.244,.225,color);g.stroke();
+      oval(g,px-.063,py-.113,.069,.042,'#fff');
+      for(const i of [-1,1])oval(g,px+i*.08,py,.029,.045,c.edge);
+      oval(g,px,py+.059,.034,.023,c.edge);
+    }
+  }
+}
 function luminousCrest(g,k,c){
+  if(k>BASE_LOOKS)return fusionCrest(g,k,c);
   g.lineWidth=.055;g.strokeStyle=c.edge;g.lineJoin='round';
   const orb=(x,y,w,h,col,a=0)=>{oval(g,x,y,w,h,col,a);g.stroke();};
   if(k===33){
@@ -1016,6 +1299,7 @@ function luminousCrest(g,k,c){
   }
 }
 function luminousGlass(g,k,c){
+  if(k>BASE_LOOKS)return fusionGlass(g,k,c);
   if(k===33||k===36){
     for(let j=0;j<7;j++){
       g.fillStyle=(k===33?['#ffc9f3','#ff7ecb','#b6fbff','#a5a1ff']:['#7743be','#92ffef','#31ecfc','#af72ff'])[j%4]+(k===33?'b0':'88');
@@ -1059,9 +1343,10 @@ function luminousGlass(g,k,c){
   }
 }
 function radiantMotion(g,k,time,kick){
-  const c=RADIANT[k-33],t=S.opt.rfx?1.3:time,w=Math.sin(3*t),amp=S.opt.rfx?0:kick;
+  const c=specialLook(k),t=S.opt.rfx?1.3:time,w=Math.sin(3*t),amp=S.opt.rfx?0:kick;
   g.save();g.lineCap='round';
-  if(k===33){
+  if(k>BASE_LOOKS)fusionMotion(g,k,c,t,amp);
+  else if(k===33){
     for(let i=0;i<4;i++){
       const a=t*1.7+i*1.57,x=1.11*Math.cos(a),y=-1.35+.45*Math.sin(a);
       oval(g,x,y,.074,.119,i%2?c.tip:'#ffe6f7',a);
@@ -1747,7 +2032,7 @@ function addRing(x,y,r,life,col){if(SIM||rings.length>=RMAX)return;var R0=rfree.
 function toast(m){addText(cam.x+W/cam.z/2,cam.y+H/cam.z*0.82,m,1.4,'#ff4d6d',16);}
 function stepPools(dt){var i;
   for(i=parts.length-1;i>=0;i--){var P=parts[i];P.life-=dt;if(P.life<=0){pfree.push(P);parts[i]=parts[parts.length-1];parts.pop();continue;}P.vy+=P.g*dt;P.x+=P.vx*dt;P.y+=P.vy*dt;}
-  for(i=texts.length-1;i>=0;i--){var X=texts[i];X.life-=dt;X.y-=(X.tag==='tap'?38/cam.z:55)*dt;if(X.life<=0){tfree.push(X);texts[i]=texts[texts.length-1];texts.pop();}}
+  for(i=texts.length-1;i>=0;i--){var X=texts[i];X.life-=dt;X.y-=(X.tag==='tap'?38/cam.z:X.tag==='combo'||X.tag==='evolved'?43/cam.z:55)*dt;if(X.life<=0){tfree.push(X);texts[i]=texts[texts.length-1];texts.pop();}}
   for(i=rings.length-1;i>=0;i--){var R0=rings[i];R0.life-=dt;R0.r+=260*dt;if(R0.life<=0){rfree.push(R0);rings[i]=rings[rings.length-1];rings.pop();}}
 }
 // 0 normal, 1 blink, 2 press, 3/4 glance, 5 sick, 6 joy, 7 stars, 8 wink, 9 hearts.
@@ -1814,11 +2099,11 @@ function penBounds(s){var r=rad(s.tier),R=PR[s.pn]||PR[0];var x0=R.x+r*0.9+2,x1=
 function moveToPen(s,pn){if(!PR[pn]||!penOpen(pn))return false;if(pn!==s.pn&&!penRoom(pn))return false;s.pn=pn;s.trav=true;s.asleep=false;s.idle=0;return true;}
 function hopTo(s,tx,ty,maxD,h){var dx=tx-s.x,dy=ty-s.y,d=Math.hypot(dx,dy)||1,k=Math.min(1,maxD/d);s.hopDur=0.36+Math.random()*0.1;s.vx=dx*k/s.hopDur;s.vy=dy*k/s.hopDur;s.hopH=h;s.hop=0.0001;s.z=0.01;s.dir=dx>0?1:-1;s.s=-0.12;}
 function settledInPen(s){
-  return !s.z&&!s.vz&&!s.hop&&!s.trav&&!s.seek&&!s.tgt&&!s.esc&&!s.eat&&!s.fight&&
+  return !s.z&&!s.vz&&!s.hop&&!s.trav&&!s.esc&&!s.eat&&!s.fight&&
     !(T-s.fused<.5)&&!playPair?.actors.includes(s);
 }
 function physics(dt){
-  var i,s,merges=null;
+  var i,s;
   for(i=0;i<SL.length;i++){
     s=SL[i];var r=rad(s.tier);
     s.age+=dt;
@@ -1829,13 +2114,6 @@ function physics(dt){
     s.look=0;if(ptrW&&!s.asleep){var lx=ptrW.x-s.x;if(Math.abs(lx)<150&&Math.abs(ptrW.y-s.y)<150)s.look=lx<-6?-1:lx>6?1:0;}
     if(s.sh&&!S.opt.rfx){s.spk-=dt;if(s.spk<=0){s.spk=0.5+Math.random()*0.8;burst(s.x+(Math.random()-0.5)*r*1.6,s.y-s.z-r*(0.6+Math.random()*1.2),'#fffbe0',1,40,true);}}
     if(s.dragging||s.eat){if(s.dragging)s.z+=(16-s.z)*Math.min(1,dt*20);continue;}
-    if(s.seek){
-      var o=s.seek;if(SL.indexOf(o)<0||o.dragging){o.tgt=false;s.seek=null;}
-      else{var dx=o.x-s.x,dy=o.y-s.y,d=Math.hypot(dx,dy),sp=520*dt;
-        s.z=Math.max(s.z,10);s.lean=Math.max(-.3,Math.min(.3,dx*0.004));
-        if(d<=sp+r*0.3){(merges||(merges=[])).push(s,o);continue;}
-        s.x+=dx/d*sp;s.y+=dy/d*sp;continue;}
-    }
     if(s.z>0||s.vz!==0){
       if(s.hop>0){s.hop+=dt;var p=s.hop/s.hopDur;s.x+=s.vx*dt;s.y+=s.vy*dt;s.z=Math.sin(Math.PI*Math.min(1,p))*s.hopH;
         if(p>=1){s.hop=0;s.z=0;s.vz=0;s.s=0.22;s.sv=0;}}
@@ -1861,13 +2139,13 @@ function physics(dt){
   sweep.length=0;for(i=0;i<SL.length;i++)sweep.push(SL[i]);
   for(i=1;i<sweep.length;i++){var v=sweep[i],j=i-1;while(j>=0&&sweep[j].x>v.x){sweep[j+1]=sweep[j];j--;}sweep[j+1]=v;}
   // Only spread settled groups. Preserve the normal collision envelope
-  // during gestures, hops, encounters and automatic merges.
+  // during gestures, hops and encounters.
   const roomy=SL.length>=4&&!drag&&!bm&&!EV;
   if(roomy)countPens();
   var maxR=rad(MAXT);
   for(i=0;i<sweep.length;i++){var A=sweep[i],ra=rad(A.tier);
     for(var k=i+1;k<sweep.length;k++){var Bq=sweep[k];if(Bq.x-A.x>(ra+maxR)*1.08)break;
-      if(A.pn!==Bq.pn||A.dragging||Bq.dragging||A.seek===Bq||Bq.seek===A||A.fight&&Bq.fight)continue;
+      if(A.pn!==Bq.pn||A.dragging||Bq.dragging||A.fight&&Bq.fight)continue;
       if(roomy&&pcnt[A.pn]>=4&&settledInPen(A)&&settledInPen(Bq)){
         // Separate faces, accounting for the extra height of higher tiers.
         const rb=rad(Bq.tier),span=(ra+rb)*1.06,dx=Bq.x-A.x;
@@ -1886,8 +2164,7 @@ function physics(dt){
       var dx2=Bq.x-A.x,dy2=(Bq.y-A.y)*1.6,d2=Math.hypot(dx2,dy2),m=(ra+rad(Bq.tier))*0.8;
       if(d2<m&&d2>0.01){var push=(m-d2)*0.5*Math.min(1,dt*8);A.x-=dx2/d2*push;Bq.x+=dx2/d2*push;A.y-=dy2/d2*push*0.6;Bq.y+=dy2/d2*push*0.6;}
       else if(d2<=0.01){A.x-=1;Bq.x+=1;}}}
-  for(i=0;i<SL.length;i++){var q2=SL[i];if(q2.dragging||q2.trav||q2.esc||q2.seek||q2.eat)continue;var bb=penBounds(q2);q2.x=Math.max(bb.x0,Math.min(bb.x1,q2.x));q2.y=Math.max(bb.y0,Math.min(bb.y1,q2.y));}
-  if(merges)for(i=0;i<merges.length;i+=2){if(SL.indexOf(merges[i])>=0&&SL.indexOf(merges[i+1])>=0)doMerge(merges[i],merges[i+1]);}
+  for(i=0;i<SL.length;i++){var q2=SL[i];if(q2.dragging||q2.trav||q2.esc||q2.eat)continue;var bb=penBounds(q2);q2.x=Math.max(bb.x0,Math.min(bb.x1,q2.x));q2.y=Math.max(bb.y0,Math.min(bb.y1,q2.y));}
   stepPools(dt);
   for(i=drops.length-1;i>=0;i--){var D=drops[i];if(D.z>0||D.vz){D.vz-=1400*dt;D.z+=D.vz*dt;if(D.z<=0){D.z=0;D.vz=D.vz<-200?-D.vz*0.35:0;}}D.life-=dt;if(D.life<=0)drops.splice(i,1);}
   stepGolden(dt);
@@ -2235,7 +2512,7 @@ function motionDetail(g,tier,sh,t){
 let playPair=null,nextPlay=2.6,playIndex=0;
 const smoothUnit=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x);};
 function canPlay(s){
-  return !s.dragging&&!s.trav&&!s.esc&&!s.fight&&!s.seek&&!s.tgt&&!s.sick&&!s.eat&&
+  return !s.dragging&&!s.trav&&!s.esc&&!s.fight&&!s.sick&&!s.eat&&
     s.z===0&&!s.vz&&s.age>.65&&!(T-s.pressed<1.25)&&!(T-s.fused<.8);
 }
 function endPlay(){
@@ -2390,6 +2667,10 @@ function lifeDetail(g,s,t){
     const r=.21*Math.sin(p*Math.PI);
     oval(g,.18+r,-.49-r,r,r,'#c1f5ff94');g.lineWidth=.027;g.strokeStyle='#fff';g.stroke();
     oval(g,.18+r*.8,-.49-1.55*r,r*.32,r*.2,'white',-.5);
+  }else if(s.twinSide&&s.age<1.45){
+    const u=s.age/1.45,arc=Math.sin(u*Math.PI);
+    heartGem(g,-s.twinSide*(.2+.44*arc),-1.85-.49*u,.31*arc);
+    g.fillStyle='#fff6b0';star4(g,s.twinSide*.84,-1.31-.5*arc,.17*arc);
   }else if(T-s.greeted<2.1){
     const p=(T-s.greeted)/2.1;
     heartGem(g,.66*Math.sin(p*7),-1.85-.65*p,.32*Math.sin(Math.PI*p));
@@ -2424,7 +2705,7 @@ function drawSpr(g,s,x,y,sc){
   const joyful=!s.sick&&!s.dragging&&!s.asleep&&((age>.082&&age<.46)||(merge>.1&&merge<.55)||T-s.cheer<1);
   const coat=coatOf(s),family=(coat-1)&7;
   const reaction=age<.46?s.reaction:6;
-  const performing=!low&&!s.dragging&&!s.sick&&!s.fight&&!s.esc&&!s.trav&&!s.seek&&!s.tgt&&!press;
+  const performing=!low&&!s.dragging&&!s.sick&&!s.fight&&!s.esc&&!s.trav&&!press;
   let v=press&&age<.082?2:joyful?(reaction||6):sprV(s);
   if(performing&&!joyful&&!s.asleep&&!(s.bl>0)){
     if(T-s.greeted<2.1)v=9;
@@ -2436,6 +2717,9 @@ function drawSpr(g,s,x,y,sc){
   // On slow displays, bake idle head details into the same image as the body.
   const animateCrest=!!coat&&!low&&(!leanPaint||SL.length<12||s.dragging||age<.55||merge<.55||
     coat>32&&(s.liveGlass||T-s.revealAt<2||cam.z>1.25));
+  if(performing&&s.twinSide&&s.age<1.45){
+    v=s.age<.42||s.age>1.04?6:s.twinSide===1?3:4;
+  }
   const chew=T-s.chomp;
   if(chew<.82&&!s.dragging&&!press)v=chew<.29?7:6;
   const c=sprite(s.tier,s.sh,v,s.sp,s.mu,coat,animateCrest);
@@ -2812,8 +3096,8 @@ function render(){
   g.globalAlpha=1;
   g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=4;g.strokeStyle='#fff';
   for(i=0;i<texts.length;i++){var X=texts[i];
+    if(X.life<=0)continue;
     if(X.tag==='tap'){
-      if(X.life<=0)continue;
       const age=X.max-X.life;
       const bump=S.opt.rfx?1:1+.27*Math.sin(Math.min(1,age/.165)*Math.PI);
       tapAmount(g,X,bump);continue;
@@ -2928,7 +3212,7 @@ cv.addEventListener('pointerdown',function(e){
     if(s.esc||s.sick){evSlimeTap(s);}
     else if(s.asleep)poke(s);
     else squish(s,false); // a plain TAP squishes; holding does nothing extra
-    if(!drag&&!s.seek&&!s.tgt&&!s.eat){drag={s:s,pid:e.pointerId,ox:s.x+pickX-p.x,oy:s.y+pickY-p.y,sx:sp.x,sy:sp.y,moved:false,lx:p.x};
+    if(!drag&&!s.eat){drag={s:s,pid:e.pointerId,ox:s.x+pickX-p.x,oy:s.y+pickY-p.y,sx:sp.x,sy:sp.y,moved:false,lx:p.x};
       lpT=setTimeout(function(){lpT=null;if(drag&&drag.s===s&&!drag.moved&&SL.indexOf(s)>=0){drag=null;openProfile(s);}},480);}
   }else{
     if(cam.z>1.01)pan={pid:e.pointerId,sx:sp.x,sy:sp.y,cx:cam.x,cy:cam.y};
@@ -2991,7 +3275,7 @@ function dropSlime(s){
       askConfirm('👄','Feed '+nm+'?',(prot(s)?'<b>'+nm+' is one of your favourites.</b> ':'')+'The Devourer will gulp them down forever.','Feed it',function(){if(SL.indexOf(s)>=0)feedDevourer(s,true);});}
     else feedDevourer(s,false);return;}
   if(altOn()&&onAltar(x,y)){s.trav=true;altarChoice(s);return;}
-  var tg=mergeTarget(s);if(tg){doMerge(s,tg);return;}
+  var tg=mergeTarget(s);if(tg){doMerge(s,tg,true);return;}
   var pn=penAt(x,y);
   if(pn>=0&&penOpen(pn)){
     if(pn!==s.pn&&!penRoom(pn)){toast(PENS[pn].icon+' '+PENS[pn].n+' is full ('+penCap(pn)+')');sErr();s.trav=true;return;}
@@ -3103,7 +3387,56 @@ function drawFlights(g){
   }
 }
 let pulse,amountAnim,flightEdge=null;
+// The egg shares the pen badge so its countdown never covers a slime.
+function hatchHUD(){
+  if(T<eggHeat.paintAt||mOpen||openSheet)return;
+  const every=hatInt(),p=Math.min(1,hatAcc/every),age=T-eggHeat.pressed;
+  const full=p>=1,warm=age<HEAT_TIME&&!full,pop=(T-eggHeat.opened)/.6;
+  const motion=!S.opt.rfx,active=motion&&(warm||pop<1||p>.78&&!full);
+  eggHeat.paintAt=T+(active?1/30:.15);
+  const label=full?'Ready':pop<1?'Pop!':warm?'+10%':Math.ceil(every-hatAcc)+'s';
+  setT('hatchTime',label);setC('hatchHud','hot',warm||pop<1||full);
+  const g=$('hatchArt').getContext('2d');
+  g.clearRect(0,0,96,96);g.save();g.translate(48,48);g.lineCap='round';
+  g.lineWidth=8;g.strokeStyle='#455579';g.beginPath();g.arc(0,0,42,0,2*Math.PI);g.stroke();
+  g.strokeStyle=warm||full?'#ffdf70':'#80ffd2';g.beginPath();g.arc(0,0,42,-Math.PI/2,(p*2-.5)*Math.PI);g.stroke();
+  if(motion&&pop<1){
+    // A baby peeks out between two pieces of the shell.
+    const bounce=Math.sin(pop*Math.PI);
+    oval(g,0,4,26+bounce*4,20+bounce*6,'#a7ee69');
+    for(const side of [-1,1]){
+      oval(g,side*10,3,3.6,5,'#322551');
+      g.fillStyle='#fff2a8';star4(g,side*(18+pop*18),-14-pop*10,10*bounce);
+    }
+    g.strokeStyle='#382548';g.lineWidth=3;g.beginPath();g.arc(0,8,4,0,Math.PI);g.stroke();
+    for(const side of [-1,1]){
+      g.save();g.translate(0,side*(12+24*bounce));g.scale(1,side);
+      g.fillStyle='#fff2c1';g.beginPath();g.arc(0,0,23,0,Math.PI);
+      g.lineTo(-11,7);g.lineTo(0,-3);g.lineTo(11,5);g.closePath();g.fill();g.restore();
+    }
+  }else{
+    const heat=motion&&warm?1-age/HEAT_TIME:0;
+    const kick=heat*Math.sin(age*30),size=.77+.23*p;
+    const wobble=active&&p>.78?Math.sin(T*19)*.13:0;
+    g.rotate(kick*.38+wobble);g.scale(size*(1+.18*kick),size*(1-.17*kick));
+    const shell=g.createRadialGradient(-9,-13,2,0,0,34);
+    shell.addColorStop(0,'#fff');shell.addColorStop(.66,'#fff2bd');shell.addColorStop(1,'#fca54c');
+    g.beginPath();g.moveTo(0,-31);g.bezierCurveTo(22,-31,43,30,0,31);
+    g.bezierCurveTo(-43,30,-22,-31,0,-31);g.fillStyle=shell;g.fill();
+    oval(g,10,-11,6,8,'#ff9867',-.5);oval(g,-11,13,8,7,'#f9936f');
+    oval(g,8,20,4,4,'#ffad66');oval(g,-10,-15,4,7,'white',.5);
+    if(p>.47){
+      g.lineJoin='round';g.lineWidth=5;g.strokeStyle='#733959';
+      g.beginPath();g.moveTo(-23,-2);g.lineTo(-10,-8);g.lineTo(-4,3);
+      if(p>.73){g.lineTo(6,-3);g.lineTo(11,7);}
+      if(p>.9)g.lineTo(24,0);
+      g.stroke();
+    }
+  }
+  g.restore();
+}
 function updateFeedback(dt){
+  if(lvl('hat'))hatchHUD();
   showLookToast();
   // Ease only the display. Purchases and prestige always snap to the new balance.
   if(rolling===null||rolling>S.goo)rolling=S.goo;
@@ -3146,7 +3479,61 @@ function updateFeedback(dt){
     tone(f*1.5,f*[1.24,2.9,1.49,1.5,1.51][id],id>=2?.65:.13,'sine',.024,.19,true);
   }
 }
+// A three-second chain keeps building on the same pop. The firework trails
+// use closed-form paths, so missed frames don't create a particle backlog.
+function chainBloom(g,x,y,r,t,golden){
+  if(t<=0||t>=1)return;
+  const rays=leanPaint?7:12,fall=r*t*t*.7;
+  g.save();g.translate(x,y);g.globalAlpha=1-t*t;
+  for(let i=0;i<rays;i++){
+    const a=2*Math.PI*i/rays,dx=Math.cos(a),dy=Math.sin(a);
+    const d=r*(1-(1-t)**3)*(i%2 ? .8 : 1);
+    const tail=r*(1-(1-Math.max(0,t-.15))**3)*(i%2 ? .8 : 1);
+    g.strokeStyle=golden?'#ffce37':spectrum[i%7];
+    g.lineWidth=r*.08*(1-t)+.6;g.beginPath();
+    g.moveTo(dx*tail,dy*tail+fall*.65);g.lineTo(dx*d,dy*d+fall);g.stroke();
+    g.fillStyle=i%2?'#fffce6':g.strokeStyle;star4(g,dx*d,dy*d+fall,r*.14*(1-t));
+  }
+  g.restore();
+}
+function drawMergeFrenzy(g){
+  const f=mergeShow,age=T-f.at-.095;
+  if(S.opt.rfx||age>1){mergeShow=null;return;}
+  if(age<0)return;
+  const n=f.count,r=f.r,gold=n>=10;
+  g.save();g.translate(f.x,f.y);g.lineCap='round';
+  if(n>=3&&age<.45){
+    const t=age/.45,d=r*(1+2.2*(1-(1-t)**2));
+    g.globalAlpha=(1-t)*.9;
+    g.lineWidth=r*.32*(1-t)+1;g.strokeStyle=gold?'#ffb31b':'#4cfaff';
+    g.beginPath();g.ellipse(0,r*.53,d,d*.48,0,0,2*Math.PI);g.stroke();
+    g.lineWidth=2;g.strokeStyle='#fffcd2';g.stroke();
+  }
+  if(n>=5&&age<.72){
+    const t=age/.72,d=r*(1.25+2.75*(1-(1-t)**2));
+    g.globalAlpha=1-t*t;
+    for(let i=0;i<7;i++){
+      const a=2*Math.PI*i/7+t*1.25;
+      g.beginPath();g.arc(0,0,d,a-.74*(1-t),a);
+      g.lineWidth=r*.24*(1-t)+1;g.strokeStyle=spectrum[i];g.stroke();
+      g.fillStyle='#fffde9';star4(g,d*Math.cos(a),d*Math.sin(a),r*.28*(1-t));
+    }
+  }
+  if(n>=8){
+    chainBloom(g,-r*3.7,-r*.35,2.1*r,(age-.06)/.54,gold);
+    chainBloom(g,r*3.7,r*.14,2.3*r,(age-.14)/.6,gold);
+  }
+  if(gold&&age>.13){
+    const u=(age-.13)/.87;
+    g.globalAlpha=1-smoothUnit((u-.63)/.37);
+    g.translate(0,-r*(1.14+u*.52));g.rotate(.12*Math.sin(u*10));
+    const w=r*1.26*easeBack(u*4);
+    crown(g,0,0,w);g.fillStyle='#ffffdc';star4(g,w*.41,-w*.35,w*.15);
+  }
+  g.restore();
+}
 function fusion(g){
+  if(mergeShow)drawMergeFrenzy(g);
   for(let i=fusions.length-1;i>=0;i--){
     const f=fusions[i],s=f.s,p=T-f.start;
     if(p>.44){fusions.splice(i,1);s.parents=null;continue;}
@@ -3186,8 +3573,16 @@ function sPop(t,v){
   tone(b*.92,b*2.65,.092,'sine',.16*v,.016);
   noise(.049,1700,450,1.6,.072*v);
 }
-function sMerge(t,cb){
+function sMerge(t,cb,manual){
   const b=scaleNotes[Math.min(10,(cb||1)-1)];
+  if(manual&&(cb===5||cb===8||cb===10)){
+    const count=cb===10?4:cb===8?3:2;
+    for(let i=0;i<count;i++){
+      const f=b*[.75,1,1.25,1.5][i];
+      tone(f*1.035,f,.35,'sine',.085,.19+i*.05);
+    }
+    if(cb===10)tone(b*.25,b*.25,.58,'triangle',.088,.2);
+  }
   if(cb>1){
     tone(b*.5,b*.5,.25,'triangle',.094,.1);
     if(cb%3===0)[1,1.25,1.5].forEach((ratio,i)=>tone(b*ratio,b*ratio,.3,'sine',.076,.2+i*.058));
@@ -3615,7 +4010,7 @@ function socialTick(dt){
   for(i=0;i<SL.length;i++){var a=SL[i],b=a.bud?budMap[a.bud]:null;if(a.bud&&!b&&!S.haven.pets.some(q=>q.id===a.bud))a.bud=0;a.budIn=!!(b&&b.pn===a.pn&&!a.trav&&!b.trav);}
   if(Math.random()<0.2&&SL.length>=3){var x=SL[(Math.random()*SL.length)|0];if(!x.bud&&!x.sp){var best=null,bd=rad(x.tier)*3.5;SL.forEach(function(o){if(o===x||o.bud||o.pn!==x.pn||o.sp)return;var d=Math.hypot(o.x-x.x,o.y-x.y);if(d<bd){bd=d;best=o;}});
     if(best&&Math.random()<0.25){x.bud=best.uid;best.bud=x.uid;x.emo=best.emo='💞';x.emoT=best.emoT=2.5;story(x,'Became best buddies with '+(best.nm||'a '+TIERS[best.tier].n));story(best,'Became best buddies with '+(x.nm||'a '+TIERS[x.tier].n));addText((x.x+best.x)/2,x.y-40,'💞 Buddies!',1.6,'#e0408a',15);}}}
-  for(i=0;i<SL.length;i++){var s2=SL[i];if(s2.stay>0){s2.stay-=1;continue;}if(s2.pin||s2.nm||s2.dragging||s2.trav||s2.esc||s2.sick||s2.fight||s2.seek||s2.tgt)continue;s2.wander-=1;if(s2.wander>0)continue;s2.wander=60+Math.random()*120;
+  for(i=0;i<SL.length;i++){var s2=SL[i];if(s2.stay>0){s2.stay-=1;continue;}if(s2.pin||s2.nm||s2.dragging||s2.trav||s2.esc||s2.sick||s2.fight)continue;s2.wander-=1;if(s2.wander>0)continue;s2.wander=60+Math.random()*120;
     var tp=wantPen(s2);if(tp>=0&&tp!==s2.pn&&penRoom(tp))moveToPen(s2,tp);}
   autoBuyTick();}
 function wantPen(s){var open=[];for(var p=0;p<4;p++)if(penOpen(p))open.push(p);if(open.length<2)return -1;
@@ -3631,7 +4026,12 @@ var abT=0;
 function autoBuyTick(){if(!S.feat.autobuy)return;if(S.ab.adopt){var g=0;while(g++<5&&freePen(0)>=0&&S.goo>=buyCost())buySlime();}
   if(S.ab.up){var best=null,bc=Infinity;UPS.forEach(function(u){if(u.feat&&!S.feat[u.feat])return;var l=lvl(u.k);if(l>=u.mx())return;var c=u.cost(l);if(c<bc){bc=c;best=u.k;}});if(best&&S.goo>=bc)buyUp(best);}}
 function buyUpN(k,n){var u=upByK(k),c=0;if(n==='max')n=999;for(var i=0;i<n;i++){if(!buyUp(k))break;c++;}return c;}
-function buySlimeN(n){var c=0;if(n==='max')n=99;for(var i=0;i<n;i++){if(!buySlime())break;c++;}return c;}
+function buySlimeN(n){
+  const before=SL.length;
+  if(n==='max')n=99;
+  for(let i=0;i<n;i++)if(!buySlime())break;
+  return SL.length-before;
+}
 // ---------- the per-tick hook used by tickEco ----------
 function tickExtra(dt){casTick(dt);achTick(dt);rushTick(dt);if(!SIM)burpTick(dt);if(S.lad)S.lad.el+=dt;featT-=dt;if(featT<=0){featT=1;checkFeats();}
   darkTick(dt);
@@ -3923,7 +4323,7 @@ function cnt(o){return o?Object.keys(o).length:0;}
  A3('goo','goo','💧','Goo Tycoon','Make # goo in total',function(){return S.total;},[1e6,1e15,1e30]);
  A3('asc','asc','👑','Ascendant','Ascend # times',function(){return S.asc;},[1,10,30]);
  A1('reb1','asc','🌠','Born Again','Do a Cosmic Rebirth',function(){return S.reb;},1,{t:1});
- A3('crn','asc','🏰','Crown Collector','Max out # Crown perks',function(){var n=0;CR.forEach(function(u){if(cl(u.k)>=u.max)n++;});return n;},[1,9]);
+ A3('crn','asc','🏰','Crown Collector','Max out # Crown perks',function(){var n=0;CR.forEach(function(u){if(cl(u.k)>=u.max)n++;});return n;},[1,CR.length]);
  A1('early','asc','🌗','It\'s Just a Phase','Ascend early',function(){return S.ascE||0;},1,{t:0,h:1});
  [[1,'Hot Tub Time','Build the Hot Spring'],[2,'Flower Power','Plant the Flower Bed'],[3,'Wish Upon a Star','Fill the Star Pool'],[4,'Grove Keeper','Unseal the Altar Grove']].forEach(function(x){A1('pen'+x[0],'pen',PENS[x[0]].icon,x[1],x[2],function(){return penOpen(x[0])?1:0;},1,{t:x[0]>2?1:0});});
  A3('eat','dv','👄','Snack Dispenser','Feed the Devourer # slimes',function(){return S.dv.eaten||0;},[10,500]);
@@ -4228,7 +4628,7 @@ $('rcd').addEventListener('click',function(){ac();open('shRace');});
 function upCostN(u,l){var mx=u.mx(),n=S.buyN===1?1:S.buyN===10?10:999,c=0,k=0;for(var i=0;i<n&&l+i<mx;i++){var ci=u.cost(l+i);if(c+ci>S.goo&&k>0)break;c+=ci;k++;if(c>S.goo)break;}return{c:c,k:k};}
 function buyNLabel(){return S.buyN===1?'×1':S.buyN===10?'×10':'Max';}
 function featUp(u){return !u.feat||S.feat[u.feat];}
-function bestBuy(){var cand=['mult','pen','pS','pF','pT','spawn','hat','am','auto','sq'],best=null,bc=Infinity,lim=S.goo+gps()*90;
+function bestBuy(){var cand=['mult','pen','pS','pF','pT','spawn','hat','auto','sq'],best=null,bc=Infinity,lim=S.goo+gps()*90;
   UPS.forEach(function(u){if(cand.indexOf(u.k)<0||!featUp(u))return;var l=lvl(u.k);if(l>=u.mx())return;var c=u.cost(l),w=c*(u.k==='mult'||u.k==='spawn'?0.6:u.k==='sq'?(S.opt&&lvl('auto')>8?2:1.2):1);if(c<=lim&&w<bc){bc=w;best=u.k;}});return best;}
 function shopSignature(){var s=shopTab+'|'+S.buyN+'|'+S.reb+'|'+S.ascC+'|'+canAscend()+'|'+canRebirth()+'|'+rjGain()+'|'+earlyGain()+'|'+(S.buyN!==1?Math.floor(Math.log10(S.goo+1)*4):0)+'|'+S.rj+'|'+S.maxRun+'|'+penMax()+'|'+bestBuy()+'|'+S.ab.adopt+S.ab.up+'|'+Object.keys(S.feat).length;
   if(shopTab==='u')UPS.forEach(function(u){var l=lvl(u.k);s+='|'+l+(S.goo>=u.cost(l)?'y':'n');});else CR.forEach(function(u){s+='|'+cl(u.k);});return s;}
@@ -4340,8 +4740,9 @@ function refreshLooks(){
   });
   $('lookScope').innerHTML=options.join('');$('lookScope').value=lookScope;
   $('missingLooks').setAttribute('aria-pressed',String(missingOnly));
-  $('scopeTotal').textContent=found.size+' / '+LOOK_MAX;
-  $('scopeFill').style.width=100*found.size/LOOK_MAX+'%';
+  const cap=albumCap(lookScope),progress=lookScope===0?standardCount(0):found.size;
+  $('scopeTotal').textContent=progress+' / '+cap;
+  $('scopeFill').style.width=100*progress/cap+'%';
   const ids=[...found].sort((a,b)=>lookChance(a)-lookChance(b));
   const best=ids[0];
   $('rareFind').hidden=!best;
@@ -4349,27 +4750,30 @@ function refreshLooks(){
     $('rareFind').dataset.best=best;
     $('rareFind').textContent='✦ Rarest   ·   '+coatName(best)+'   ›';
   }
-  const pairs=S.looks.reduce((total,row)=>total+row.length,0);
-  $('lookSummary').textContent='Species and look combinations  ·  '+pairs+' / '+TIERS.length*LOOK_MAX;
+  const pairs=S.looks.reduce((total,row,i)=>total+albumCount(i),0);
+  $('lookSummary').textContent='Species and look combinations  ·  '+pairs+' / '+lookPairs;
   let html='';
-  for(const rank of [4,0,1,2,3]){
+  for(const rank of [5,4,0,1,2,3]){
+    const bonus=rank===5&&lookScope===0;
+    if(rank===5&&lookScope>=NT)continue;
     const start=rank*8+1;
     let cards='',n=0;
     for(let k=start;k<start+8;k++){
       const d=found.has(k);
+      if(bonus&&!d)continue;
       if(d){n++;if(missingOnly)continue;}
       const label=coatName(k)+(d?', collected':', missing');
       const stamp=d?(S.newLooks.includes(k)?'NEW':'✓'):'?';
       cards+='<button class="lookTile '+(d?'owned':'missing')+'" aria-label="'+label+'" data-look="'+k+'">'+
-        '<canvas width="144" height="126"></canvas><i>'+stamp+'</i><span>'+(rank===4?coatName(k):CRESTS[k-start])+'</span></button>';
+        '<canvas width="144" height="126"></canvas><i>'+stamp+'</i><span>'+(rank>=4?coatName(k):CRESTS[k-start])+'</span></button>';
     }
     if(!cards)continue;
-    html+='<section class="lookSet" data-rank="'+rank+'"><div class="setTitle"><i></i><b>'+(rank===4?'✦ Radiant':GLAZES[rank])+
-      '</b><span>'+(rank===4?'Any':LOOK_RANKS[rank])+' · '+LOOK_ODDS[rank]+'%</span><strong>'+(n===8?'✓ Complete':n+' / 8')+'</strong></div>'+
+    html+='<section class="lookSet" data-rank="'+rank+'"><div class="setTitle"><i></i><b>'+(rank>=4?'✦ '+LOOK_RANKS[rank]:GLAZES[rank])+
+      '</b><span>'+(bonus?'Keepsakes':rank===5?'Merge only':rank===4?'Any · '+LOOK_ODDS[4]+'%':rank===0?'Common':LOOK_RANKS[rank]+' · '+LOOK_ODDS[rank]+'%')+'</span><strong>'+(bonus?'+'+n:n===8?'✓ Complete':n+' / 8')+'</strong></div>'+
       '<div class="lookRow">'+cards+'</div></section>';
   }
-  const complete=found.size===LOOK_MAX;
-  $('lookGrid').innerHTML=(complete?'<div class="fullSet">✦ All 40 looks collected'+(lookScope>=0?' for '+TIERS[lookScope].n:'')+'! ✦</div>':'')+html;
+  const complete=progress===cap;
+  $('lookGrid').innerHTML=(complete?'<div class="fullSet">✦ All '+cap+' looks collected'+(lookScope>=0?' for '+TIERS[lookScope].n:'')+'! ✦</div>':'')+html;
   $('lookGrid').querySelectorAll('button').forEach(button=>{
     const k=Number(button.dataset.look);
     const t=lookScope<0?Math.max(0,S.looks.findIndex(row=>row.includes(k))):lookScope;
@@ -4388,12 +4792,15 @@ function showLookCard(k,scope){
   const rank=lookRank(k),matches=[];
   S.looks.forEach((row,t)=>{if(row.includes(k))matches.push(t);});
   const known=scope<0?matches.length>0:matches.includes(scope);
-  const odds=lookChance(k),special=RADIANT[k-33];
-  const chance=(special?'1 in '+(10000/special.w).toLocaleString('en-US')+' · ':'Chance per roll · ')+Number(odds.toFixed(4))+'%';
+  const odds=lookChance(k),special=specialLook(k);
+  const chance=rank===5&&scope===0?'Bonus keepsake':rank===5?'1 in '+(10000/special.w).toLocaleString('en-US')+' merges · '+odds+'%':
+    rank===0&&scope!==0&&scope<NT?Number(odds.toFixed(4))+'% normal · '+((6000-radiantWeight-fusionWeight)/800)+'% merge':
+    (special?'1 in '+(10000/special.w).toLocaleString('en-US')+' · ':'Chance per roll · ')+Number(odds.toFixed(4))+'%';
   let index=Math.max(0,matches.indexOf(scope));
   const browse=known&&matches.length>1;
   const t=known?matches[index]:Math.max(0,scope);
-  const note=scope>=NT?'Each new '+TIERS[scope].n+' from the Altar gets a random look.':
+  const note=rank===5?(scope===0?'Keep a named Fusion slime through a reset that starts at tier 1.':'Merge two unnamed slimes by hand to roll a Fusion look.'):
+    scope>=NT?'Each new '+TIERS[scope].n+' from the Altar gets a random look.':
     known?'Name a slime to keep its look when it evolves.':'Adopt, hatch or merge two unnamed slimes to find new looks.';
   const footer=browse?'<button id="nextPal" aria-label="View next collected species"></button>':'<small id="lookSpecies">'+(known?TIERS[t].n:'Still missing')+'</small>';
   const heading=known?'COLLECTED':scope<0?'UNDISCOVERED':'MISSING ON '+TIERS[scope].n.toUpperCase();
@@ -4402,7 +4809,7 @@ function showLookCard(k,scope){
     '<div class="albumInfo"><strong>'+heading+'</strong><h2>'+coatName(k)+'</h2>'+
     '<div class="power">'+chance+'</div><p>'+(known&&special?special.hint:note)+'</p>'+
     (known?'<div class="findStats">'+lookHistory(k)+'</div>':'')+
-    '<div class="bonus">Found on '+matches.length+' / '+TIERS.length+' species</div>'+
+    '<div class="bonus">Found on '+matches.filter(i=>rank!==5||i!==0).length+' / '+(rank===5?NT-1:TIERS.length)+' species'+(rank===5&&matches.includes(0)?' + keepsake':'')+'</div>'+
     '<button id="mOk" class="mbtn">Back to looks</button></div></div>',{mOk:null},'reveal');
   nsCtx=$('nsc').getContext('2d');modalMu=0;modalCoat=k;portraitTap=-10;
   function featureLook(t){
@@ -4468,7 +4875,7 @@ function albumCard(t,bonus){
   const tint=info.c;
   const current=SL.filter(s=>(s.sp?NT+s.sp-1:s.tier)===t);
   // Feature a real variant if one of this species lives on the farm.
-  const prize=current.filter(s=>coatOf(s)>32).sort((a,b)=>coatOf(b)-coatOf(a))[0];
+  const prize=current.filter(s=>coatOf(s)>32).sort((a,b)=>lookChance(coatOf(a))-lookChance(coatOf(b)))[0];
   const resident=prize||current.find(s=>s.sh&&s.mu)||current.find(s=>s.sh)||current.find(s=>s.mu)||current[0];
   const rarity=s=>[s?LOOK_RANKS[lookRank(coatOf(s))]:'',s?.sh?'Shiny':'',s?.mu?MUT[s.mu].n:''].filter(Boolean).join(' · ');
   const variant=rarity(resident);
@@ -4477,12 +4884,12 @@ function albumCard(t,bonus){
   const stat=secret?'×'+SPX[t-NT+1]+' source production':fmt(tierGps(t))+' base goo/s';
   const next=t+1;
   const hint=discovery&&t+1===SPRING_TIER?'Hot Spring unlocked in the Shop':secret?'From the Altar':t===MAXT?'Final evolution':next>cycleCap()?'Rebirth opens the next tier':'Next evolution · Tier '+(next+1);
-  const mastered=S.looks[t].length===LOOK_MAX;
+  const mastered=masterSet(t);
   const title=discovery?'✦  NEW SPECIES  ✦':mastered?'✦  MASTER SET  ✦':'SLIMEDEX  ·  '+unlocked+' / '+TIERS.length;
   const reward=discovery?'+'+fmt(bonus)+' discovery bonus':current.length+' on the farm'+(S.showdown?.species?.[t]?' · 🏵 '+(S.showdown.species[t]|0)+' wins':'');
   const browse=!discovery&&current.length>1;
   const actions=discovery?'<button class="mbtn" id="mOk">Back to the farm</button>':
-    '<div class="albumActions"><button class="mbtn" id="mOk">Back</button><button class="mbtn" id="viewLooks">Looks · '+S.looks[t].length+'/'+LOOK_MAX+'</button></div>';
+    '<div class="albumActions"><button class="mbtn" id="mOk">Back</button><button class="mbtn" id="viewLooks">Looks · '+albumCount(t)+'/'+albumCap(t)+'</button></div>';
   const footer=browse?'<button id="nextPal" aria-label="Show next slime on the farm"></button>':
     '<small>'+(resident?coatName(coatOf(resident)):'✦  '+(secret?'SECRET':String(t+1).padStart(2,'0')+' / '+NT)+'  ✦')+'</small>';
   showModal('<div class="albumHero'+(mastered?' mastered':'')+'"><div class="foil'+(resident&&(resident.sh||resident.mu||lookRank(coatOf(resident))>=2)?' rare':'')+'"><div class="halo"></div><span>'+(variant||stage)+
@@ -4683,7 +5090,7 @@ function importSave(){queueModal(function(){showModal('<div style="font-size:44p
     if(!completeImport(d)){$('ivMsg').textContent='Incomplete save. Your current farm is unchanged.';return false;}
     if(!writeFarm(raw)){$('ivMsg').textContent='Could not save on this device. Your farm is unchanged.';return false;}
     noSave=true;location.reload();return false;},mNo:null});});}
-function hardReset(){clearMeals();try{localStorage.removeItem(KEY);localStorage.removeItem(CURRENT_COPY);localStorage.removeItem(BEFORE_OVERHAUL);}catch(e){}S=fresh();restoreLooks();SL=[];drops.length=0;RC=null;EV=null;bm=null;spawnSlime(0,true,0);spawnSlime(0,true,0);closeAll();saveNow();updUI();}
+function hardReset(){clearMergeFrenzy();clearMeals();try{localStorage.removeItem(KEY);localStorage.removeItem(CURRENT_COPY);localStorage.removeItem(BEFORE_OVERHAUL);}catch(e){}S=fresh();restoreLooks();SL=[];drops.length=0;RC=null;EV=null;bm=null;spawnSlime(0,true,0);spawnSlime(0,true,0);closeAll();saveNow();updUI();}
 // ---------- What's New ----------
 function showHorizonsHelp(){
   queueModal(()=>showModal('<div class="rel"><h2>Hearts &amp; Horizons</h2><div class="wn calm">'+
@@ -4719,6 +5126,8 @@ function goal(){
 }
 var gooEl=$('goo'),gpsEl=$('gps'),lastGoalP=-1,uiSlow=0;
 function updUI(){
+  const egg=$('hatchHud'),hideEgg=!lvl('hat');
+  if(egg.hidden!==hideEgg)egg.hidden=hideEgg;
   document.body.classList.toggle('quiet',!!S.opt.rfx);setT('gps','+'+fmt(mealRate())+' goo/s');
   mealHUD();
   var pm=penMax();setT('pen',SL.length+'/'+pm);setT('crowd','👥 ×'+fmt2(crowdMult()));
@@ -4784,7 +5193,7 @@ function fmtClock(sec){sec=Math.max(0,Math.ceil(sec));return Math.floor(sec/60)+
 $('bmNo').addEventListener('pointerdown',function(e){e.stopPropagation();});
 $('bmNo').addEventListener('click',function(e){e.stopPropagation();if(declineBloodMoon('no')){buzz(10);updUI();}});
 
-// ---------- save / load (v3) + clean migration of v1 and v2 saves ----------
+// ---------- save / load + migrations ----------
 var noSave=false;
 var saveReq=false,lastSave=0;
 function currentFarm(d){return Number.isInteger(d?.farmEra)&&d.farmEra>=FARM_ERA;}
@@ -4851,18 +5260,34 @@ function migratePens(oldL){var E=cl('estate'),oldPM=8+oldL+2*E,u=S.up;u.pen=Math
   zon.forEach(function(on,i){if(on){u[keys[i]]=Math.max(1,u[keys[i]]);S.feat[feats[i]]=1;}});
   var rr=['pen','pS','pF','pT'],g=0;while(penMax()<oldPM&&g++<80){var k=rr[g%4],up=upByK(k);if(lvl(k)<up.mx()&&(k==='pen'||lvl(k)>0))u[k]++;}
   return oldPM;}
+// v4 retires the first Heirloom slot, Auto-Merge and its speed perk.
+// Refund the original prices to spendable balances only, never lifetime
+// earnings, ascension credit or Royal Jelly earned this cycle.
+function retireMagnet(oldLevel){
+  const levels=(n,max)=>Math.max(0,Math.min(max,Math.floor(num(n,0))));
+  const auto=levels(oldLevel,6),polish=levels(S.cr.amf,5),keep=levels(S.cr.keep,4);
+  const goo=5000*(5**auto-1)/4,jelly=8*(3**polish-1)/2+(keep?10:0);
+  S.cr.keep=Math.max(0,keep-1);
+  S.goo=safe(S.goo+goo);S.rj=safe(S.rj+jelly);
+  delete S.up.am;delete S.cr.amf;S.v=VER;
+  if(goo||jelly){
+    const items=[goo?fmt(goo)+' goo':'',jelly?jelly+' Royal Jelly':''].filter(Boolean);
+    banner('Auto-Merge retired · Refunded '+items.join(' + '),'#32567d',6);
+  }
+}
 var wasV2=false;
 function load(){
-  clearMeals();
+  clearMergeFrenzy();clearMeals();
   let d=readFarm();
   if(currentFarm(d)){
-    var v=d.v||1,old=v<3;
+    var v=d.v||1,old=v<3,oldMagnet=d.up?.am;
     if(v<2)d=migrateV1(d);
     var f=fresh();S=Object.assign(f,d);S.up=Object.assign(fresh().up,d.up||{});S.cr=Object.assign(fresh().cr,d.cr||{});S.race=Object.assign(fresh().race,d.race||{});S.firstSeen=d.firstSeen||{};
     ['dv','alt','cal','opt','ab','quest'].forEach(function(k){S[k]=Object.assign(fresh()[k],d[k]||{});});S.dv.tr=Object.assign(fresh().dv.tr,(d.dv&&d.dv.tr)||{});S.alt.bl=Object.assign({},(d.alt&&d.alt.bl)||{});
     if(!Array.isArray(S.alt.cand)||S.alt.cand.length!==5)S.alt.cand=[1,1,1,1,1];S.alt.unrest=0;
     if(!S.ach||typeof S.ach!=='object'||!S.ach.got)S.ach=null;else{S.ach.c=S.ach.c||{};S.ach.n=num(S.ach.n,0);}S.story=d.story||{};S.feat=d.feat||{};S.mem=Array.isArray(d.mem)?d.mem:[];S.sec=d.sec||{};
     ['goo','total','run','rj','rjCycle','sd','playT','bm'].forEach(function(k){S[k]=num(S[k],k==='bm'?2700:0);});
+    if(v<4)retireMagnet(oldMagnet);
     while(S.disc.length<TIERS.length)S.disc.push(false);while(S.seen.length<TIERS.length)S.seen.push(false);
     restoreLooks();
     S.haven=restoreHaven(d.haven);
@@ -4883,6 +5308,7 @@ function load(){
     if(S.rc&&S.rc.rs&&S.rc.rs.length===4){RC={seed:S.rc.seed,rs:S.rc.rs,start:S.rc.start,bet:S.rc.bet,entry:S.rc.entry,saved:S.rc.saved,state:'open',p:[0,0,0,0],odds:[1,1,1,1]};raceOdds();}
     if(old){S.feat={};if(lvl('pS')>0)S.feat.spring=1;if(lvl('pF')>0)S.feat.flower=1;if(lvl('pT')>0)S.feat.star=1;if(S.race&&S.race.races>0||S.best>=4)S.feat.races=1;S.lad={on:1,el:0,mr:S.maxRun};S.tut=3;}
     unlockHotSpring();
+    if(v<4)save();
     return true;}
   S=fresh();restoreLooks();S.wn=3;SL=[];
   if(d){
@@ -4929,12 +5355,15 @@ function tapSound(type,n,coat){
 }
 function manualPress(s,v){
   wakeFarm();
+  if(lvl('hat')&&hatAcc<hatInt()){
+    eggHeat.run=S.up;eggHeat.pressed=T;eggHeat.paintAt=0;
+  }
   const now=performance.now(),type=s.sp?NT+s.sp-1:s.tier;
   if(now-taps.at>1350)clearTaps();
   const n=++taps.count,accent=n%10===0?2:n%5===0?1:0;
   maniaStart(s,n);
   taps.at=now;taps.value=safe(taps.value+v);taps.slime=s;taps.accent=accent;
-  // Stay within tapping reach between presses. Never interrupt a hop, seek or escape.
+  // Stay within tapping reach between presses. Never interrupt a hop or escape.
   s.idle=Math.max(s.idle,1.1);
   if(!S.opt.rfx&&accent){attention(s);s.pulseAt=T;s.pulseSize=accent;}
   s.pressed=T;s.beat=accent;s.side=n%2?1:-1;
@@ -4985,7 +5414,7 @@ function tapHeader(n){
 function tapCrown(g,s,r){
   const age=T-s.pressed,beat=T-s.pulseAt,reveal=T-s.revealAt;
   if(S.opt.rfx||s.dragging||!(age<.35||beat<.52||reveal<1.85))return;
-  const k=coatOf(s),rare=RADIANT[k-33],type=speciesOf(s),material=springType(type,k);
+  const k=coatOf(s),rare=specialLook(k),type=speciesOf(s),material=springType(type,k);
   g.save();g.translate(s.x,s.y-s.z);g.scale(r,r);
   if(reveal>=0&&reveal<1.85){
     const p=reveal/1.85;
@@ -5070,8 +5499,8 @@ function splash(g,s,r){
   g.restore();
 }
 
-function springWave(s){
-  clearTaps();guide.last=s;
+function springWave(s,chain){
+  clearTaps();
   if(S.opt.rfx)return;
   // Delay the reaction by distance from the merge point. No impulse in the simulation.
   for(const other of SL){
@@ -5079,7 +5508,7 @@ function springWave(s){
     const d=Math.hypot(s.x-other.x,s.y-other.y);
     if(d>240)continue;
     other.ripple=T+.09+d/880;
-    other.waveSize=(1-d/280)*Math.min(.23,.12+combo*.022);
+    other.waveSize=(1-d/280)*Math.min(.23,.12+chain*.022);
   }
 }
 function bondFeedback(s,old){
@@ -5128,9 +5557,21 @@ function adoptGauge(cost,full){
   }
   guide.ready=ready;
 }
+// Only prompt for a second merge if the farm has another compatible pair.
+function canContinueChain(){
+  let seen=0;
+  const cap=cycleCap();
+  for(const s of SL){
+    if(s.sp||s.tier>=cap||s.eat)continue;
+    const bit=1<<s.tier;
+    if(seen&bit)return true;
+    seen|=bit;
+  }
+  return false;
+}
 function guideHUD(G){
-  const chain=comboT>0&&combo>1&&!mOpen&&!!guide.last;
-  const tapping=!chain&&!mOpen&&!openSheet&&!drag?.moved&&performance.now()-taps.at<1350&&!!taps.slime;
+  const tapping=!mOpen&&!openSheet&&!drag?.moved&&performance.now()-taps.at<1350&&!!taps.slime;
+  const chain=comboT>0&&!tapping&&!mOpen&&!!guide.last&&(combo>1||canContinueChain());
   const tier=tapping?(taps.slime.sp?NT+taps.slime.sp-1:taps.slime.tier):chain?guide.last.tier:S.maxRun;
   const prestige=G.gold&&!chain&&!tapping;
   setC('goal','tapping',tapping);
@@ -5147,12 +5588,13 @@ function guideHUD(G){
       tapHeader(taps.count);
     }
   }else{
-    const kicker=chain?'✦  '+combo+' MERGES  ✦':prestige?'PRESTIGE':G.t;
-    const line=chain?TIERS[tier].n+'  ·  Chain ×'+combo:prestige?G.t:'Tier '+(tier+1)+'  ·  '+TIERS[tier].n;
+    const kicker=chain?'MERGE FRENZY':prestige?'PRESTIGE':G.t;
+    const streak=combo>=10?'Legendary!':combo>=8?'Fireworks!':combo>=5?'Rainbow!':combo>=3?'Shockwave!':'Double!';
+    const line=chain?(combo===1?'Merge again!':'×'+combo+' · '+streak):prestige?G.t:'Tier '+(tier+1)+'  ·  '+TIERS[tier].n;
     setT('stepTitle',kicker);setT('goalT',line);
     setC('goal','goldBeat',false);guide.paintedAt=null;
   }
-  const fill=chain?comboT/1.6:G.p;
+  const fill=chain?comboT/MERGE_WINDOW:G.p;
   const w=Math.round(fill*1000)/10;if(w!==lastGoalP){lastGoalP=w;$('goalF').style.width=w+'%';}
   setC('goalF','gold',!chain&&G.gold);
   if(comboT<=0)guide.last=null;
@@ -5746,7 +6188,7 @@ function bindTiles(arr,key,cb){
 // and source together, with a stable uid and no calls to spawn or discover.
 function transferBlock(s){
   if(!s||!SL.includes(s))return 'That slime has already moved.';
-  if(s.eat||s.dragging||s.seek||s.tgt||s.esc||s.fight||s.sick||bmMatch(s)||EV?.s===s)
+  if(s.eat||s.dragging||s.esc||s.fight||s.sick||bmMatch(s)||EV?.s===s)
     return 'This slime is busy. Try again in a moment.';
   return '';
 }
@@ -6115,7 +6557,7 @@ function cleanMeal(raw,uid){
   return [full,left?i:-1,left];
 }
 function restoreMeal(s,raw){[s.full,s.dish,s.boost]=cleanMeal(raw,s.uid);}
-function mealSafe(s){return !!(S.opt.simple||SL.length===1||prot(s)||s.sh||s.mu||s.coat>24);}
+function mealSafe(s){return !!(S.opt.simple||SL.length===1||prot(s)||s.sh||s.mu||(s.coat>24&&s.coat<=BASE_LOOKS));}
 // Only credit passive bonuses on foreground ticks. Other systems (including
 // offline(), costs, quests, frenzy and handValue's farm component) use base GPS.
 function mealRate(){return safe(gpsBase(true)*globalMult());}
@@ -6319,7 +6761,7 @@ $('menuGuide').onclick=()=>queueModal(()=>showModal(
   '<h2>Feeding time</h2><p>Drag food onto a slime, or tap a food and then a slime. Only a successful feed costs goo. Prices follow your farm’s output.</p>'+
   '<p>Meals add time up to 2 hours. The newest boost replaces the old one. <b>Taps</b> boosts finger taps, <b>goo/s</b> boosts this slime’s production and <b>both</b> does both. Sanctuary pets keep their meal for their return.</p>'+
   '<p>Hunger runs only while playing on the farm. At zero, a slime may fade away or eat another hungry slime in its pen. Amber timers mean five minutes left. Feed red timers first!</p>'+
-  '<p>Names, pins, locks, shiny, mutant, secret and the two rarest coat ranks protect slimes. Your last slime is safe. Simple Mode pauses hunger.</p>'+
+  '<p>Names, pins, locks, shiny, mutant, secret, Legendary and Radiant looks protect slimes. Name a Fusion slime to protect it. Your last slime is safe. Simple Mode pauses hunger.</p>'+
   '<button class="mbtn" id="gotFood">Back to food</button>',{gotFood:null}));
 cv.addEventListener('pointerdown',e=>{
   if(!kitchen.open)return;
@@ -6834,7 +7276,7 @@ const showdown=(()=>{
  function base(a){
    const affinity=[0,3,2,1,0][a.ps]===cat||cat===4&&a.bond>=2;
    const match=a.t%5===cat||[0,1,0,1,2,1,2,4,3,3,4,4,4,3,2,0,2,3,2,3,3,2,1,2,4,3,1][a.t]===cat;
-   return [12+Math.round(a.bond*.6)+(affinity?1:0),match?7:5,Math.max(0,Math.min(2,Math.ceil(lookRank(a.k)/2)+Number(!!a.sh)+Number(!!a.mu)))];
+   return [12+Math.round(a.bond*.6)+(affinity?1:0),match?7:5,Math.max(0,Math.min(2,(a.k>BASE_LOOKS?0:Math.ceil(lookRank(a.k)/2))+Number(!!a.sh)+Number(!!a.mu)))];
  }
  function choices(list,symbols,selected){
    return '<div class="choices">'+list.map((n,i)=>button('pick'+i,'<i>'+symbols[i]+'</i>'+n,selected===i?'sel':'')).join('')+'</div>';
@@ -7478,14 +7920,14 @@ document.addEventListener('pointerdown',e=>{
     ac();tone(425,323,.041,'sine',.056);buzz(4);
   }
 },true);
-var BUILD='20261228.show22',updT=0;
+var BUILD='20261228.fusion23',updT=0;
 function checkUpdate(){if(SIM||!window.fetch||location.protocol==='file:'||Date.now()-updT<6e5)return;updT=Date.now();
   fetch(location.pathname+'?vc='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){var m=/var BUILD='([0-9a-z_.-]+)'/.exec(t||'');if(m&&m[1]!==BUILD)showUpd();}).catch(function(){});}
 function showUpd(){if($('updBar'))return;var b=document.createElement('button');b.id='updBar';b.textContent='✨ A new version of Slime Farm is ready · tap to update';b.addEventListener('click',function(){saveNow();noSave=true;location.reload();});document.body.appendChild(b);}
 setTimeout(checkUpdate,4000);
 try{var ic=document.createElement('canvas');ic.width=ic.height=180;var ig=ic.getContext('2d');var bg=ig.createLinearGradient(0,0,0,180);bg.addColorStop(0,'#d6fadb');bg.addColorStop(1,'#86dc92');ig.fillStyle=bg;ig.fillRect(0,0,180,180);drawSlime(ig,90,150,62,0,{t:0});$('ati').href=ic.toDataURL('image/png');}catch(e){}
 // ---------- headless pacing bot: plays an "active player" and records milestone times ----------
-var CR_PRI=['start','keep','amf','estate','jar','jelly','keep','luck','hatch','dream'];
+var CR_PRI=['start','keep','estate','jar','jelly','keep','luck','hatch','dream'];
 var PEN_PRI=[3,1,0,2,4]; // best slimes go to the Star Pool, then the Hot Spring…
 function simPens(){var srt=SL.slice().sort(function(a,b){return b.tier-a.tier||b.sh-a.sh;}),cap=[0,0,0,0,0],i,j;for(i=0;i<NP;i++)cap[i]=penCap(i);
   for(i=0;i<srt.length;i++){var s=srt[i];for(j=0;j<PEN_PRI.length;j++){var p=PEN_PRI[j];if(cap[p]>0){cap[p]--;s.pn=p;break;}}s.trav=false;}}
@@ -7497,11 +7939,11 @@ function simDark(t,o){var full=o.aggr?SL.length>4:SL.length>=penMax()-2;
   if(altOn()&&o.altar!==false&&full&&t-simAltT>=(o.altInt||150)&&!blessOn('plenty')){var c=simSpare(S.maxRun-3);if(c&&c.tier>=S.maxRun-7){simAltT=t;sacrifice(c,'bless');}}}
 function simPlay(hours,opt){opt=opt||{};ACH_SIM=!opt.noach;
   var bk={S:S,SL:SL,fr:frenzyT,T:T,RC:RC,EV:EV,bm:bm},out={_g:-1,_gt:0,gap:0,tiers:{},asc:[],reb:[],log:[],dv:[],feats:{}};
-  SIM=true;S=fresh();SL=[];spawnSlime(0,false,0);spawnSlime(0,false,0);frenzyT=0;autoAcc=amAcc=hatAcc=0;goldT=90;EV=null;bm=null;simAltT=0;simBmAt=0;rushT=RUSH_MIN+Math.random()*RUSH_VAR;rush={on:0};SIMG.rushTaps=opt.rush;SIMG.hoard=!!opt.hoard;var mp0=MUT_P,mp1=MUT_P2;if(opt.nomut){MUT_P=0;MUT_P2=0;}
+  SIM=true;S=fresh();SL=[];spawnSlime(0,false,0);spawnSlime(0,false,0);frenzyT=0;autoAcc=hatAcc=0;goldT=90;EV=null;bm=null;simAltT=0;simBmAt=0;rushT=RUSH_MIN+Math.random()*RUSH_VAR;rush={on:0};SIMG.rushTaps=opt.rush;SIMG.hoard=!!opt.hoard;var mp0=MUT_P,mp1=MUT_P2;if(opt.nomut){MUT_P=0;MUT_P2=0;}
   var dt=opt.dt||1,end=hours*3600,lastNew=0,tapR=opt.taps===undefined?1:opt.taps,mergeR=opt.merges===undefined?0.5:opt.merges,mAcc=0,lastAscT=0,lastStage=0;
   try{
   for(var t=0;t<end;t+=dt){
-    simClock=t;var mx=S.maxRun;tickEco(dt);
+    simClock=t;var mx=S.maxRun;tickEco(dt,SL.length?tapR:0);
     if(opt.gamble&&casOn()){var hold=false;
       if(opt.gamble==='allin'){if(allInReady()&&S.goo>0){var ra=allInPlay(opt.frac||1);if(ra){out.gp=(out.gp||0)+1;if(ra.win)out.gw=(out.gw||0)+1;out.gnet=(out.gnet||0)+ra.gain;
           if(ra.win&&opt.don){DON={pot:ra.gain,step:0};while(DON&&DON.step<opt.don){var dq=donFlip();if(!dq.win)break;}DON=null;}}}else if(opt.hold)hold=true;}
