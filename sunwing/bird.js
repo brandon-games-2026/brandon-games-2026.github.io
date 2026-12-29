@@ -4,44 +4,79 @@ const V = THREE.Vector3
 const PI = Math.PI
 const {sin, cos, pow, abs, max} = Math
 
-// The overlapping remiges bend around the shoulder and wrist in one draw.
-// A late wrist stroke makes the longest primaries trail behind the elbow.
+// A single mipmapped vane. Barbs sweep away from a raised pale shaft.
+// The darker outer edge and branching gaps describe overlapping feathers.
+function vaneMap(random) {
+  const w = 64, h = 256
+  const pixels = new Uint8Array(w*h)
+  const barbs = Array.from({length:128},() => random()-.5)
+  for (let y=0;y<h;y++) {
+    const v = y/h
+    for (let x=0;x<w;x++) {
+      const u = (x+.5)*2/w-1
+      const r = abs(u)
+      const row = v*51-r*(2.8+v)+u*.2+.17*sin(v*19+r*2)
+      const grain = barbs[Math.floor(row)+8]
+      const gap = .5+.5*sin(2*PI*row)
+      const shaft = max(0,1-r/(.126-.07*v))
+      const shadow = .193*pow(r,3)+.131*max(0,u)
+      const ridge = .03*cos(11*r+3)-.065*max(0,1-r*3)
+      const detail = (.045*grain-.044*gap-.21*pow(gap,8)*max(0,grain*2))*r
+      const value = 1.035+.23*shaft+ridge-shadow+detail+(random()-.5)*.032
+      pixels[y*w+x] = Math.min(255,Math.round(value*206))
+    }
+  }
+  const map = new THREE.DataTexture(pixels,w,h,THREE.RedFormat)
+  map.generateMipmaps = true
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.magFilter = THREE.LinearFilter
+  map.needsUpdate = true
+  return map
+}
+
+// Both wings bend in a single draw call. The arm and hand have different
+// stroke phases and the flexible trailing edge lags behind the wrist.
 const vertexShader = `
   attribute vec3 tint;
   varying vec3 shade;
   varying vec2 coord;
   uniform vec3 stroke;
+  uniform vec3 wrist;
+  uniform vec3 canopy;
   void main(){
     vec3 p = position;
     shade = tint;
-    coord = uv;
+    coord = vec2(uv.x*.5+.5,uv.y);
     #ifdef WING
-      shade *= .80+.20*smoothstep(.38,.65,abs(p.x));
-      shade *= 1.-.10*max(0.,1.-abs(p.z-.19)*9.);
-      shade += vec3(.032,.04,.059)*smoothstep(.28,.56,p.z);
       float side = sign(p.x);
       float reach = abs(p.x)-.32;
-      float wrist = max(0.,reach-.56);
-      float arm = reach-wrist;
-      float drag = p.z+.15;
-      float a = stroke.x - stroke.z*drag*.14;
-      float b = a + stroke.y;
-      p.xy = vec2(side*(.32+arm*cos(a)+wrist*cos(b)),p.y+arm*sin(a)+wrist*sin(b));
-      p.z += .10*wrist*sin(b) + .08*reach*stroke.z;
-      shade *= .99 + .07*sin(a) - .017*side;
+      float bend = clamp((reach-.33)/.46,0.,1.);
+      float hand = bend*(reach-.33-.23*bend);
+      float arm = reach-hand;
+      float drag = (p.z+.18)*stroke.z;
+      vec2 tip = arm*stroke.xy + hand*wrist.xy;
+      p.xy += vec2(side*(tip.x-reach),tip.y);
+      p.y -= drag*(.48*arm+hand);
+      p.x += side*drag*tip.y*.4;
+      p.z += wrist.z*(hand+.18*arm);
+      // Light wraps around the thin vanes on a high upstroke.
+      float tilt = mix(stroke.y,wrist.y,smoothstep(.4,.78,reach));
+      shade *= .996 + .08*tilt*side - .055*tilt*tilt;
+      shade += vec3(.033,.042,.075)*smoothstep(.62,1.,uv.y);
     #elif defined(TAIL)
-      shade *= .73+.27*smoothstep(.56,.94,p.z);
       p.y += stroke.y * (p.z-.38);
       p.x *= stroke.z;
+      p.x += stroke.x * (p.z-.38);
     #else
-      vec3 n = normalize(normalMatrix*normal);
-      float sun = dot(n,normalize(vec3(-.5, .93, .44)));
-      shade *= .92 + .127*sun;
-      shade *= .934 + .066*smoothstep(-.4,.0,n.y);
-      shade *= 1.-.16*smoothstep(.08,.38,p.z)*smoothstep(.28,.63,p.z)*max(0.,1.-abs(p.y+.1)*5.);
-      shade *= 1.-.16*(1.-smoothstep(.34,.56,p.y))*(1.-smoothstep(-.4,-.2,p.z));
-      shade += vec3(.07, .09, .13)*pow(max(0.,1.-abs(n.z)),2.)*max(.0,n.y+.55);
+      vec3 n = normalMatrix*normal;
+      float sun = dot(n,vec3(-.48, .82, .32));
+      shade *= .945 + .144*sun;
+      float rim = 1.-abs(n.z);
+      shade += vec3(.09, .134, .174)*rim*rim*max(.0,n.y+.55);
     #endif
+    // Broad patches of shade travel from beak to tail.
+    float d = dot(vec3(p.x,p.z,1.),canopy);
+    shade *= mix(vec3(.82,.847,.95),vec3(1.),smoothstep(.0,1.7,d*d));
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.);
   }
 `
@@ -49,21 +84,18 @@ const vertexShader = `
 const fragmentShader = `
   varying vec3 shade;
   varying vec2 coord;
+  uniform sampler2D vane;
   void main() {
     vec3 c = shade;
     #if defined(WING) || defined(TAIL)
-      float w = abs(coord.x);
-      float barb = coord.y*49.-w*2.;
-      float aa = 1.-smoothstep(.22,.67,fwidth(barb));
-      c *= 1. + .036*sin(6.283*barb)*aa - .157*smoothstep(.48,1.,w);
-      c += vec3(.08,.074,.07)*(1.-smoothstep(.018,.14,w))*(1.-coord.y*.75);
+      c *= texture2D(vane,coord).r*(255./206.);
     #endif
     gl_FragColor = sRGBTransferEOTF(vec4(clamp(c,0.,1.),1.));
     #include <colorspace_fragment>
   }
 `
 
-function batch(kind) {
+function batch(kind, uniforms) {
   const positions = [], normals = [], tints = [], uvs = [], indices = []
   const stroke = new V()
   function vertex(p, color, u=0, v=0, n=p){
@@ -82,7 +114,7 @@ function batch(kind) {
     // The BufferGeometry owns the typed data after baking.
     positions.length = normals.length = tints.length = uvs.length = indices.length = 0
     const mat = new THREE.ShaderMaterial({
-      defines:{[kind]:1}, uniforms:{stroke:{value:stroke}},
+      defines:{[kind]:1}, uniforms:{...uniforms,stroke:{value:stroke}},
       vertexShader, fragmentShader, side:THREE.DoubleSide
     })
     return new THREE.Mesh(geo,mat)
@@ -92,20 +124,28 @@ function batch(kind) {
 
 export function makeBird() {
   const group = new THREE.Group()
-  const body = batch('DOWN'), wings = batch('WING'), tail = batch('TAIL')
+
   let seed = 551
   const random = () => ((seed = Math.imul(seed,1664525)+1013904223 >>> 0)/4294967296)
+
+  const wrist = new V(), canopy = new V()
+  const uniforms = {vane:{value:vaneMap(random)}, wrist:{value:wrist}, canopy:{value:canopy}}
+  const body = batch('DOWN',uniforms), wings = batch('WING',uniforms), tail = batch('TAIL',uniforms)
 
   // Tapered down lying in the direction of the feather tract. Keep the
   // surface normals smooth across the fluff, especially around the silhouette.
   function plumage(center, radii, count, isHead) {
-    const downLength = isHead ? .037 : .061
+    const downLength = isHead ? .038 : .065
     function color(n, light) {
       const back = Math.max(0,n.y)
       const yellow = (isHead ? .812 : .832) + .045*back - .035*max(n.z,0)
-      return [light*1.07,light*yellow,light*(.088+.142*back)]
+      // Diffuse occlusion between mantle and head, and above the tail.
+      const shade = isHead ? .81+.19*max(0,n.y)
+        : 1-.178*pow(max(0,n.z),5)*max(0,1-abs(n.y+.19))
+      light *= shade*(1-.063*max(0,-n.y))
+      return [light*1.065,light*yellow,light*(.088+.142*back)]
     }
-    const shell = new THREE.SphereGeometry(1,36,24)
+    const shell = new THREE.SphereGeometry(1,24,17)
     const start = body.size()
     for(let i=0;i<shell.attributes.position.count;i++) {
       const n = new V().fromBufferAttribute(shell.attributes.position,i)
@@ -118,11 +158,13 @@ export function makeBird() {
       const y = (i+.5)*2/count-1, r = Math.sqrt(1-y*y)
       const a = i*2.399963 + .11*random()
       const dir = new V(r*cos(a),y,r*sin(a))
+      // Only the visible hemisphere and silhouette need individual tufts.
+      if (dir.z < -.42 || (isHead && dir.y < -.2)) continue
       const p = dir.clone().multiply(radii).add(center)
       const n = dir.clone().divide(radii).normalize()
       const tangent = new V(.51*(random()-.5),-.29+.26*(random()-.5),1)
       tangent.addScaledVector(n,-n.dot(tangent)).normalize()
-      const across = new V().crossVectors(n,tangent).multiplyScalar(downLength*(.12+.25*random()))
+      const across = new V().crossVectors(n,tangent).multiplyScalar(downLength*(.14+.26*random()))
       const tip = p.clone().addScaledVector(tangent,downLength*(.52+random()*.75))
         .addScaledVector(n,downLength*(.1+.29*random()))
       const root = p.addScaledVector(n,-.005)
@@ -133,8 +175,8 @@ export function makeBird() {
       body.indices.push(k,k+1,k+2)
     }
   }
-  plumage(new V(0,0,0),new V(.50,.464,.61),8600,false)
-  plumage(new V(0,.186,-.435),new V(.39,.378,.375),4500,true)
+  plumage(new V(0,0,0),new V(.50,.464,.61),6840,false)
+  plumage(new V(0,.186,-.435),new V(.39,.378,.375),3370,true)
   group.add(body.build())
 
   // Cross sections run along the rachis. Convex vanes taper at their tips.
@@ -142,19 +184,23 @@ export function makeBird() {
     const delta = tip.clone().sub(base)
     const normal = new V(delta.z,0,-delta.x).normalize()
     const variation = (.942+random()*.105)*brightness
-    const profile = [0,.15,.32,.5,.66,.8,.9,.97,.993,1]
+    const profile = [0,.21,.46,.72,.9,.974,.995,1]
     for(let i=0;i<profile.length;i++) {
       const t = profile[i]
       const span = width * Math.sqrt(1-pow(t,9)) * (.57+.466*sin(2.42*t))
       const core = base.clone().lerp(tip,t)
       core.y += arch*sin(t*PI)
-      const light = variation*(.81+.215*t+.055*sin(PI*t))
+      const occlusion = mesh===tail
+        ? .74+.26*THREE.MathUtils.smoothstep(t,.29,.88)
+        : (.76+.24*THREE.MathUtils.smoothstep(core.x,.34,.71))
+          *(1-(layer===2 ? .03 : .185)*max(0,1-abs(t-.577)*5))
+      const light = variation*(.823+.21*t+.072*sin(PI*t))*occlusion
       for(let j=-1;j<=1;j++) {
         const point = core.clone().addScaledVector(normal,span*j)
         point.y += delta.x*span*j*.88
         point.y += (1-abs(j))*.34*span
         point.x *= side
-        const v = mesh.vertex(point,[1.175*light,(.838+layer*.006)*light,(.105+.126*t+.038*layer)*light],j,t)
+        const v = mesh.vertex(point,[1.175*light,(.843+layer*.009)*light,(.139+.11*t+.053*layer)*light],j,t)
         if(i>0 && j>-1) mesh.indices.push(v-4,v-3,v-1,v-3,v,v-1)
       }
     }
@@ -162,8 +208,8 @@ export function makeBird() {
 
   for(const side of [-1,1]) {
     for(let layer=0;layer<3;layer++) {
-      const count = [18,23,19][layer]
-      const size = [1,.62,.35][layer]
+      const count = [18,21,16][layer]
+      const size = [1,.63,.37][layer]
       for(let i=count-1;i>=0;i--) {
         const f = i/(count-1)
         const end = pow(max(0,(f-.48)/.52),1.7)
@@ -172,7 +218,7 @@ export function makeBird() {
         tip.lerp(base,1-size)
         tip.y += .052*layer + .01*random()
         tip.z += .026*random()
-        feather(wings,base,tip,[.055+.014*end,.051+.015*end,.057+.01*end][layer],side,.085*size,1-.035*end,layer)
+        feather(wings,base,tip,[.054+.01*end,.052+.014*end,.058+.01*end][layer],side,.085*size,1-.035*end,layer)
       }
     }
   }
@@ -197,23 +243,36 @@ export function makeBird() {
   face.add(bill)
   group.add(face)
 
-  const armPose = new V(), tailPose = new V()
-  let lastTime = 0
-  function update(time,flapAge=Infinity,verticalSpeed=0) {
-    const phase = time*15
-    const beat = Math.exp(-flapAge*5)
-    const glide = .166+sin(phase)*.31+.106*sin(time*3)
-    const thrust = Number.isFinite(flapAge) ? sin(flapAge*23)*beat : 0
-    // Filtering the tap impulse preserves the pose when a second flap comes
-    // midway through a stroke. Time is in seconds and can rewind on restart.
+
+  let lastTime = 0, arm = 0, hand = 0, twist = 0
+  const tailPose = new V()
+  function update(time,flapAge=Infinity,verticalSpeed=0,distance=-group.position.z) {
+    const age = Math.min(2,flapAge)
+    const drive = Math.exp(-age*4.1)
+    const phase = time*14.4+.43*sin(time*2.9)
+    const glide = sin(phase)*.354+.07*sin(time*2.4)
+    // The shoulder lifts before each powered downstroke. The hand catches
+    // up as the wings extend, then sweeps aft on recovery.
+    const beat = age*20+.18
+    const lift = .184+.009*verticalSpeed
+    const armTarget = lift+(1-drive)*glide+drive*.87*sin(beat)
+    const handTarget = lift-.065+(1-drive)*.53*sin(phase-.83)+drive*1.15*sin(beat-.93)
+    const twistTarget = (1-drive)*.25*cos(phase)+drive*.51*cos(beat)
     const dt = time-lastTime
-    const mix = dt<=0 ? 1 : 1-Math.exp(-dt*42)
-    wings.stroke.lerp(armPose.set(
-      glide+.56*thrust+.013*verticalSpeed,
-      -.125-.375*cos(phase)-.42*beat,
-      cos(phase)+thrust
+    const mix = dt<=0 ? 1 : 1-Math.exp(-dt*35)
+    arm += (armTarget-arm)*mix
+    hand += (handTarget-hand)*mix
+    twist += (twistTarget-twist)*mix
+    const sweep = max(0,twist)
+    wings.stroke.set(cos(arm),sin(arm),twist)
+    wrist.set(cos(hand)*(1-.30*sweep),sin(hand),sweep*.76-.035)
+    tail.stroke.lerp(tailPose.set(
+      -.038*sin(time*2.54),
+      .047*sin(phase-.87)+.007*verticalSpeed,
+      1+.049*cos(phase)+.115*drive
     ),mix)
-    tail.stroke.lerp(tailPose.set(0,.052*sin(phase-.5)+.008*verticalSpeed,1+.055*cos(phase)+.11*beat), mix)
+    canopy.set(.55*cos(distance*.13),-.83,5.6*cos(distance*.12+.4*sin(distance*.17)))
+    face.visible = abs(group.rotation.y)>.51 || abs(group.rotation.x)>.78
     lastTime = time
   }
   update(0,Infinity,0)

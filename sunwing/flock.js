@@ -10,7 +10,7 @@ function macaw(){
     colors.push(...new THREE.Color(c).toArray())
   }
   function oval(x,y,z,w,h,l,c){
-    const geo=new THREE.SphereGeometry(1,10,6)
+    const geo=new THREE.SphereGeometry(1,7,4)
     const p=geo.attributes.position
     for(const i of geo.index.array)
       vertex(x+p.getX(i)*w,y+p.getY(i)*h,z+p.getZ(i)*l,c)

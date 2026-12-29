@@ -46,6 +46,7 @@ export function makeAtmosphere(scene,sky){
         }`
     }))
   dome.frustumCulled=false
+  dome.renderOrder=10
   scene.add(dome)
   const positions=[]
   for(let i=0;i<135;i++)positions.push(Math.random()*14-7,Math.random()*12,Math.random()*35)
@@ -73,4 +74,50 @@ export function makeAtmosphere(scene,sky){
   dust.frustumCulled=false
   scene.add(dust)
   return time=>dust.material.uniforms.t.value=time
+}
+
+// A soft, precomputed light profile across a narrow curtain of mist. The
+// surface is depth-tested against the cliff, birds and pipes like the spray.
+export function makeSunlight(scene){
+  const data=new Uint8Array(256)
+  for(let i=0;i<data.length;i++){
+    const x=i/255
+    const ray=(c,w)=>Math.exp(-((x-c)**2)/(w*w))
+    data[i]=Math.min(255,255*(.45*ray(.24,.066)+.4*ray(.31,.016)
+      +.64*ray(.45,.046)+.27*ray(.54,.166)+.34*ray(.63,.019)+.37*ray(.83,.062)))
+  }
+  const bands=new THREE.DataTexture(data,256,1,THREE.RedFormat)
+  bands.magFilter=bands.minFilter=THREE.LinearFilter
+  bands.needsUpdate=true
+  const geo=new THREE.PlaneGeometry(10,17)
+  const p=geo.attributes.position
+  for(let i=0;i<p.count;i++)p.setX(i,p.getX(i)*(p.getY(i)<0?1:.65)-p.getY(i)*.73)
+  const rays=new THREE.Mesh(geo,new THREE.ShaderMaterial({
+    uniforms:{bands:{value:bands}},
+    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    vertexShader:`
+      varying vec2 vUv;
+      varying float density;
+      void main(){
+        vUv=uv;
+        vec3 world=(modelMatrix*vec4(position,1.)).xyz;
+        float z=cameraPosition.z-world.z;
+        density=smoothstep(3.,12.,z)*(1.-smoothstep(27.,59.,z));
+        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 vUv;
+      varying float density;
+      uniform sampler2D bands;
+      void main(){
+        float a=texture2D(bands,vec2(vUv.x,.5)).r*density;
+        gl_FragColor=vec4(1.,.94,.75,a*.18*smoothstep(0.,.63,vUv.y)*(1.-smoothstep(.69,1.,vUv.y)));
+      }`
+  }))
+  rays.renderOrder=4
+  scene.add(rays)
+  return distance=>{
+    const z=24+52.5*Math.ceil((distance-27)/52.5)
+    rays.position.set(-1.4,8.65,-z)
+  }
 }

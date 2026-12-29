@@ -1,6 +1,6 @@
 # Sunwing
 
-Fly a golden bird through a river canyon. Tap the screen, click, press Space, W or the up arrow to flap. Glide between taps. Each pair of pipes cleared earns one point. The gaps narrow and the flight gradually speeds up. Your best score and sound setting stay in this browser. Press P to pause or resume.
+Fly a golden bird through a river canyon. Tap the screen, click, press Space, W or the up arrow to flap. Glide between taps. Each pair of pipes cleared earns one point. The gaps narrow and the flight gradually speeds up. Watch for gold bands starting at gate six. These gates rise and fall, so time your flap for the crossing. Your best score and sound setting stay in this browser. Press P to pause or resume.
 
 ## GitHub Pages
 
@@ -11,6 +11,7 @@ For local testing of the source, run `python3 -m http.server 3000` in this folde
 ## Credits
 
 - The uploaded gameplay clip informed the perspective, obstacles, scenery and pacing. The bird, animation, flight simulation, foliage, canyon geometry, water effects, interface and synthesized audio were created for this project.
+- [Forest Slope](https://polyhaven.com/a/forest_slope), Poly Haven, CC0. Filtered panorama for water and pipe reflections.
 - [Mossy Rock](https://polyhaven.com/a/mossy_rock) by Rob Tuytel, Poly Haven, CC0. Adapted color and normal maps.
 - [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), Poly Haven, CC0. Panorama resized and color adjusted.
 - [Three.js](https://threejs.org/) r175, MIT. Lilita One and Nunito via Fontsource, SIL Open Font License. License files are included in `vendor/`.

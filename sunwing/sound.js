@@ -11,7 +11,7 @@ export function unlock(enabled){
     for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1
     river=hiss(720,0,.055)
   }
-  if(ctx.state==='suspended') ctx.resume()
+  if(ctx.state==='suspended'||ctx.state==='interrupted') ctx.resume()
   master.gain.value=enabled?1:0
 }
 function hiss(freq, duration, volume){
