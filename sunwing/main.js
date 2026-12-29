@@ -1,3 +1,4 @@
+import * as stats from './stats.js'
 import {flightSpeed} from './course.js'
 import * as THREE from 'three'
 import {makeFlock} from './flock.js'
@@ -9,6 +10,7 @@ import {makeGates} from './gates.js'
 import * as sound from './sound.js?v=3'
 
 const $=s=>document.querySelector(s)
+const flightsReady=stats.loadFlights()
 const canvas=$('#game')
 const clamp=THREE.MathUtils.clamp
 const get=k=>{try{return localStorage.getItem('sunwing.'+k)}catch{return null}}
@@ -99,6 +101,8 @@ function volume(){
 }
 volume()
 $('#best').textContent=best
+$('#openStats').onclick=()=>stats.openStats(best)
+$('#stats').addEventListener('close',()=>{prev=undefined;dirty=2})
 $('#sound').onclick=()=>{
   enabled=!enabled
   save('sound',enabled?'on':'off')
@@ -117,6 +121,7 @@ function show(next){
   mode=document.body.dataset.mode=next
   dirty=2
   samples=sampleTime=stableWindows=0
+  $('#runNumber').textContent=stats.runCount()
   $('#final').textContent=score
   $('#high').textContent=$('#best').textContent=best
   $('#headline').textContent=next==='paused'?'Paused':'Flight over'
@@ -127,6 +132,7 @@ function show(next){
 }
 function pause(){
   if(mode!=='playing')return
+  stats.checkpoint()
   show('paused')
   sound.sleep()
 }
@@ -135,7 +141,7 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){pause();sound.sleep()}
 })
 function tap(){
-  if(!loaded || performance.now()-lastHit<480)return
+  if(!loaded || $('#stats').open || performance.now()-lastHit<480)return
   sound.unlock(enabled)
   if(mode==='paused'){show('playing');prev=undefined;return}
   if(mode==='over'){
@@ -147,7 +153,12 @@ function tap(){
     $('#score').textContent='0'
     gates.reset()
   }
-  if(mode!=='playing'){show('playing');prev=undefined}
+  if(mode!=='playing'){
+    stats.startFlight()
+    show('playing')
+    prev=undefined
+  }
+  stats.flap()
   speed=7.5
   age=0
   sound.flap(distance===0)
@@ -155,7 +166,8 @@ function tap(){
 $('#go').onclick=tap
 canvas.addEventListener('pointerdown',e=>{if(e.isPrimary && e.button===0)tap()})
 window.addEventListener('keydown',e=>{
-  if(e.repeat)return
+  if(e.repeat || $('#stats').open)return
+  if(e.code==='Space' && e.target=== $('#openStats'))return
   if(['Space','ArrowUp','KeyW'].includes(e.code)){
     e.preventDefault()
     tap()
@@ -170,6 +182,7 @@ function crash(){
   impactTime=time
   splash.position.set(0,y,-distance+.2)
   splash.material.color.set(y<.42?0xd5f9ff:0xffdb45)
+  stats.finish(y<.42)
   sound.hit(y<.42)
   navigator.vibrate?.(50)
   show('over')
@@ -179,7 +192,9 @@ function step(dt){
   const previous=speed
   speed=Math.max(-13,speed-dt*22.5)
   y+=(previous+speed)*.5*dt
-  distance+=dt*flightSpeed(score)
+  const forward=flightSpeed(score)
+  distance+=dt*forward
+  stats.advance(dt,distance,forward)
   const gate=gates.gate(score,distance)
   const dz=distance-gate.at
   if(announced!==score && dz>=-3.7){
@@ -194,6 +209,7 @@ function step(dt){
     return
   }
   if(dz>=1.29){
+    stats.clearGate(perfect,!!gate.amplitude)
     score++
     if(score>best){best=score;save('best',best)}
     sound.pass(score,perfect,!!gate.amplitude,recordTarget>0 && score===recordTarget+1)
@@ -238,7 +254,7 @@ function draw(dt){
 let prev
 function frame(now){
   requestAnimationFrame(frame)
-  if(document.hidden)return
+  if(document.hidden || ($('#stats').open && !dirty))return
   const dt=(now-prev)/1000||0
   // Save battery on the title and retry screens. Playing always gets
   // every available display refresh, even after a slower idle frame.
@@ -249,6 +265,9 @@ function frame(now){
   if(dirty)dirty--
 }
 THREE.DefaultLoadingManager.onLoad=async()=>{
+  best=Math.max(best,await flightsReady)
+  recordTarget=best
+  $('#best').textContent=best
   await document.fonts.ready
   // SVG text paths have slightly different bounds in WebKit and Chromium.
   const title=$('.title')

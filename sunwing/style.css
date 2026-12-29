@@ -37,3 +37,62 @@ strong{display:block;font:36px Lilita;color:white}
 .loader{height:42px;width:42px;border:5px solid #fff3;border-top-color:#ffd03b;border-radius:50%;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(max-height:520px){#intro{width:79vh;top:23%}.action{top:85%}#go{height:46px;font-size:22px;min-width:170px}.result{padding:5px 20px}strong{font-size:26px}#panel{top:34%}header{left:max(2vw,env(safe-area-inset-left));right:max(2vw,env(safe-area-inset-right))}}
+
+/* The trophy is the entry point on the title, pause and retry screens. */
+.badge{width:auto;font:inherit;gap:8px;padding-right:14px}
+.badgeLabel{font:18px Lilita;border-left:1px solid #ffffff65;padding-left:10px;margin-left:2px}
+.result{gap:clamp(16px,5vw,32px);padding-inline:clamp(16px,5vw,30px)}
+#stats{position:fixed;inset:0;margin:auto;padding:0;background:linear-gradient(165deg,#164945,#082d32 56%);color:#f8fff8;border:2px solid #ffffff91;border-radius:26px;box-shadow:0 18px 58px #001b24ab;overflow:hidden;
+ width:min(92vw,460px);height:min(86vh,685px);height:min(calc(100dvh - 42px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),685px);
+ font:16px Nunito,sans-serif}
+#stats[open]{display:flex;flex-direction:column}
+#stats::backdrop{background:#011c2587;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.sheetHead,.views,.totals,.historyHead,#stats summary,#stats dl div{display:flex;align-items:center}
+.sheetHead{gap:11px;padding:14px 14px 10px 21px}
+.sheetHead>svg{color:#ffd648;width:27px;height:27px;filter:drop-shadow(0 2px #603e00)}
+#stats h2{font:32px Lilita;margin:0;text-shadow:0 3px #0b3131}
+#closeStats{margin-left:auto;width:42px;height:42px;border-color:#ffffff50;background:#021f254d}
+.views{margin:0 16px 6px;padding:4px;background:#021e24a8;border-radius:16px}
+.views button{width:50%;height:39px;font:18px Lilita;background:transparent;color:#cbe4db;box-shadow:none;border:0;border-radius:13px}
+.views button[aria-pressed=true]{background:linear-gradient(#ffe978,#ffc433);color:#103934;box-shadow:0 2px 0 #c87913}
+#statView{flex:1;min-height:0;padding:8px 20px 18px;overflow:auto;overscroll-behavior:contain;scrollbar-color:#81aea4 transparent;scrollbar-width:thin}
+#statView,#statView *{touch-action:pan-y}
+.totals{padding:14px 0;border-radius:18px;background:#ffffff0e}
+.totals>div{flex:1;min-width:0;text-align:center;font-size:13px;color:#cce6df}
+.totals>div+div{border-left:1px solid #cce6df3b}
+.totals strong{margin-top:4px;font-size:clamp(24px,7.2vw,32px)}
+.totals>div:nth-child(2) strong{color:#ffdc55}
+#stats h3{margin:18px 0 7px;font:21px Lilita;color:#ffdc60}
+.bars{display:flex;gap:4px;align-items:flex-end;justify-content:flex-start;border-bottom:1px solid #ffffff4a;padding-top:3px}
+.bar{display:grid;gap:4px;text-align:center;flex:1;max-width:41px;min-width:0;font-size:clamp(10px,3vw,13px)}
+.bar i{border-radius:6px 6px 0 0;background:linear-gradient(#75e6cc,#28a799)}
+.bar:last-child i{background:linear-gradient(#ffe884,#ffb935)}
+#stats dl{margin:0}
+#stats dl div{justify-content:space-between;gap:8px;padding:7px 1px;font-size:15px}
+#stats dl div+div{border-top:1px solid #ffffff19}
+#stats dt,.empty{color:#c7e4dd}
+#stats dd{margin:0;font-size:17px}
+#saved{text-align:center;font-size:12px;padding:11px;color:#b4d3d0;border-top:1px solid #ffffff26}
+.historyHead{justify-content:space-between;margin:0 0 12px}
+#stats .historyHead h3{margin:0}
+#export,#older{font:15px Nunito;width:auto;padding:0 14px;border:1px solid #85cfc5a8;box-shadow:none;height:40px}
+#older{margin:14px auto 0}
+#stats details{background:#ffffff0d;border-radius:14px;margin-bottom:8px}
+#stats summary{list-style:none;cursor:pointer;gap:10px;padding:12px 14px;color:#c4e2db;font-size:14px}
+#stats summary::-webkit-details-marker{display:none}
+#stats summary::after{content:"";width:7px;height:7px;margin:0 2px 4px 4px;transform:rotate(45deg);border:solid #96bfb7;border-width:0 2px 2px 0}
+#stats details[open] summary::after{transform:rotate(225deg);margin-bottom:-2px}
+#stats summary b{color:white;font:19px Lilita}
+#stats summary small{display:block;margin-top:4px;font-size:12px}
+#stats summary strong{margin-left:auto;font-size:28px;color:#ffde62}
+#stats details dl{padding:0 15px 8px}
+#stats details dl div{font-size:14px}
+.empty{text-align:center;padding:8px 0;font-size:15px}
+@media(max-height:520px){
+  #stats{height:calc(100dvh - 18px);width:min(82vw,580px)}
+  .sheetHead{padding:6px 12px 5px 18px}
+  #stats h2{font-size:26px}
+  .views button{height:34px}
+  #saved{padding:5px}
+  .totals{padding:8px 0}
+}

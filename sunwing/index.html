@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#103e39">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Sunwing • River Flight</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body data-mode="ready">
@@ -23,7 +23,9 @@
 <canvas id="game" aria-label="Sunwing. Tap, click or press Space to flap through the pipe openings. Press P to pause."></canvas>
 <div class="shade"></div>
 <header>
-<div class="badge"><svg><use href="#cup"/></svg><span id="best">0</span></div>
+<button class="badge" id="openStats" aria-label="Flight stats" aria-haspopup="dialog">
+  <svg><use href="#cup"/></svg><span id="best">0</span><span class="badgeLabel">Stats</span>
+</button>
 <div class="controls">
 <button id="sound" aria-label="Mute"><svg><use href="#audioOn"/></svg></button>
 <button id="full" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
@@ -49,10 +51,25 @@
 <use href="#star" x="72" y="44"/><use href="#star" transform="translate(41 62) scale(.47)"/><use href="#star" transform="translate(605 58) scale(.8)"/>
 </svg>
 </section>
-<section id="panel"><h2 id="headline"></h2><div class="result"><div>SCORE<strong id="final">0</strong></div><div id="record">BEST<strong id="high">0</strong></div></div></section>
+<section id="panel"><h2 id="headline"></h2><div class="result"><div>RUN<strong id="runNumber">0</strong></div><div>SCORE<strong id="final">0</strong></div><div id="record">BEST<strong id="high">0</strong></div></div></section>
 <div class="action"><button id="go"><svg><use href="#hand"/></svg><span>Tap to fly</span></button></div>
 <div id="loading"><div class="loader"></div><span>Loading river…</span></div>
 </main>
-<script type="module" src="main.js?v=3"></script>
+<dialog id="stats" aria-labelledby="statsHeading">
+  <div class="sheetHead">
+    <svg aria-hidden="true"><use href="#cup"/></svg>
+    <h2 id="statsHeading">Flight stats</h2>
+    <button id="closeStats" aria-label="Close stats" autofocus>
+      <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div class="views">
+    <button id="overview" aria-controls="statView">Overview</button>
+    <button id="history" aria-controls="statView">Run history</button>
+  </div>
+  <div id="statView" tabindex="0"></div>
+  <div id="saved"></div>
+</dialog>
+<script type="module" src="main.js?v=4"></script>
 </body>
 </html>

@@ -20,3 +20,11 @@ For local testing of the source, run `python3 -m http.server 3000` in this folde
 - [Mossy Rock](https://polyhaven.com/a/mossy_rock) by Rob Tuytel, Poly Haven, CC0. Adapted color and normal maps.
 - [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), Poly Haven, CC0. Panorama resized and color adjusted.
 - [Three.js](https://threejs.org/) r175, MIT. Lilita One and Nunito via Fontsource, SIL Open Font License. License files are included in `vendor/`.
+
+## Flight stats
+
+Tap the trophy labeled **Stats** before launch, while paused or after a flight. Overview shows totals and records with a chart of the last ten scores. Run history lists every tracked launch, newest first. Expand a run for details, or choose **Export CSV** to download all the records.
+
+A run begins with the first flap. A zero score still counts. Resuming a paused run continues the same entry. Flight time measures active play. A run closed before a collision appears as **Left early** at its last checkpoint. Perfect rate is the share of cleared gates passed within 0.4 m of the center. Distances and speeds use the game's world units.
+
+Stats are saved in this browser on this device using IndexedDB with a local storage fallback. Clearing site data removes them. Older versions saved only the best score, which carries over. Run history starts with the first flight after the update.
