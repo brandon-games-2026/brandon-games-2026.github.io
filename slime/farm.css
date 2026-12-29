@@ -523,3 +523,8 @@ body:has(#bottom.tools) #field:has(#achT.on) #petHint{opacity:0}
 #plates button,#plates button:enabled:active,#plates button:enabled:hover{transform:none;filter:none;transition:none}
 #plates button:active{box-shadow:inset 0 3px #0e66473d}
 #plates button:active span{padding-top:2px}
+
+/* Frequent score changes should repaint only the counter and tap panel. */
+#goal.tapping{contain:layout paint;transform:translateZ(0)}
+.gooRow{transform:translateZ(0)}
+.confettiBit{position:fixed;top:0;left:0;z-index:40;pointer-events:none;transform:translate3d(-20px,-20px,0)}
