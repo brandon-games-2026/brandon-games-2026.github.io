@@ -1,11 +1,23 @@
 import { drawBase, drawDetails } from './map'
 import { crosses } from './geo'
+import { maconCrosses } from './macon'
+import { drawOverpasses } from './overpass'
 import { COLORS, travelTime, type Run } from './sim'
 
 type Point = { x: number; y: number }
+type Stroke = {
+  pointer: number
+  down: Point
+  tip: Point
+  moved: boolean
+  ids: string[]
+}
 type Stop = Run['stops'][number]
 type View = {
+  allowed?: string
   draft?: string[]
+  insert?: number
+  navigate?: boolean
   service: string
   highlight: string
   selected: string
@@ -73,7 +85,7 @@ function glow(c: Ctx, r: number, color: string) {
   c.fillStyle = g
   c.fillRect(-r, -r, r * 2, r * 2)
 }
-function rail(c: Ctx, line: Rail, width: number, clock: number, fresh: number) {
+function rail(c: Ctx, line: Rail, width: number, clock: number, fresh: number, macon: boolean) {
   const { start, angle, color, length, preview, muted } = line
   c.save()
   c.translate(start.x, start.y)
@@ -88,7 +100,7 @@ function rail(c: Ctx, line: Rail, width: number, clock: number, fresh: number) {
     c.strokeStyle = style
     c.stroke()
   }
-  if (crosses(line.a, line.b)) {
+  if ((macon ? maconCrosses : crosses)(line.a, line.b)) {
     // Bridge deck with parallel parapets and regularly spaced piers.
     c.lineCap = 'butt'
     stroke(width + 12, ink)
@@ -119,6 +131,32 @@ function rail(c: Ctx, line: Rail, width: number, clock: number, fresh: number) {
     c.globalAlpha = fresh * 0.65
     stroke(width + 4, '#f3fffe')
   }
+  c.restore()
+}
+
+// The loose end follows the pointer. It never becomes a link until the
+// pointer visits another marker, so a detour can bypass intermediate stops.
+function drawTail(c: Ctx, anchor: Point, tip: Point, color: string, width: number) {
+  if (distance(anchor, tip) < 22) return
+  c.save()
+  c.lineCap = 'round'
+  c.beginPath()
+  c.moveTo(anchor.x, anchor.y)
+  c.lineTo(tip.x, tip.y)
+  c.lineWidth = width + 5
+  c.strokeStyle = ink + 'aa'
+  c.stroke()
+  const beam = c.createLinearGradient(anchor.x, anchor.y, tip.x, tip.y)
+  beam.addColorStop(0, color + '88')
+  beam.addColorStop(0.85, color)
+  beam.addColorStop(1, paper)
+  c.lineWidth = width
+  c.strokeStyle = beam
+  c.stroke()
+  c.translate(tip.x, tip.y)
+  glow(c, 27, color + '99')
+  circle(c, 9, color, 2)
+  circle(c, 2, paper, 4)
   c.restore()
 }
 
@@ -260,68 +298,158 @@ export class Chart {
   private ground = document.createElement('canvas')
   private groundKey = ''
 
-  constructor(canvas: HTMLCanvasElement, onStop: (id: string) => void) {
+  private navigate = false
+  private allowed?: string
+  private stroke?: Stroke
+  private fingers = new Map<number, Point>()
+
+  get drawing() {
+    return !this.navigate && !!this.stroke?.ids.length
+  }
+
+  cancelGesture() {
+    this.stroke = undefined
+    this.fingers.clear()
+    this.hover = ''
+    this.canvas.style.cursor = this.navigate ? 'grab' : 'default'
+  }
+
+  constructor(canvas: HTMLCanvasElement, onStop: (id: string) => void, onDraw?: (ids: string[]) => void) {
     this.canvas = canvas
     this.c = canvas.getContext('2d', { alpha: false })!
     canvas.style.touchAction = 'none'
+    canvas.style.setProperty('-webkit-touch-callout', 'none')
+    for (const name of ['contextmenu', 'dragstart', 'selectstart'])
+      canvas.addEventListener(name, (e) => e.preventDefault())
     const local = (e: MouseEvent) => {
       const { left, top } = canvas.getBoundingClientRect()
       return { x: e.clientX - left, y: e.clientY - top }
     }
-    const fingers = new Map<number, Point>()
-    let down: Point = { x: 0, y: 0 }
-    let moved = false
+    const fingers = this.fingers
+    // Ignore a second contact even if it lands on the surrounding controls.
+    window.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (!this.navigate && fingers.size && !fingers.has(e.pointerId)) this.cancelGesture()
+      },
+      true,
+    )
+    window.addEventListener('blur', () => this.cancelGesture())
     canvas.addEventListener('pointerdown', (e) => {
-      if (this.menu || e.button !== 0) return
+      if (this.menu || e.button !== 0 || (!this.navigate && !e.isPrimary)) return
       canvas.setPointerCapture(e.pointerId)
-      down = local(e)
+      const down = local(e)
       fingers.set(e.pointerId, down)
-      moved = fingers.size > 1
+      const id = this.hit(down)
+      this.stroke =
+        fingers.size === 1
+          ? { pointer: e.pointerId, down, tip: down, moved: false, ids: id ? [id] : [] }
+          : undefined
+      this.hover = id
     })
+    const trace = (stroke: Stroke, event: PointerEvent, release = false) => {
+      const tip = local(event)
+      if (!stroke.moved && distance(stroke.down, tip) < 7) return
+      stroke.moved = true
+      if (!stroke.ids.length) return
+      // A narrower capture radius in flight leaves a corridor between
+      // neighbouring stations. The release gets a full 46px touch target.
+      const id = this.hit(tip)
+      const radius = event.pointerType === 'touch' ? 18 : 14
+      const snap = id && (release || distance(tip, this.points[id]) <= radius)
+      if (snap && !stroke.ids.includes(id) && (!this.allowed || this.allowed.includes(id)))
+        stroke.ids.push(id)
+      this.hover = snap ? id : ''
+      stroke.tip = snap && id === stroke.ids.at(-1) ? this.points[id] : tip
+    }
     canvas.addEventListener('pointermove', (e) => {
       if (this.menu) return
       const now = local(e),
         prev = fingers.get(e.pointerId)
-      if (prev) {
-        if (!moved && distance(down, now) < 7) return
-        moved = true
-        fingers.set(e.pointerId, now)
-        const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1]
-        if (other) {
-          this.zoom(distance(now, other) / Math.max(1, distance(prev, other)), other)
-        } else {
-          this.fit = false
-          this.center.x -= (now.x - prev.x) / this.scale
-          this.center.y -= (now.y - prev.y) / this.scale
-          this.bounds()
+      if (!prev) {
+        if (!fingers.size) {
+          this.hover = this.hit(now)
+          canvas.style.cursor = this.hover ? 'pointer' : this.navigate ? 'grab' : 'default'
         }
+        return
       }
-      this.hover = prev ? '' : this.hit(now)
-      canvas.style.cursor = prev ? 'grabbing' : this.hover ? 'pointer' : 'grab'
+      const stroke = this.stroke
+      if (!this.navigate) {
+        if (!stroke || stroke.pointer !== e.pointerId) return
+        // Use hardware samples rather than inferring stops from a straight
+        // chord between events, which would lose deliberate bends.
+        for (const sample of e.getCoalescedEvents?.() || []) trace(stroke, sample)
+        trace(stroke, e)
+        if (stroke.moved && stroke.ids.length) canvas.style.cursor = 'crosshair'
+        return
+      }
+      if (stroke && !stroke.moved && distance(stroke.down, now) < 7) return
+      if (stroke) stroke.moved = true
+      fingers.set(e.pointerId, now)
+      const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1]
+      if (other) {
+        this.zoom(distance(now, other) / Math.max(1, distance(prev, other)), other)
+      } else {
+        this.fit = false
+        this.center.x -= (now.x - prev.x) / this.scale
+        this.center.y -= (now.y - prev.y) / this.scale
+        this.bounds()
+      }
+      this.hover = ''
+      canvas.style.cursor = 'grabbing'
     })
     canvas.addEventListener('pointerup', (e) => {
       if (!fingers.delete(e.pointerId)) return
-      if (!moved && !this.menu && distance(local(e), down) < 10) {
-        const id = this.hit(down)
-        if (id) onStop(id)
-      }
-      canvas.style.cursor = 'grab'
+      const stroke = this.stroke
+      this.stroke = undefined
+      if (!stroke || stroke.pointer !== e.pointerId || this.menu) return
+      if (!this.navigate) trace(stroke, e, true)
+      canvas.style.cursor = this.navigate ? 'grab' : 'default'
       this.hover = ''
+      const ids = stroke.ids
+      if (!stroke.moved && ids.length && distance(local(e), stroke.down) < 10) onStop(ids[0])
+      else if (!this.navigate && ids.length >= 2) onDraw?.(ids)
     })
     canvas.addEventListener('pointerleave', () => {
       this.hover = ''
     })
-    canvas.addEventListener('lostpointercapture', (e) => fingers.delete(e.pointerId))
-    canvas.addEventListener('pointercancel', (e) => fingers.delete(e.pointerId))
+    const cancel = (e: PointerEvent) => {
+      if (fingers.has(e.pointerId)) this.cancelGesture()
+    }
+    canvas.addEventListener('lostpointercapture', cancel)
+    canvas.addEventListener('pointercancel', cancel)
     canvas.addEventListener(
       'wheel',
       (e) => {
-        if (this.menu) return
+        if (this.menu || !this.navigate || e.ctrlKey || e.metaKey) return
         e.preventDefault()
         this.zoom(e.deltaY > 0 ? 0.86 : 1 / 0.86, local(e))
       },
       { passive: false },
     )
+  }
+
+  // Match the editor's prepend, append and insert choices without editing
+  // the saved draft. Only pointerup hands a complete stroke to the UI.
+  private preview(run: Run, o: View) {
+    if (!this.drawing || !this.stroke?.moved) return o
+    const ids = this.stroke.ids,
+      anchor = ids[0]
+    const selected = run.services.find((s) => s.id === o.service && !s.retiring)?.stopIds
+    const extend = !o.draft && selected && (selected[0] === anchor || selected.at(-1) === anchor)
+    const path = o.draft ?? (extend ? selected : [])
+    const service =
+      o.draft || extend
+        ? o.service
+        : Object.keys(COLORS).find((id) => !run.services.some((s) => s.id === id)) || ''
+    if (path.length && (o.insert ?? -1) < 0 && path[0] !== anchor && path.at(-1) !== anchor) return o
+    if (ids.slice(1).some((id) => path.includes(id))) return o
+    const draft = path.slice()
+    const additions = ids.filter((id) => !path.includes(id))
+    if (o.insert !== undefined && o.insert >= 0) draft.splice(o.insert, 0, ...additions)
+    else if (path.length > 1 && anchor === path[0]) draft.unshift(...additions.reverse())
+    else draft.push(...additions)
+    return { ...o, draft, service }
   }
 
   private hit(p: Point) {
@@ -377,6 +505,12 @@ export class Chart {
       w = canvas.clientWidth,
       h = canvas.clientHeight
     if (!w || !h || !run.stops.length) return
+    if (this.current !== run || o.menu !== this.menu || !!o.navigate !== this.navigate) {
+      this.navigate = !!o.navigate
+      this.cancelGesture()
+    }
+    this.allowed = o.allowed
+    o = this.preview(run, o)
     const dpr = Math.min(2, window.devicePixelRatio || 1)
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr)
@@ -396,7 +530,7 @@ export class Chart {
         ? { x: 0, y: 0, w, h: h * 0.5 }
         : { x: w * 0.4, y: 0, w: w * 0.6, h }
       : { x: 0, y: 0, w, h }
-    const signature = [w, h, menu, ...stops.map((s) => s.id)].join()
+    const signature = [w, h, menu, run.macon, ...stops.map((s) => s.id)].join()
     const changed = this.current !== run
     if (this.signature !== signature || changed) {
       this.fit = true
@@ -413,7 +547,7 @@ export class Chart {
       this.bounds()
       this.scale = clamp(scale, this.minScale, 4)
     }
-    if (this.fit) {
+    if (this.fit && !this.drawing) {
       const xs = stops.map((s) => s.x),
         ys = stops.map((s) => s.y)
       const left = Math.min(...xs),
@@ -424,7 +558,7 @@ export class Chart {
         py = clamp(area.h * 0.16, 32, 92)
       // Frame the inlet alongside the first few stops. With a larger network
       // center the full line diagram, keeping controls off the station signs.
-      const opening = stops.length <= 3 && !menu
+      const opening = stops.length <= 3 && !menu && !run.macon
       const target = Math.max(
         this.minScale,
         Math.min(
@@ -451,7 +585,7 @@ export class Chart {
     // Resample the large geographic rasters once per view, then copy pixel
     // for pixel. Keep moving harbor lights and vessels outside the cache.
     const ground = this.ground
-    const viewKey = [canvas.width, canvas.height, scale, tx, ty, dpr].join()
+    const viewKey = [canvas.width, canvas.height, scale, tx, ty, dpr, run.macon].join()
     if (this.groundKey !== viewKey) {
       if (ground.width !== canvas.width) ground.width = canvas.width
       if (ground.height !== canvas.height) ground.height = canvas.height
@@ -460,13 +594,13 @@ export class Chart {
       g.fillStyle = '#102532'
       g.fillRect(0, 0, ground.width, ground.height)
       g.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * tx, dpr * ty)
-      drawBase(g)
+      drawBase(g, run.macon)
       this.groundKey = viewKey
     }
     c.resetTransform()
     c.drawImage(ground, 0, 0)
     c.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * tx, dpr * ty)
-    drawDetails(c, o.reduced ? 0 : now)
+    drawDetails(c, o.reduced ? 0 : now, run.macon)
     c.setTransform(dpr, 0, 0, dpr, 0, 0)
     c.textAlign = 'center'
     c.textBaseline = 'middle'
@@ -543,8 +677,14 @@ export class Chart {
         width,
         o.reduced ? 0 : now,
         o.reduced ? 0 : 1 - (now - this.flash[edge.service]) / 0.48,
+        run.macon,
       )
 
+    drawOverpasses(c, run, points, o.draft, o.service, size)
+    if (this.drawing && this.stroke?.moved) {
+      const anchor = points[this.stroke.ids.at(-1)!]
+      if (anchor) drawTail(c, anchor, this.stroke.tip, COLORS[o.service] || cyan, width)
+    }
     for (const t of run.trams) {
       const a = t.currentStopId,
         b = t.targetStopId
@@ -555,7 +695,7 @@ export class Chart {
       const start = rail ? (rail.a === a ? rail.start : rail.end) : points[a]
       const end = rail ? (rail.a === a ? rail.end : rail.start) : points[b]
       if (!start || !end) continue
-      const progress = clamp(t.progress + (o.alpha * 0.1) / travelTime(a, b), 0, 1)
+      const progress = clamp(t.progress + (o.alpha * 0.1) / travelTime(a, b, run.macon), 0, 1)
       const dx = end.x - start.x,
         dy = end.y - start.y
       tram(

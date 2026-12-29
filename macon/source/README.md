@@ -1,17 +1,20 @@
-# Signal Harbor
+# Macon
 
-Havenport is a fictional tram network for GitHub Pages. The main game is endless. Keep reliability above zero. Each eight-minute cycle brings another destination contract and two rush hours. After the first cycle demand grows by 55% of the full-city baseline over each subsequent cycle. All 14 sites remain on the same map. A separate eight-minute shift is available from the title screen.
+Run an endless fictional tram network in Macon, Missouri. Every eight-minute cycle brings a new destination contract and two rush hours. After the first cycle, demand grows by 55% of the full-city baseline per cycle. Stay above zero reliability to keep playing.
+
+The map uses simplified U.S. Census Bureau 2024 TIGER/Line® data for Macon County, Missouri. The source URLs for All Lines and Area Hydrography are in src/macon-data.ts. Tram stops and routes are fictional. Opening the old bookmark redirects to /macon/. Earlier saves retain their stop letters, passenger trips, elapsed time and credits. Existing tracks get any necessary permits on the new map.
 
 ## Play
 
-* Start with practice, or skip it. The book opens practice again. Sound is opt-in from the title or Settings.
-* Choose New service, tap two or more distinct stations, then Confirm. Assign a tram to carry passengers. Trams reverse at the last stop.
+* Choose Start game for six guided steps or skip practice. How to play reopens the tutorial. Enable sound from the title or Settings.
+* Drag through the stops you want. Alternatively choose New service and tap each stop. Confirm the draft, then assign one of your two free trams to start the clock. Trams reverse at each end.
+* Lines can meet at stations for free. Crossing elsewhere requires a 4-credit overpass for each pair of links. Review the price before buying. Built overpasses remain yours after edits.
 * Tap a station to see destinations. Transfers require an actual shared station. A crossing alone has no interchange.
 * Select a service and Edit route. Tap stops to extend. Tap a letter in the draft strip to insert, remove or move a stop. Undo affects only the draft. The information button shows riders aboard and retires a service on request.
 * A queue of 9 warns, above 12 costs 0.8 reliability per second. Keep every queue under 9 for five seconds to start recovering 0.4 per second.
 * Four deliveries pay 1 credit. A new slot costs 12, a tram 10, four more seats across a line 8, and a new bridge pair 6. Fleet limits are 4 lines, 8 trams and 16 seats per tram. The optional contract pays 12 credits.
-* The score adds 10 per arrival, 150 per complete contract and 5 per remaining reliability point. Retry preserves the seed. Best scores are separate per mode.
-* Use Tab and Enter for actions, Space for pause when focus is on the map background, Esc to cancel, +/- or pinch to zoom, drag to pan. Planning and dialogs stop the clock. A backgrounded game returns paused. Saves stay in this browser.
+* The score adds 10 per arrival, 150 per complete contract and 5 per remaining reliability point. Retry preserves the seed. Your best score is saved locally.
+* Use Tab and Enter for actions, Space for pause when focus is on the map background, Esc to cancel, and the map arrows to unlock pan and zoom. Planning and dialogs stop the clock. A backgrounded game returns paused. Saves stay in this browser.
 
 ## Build and verify
 
@@ -25,6 +28,7 @@ Install Playwright browsers with npx playwright install --with-deps firefox webk
     node tests/browser.mjs tutorial webkit
     node tests/browser.mjs shift chromium
     node tests/browser.mjs video chromium
+    node tests/drawing.mjs
     node tests/network.mjs
     node tests/perf.mjs
     node tests/library.mjs
@@ -33,7 +37,7 @@ The shift test accelerates animation timestamps. The network test builds a deter
 
 ## Dependencies and rights
 
-The game ships with no third-party JavaScript runtime. The original coast geometry, chart, street patterns, vehicles, lighthouse, UI, library artwork and synthesized Web Audio effects were made for this game. No reference art, recordings or trailer assets are included. Manrope variable Latin from @fontsource-variable/manrope 6.0.0 is licensed under SIL OFL 1.1. Its license accompanies the deployed font.
+The game ships with no third-party JavaScript runtime. The cartographic styling, vehicles, tram emblem, UI, library artwork and synthesized Web Audio effects were made for this game. No reference art, recordings or trailer assets are included. Manrope variable Latin from @fontsource-variable/manrope 6.0.0 is licensed under SIL OFL 1.1. Its license accompanies the deployed font.
 
 | Project reviewed | License | Decision |
 | --- | --- | --- |
@@ -45,4 +49,4 @@ The game ships with no third-party JavaScript runtime. The original coast geomet
 | [TinyQueue 3.0.0](https://github.com/mourner/tinyqueue) | ISC | Omitted. At most 56 nodes and cached source trees make linear frontier scans adequate. |
 | [seedrandom 3.0.5](https://github.com/davidbau/seedrandom) | MIT | Omitted. One serializable 32-bit PRNG state is sufficient. |
 
-The supplied research and [official game page](https://dinopoloclub.com/games/mini-metro/), [press screenshots](https://dinopoloclub.com/press/mini-metro/) and silent launch trailer frames informed studies of pacing, legibility and network growth. Havenport uses its own geometry, destinations, economics and scoring.
+The supplied research and [official game page](https://dinopoloclub.com/games/mini-metro/), [press screenshots](https://dinopoloclub.com/press/mini-metro/) and silent launch trailer frames informed studies of pacing, legibility and network growth. Macon has original destinations, crossing rules, economics and scoring.

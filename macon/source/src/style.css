@@ -122,7 +122,7 @@ small {
 }
 .mint,
 .on,
-h1 span,
+h1,
 em {
   color: var(--mint);
 }
@@ -267,7 +267,7 @@ article {
   line-height: 1.6;
 }
 h1 {
-  font-size: min(8.1vw, 12.4vh, 120px);
+  font-size: min(9.6vw, 14vh, 140px);
   line-height: 0.93;
   letter-spacing: -0.068em;
   text-transform: uppercase;
@@ -917,7 +917,7 @@ nav button.plain {
 @media (max-aspect-ratio: 21/20) {
   article h1 {
     white-space: nowrap;
-    font-size: min(10.3vw, 7vh);
+    font-size: min(18vw, 9vh);
   }
 }
 @media (max-aspect-ratio: 21/20) and (min-height: 720px) {
@@ -963,24 +963,123 @@ nav button.plain {
     margin: 10px 0;
   }
 }
+@media (max-height: 520px) and (min-aspect-ratio: 21/20) {
+  article {
+    width: 36vw;
+    left: 4vw;
+  }
+}
+html,
+#game,
+#map {
+  overscroll-behavior: none;
+}
+#map {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+#tools {
+  display: flex;
+  gap: 6px;
+}
+#tools .primary,
+button.permit {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--ink);
+}
+#tools .primary {
+  background: var(--mint);
+}
+dialog small {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.note.gold {
+  color: var(--gold);
+}
+.note.danger {
+  color: var(--red);
+}
+footer button {
+  font-size: 13px;
+}
+footer svg {
+  color: var(--gold);
+}
+header .controls button {
+  padding: 0;
+  min-width: 44px;
+}
+@media (max-width: 435px) {
+  header {
+    column-gap: 3px;
+  }
+  header .city {
+    font-size: 13px;
+  }
+  header .time {
+    font-size: 12px;
+  }
+  header .city:has(div) {
+    max-width: 74px;
+  }
+}
+@media (max-width: 370px) {
+  header .city {
+    display: none;
+  }
+  header {
+    grid-template-columns: 44px 1fr auto;
+  }
+}
 @media (max-aspect-ratio: 21/20) {
-  h1 span { margin-left: .08em }
+  footer {
+    bottom: max(0.5vh, env(safe-area-inset-bottom));
+  }
+  article {
+    bottom: max(7.6vh, calc(48px + env(safe-area-inset-bottom)));
+  }
+  article .brand {
+    margin-bottom: 12px;
+  }
+  .choices {
+    gap: 6px;
+  }
 }
-.modeLinks {
-  display:flex;
-  justify-content:space-between;
-  gap:4px;
+@media (max-aspect-ratio: 21/20) and (max-height: 780px) {
+  article:has([data-act='resume']) p,
+  article .brand {
+    display: none;
+  }
+  .choices {
+    margin-top: 12px;
+  }
 }
-.choices .modeLinks button {
-  justify-content:center;
-  font-size:14px;
-  padding:0 6px;
-  gap:6px;
+@media (min-aspect-ratio: 21/20) and (max-height: 660px) {
+  footer {
+    display: flex;
+    left: unset;
+    right: max(2vw, var(--edge));
+    bottom: env(safe-area-inset-bottom);
+  }
+  footer small {
+    display: none;
+  }
+  footer button {
+    background: var(--ink);
+    font-size: 12px;
+  }
+  article:has([data-act='resume']) h1 {
+    font-size: 8vh;
+  }
 }
-.modeLinks button:first-child {color:var(--gold)}
-@media(max-height:520px) and (min-aspect-ratio:21/20) {
-  article {width:36vw;left:4vw}
-  .choices .modeLinks button{font-size:12px;padding:0 2px}
-  .modeLinks svg{display:none}
+@media (min-aspect-ratio: 21/20) and (max-height: 350px) {
+  article {
+    top: 57%;
+  }
+  article:has([data-act='resume']) h1 {
+    display: none;
+  }
 }
-@media(max-width:360px){.modeLinks svg{display:none}}

@@ -2,8 +2,6 @@
 // Optional screenshots: PERF_DIR=/tmp node tests/perf.mjs
 // Headless Chromium 156.0.8078.79, 14 stops, 200 active riders and 8 trams,
 // 2 s warmup then 15 s of animation samples per canvas on the Cloud host.
-// 390x420 DPR2 averaged 51.18 fps, p95 frame interval 36.1 ms.
-// 1280x600 DPR1 averaged 51.01 fps, p95 frame interval 33.2 ms.
 // Set CHROMIUM_PATH if using a nonstandard system browser path.
 // Isolated simulation and renderer test. The phone canvas is emulated.
 // Measurements exclude the DOM panels, audio and device thermal constraints.
@@ -44,7 +42,8 @@ try {
       const { create, openStop, commit, assign, tick, spawn } = await import('/src/sim.ts')
       const { Chart } = await import('/src/render.ts')
       const chart = new Chart(document.querySelector('canvas'), () => {})
-      const run = create('RENDERBENCH', true)
+      const run = create('RENDERBENCH', true, false, true, true)
+      run.credits = 500
       const ids = 'ABCDEFGHIJKLMN'
       for (const id of ids.slice(2)) openStop(run, id)
       for (const [id, path] of Object.entries({ A: 'IABDL', B: 'HBEF', C: 'MCFGN', D: 'JAKLD' })) {

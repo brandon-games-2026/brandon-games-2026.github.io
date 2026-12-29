@@ -1,3 +1,4 @@
+import { lakes, roads, highways, rails } from './macon-data'
 import { water, type Point } from './geo'
 
 type Pen = CanvasRenderingContext2D
@@ -263,6 +264,19 @@ function paint(c: Pen, central: boolean) {
   c.fill(ripples)
   c.restore()
   stroke(c, shore, '#74c5c8b0', 1.35)
+  surveyGrid(c)
+  for (const [x, y] of lamps) glow(c, x, y, 17, '#fab76053')
+  rose(c)
+  label(c, 'NORTH QUAYS', 311, 201)
+  label(c, 'OLD TOWN', 174, 538)
+  label(c, 'EAST BANK', 753, 119)
+  label(c, 'SHIPYARD', 856, 519)
+  label(c, 'WEST HEIGHTS', -126, 391, '#95b7be66', 10)
+  label(c, 'OUTER HARBOR', 657, 791, '#93d9df88', 12)
+  label(c, 'HAVEN SOUND', 510, -117, '#93d9df88', 11)
+}
+
+function surveyGrid(c: Pen) {
   const grid = new Path2D(),
     ticks = new Path2D()
   for (let i = -1000; i <= 2000; i += 100) {
@@ -279,16 +293,201 @@ function paint(c: Pen, central: boolean) {
   }
   stroke(c, grid, '#86c3d413', 1)
   stroke(c, ticks, '#83bdcb52', 1)
-  for (const [x, y] of lamps) glow(c, x, y, 17, '#fab76053')
-  rose(c)
-  label(c, 'NORTH QUAYS', 311, 201)
-  label(c, 'OLD TOWN', 174, 538)
-  label(c, 'EAST BANK', 753, 119)
-  label(c, 'SHIPYARD', 856, 519)
-  label(c, 'WEST HEIGHTS', -126, 391, '#95b7be66', 10)
-  label(c, 'OUTER HARBOR', 657, 791, '#93d9df88', 12)
-  label(c, 'HAVEN SOUND', 510, -117, '#93d9df88', 11)
 }
+
+const junctions: Point[] = [
+  [255, 383],
+  [310, 396],
+  [405, 414],
+  [602, 336],
+  [670, 302],
+  [668, 334],
+  [696, 417],
+  [696, 556],
+  [610, 549],
+  [554, 544],
+]
+
+function highwaySign(c: Pen, number: string, x: number, y: number) {
+  c.save()
+  c.translate(x, y)
+  const shape = new Path2D(
+    'M0 -10Q5 -8 9 -10Q13 -7 10 -2Q13 7 4 9L0 11L-4 9Q-13 7 -10 -2Q-13 -7 -9 -10Q-5 -8 0 -10Z',
+  )
+  c.fillStyle = '#122835'
+  c.fill(shape)
+  stroke(c, shape, '#82abb9', 1.4)
+  c.font = 'bold 12px Manrope, system-ui, sans-serif'
+  c.textAlign = 'center'
+  c.fillStyle = '#9fc1ce'
+  c.fillText(number, 0, 4)
+  c.restore()
+}
+
+function paintMacon(c: Pen, central: boolean) {
+  // Decorative farmland, contours and building footprints. The transport
+  // corridors and the two lake outlines use the projected Census data.
+  c.fillStyle = '#102332'
+  c.fillRect(-1000, -1000, 3000, 2700)
+  let seed = 8123
+  const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+  c.save()
+  c.rotate(0.018)
+  for (let y = -1100; y < 1820; y += 90) {
+    for (let x = -1100; x < 2110; x += 90) {
+      if (Math.hypot(x - 611, y - 403) < 252) continue
+      const width = 30 + random() * 55
+      c.fillStyle = random() > 0.45 ? '#132e36' : '#102937'
+      c.fillRect(x, y, width, 88)
+      c.fillStyle = random() > 0.55 ? '#152d36' : '#102732'
+      c.fillRect(x + width + 2, y, 86 - width, 88)
+    }
+  }
+  c.restore()
+  for (const [x, y, r] of [
+    [-195, 314, 227],
+    [82, 195, 146],
+    [249, -64, 149],
+    [320, 302, 76],
+    [442, 68, 70],
+    [515, 185, 37],
+    [728, 56, 71],
+    [993, 177, 92],
+    [208, 515, 76],
+    [435, 561, 43],
+    [108, 703, 130],
+    [846, 726, 123],
+    [1035, 465, 98],
+    [500, 938, 90],
+    [1272, -172, 174],
+    [1502, 870, 166],
+  ])
+    hills(c, x, y, r)
+
+  const streets = new Path2D(roads)
+  const highway = new Path2D(highways)
+  const rail = new Path2D(rails)
+  c.lineJoin = 'round'
+  if (central) {
+    c.save()
+    c.clip(
+      new Path2D('M259 360L499 241L804 267L942 350L958 503L761 555L732 743L478 708L488 568L283 431Z'),
+    )
+    c.setLineDash([8, 2, 6, 3, 11, 2, 4, 2])
+    stroke(c, streets, '#1a3644', 17)
+    c.setLineDash([6, 10, 3, 19])
+    stroke(c, streets, '#162f3c', 19)
+    c.restore()
+  }
+  stroke(c, streets, '#0f2230', 5)
+  stroke(c, streets, '#275061', 1.7)
+  stroke(c, rail, '#0a1d29', 7)
+  c.setLineDash([1.7, 4])
+  stroke(c, rail, '#6d7163', 7)
+  c.setLineDash([])
+  stroke(c, rail, '#858576', 4)
+  stroke(c, rail, '#142b36', 2)
+  stroke(c, highway, '#0b202d', 9)
+  stroke(c, highway, '#427083', 5)
+  stroke(c, highway, '#234656', 2.5)
+
+  const shoreline = new Path2D(lakes.map((ring) => 'M' + ring.join('L') + 'Z').join(''))
+  stroke(c, shoreline, '#0c2330', 7)
+  stroke(c, shoreline, '#2d5558', 4)
+  c.fillStyle = '#13475c'
+  c.fill(shoreline)
+  c.save()
+  c.clip(shoreline)
+  glow(c, 131, 171, 326, '#11849c4d')
+  for (const width of [62, 35, 16]) {
+    stroke(c, shoreline, '#74d3da50', width)
+    stroke(c, shoreline, width === 62 ? '#174f64' : width === 35 ? '#18596b' : '#1a6675', width - 1.6)
+  }
+  const waterMarks = new Path2D()
+  for (let i = 0; i < 980; i++) {
+    waterMarks.rect(random() * 584 - 64, random() * 700 - 282, random() * 11 + 2, 1)
+  }
+  c.fillStyle = '#90dee236'
+  c.fill(waterMarks)
+  c.restore()
+  stroke(c, shoreline, '#72bfc5', 1.05)
+  surveyGrid(c)
+  for (const [x, y] of junctions) {
+    glow(c, x, y, 18, '#fec57653')
+    circle(c, x, y, 1.65)
+    c.fillStyle = '#ffd79b'
+    c.fill()
+  }
+  c.save()
+  c.translate(899, 6)
+  rose(c)
+  c.restore()
+  highwaySign(c, '36', 139, 380)
+  highwaySign(c, '36', 443, 402)
+  highwaySign(c, '36', 877, 286)
+  highwaySign(c, '63', 670, 216)
+  highwaySign(c, '63', 695, 537)
+  label(c, 'DOWNTOWN', 637, 434, '#a6c9d6a6')
+  label(c, 'SUNSET HILLS', 386, 490)
+  label(c, 'EAST SIDE', 840, 410)
+  label(c, 'NORTH END', 573, 201)
+  label(c, 'LONG BRANCH', 143, 167, '#afddebb8', 10)
+  label(c, 'LAKE', 143, 183, '#afddebb8', 10)
+  label(c, 'STATE PARK', 291, 73, '#9fd5cf96', 10)
+  c.save()
+  c.translate(392, 195)
+  c.rotate(-Math.PI / 2)
+  label(c, 'MACON LAKE', 0, 0, '#afddebb8', 9)
+  c.restore()
+}
+
+// A few distant running lights follow the divided section of US Route 36.
+const us36: Point[] = [
+  [-25, 344],
+  [48, 369],
+  [95, 378],
+  [255, 384],
+  [294, 393],
+  [337, 406],
+  [370, 418],
+  [405, 415],
+  [442, 402],
+  [506, 378],
+  [536, 365],
+  [601, 336],
+  [669, 303],
+  [712, 286],
+  [743, 284],
+  [861, 286],
+  [1034, 289],
+]
+
+function traffic(c: Pen, time: number) {
+  c.save()
+  for (let i = 0; i < 9; i++) {
+    const side = i % 2 ? -1 : 1
+    const x = ((((i * 123 + time * (12 + i / 2) * side) % 1058) + 1058) % 1058) - 25
+    const k = us36.findIndex(([u]) => u > x)
+    const [a, b] = us36[k - 1],
+      [u, v] = us36[k]
+    const y = b + ((x - a) * (v - b)) / (u - a) + side * 1.6
+    c.globalAlpha = Math.min(1, (x + 25) / 75, (1034 - x) / 75)
+    c.save()
+    c.translate(x, y)
+    c.rotate(Math.atan2(v - b, u - a))
+    c.scale(side, 1)
+    c.fillStyle = '#c2ebe688'
+    c.fillRect(-3.5, -0.85, 5, 1.7)
+    c.fillStyle = '#f4f2c8'
+    c.fillRect(0, -0.85, 1.7, 1.7)
+    c.restore()
+  }
+  c.restore()
+  launch(c, 163 + Math.sin(time * 0.13) * 7, 239 + Math.cos(time * 0.18) * 5, -0.9, 16)
+  launch(c, 379 + Math.sin(time * 0.15) * 5, 339 + Math.cos(time * 0.16) * 6, 1.85, 13)
+}
+
+let usingMacon = false
 
 function raster(central: boolean) {
   const layer = document.createElement('canvas')
@@ -298,7 +497,8 @@ function raster(central: boolean) {
   const scale = central ? 1.6 : 0.75
   c.scale(scale, scale)
   c.translate(central ? 200 : 1000, central ? 200 : 1000)
-  paint(c, central)
+  if (usingMacon) paintMacon(c, central)
+  else paint(c, central)
   return layer
 }
 
@@ -351,7 +551,14 @@ export function drawMap(c: Pen, time: number) {
   drawDetails(c, time)
 }
 
-export function drawBase(c: Pen) {
+export function drawBase(c: Pen, macon = false) {
+  if (macon !== usingMacon) {
+    // Release the previous city atlas before allocating the next one.
+    if (chart) chart.width = 0
+    if (margins) margins.width = 0
+    chart = margins = undefined
+    usingMacon = macon
+  }
   const m = c.getTransform()
   if (
     m.e > 200 * m.a ||
@@ -366,7 +573,8 @@ export function drawBase(c: Pen) {
   c.drawImage(chart, -200, -200, 1400, 1100)
 }
 
-export function drawDetails(c: Pen, time: number) {
+export function drawDetails(c: Pen, time: number, macon = false) {
+  if (macon) return traffic(c, time)
   c.save()
   c.fillStyle = '#ffc479'
   for (const [x, y] of lamps) {

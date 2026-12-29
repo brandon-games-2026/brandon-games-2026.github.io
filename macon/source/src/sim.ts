@@ -1,4 +1,6 @@
+import { activeCrossings, crossingKey } from './crossings'
 import { crosses, stops } from './geo'
+import { maconCrosses, maconStops } from './macon'
 import { firstLeg } from './routing'
 
 export const DURATION = 480
@@ -71,6 +73,9 @@ export type Run = {
   status: 'tutorial' | 'running' | 'paused' | 'ended'
   practice: boolean
   endless: boolean
+  macon: boolean
+  noCrossings: boolean
+  overpasses: string[]
   cycle: number
   contractCount: number
   stops: Stop[]
@@ -99,8 +104,17 @@ export type Run = {
   tutorialStep?: string
 }
 
-const points = new Map(stops.map((s) => [s.id, s]))
-export function travelTime(a: string, b: string) {
+const harborPoints = new Map(stops.map((s) => [s.id, s]))
+const maconPoints = new Map(maconStops.map((s) => [s.id, s]))
+function stations(macon: boolean) {
+  return macon ? maconPoints : harborPoints
+}
+function bridgeRequired(macon: boolean, a: string, b: string) {
+  return macon ? maconCrosses(a, b) : crosses(a, b)
+}
+
+export function travelTime(a: string, b: string, macon = false) {
+  const points = stations(macon)
   const p = points.get(a)!,
     q = points.get(b)!
   return Math.hypot(p.x - q.x, p.y - q.y) / SPEED
@@ -118,9 +132,9 @@ const destinations = 'EFHGLCABMINDJK'
 function destination(cycle: number) {
   return destinations[(cycle - 1) % destinations.length]
 }
-function contract(cycle: number): Run['contractState'] {
+function contract(cycle: number, macon: boolean): Run['contractState'] {
   const target = 30 + 15 * (cycle - 1)
-  const name = points.get(destination(cycle))!.name
+  const name = stations(macon).get(destination(cycle))!.name
   return {
     label: 'Deliver ' + target + ' riders to ' + name,
     target,
@@ -130,7 +144,13 @@ function contract(cycle: number): Run['contractState'] {
   }
 }
 
-export function create(seed: string, practice = false, endless = false): Run {
+export function create(
+  seed: string,
+  practice = false,
+  endless = false,
+  noCrossings = false,
+  macon = false,
+): Run {
   let rngState = 5381
   for (const c of seed) rngState = (Math.imul(rngState, 33) ^ c.charCodeAt(0)) >>> 0
   const r: Run = {
@@ -140,7 +160,10 @@ export function create(seed: string, practice = false, endless = false): Run {
     t: 0,
     tick: 0,
     practice,
+    macon,
     endless: endless && !practice,
+    noCrossings: noCrossings && !practice,
+    overpasses: [],
     cycle: 1,
     contractCount: 0,
     status: practice ? 'tutorial' : 'running',
@@ -149,13 +172,13 @@ export function create(seed: string, practice = false, endless = false): Run {
     trams: [],
     riders: [],
     credits: 24,
-    freeTramIds: ['T1'],
+    freeTramIds: noCrossings && !practice ? ['T1', 'T2'] : ['T1'],
     unlockedSlots: 1,
     purchasedBridgePairs: [],
     reliability: 100,
     delivered: 0,
     deliveryCreditRemainder: 0,
-    contractState: contract(1),
+    contractState: contract(1, macon),
     transfers: 0,
     spawned: 0,
     totalWait: 0,
@@ -171,7 +194,7 @@ export function create(seed: string, practice = false, endless = false): Run {
   for (const id of practice ? 'AB' : 'ABD') openStop(r, id)
   r.events = []
   if (!practice) {
-    // Early interchange and one cross-harbor opportunity before the first peak.
+    // Open the contract destination and two outlying stops before the first peak.
     r.openings.push('E', ...(random(r) < 0.5 ? 'FH' : 'HF'))
     for (const pool of ['CGIJ', 'KLMN']) {
       const ids = [...pool]
@@ -187,7 +210,7 @@ function signal(r: Run, kind: Feedback['kind'], stopId: string, count = 1) {
   if (count) r.events.push({ kind, stopId, count, t: r.t })
 }
 export function openStop(r: Run, id: string) {
-  const point = points.get(id)
+  const point = stations(r.macon).get(id)
   if (!point || r.status === 'ended') return 'Stop unavailable'
   if (r.stops.some((s) => s.id === id)) return 'Stop already open'
   r.stops.push({
@@ -222,12 +245,12 @@ export function spawn(r: Run, from: string, to: string) {
   return ''
 }
 
-function bridges(ids: string[]) {
+function bridges(ids: string[], macon: boolean) {
   const pairs: string[] = []
   for (let i = 1; i < ids.length; i++) {
     const a = ids[i - 1],
       b = ids[i]
-    if (crosses(a, b)) pairs.push(a < b ? a + b : b + a)
+    if (bridgeRequired(macon, a, b)) pairs.push(a < b ? a + b : b + a)
   }
   return pairs
 }
@@ -235,6 +258,13 @@ function bridges(ids: string[]) {
 function purchaseError(r: Run, cost: number) {
   if (r.status === 'ended') return 'Shift ended'
   return cost > r.credits ? 'Need ' + (cost - r.credits) + ' more credits' : ''
+}
+
+function missingOverpasses(r: Run, replacing?: string, draft: string[] = []) {
+  if (!r.noCrossings) return []
+  const paths = r.services.filter((s) => !s.retiring && s.id !== replacing).map((s) => s.stopIds)
+  paths.push(draft)
+  return activeCrossings(paths, r.macon).filter((key) => !r.overpasses.includes(key))
 }
 
 export function quote(r: Run, id: string, ids: string[]) {
@@ -252,11 +282,12 @@ export function quote(r: Run, id: string, ids: string[]) {
             : s?.tramIds.length && !s.stopIds.some((a) => ids.includes(a))
               ? 'Keep one stop for active trams'
               : ''
-  if (error) return { error, cost: 0 }
-  const rights = bridges(ids).filter((b) => !r.purchasedBridgePairs.includes(b))
+  if (error) return { error, cost: 0, overpasses: [] as string[] }
+  const overpasses = missingOverpasses(r, id, ids)
+  const rights = bridges(ids, r.macon).filter((b) => !r.purchasedBridgePairs.includes(b))
   const slot = !s && r.services.length >= r.unlockedSlots
-  const cost = r.practice ? 0 : rights.length * 6 + (slot ? 12 : 0)
-  return { error: purchaseError(r, cost), cost }
+  const cost = r.practice ? 0 : rights.length * 6 + (slot ? 12 : 0) + overpasses.length * 4
+  return { error: purchaseError(r, cost), cost, overpasses }
 }
 
 // If an edit removes a tram's next stop, finish that leg, unload there,
@@ -285,11 +316,13 @@ function planRejoin(t: Tram, old: string[], ids: string[]) {
   t.rejoin = path
 }
 
-export function commit(r: Run, id: string, ids: string[]) {
-  const { error, cost } = quote(r, id, ids)
+export function commit(r: Run, id: string, ids: string[], buyOverpasses = false) {
+  const { error, cost, overpasses } = quote(r, id, ids)
   if (error) return error
+  if (overpasses.length && buyOverpasses !== true) return 'Build overpasses or reroute the line'
   r.credits -= cost
-  for (const pair of bridges(ids)) {
+  r.overpasses.push(...overpasses)
+  for (const pair of bridges(ids, r.macon)) {
     if (!r.purchasedBridgePairs.includes(pair)) r.purchasedBridgePairs.push(pair)
   }
   let service = r.services.find((s) => s.id === id)
@@ -318,14 +351,15 @@ export function commit(r: Run, id: string, ids: string[]) {
 function launchPoint(r: Run, s: Service) {
   const ids = s.stopIds
   const offset = [0]
-  for (let i = 1; i < ids.length; i++) offset.push(offset[i - 1] + travelTime(ids[i - 1], ids[i]) + 1.2)
+  for (let i = 1; i < ids.length; i++)
+    offset.push(offset[i - 1] + travelTime(ids[i - 1], ids[i], r.macon) + 1.2)
   const cycle = 2 * offset.at(-1)!
   const positions = r.trams
     .filter((t) => t.serviceId === s.id)
     .map((t) => {
       const phase = offset[ids.indexOf(t.currentStopId)] ?? 0
       const passed = t.targetStopId
-        ? 1.2 + t.progress * travelTime(t.currentStopId, t.targetStopId)
+        ? 1.2 + t.progress * travelTime(t.currentStopId, t.targetStopId, r.macon)
         : 1.2 - t.dwellRemaining
       return ((t.direction === 1 ? phase : cycle - phase) + passed + cycle) % cycle
     })
@@ -409,20 +443,28 @@ function city(r: Run) {
     r.nextOpening += 380 + Math.floor(50 * random(r))
   }
   const time = r.endless ? r.t % DURATION : r.t
-  if (time === 0) r.contractState = contract(++r.cycle)
+  if (time === 0) r.contractState = contract(++r.cycle, r.macon)
   r.rush = (time >= 140 && time < 180) || (time >= 360 && time < 410)
-  r.rushIn = r.rush ? 0 : time < 140 ? 140 - time : time < 360 ? 360 - time
-    : r.endless ? DURATION + 140 - time : 999
+  r.rushIn = r.rush
+    ? 0
+    : time < 140
+      ? 140 - time
+      : time < 360
+        ? 360 - time
+        : r.endless
+          ? DURATION + 140 - time
+          : 999
   if (r.tick < r.nextDemand) return
 
   const pick = (to: boolean, except = '') => {
-    // The contract attracts inbound trips. Market Hall and the waterfront send
-    // commuters in concentrated waves at the two rush hours.
+    // The current contract attracts trips. The central interchange and
+    // the district around F send extra commuters at the two rush hours.
+    const commuterZone = stations(r.macon).get('F')!.zone
     const pool = r.stops.filter((s) => s.id !== except)
     for (const s of r.stops)
       if (s.id !== except) {
         if (to && s.id === destination(r.cycle)) pool.push(s, s)
-        if (!to && r.rush && (s.id === 'B' || s.zone === 'Shipyard')) pool.push(s)
+        if (!to && r.rush && (s.id === 'B' || s.zone === commuterZone)) pool.push(s)
       }
     return pool[Math.floor(random(r) * pool.length)].id
   }
@@ -443,7 +485,12 @@ function deliver(r: Run, p: Rider) {
     r.credits++
   }
   const c = r.contractState
-  if (p.destinationId === destination(r.cycle) && !c.complete && !r.practice && ++c.progress === c.target) {
+  if (
+    p.destinationId === destination(r.cycle) &&
+    !c.complete &&
+    !r.practice &&
+    ++c.progress === c.target
+  ) {
     c.complete = true
     r.credits += c.reward
     r.contractCount++
@@ -514,7 +561,7 @@ function move(r: Run) {
   const dwelling: Tram[] = []
   for (const t of r.trams) {
     if (t.targetStopId) {
-      t.progress += 0.1 / travelTime(t.currentStopId, t.targetStopId)
+      t.progress += 0.1 / travelTime(t.currentStopId, t.targetStopId, r.macon)
       if (t.progress < 1) continue
       t.currentStopId = t.targetStopId
       t.targetStopId = null
@@ -595,6 +642,29 @@ export function tick(r: Run) {
   }
 }
 
+// Upgrade a validated live save by matching lettered stops, preserving in-progress trips.
+// Existing lines have already been paid for. Grandfather their intersections
+// and bring older single-tram fleets up to the new starting allowance.
+export function migrateRun(r: Run) {
+  if (!r.macon) {
+    r.macon = true
+    r.contractState.label = contract(r.cycle, true).label
+    for (const s of r.stops) Object.assign(s, maconPoints.get(s.id))
+    r.overpasses = []
+    r.purchasedBridgePairs = [
+      ...new Set([
+        ...r.purchasedBridgePairs.filter(([a, b]) => maconCrosses(a, b)),
+        ...r.services.flatMap((s) => bridges(s.stopIds, true)),
+      ]),
+    ]
+  }
+  r.endless = true
+  r.noCrossings = true
+  r.overpasses.push(...missingOverpasses(r))
+  if (r.trams.length + r.freeTramIds.length < 2) r.freeTramIds.push('T2')
+  return r
+}
+
 // A persisted run is untrusted. Reject it as one unit before any tick, even
 // when an invalid reference wouldn't be followed until a later tram arrival.
 export function validSave(r: Run): boolean {
@@ -604,8 +674,19 @@ export function validSave(r: Run): boolean {
   const serviceId = (id: string) => typeof id === 'string' && Object.hasOwn(COLORS, id)
   const time = (v: number) => Number.isFinite(v) && v >= 0 && v <= r.t
   try {
+    if (r.schemaVersion === 1 && r.macon === undefined) r.macon = false
+    // Both older game modes allowed unrestricted crossings.
+    if (r.schemaVersion === 1 && r.noCrossings === undefined && r.overpasses === undefined) {
+      r.noCrossings = false
+      r.overpasses = []
+    }
     // Preserve in-progress timed games written before endless mode existed.
-    if (r.schemaVersion === 1 && r.endless === undefined && r.cycle === undefined && r.contractCount === undefined) {
+    if (
+      r.schemaVersion === 1 &&
+      r.endless === undefined &&
+      r.cycle === undefined &&
+      r.contractCount === undefined
+    ) {
       r.endless = false
       r.cycle = 1
       r.contractCount = r.contractState.complete ? 1 : 0
@@ -617,6 +698,8 @@ export function validSave(r: Run): boolean {
       typeof r.seed !== 'string' ||
       !/^[A-Z0-9]{1,32}$/.test(r.seed) ||
       typeof r.endless !== 'boolean' ||
+      typeof r.noCrossings !== 'boolean' ||
+      typeof r.macon !== 'boolean' ||
       !int(r.tick, r.endless ? Number.MAX_SAFE_INTEGER : DURATION * 10 - 1) ||
       r.cycle !== 1 + Math.floor(r.tick / (DURATION * 10)) ||
       r.t !== r.tick / 10 ||
@@ -642,7 +725,7 @@ export function validSave(r: Run): boolean {
     )
       return false
     const c = r.contractState
-    const expected = contract(r.cycle)
+    const expected = contract(r.cycle, r.macon)
     if (
       !int(r.contractCount, r.cycle) ||
       !int(r.contractCount - Number(c.complete), r.cycle - 1) ||
@@ -653,6 +736,7 @@ export function validSave(r: Run): boolean {
       c.complete !== (c.progress === c.target)
     )
       return false
+    const points = stations(r.macon)
     const ids = r.stops.map((s) => s.id)
     const all = [...ids, ...r.openings]
     if (
@@ -672,7 +756,7 @@ export function validSave(r: Run): boolean {
           p[0] < p[1] &&
           ids.includes(p[0]) &&
           ids.includes(p[1]) &&
-          crosses(p[0], p[1]),
+          bridgeRequired(r.macon, p[0], p[1]),
       )
     )
       return false
@@ -694,7 +778,7 @@ export function validSave(r: Run): boolean {
         !distinct(s.stopIds) ||
         s.stopIds.length < 2 ||
         !s.stopIds.every((id) => ids.includes(id)) ||
-        !bridges(s.stopIds).every((pair) => r.purchasedBridgePairs.includes(pair)) ||
+        !bridges(s.stopIds, r.macon).every((pair) => r.purchasedBridgePairs.includes(pair)) ||
         s.code !== s.id ||
         s.color !== COLORS[s.id] ||
         !int(s.revision) ||
@@ -705,11 +789,34 @@ export function validSave(r: Run): boolean {
       )
         return false
     }
+    // Purchased permits survive edits and retirement. A historical link over
+    // water must still have its permanent bridge rights as well.
+    if (
+      !strings(r.overpasses) ||
+      !distinct(r.overpasses) ||
+      (!r.noCrossings && r.overpasses.length > 0) ||
+      !r.overpasses.every(
+        (key) =>
+          key.length === 5 &&
+          key === crossingKey(key[0], key[1], key[3], key[4], r.macon) &&
+          key
+            .split(':')
+            .every(
+              ([a, b]) =>
+                ids.includes(a) &&
+                ids.includes(b) &&
+                (!bridgeRequired(r.macon, a, b) || r.purchasedBridgePairs.includes(a + b)),
+            ),
+      ) ||
+      missingOverpasses(r).length > 0
+    )
+      return false
     const fleet = [...r.freeTramIds, ...r.trams.map((t) => t.id)]
     if (
       !strings(r.freeTramIds) ||
       !distinct(fleet) ||
       fleet.length > 8 ||
+      fleet.length < (r.noCrossings ? 2 : 1) ||
       fleet.some((_, i) => !fleet.includes('T' + (i + 1)))
     )
       return false

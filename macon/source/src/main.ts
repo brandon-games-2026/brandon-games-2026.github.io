@@ -1,6 +1,7 @@
 import './style.css'
 import {
   validSave,
+  migrateRun,
   create,
   quote,
   commit,
@@ -17,7 +18,8 @@ import {
   type Run,
 } from './sim'
 import { Chart } from './render'
-import { stops, crosses } from './geo'
+
+import { maconStops, maconCrosses } from './macon'
 import { volume, cue } from './audio'
 import { btn as b, icon as i, clock, link, logo } from './ui'
 
@@ -58,6 +60,7 @@ function store(k: string, value: unknown) {
 }
 const p = load('profile')
 const prefs = {
+  crossingsBest: Number.isSafeInteger(p?.crossingsBest) ? p.crossingsBest : 0,
   endlessBest: Number.isSafeInteger(p?.endlessBest) ? p.endlessBest : 0,
   done: p?.done === true,
   best: Number.isSafeInteger(p?.best) ? p.best : 0,
@@ -86,18 +89,23 @@ function read(): Save | undefined {
     if (!validSave(r)) throw Error()
     const open = (id: string) => r.stops.some((s) => s.id === id)
     if (
-      ![1, 2].includes(data.speed) ||
+      ![0.5, 1, 2].includes(data.speed) ||
       !['', 'A', 'B', 'C', 'D'].includes(data.service) ||
       !(data.chosen === '' || open(data.chosen)) ||
       (data.draft !== undefined &&
-        (!data.service || !Array.isArray(data.draft) || !data.draft.every(open) ||
-         new Set(data.draft).size !== data.draft.length))
-    ) throw Error()
+        (!data.service ||
+          !Array.isArray(data.draft) ||
+          !data.draft.every(open) ||
+          new Set(data.draft).size !== data.draft.length))
+    )
+      throw Error()
+    if (!r.macon) delete data.camera
+    migrateRun(r)
     // Only restore authored labels.
     for (const s of r.stops)
       Object.assign(
         s,
-        stops.find((x) => x.id === s.id),
+        maconStops.find((x) => x.id === s.id),
       )
     return data
   } catch {
@@ -105,13 +113,16 @@ function read(): Save | undefined {
   }
 }
 let saved = read()
-let endless = true
-const modeName = () => endless ? 'Endless' : '8-minute shift'
-const objective = () => endless
-  ? 'Keep reliability above zero as long as you can. Every eight minutes demand grows and a new contract opens.'
-  : 'Keep reliability above zero for eight minutes.'
-const timer = (r:Run) => r.endless ? '∞ ' + clock(r.t) : clock(Math.ceil(DURATION - r.t))
-const chart = new Chart(document.querySelector('canvas')!, pick)
+
+const stopName = (id: string) => maconStops.find((s) => s.id === id)!.name
+let navigate = false
+const crossingRules =
+  'Lines can meet at a station for free. Crossing tracks elsewhere requires a 4-credit overpass. Once built, that crossing is yours to reuse.'
+const starting = () => run.endless && run.tick === 0 && !run.trams.length
+const objective =
+  'Keep reliability above zero. Demand grows and a new contract opens every eight minutes.'
+const timer = (r: Run) => '∞ ' + clock(r.t)
+const chart = new Chart(document.querySelector('canvas')!, pick, drawRoute)
 let run: Run,
   menu = true,
   paused = false,
@@ -144,7 +155,8 @@ function toast(text: string) {
   clearTimeout(message)
   message = window.setTimeout(() => el.classList.remove('show'), 3200)
 }
-function dialog(title: string, body: string, tag = 'Havenport', close = true) {
+function dialog(title: string, body: string, tag = 'Macon', close = true) {
+  chart.cancelGesture()
   modal.innerHTML = `<div class="row"><small>${tag}</small>${close ? b('close', i('close'), 'plain', 'Close') : ''}</div><h2 id="title">${title}</h2>${body}`
   if (!modal.open) modal.showModal()
 }
@@ -152,30 +164,32 @@ function landing() {
   save()
   modal.close()
   menu = true
+  navigate = false
   step = 0
   clearEdit()
-  run = create('DISPLAY', true)
-  for (const id of 'CDEFGH') openStop(run, id)
-  for (const [id, path] of Object.entries({ A: 'ABD', B: 'HBEF', C: 'CFG' })) {
+
+  run = create('DISPLAY', true, false, false, true)
+  for (const id of 'CDEFGHI') openStop(run, id)
+  for (const [id, path] of Object.entries({ A: 'IFDAB', B: 'HDE', C: 'ECBG' })) {
     commit(run, id, [...path])
     assign(run, id)
   }
-  for (let n = 0; n < 22; n++) tick(run)
+  for (let n = 0; n < 26; n++) tick(run)
   document.body.classList.add('landing')
   paint(targets, '')
   home.hidden = false
   home.innerHTML = `<nav>${link}<div>${b('sound', i(prefs.level ? 'sound' : 'mute'), 'plain', 'Toggle sound')}${b('settings', i('settings'), 'plain', 'Settings')}</div></nav>
- <article><div class="brand">${logo}<small>Havenport<br>Transit Authority</small></div>
- <h1>Signal <br><span>Harbor</span></h1>
- <p>Design tram lines across a growing port city.<br>Keep Havenport moving through rush hour.</p>
+ <article><div class="brand">${logo}<small>Missouri<br>Transit Authority</small></div>
+ <h1>Macon</h1>
+ <p>Draw tram lines and keep the city moving.<br>Share stops or buy overpasses to cross.</p>
  <div class="choices">
  ${saved ? b('resume', 'Continue · ' + timer(saved.run) + i('arrow'), 'primary') : ''}
- ${b('start', (saved ? 'New endless run' : 'Start endless') + i('arrow'), saved ? '' : 'primary')}
- <div class="modeLinks">${b('timed','8-minute shift','plain')}${b('how', i('book') + ' How to play', 'plain')}</div>
+ ${b('start', (saved ? 'New run' : 'Start game') + i('arrow'), saved ? '' : 'primary')}
+ ${b('how', i('book') + ' How to play', 'plain')}
  </div></article>
- <footer><small>Havenport &nbsp; / &nbsp; 01</small><small>${prefs.endlessBest ? 'Endless best &nbsp; ' + prefs.endlessBest : '48° 26′ N &nbsp; 123° 21′ W'}</small></footer>`
+ <footer><small>Macon, MO &nbsp; / &nbsp; No Crossings</small><small>${prefs.crossingsBest ? 'Best &nbsp; ' + prefs.crossingsBest : 'Endless'}</small></footer>`
   if (blocked) toast('Storage unavailable. This session won’t be saved.')
-  if (corrupt) toast('Save unavailable. Starting a new shift replaces it.')
+  if (corrupt) toast('Save unavailable. Starting a new run replaces it.')
 }
 function clearEdit() {
   draft = undefined
@@ -188,6 +202,7 @@ function begin(r: Run) {
   modal.close()
   home.hidden = true
   menu = false
+  navigate = false
   paused = false
   speed = 1
   step = 0
@@ -206,21 +221,21 @@ function live(s = seed()) {
     profile()
   }
   corrupt = false
-  begin(create(s, false, endless))
+  begin(create(s, false, true, true, true))
 }
 function welcome() {
   dialog(
-    'Keep the city moving',
-    `<p>Connect stops, assign trams and get riders to their destinations before queues overflow.</p>
- <p>Learn by running two lines in Havenport. Take your time. Reliability is protected in practice.</p>
- ${b('practice', 'Begin practice ' + i('arrow'), 'primary')}${b('skip', 'Skip to ' + modeName(), 'plain')}`,
-    'Guided practice &nbsp; / &nbsp; 6 steps',
+    'Keep Macon moving',
+    `<p>Drag from one stop to the next, then send a tram. Numbers on stops count waiting riders. Keep queues short to stay in service.</p>
+ <p>Meet at shared stops for free. To cross tracks elsewhere, buy an overpass for 4 credits.</p>
+ ${b('practice', 'Begin practice ' + i('arrow'), 'primary')}${b('skip', 'Skip practice', 'plain')}`,
+    'No Crossings &nbsp; / &nbsp; 6 practice steps',
   )
 }
 function settings() {
   dialog(
     'Settings',
-    `<label>Harbor ambience &amp; effects <input aria-label="Volume" type="range" value="${prefs.level}" min="0" max="100"></label>
+    `<label>City ambience &amp; effects <input aria-label="Volume" type="range" value="${prefs.level}" min="0" max="100"></label>
  ${b('sound', i(prefs.level ? 'sound' : 'mute') + (prefs.level ? 'Mute sound' : 'Enable sound'))}
  ${b('motion', 'Reduce motion · ' + (prefs.reduced ? 'On' : 'Off'))}
  ${b('how', 'Replay tutorial')}${b('close', 'Done', 'primary')}`,
@@ -237,25 +252,24 @@ function syncSound() {
 }
 function options() {
   dialog(
-    step?'Practice':modeName(),
-    `<p>${step?'Practice is protected.':objective()} A stop warns at 9 waiting and loses reliability above 12. Keep all queues below 9 to recover.</p>
- <p>Every four deliveries earn 1 credit. Bridges cost 6 per new crossing. Shared stops allow transfers.</p>
- ${b('close', 'Back to map', 'primary')}${b('settings', 'Settings')}${b('restart', 'Restart ' + (step ? 'practice' : 'this seed'))}${b('home', 'Main menu')}${link}`,
+    step ? 'Practice' : 'No Crossings',
+    `<p>${step ? 'Practice is protected.' : objective} Stop numbers count waiting riders. A stop warns at 9 waiting and loses reliability above 12. Keep all queues below 9 to recover.</p>
+ <p>Every four deliveries earn 1 credit. Water bridges cost 6 credits per link. Shared stops allow transfers.</p><p>${crossingRules}</p><p>Drag from a stop to draw. Use the arrows on the map to unlock pan and zoom.</p>
+ ${b('close', 'Back to map', 'primary')}${b('legend', 'What the numbers mean')}${b('settings', 'Settings')}${b('restart', 'Restart ' + (step ? 'practice' : 'this seed'))}${b('home', 'Main menu')}${link}`,
   )
 }
 function report() {
   const r = run,
     a = recap(r),
-    won = r.reliability > 0,
     points = score(r)
-  const record = r.endless ? 'endlessBest' : 'best'
+  const record = 'crossingsBest'
   prefs[record] = Math.max(points, prefs[record])
   profile()
   store('live', null)
   saved = undefined
-  cue(won ? 'win' : 'alert')
+  cue('alert')
   dialog(
-    won ? 'Shift complete' : 'Service suspended',
+    'Service suspended',
     `<div class="score">${points.toLocaleString()}<small>Best &nbsp; ${prefs[record].toLocaleString()}</small></div>
  ${Object.entries({
    'Riders delivered': r.delivered,
@@ -263,13 +277,15 @@ function report() {
    'Still travelling': a.stranded,
    'Average wait': r.delivered ? a.avgWait.toFixed(1) + ' s' : '—',
    Reliability: Math.round(r.reliability) + '%',
-   ...(r.endless ? {'Time in service':clock(r.t),'Contracts completed':r.contractCount} : {Contract: r.contractState.progress + ' / ' + r.contractState.target}),
+   'Time in service': clock(r.t),
+   'Contracts completed': r.contractCount,
+   'Overpasses built': r.overpasses.length,
  })
    .map(([k, v]) => `<div class="stat">${k}<strong>${v}</strong></div>`)
    .join('')}
- <p>${won ? '' : 'Reliability reached zero. '}${a.busiest} had the heaviest queues. ${r.services.length ? 'Try a shorter line or an extra tram there.' : 'Build a line and dispatch your free tram early.'}</p>
- ${b('retry', 'Retry same seed', 'primary')}${b('newLive', endless ? 'New endless run' : 'New shift')}${b('home', 'Main menu', 'plain')}${link}`,
-    modeName() + ' &nbsp; / &nbsp; ' + r.seed,
+ <p>Reliability reached zero. ${a.busiest} had the heaviest queues. ${r.services.length ? 'Try a shorter line or an extra tram there.' : 'Build a line and dispatch your free tram early.'}</p>
+ ${b('retry', 'Retry same seed', 'primary')}${b('newLive', 'New run')}${b('home', 'Main menu', 'plain')}${link}`,
+    'Macon' + ' &nbsp; / &nbsp; ' + r.seed,
     false,
   )
 }
@@ -299,8 +315,8 @@ function stage(n: number) {
     cue('win')
     dialog(
       'Ready for service',
-      `<p>You linked five stops, delivered a rider across two lines and cleared Market Hall’s surge.</p>
-  <p>${objective()} Earn 1 credit per 4 deliveries. Complete the Central contract for 12 more. Spend credits on trams, capacity, new lines or bridges.</p>${b('next', saved?'Resume live service':'Start ' + modeName(), 'primary')}${b('home', 'Main menu', 'plain')}`,
+      `<p>You linked five stops, delivered a rider across two lines and cleared the surge at ${stopName('B')}.</p>
+  <p>${crossingRules}</p><p>${objective} Earn 1 credit per 4 deliveries. Complete the ${stopName('E')} contract for 12 more. Spend credits on trams, capacity, new lines or bridges.</p>${b('next', saved ? 'Resume live service' : 'Start No Crossings', 'primary')}${b('home', 'Main menu', 'plain')}`,
       'Practice complete',
       false,
     )
@@ -324,21 +340,25 @@ function guide() {
   ][step]
   const copy = [
     '',
-    'Choose New service. Tap A · Quay West, then B · Market Hall. Confirm the route.',
+    draft?.length === 2
+      ? 'Your teal line links A and B. Press Confirm.'
+      : `Drag from A · ${stopName('A')} to B · ${stopName('B')}. Or choose New service and tap both stops.`,
     run.trams.length
-      ? 'Your tram is boarding at Quay West.'
+      ? `Your tram is boarding at ${stopName('A')}.`
       : 'Select Service A, then assign your free tram.',
     `A’s queue shows riders waiting for B. Watch them arrive. Delivered ${run.delivered} / 3. Try 2× speed.`,
-    'Old Gate opened. Select Service A → Edit route → D. Confirm, or cancel to try again.',
+    draft?.length === 3
+      ? 'Choose Confirm to extend your line.'
+      : `Drag from B to D · ${stopName('D')}, then Confirm. Or choose A → Edit route and tap D.`,
     !f
-      ? 'Create a new service from B · Market Hall through E · Central to F · Ferry Pier.'
+      ? `Draw a second line from B through E to F · ${stopName('F')}. Confirm to build the bridge.`
       : !f.tramIds.length
         ? 'Select Service B and assign a free tram to open the interchange.'
         : run.transfers
           ? 'The rider changed at B. Follow the amber tram to F.'
           : 'A rider needs F. They’ll leave the teal tram at B to board amber.',
     !acted
-      ? 'Market Hall has 14 waiting. Above 12 hurts reliability. Select Service B and add a tram or seats.'
+      ? `${stopName('B')} has 14 waiting. Above 12 hurts reliability. Select Service B and add a tram or seats.`
       : 'Keep B below 9 waiting for five seconds. The extra capacity will clear the queue.',
     'Practice complete',
   ][step]
@@ -348,7 +368,7 @@ function guide() {
       : 'Choose Confirm to open the line.'
     : [
         '',
-        'Use the + button below the map.',
+        'Start on A, slide to B and lift. Use Confirm to keep your line.',
         run.trams.length ? 'Press 1× to run.' : 'Tap A in the dock, then Assign tram.',
         'A tram boards only riders going its way.',
         'Use the A card below, then Edit route.',
@@ -368,15 +388,24 @@ function editor() {
   const bridge = path.some(
     (a, j) =>
       j &&
-      crosses(a, path[j - 1]) &&
+      maconCrosses(a, path[j - 1]) &&
       !run.purchasedBridgePairs.includes([a, path[j - 1]].sort().join('')),
   )
+  const count = q.overpasses.length
+  const details = [
+    count ? count + ' overpass' + (count > 1 ? 'es' : '') + ' · ' + count * 4 + ' cr' : '',
+    bridge ? 'Water bridge · ' + (step ? 'free' : '6 cr per link') : '',
+    !current() && run.services.length >= run.unlockedSlots ? 'New service · 12 cr' : '',
+  ]
+    .filter(Boolean)
+    .join('  /  ')
   return `<div class="editor" style="--line:${COLORS[service]}">
  <div class="order"><strong>Line ${service}</strong>${path.map((id, j) => b('at-' + j, id, 'chip', 'Edit stop ' + id)).join('')}
- <span>${insert >= 0 ? 'Insert at ' + (insert + 1) : path.length < 2 ? 'Tap stops' : step ? '' : 'Tap letters to edit'}</span></div>
+ <span>${insert >= 0 ? 'Insert at ' + (insert + 1) : path.length < 2 ? 'Drag or tap stops' : step ? '' : 'Tap letters to edit'}</span></div>
  <div class="actions">${b('cancel', i('close'), '', 'Cancel')}${b('undo', i('undo'), '', 'Undo')}
- ${b('confirm', 'Confirm' + (q.cost ? ' · ' + q.cost + ' cr' : ''), 'primary')}</div></div>
- ${(q.error && path.length >= 2) || bridge ? '<div class="note">' + (q.error || 'New bridge included · ' + (step ? 'free in practice' : '6 cr per crossing')) + '</div>' : ''}`
+ ${b('confirm', (count ? 'Review crossing' : 'Confirm') + (q.cost ? ' · ' + q.cost + ' cr' : ''), count ? 'permit' : 'primary')}</div></div>
+ ${details ? '<div class="note gold">' + details + '</div>' : ''}
+ ${q.error && path.length >= 2 ? '<div class="note danger">' + q.error + '</div>' : ''}`
 }
 function dock() {
   if (draft) return editor()
@@ -429,25 +458,31 @@ function status() {
     urgent = run.stops
       .filter((s) => s.waiting.length >= 9)
       .sort((a, b) => b.waiting.length - a.waiting.length)[0]
-  const info = urgent
-    ? `${urgent.name} · ${urgent.waiting.length}/12 waiting ${urgent.overloadSeconds ? ' · ' + Math.floor(urgent.overloadSeconds) + 's over' : ''}`
-    : run.rush
-      ? 'Rush hour · Increased demand'
-      : run.rushIn <= 15
-        ? 'Rush hour in ' + Math.ceil(run.rushIn) + 's'
-        : !run.services.length
-          ? 'Link A, B and D to start.'
-          : run.services.some((s) => !s.tramIds.length)
-            ? 'Select an idle service and assign a tram.'
-            : run.stops.some((t) => !run.services.some((s) => s.stopIds.includes(t.id)))
-              ? 'Unserved · ' +
-                run.stops
-                  .filter((t) => !run.services.some((s) => s.stopIds.includes(t.id)))
-                  .map((s) => s.id)
-                  .join(' · ')
-              : run.endless ? 'Cycle ' + run.cycle + ' · ' + score(run).toLocaleString() + ' pts' : 'All stops linked'
+  const info = starting()
+    ? run.services.length
+      ? 'Assign your first tram to start the clock.'
+      : 'Drag A → B → D to draw. Take your time.'
+    : urgent
+      ? `${urgent.name} · ${urgent.waiting.length}/12 waiting ${urgent.overloadSeconds ? ' · ' + Math.floor(urgent.overloadSeconds) + 's over' : ''}`
+      : run.rush
+        ? 'Rush hour · Increased demand'
+        : run.rushIn <= 15
+          ? 'Rush hour in ' + Math.ceil(run.rushIn) + 's'
+          : !run.services.length
+            ? 'Link A, B and D to start.'
+            : run.services.some((s) => !s.tramIds.length)
+              ? 'Select an idle service and assign a tram.'
+              : run.stops.some((t) => !run.services.some((s) => s.stopIds.includes(t.id)))
+                ? 'Unserved · ' +
+                  run.stops
+                    .filter((t) => !run.services.some((s) => s.stopIds.includes(t.id)))
+                    .map((s) => s.id)
+                    .join(' · ')
+                : run.endless
+                  ? 'Cycle ' + run.cycle + ' · ' + score(run).toLocaleString() + ' pts'
+                  : 'All stops linked'
   return `<div class="summary"><div class="notice ${urgent ? 'danger' : ''}">${info}</div>
- <button class="contract" data-act="contract">${i('task')}${c.complete ? 'Contract complete · +12 cr' : c.label.replace(' riders','')} <progress max="${c.target}" value="${c.progress}"></progress>${c.progress}/${c.target}</button></div>`
+ <button class="contract" data-act="contract">${i('task')}${c.complete ? 'Contract complete · +12 cr' : c.label.replace(' riders', '')} <progress max="${c.target}" value="${c.progress}"></progress>${c.progress}/${c.target}</button></div>`
 }
 function hud() {
   if (menu) return
@@ -455,14 +490,66 @@ function hud() {
     `<div class="metric ${color}"><small>${name}</small><strong>${value}</strong></div>`
   paint(
     header,
-    `${b('options', i('menu'), 'plain', 'Shift menu')}<div class="city">${logo}<div>Havenport<small>${step ? 'Practice' : run.endless ? 'Endless · Cycle ' + run.cycle : 'Shift · ' + run.seed}</small></div></div>
+    `${b('options', i('menu'), 'plain', 'Shift menu')}<div class="city">${logo}<div>Macon<small>${step ? 'Practice' : 'No Crossings · ' + run.cycle}</small></div></div>
  <div class="metrics">${metric('Delivered', '' + run.delivered, 'mint')}${metric('Reliability', Math.ceil(run.reliability) + '%', run.reliability < 60 ? 'danger' : '')}${metric('Credits', '' + run.credits, 'gold')}</div>
- <div class="time">${draft ? 'Planning' : paused ? 'Paused' : step ? 'Practice' : timer(run)}</div>
- <div class="controls">${b('pause', i(paused ? 'play' : 'pause'), paused ? 'primary' : '', paused ? 'Resume' : 'Pause')}${[1, 2].map((n) => b('speed' + n, n + '×', !paused && n === speed ? 'on' : '')).join('')}</div>`,
+ <div class="time">${draft ? 'Planning' : paused ? 'Paused' : step ? 'Practice' : starting() ? 'Ready' : timer(run)}</div>
+ <div class="controls">${b('pause', i(paused ? 'play' : 'pause'), paused ? 'primary' : '', paused ? 'Resume' : 'Pause')}${b('slow', '½×', !paused && speed === 0.5 ? 'on' : '', 'Half speed')}${[1, 2].map((n) => b('speed' + n, n + '×', !paused && n === speed ? 'on' : '')).join('')}</div>`,
   )
   paint(panel, (step ? guide() : status()) + dock())
   paint(targets, run.stops.map((s) => b('stop-' + s.id, '', 'point', s.id + ' · ' + s.name)).join(''))
-  paint($('#tools'), b('fit', i('fit'), '', 'Fit map'))
+  paint(
+    $('#tools'),
+    navigate
+      ? b('fit', i('fit'), '', 'Fit map') +
+          b('navigate', i('edit') + ' Draw', 'primary', 'Return to drawing')
+      : b('navigate', i('move'), '', 'Unlock pan and zoom'),
+  )
+}
+// A gesture changes only the draft. No construction or purchase happens on release.
+function drawRoute(ids: string[]) {
+  if (menu || modal.open || navigate || ids.length < 2 || run.status === 'ended') return
+  idle = performance.now()
+  const anchor = ids[0]
+  const selected = step === 4 ? run.services[0] : current()
+  const extend =
+    !draft &&
+    selected &&
+    !selected.retiring &&
+    (selected.stopIds[0] === anchor || selected.stopIds.at(-1) === anchor)
+  const line = draft
+    ? service
+    : extend
+      ? selected!.id
+      : Object.keys(COLORS).find((id) => !run.services.some((s) => s.id === id))
+  if (!line) return toast('All lines are in use. Select one to edit it.')
+  const path = draft ?? (extend ? selected!.stopIds : [])
+  if (path.length && insert < 0 && path[0] !== anchor && path.at(-1) !== anchor)
+    return toast('Start at either end of your draft.')
+  if (ids.slice(1).some((id) => path.includes(id)))
+    return toast('Use Undo or tap a letter to edit your route.')
+  const added = ids.filter((id) => !path.includes(id))
+  if (!added.length) return toast('Draw to a new stop to extend this line.')
+  const next = [...path]
+  if (insert >= 0) next.splice(insert, 0, ...added)
+  else if (path.length > 1 && path[0] === anchor) next.unshift(...added.reverse())
+  else next.push(...added)
+  if (step && (![1, 4, 5].includes(step) || line !== expected() || !route().startsWith(next.join('')))) {
+    hint = true
+    hud()
+    return toast(
+      [1, 4, 5].includes(step)
+        ? 'Draw ' + [...route()].join(' → ') + '.'
+        : 'Follow the highlighted step first.',
+    )
+  }
+  if (!draft) clearEdit()
+  history.push([...path])
+  draft = next
+  insert = -1
+  service = line
+  cue()
+  hud()
+  save()
 }
 function pick(id: string) {
   if (menu || modal.open) return
@@ -544,6 +631,7 @@ function action(id: string) {
   cue()
   const [cmd, arg] = id.split('-')
   const s = current()
+  if (cmd !== 'navigate' && cmd !== 'fit') navigate = false
   if (cmd === 'stop') return pick(arg)
   if (cmd === 'select') {
     if (step && arg !== expected()) {
@@ -560,30 +648,36 @@ function action(id: string) {
     rearrange(Number(arg), cmd)
   } else
     switch (cmd) {
-      case 'timed':
+      case 'legend':
+        dialog(
+          'What the numbers mean',
+          `<p><strong>Stop badges</strong> count waiting riders. At 9 the stop warns you. Above 12 you lose reliability. Clear queues below 9 for five seconds to recover.</p>
+          <p><strong>Delivered</strong> counts finished journeys. <strong>Reliability</strong> ends the run at 0%. <strong>Credits</strong> pay for construction and trams.</p>
+          <p><strong>${run.contractState.progress} / ${run.contractState.target}</strong> tracks the current contract. Complete it for ${run.contractState.reward} credits.</p>
+          <p><strong>½×, 1× and 2×</strong> change the pace. The clock counts time in service. The small highway shields on the map mark US 36 and US 63.</p>${b('options', 'Back', 'primary')}`,
+        )
+        break
       case 'start':
-        endless = cmd==='start'
         if (!prefs.done) welcome()
         else if (saved)
           dialog(
-            'Replace saved shift?',
-            b('newLive', 'Start ' + modeName(), 'primary') + b('close', 'Cancel'),
+            'Replace your saved run?',
+            b('newLive', 'Start new run', 'primary') + b('close', 'Cancel'),
           )
         else live()
         break
       case 'how':
-        if(menu)endless=true
         save()
         welcome()
         break
       case 'practice':
-        begin(create('TRAINING', true))
+        begin(create('TRAINING', true, false, false, true))
         break
       case 'skip':
         if (saved)
           dialog(
             'Resume live service?',
-            b('resume', 'Continue saved shift', 'primary') + b('newLive', 'Start ' + modeName()),
+            b('resume', 'Continue saved run', 'primary') + b('newLive', 'Start new run'),
           )
         else {
           prefs.done = true
@@ -592,10 +686,17 @@ function action(id: string) {
         }
         break
       case 'next':
-        if (saved) { action('resume'); return }
+        if (saved) {
+          action('resume')
+          return
+        }
         live()
         break
       case 'newLive':
+        if (!prefs.done) {
+          prefs.done = true
+          profile()
+        }
         live()
         break
       case 'retry':
@@ -603,7 +704,7 @@ function action(id: string) {
         break
       case 'resume': {
         const old = saved!
-        endless=old.run.endless
+
         begin(old.run)
         chart.restore(old.camera)
         service = old.service
@@ -617,9 +718,9 @@ function action(id: string) {
         landing()
         break
       case 'restart':
-        if (step) begin(create('TRAINING', true))
+        if (step) begin(create('TRAINING', true, false, false, true))
         else
-          dialog('Restart this shift?', b('retry', 'Restart same seed', 'primary') + b('close', 'Cancel'))
+          dialog('Restart this run?', b('retry', 'Restart same seed', 'primary') + b('close', 'Cancel'))
         break
       case 'close':
         modal.close()
@@ -643,6 +744,11 @@ function action(id: string) {
         profile()
         settings()
         break
+      case 'navigate':
+        chart.cancelGesture()
+        navigate = !navigate
+        if (navigate) toast('Drag or pinch the map. Choose Draw when ready.')
+        break
       case 'fit':
         chart.reset()
         break
@@ -660,9 +766,10 @@ function action(id: string) {
       case 'pause':
         paused = !paused
         break
+      case 'slow':
       case 'speed1':
       case 'speed2':
-        speed = Number(cmd.at(-1))
+        speed = cmd === 'slow' ? 0.5 : Number(cmd.at(-1))
         paused = false
         break
       case 'new':
@@ -681,12 +788,36 @@ function action(id: string) {
         else if (history.length) draft = history.pop()
         else toast('No edits to undo.')
         break
+      case 'purchase':
       case 'confirm': {
         if (step && draft!.join('') !== route()) {
           toast('Connect ' + [...route()].join(' → ') + ' first.')
           break
         }
-        const err = commit(run, service, draft!)
+        const q = quote(run, service, draft!)
+        if (q.overpasses.length && cmd !== 'purchase' && !q.error) {
+          const count = q.overpasses.length
+          const locations = q.overpasses
+            .map((k) =>
+              k
+                .split(':')
+                .map((pair) => [...pair].join('–'))
+                .join(' × '),
+            )
+            .join(', ')
+          dialog(
+            count === 1 ? 'Build an overpass?' : 'Build ' + count + ' overpasses?',
+            `<p>${locations}</p><p>Each crossing costs 4 credits. Riders stay on their own line. To transfer, use a shared stop instead.</p>
+            <div class="stat">Overpasses<strong>${4 * count} cr</strong></div>
+            ${q.cost > 4 * count ? '<div class="stat">Other construction<strong>' + (q.cost - 4 * count) + ' cr</strong></div>' : ''}
+            <div class="stat">Remaining balance<strong>${run.credits - q.cost} cr</strong></div>
+            ${b('purchase', 'Buy & confirm · ' + q.cost + ' cr', 'permit')}${b('close', 'Keep editing')}`,
+            'No Crossings',
+          )
+          return
+        }
+        if (cmd === 'purchase') modal.close()
+        const err = commit(run, service, draft!, cmd === 'purchase')
         if (err) {
           toast(err)
           break
@@ -751,8 +882,8 @@ function action(id: string) {
       case 'contract':
         dialog(
           run.contractState.label,
-          `<p>Earn ${run.contractState.reward} credits for finishing this optional contract. ${run.t<45?'Central opens at 00:45.':''}</p>
-          <p>${run.endless?'Cycle '+run.cycle+' · Next contract in '+clock(Math.ceil(DURATION-run.t%DURATION))+' · '+run.contractCount+' completed.':'Protect reliability until time runs out.'}</p>` +
+          `<p>Earn ${run.contractState.reward} credits for finishing this optional contract. ${run.t < 45 ? stopName('E') + ' opens at 00:45.' : ''}</p>
+          <p>${'Cycle ' + run.cycle + ' · Next contract in ' + clock(Math.ceil(DURATION - (run.t % DURATION))) + ' · ' + run.contractCount + ' completed.'}</p>` +
             b('close', 'Back to map', 'primary'),
           'Service contract',
         )
@@ -788,9 +919,11 @@ document.addEventListener('keydown', (e) => {
       hud()
     } else options()
   }
-  if (e.key === '+' || e.key === '-') chart.zoom(e.key === '+' ? 1.25 : 0.8)
+  if (navigate && (e.key === '+' || e.key === '-')) chart.zoom(e.key === '+' ? 1.25 : 0.8)
 })
+window.addEventListener('resize', () => chart.cancelGesture())
 function suspend() {
+  chart.cancelGesture()
   if (!menu) {
     paused = true
     save()
@@ -807,11 +940,11 @@ function advance() {
     return
   }
   const over = run.stops.some((s) => s.waiting.length >= 9)
-  const cycle=run.cycle
+  const cycle = run.cycle
   tick(run)
-  if(run.cycle!==cycle){
+  if (run.cycle !== cycle) {
     cue('win')
-    toast('Cycle '+run.cycle+' · Demand rising · '+run.contractState.label)
+    toast('Cycle ' + run.cycle + ' · Demand rising · ' + run.contractState.label)
     save()
   }
   if (!over && run.stops.some((s) => s.waiting.length >= 9)) cue('alert')
@@ -840,7 +973,15 @@ function frame(now: number) {
     toast('Paused after interruption.')
     hud()
   }
-  const moving = !modal.open && (menu || (!paused && !draft && run.status !== 'ended' && !(step === 6 && !acted)))
+  const moving =
+    !modal.open &&
+    (menu ||
+      (!paused &&
+        !draft &&
+        !starting() &&
+        !chart.drawing &&
+        run.status !== 'ended' &&
+        !(step === 6 && !acted)))
   if (!document.hidden && moving) {
     acc += Math.min(dt, 0.35) * (menu ? 0.72 : speed)
     let redraw = false
@@ -851,14 +992,23 @@ function frame(now: number) {
     }
     if (redraw && !menu) hud()
   } else acc = 0
-  if (step && !hint && !modal.open && now - idle > 12000) {
+  if (step && !chart.drawing && !hint && !modal.open && now - idle > 12000) {
     hint = true
     hud()
   }
   chart.draw(run, {
+    allowed: step ? route() : undefined,
+    navigate,
+    insert,
     draft,
-    service,
-    highlight: nextStop() || (step === 6 ? 'B' : ''),
+    service: step === 4 && !draft ? 'A' : service,
+    highlight:
+      nextStop() ||
+      (step === 6 || (step === 4 && !draft) || (step === 5 && !draft && run.services.length === 1)
+        ? 'B'
+        : (step === 1 && !draft) || (starting() && !draft && !run.services.length)
+          ? 'A'
+          : ''),
     selected: chosen,
     reduced: prefs.reduced,
     alpha: Math.min(1, acc * 10),

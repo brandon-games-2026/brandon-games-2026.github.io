@@ -31,12 +31,12 @@ console.log(
 )
 await app.close()
 assert(validSave(r))
-const dir = process.env.QA_DIR || '/tmp/signal-checks'
+const dir = process.env.QA_DIR || '/tmp/macon-checks'
 mkdirSync(dir, { recursive: true })
 const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' })
 try {
   const p = await b.newPage()
-  await p.goto(process.env.URL || 'http://127.0.0.1:3000/signal-harbor/')
+  await p.goto(process.env.URL || 'http://127.0.0.1:3000/macon/')
   await p.evaluate(
     (run) =>
       localStorage.setItem(
@@ -82,7 +82,7 @@ try {
   await p.keyboard.press('Escape')
   await press('new')
   await press('stop-A')
-  await press('stop-B')
+  await press('stop-J')
   await press('confirm')
   await p.keyboard.press('Escape')
   await p.locator('button:focus').evaluateAll((els) => els.forEach((el) => el.blur()))
@@ -91,19 +91,19 @@ try {
   console.log(await p.locator('header').innerText())
   assert.equal((await p.locator('.time').innerText()) !== 'Paused', true)
   await press('speed2')
-  await p.locator('.contract').filter({hasText:'Ferry Pier'}).waitFor({timeout:40000})
+  await p.locator('.contract').filter({ hasText: 'Long Branch' }).waitFor({ timeout: 40000 })
   await p.waitForTimeout(1700)
-  await p.screenshot({path:dir+'/cycle2.png'})
+  await p.screenshot({ path: dir + '/cycle2.png' })
   await press('pause')
   const read = () => p.evaluate(() => JSON.parse(localStorage.getItem('signal-harbor:v1:live')).run)
   const state = await read()
-  assert(state.t>=480 && state.cycle === 2 && state.endless)
-  assert.equal(state.trams.length,r.trams.length)
-  assert.equal(state.contractCount,1)
-  console.log('Cycle',state.cycle,state.t,state.delivered,state.transfers,state.contractState.label)
+  assert(state.t >= 480 && state.cycle === 2 && state.endless)
+  assert.equal(state.trams.length, r.trams.length)
+  assert.equal(state.contractCount, 1)
+  console.log('Cycle', state.cycle, state.t, state.delivered, state.transfers, state.contractState.label)
   await p.reload()
   await press('resume')
-  assert.deepEqual(await read(),state)
+  assert.deepEqual(await read(), state)
   console.log('PASS network')
 } finally {
   await b.close()

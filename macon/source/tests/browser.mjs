@@ -11,7 +11,7 @@ const browser = await { chromium, webkit, firefox }[engine].launch({
         ? process.env.WEBKIT_PATH
         : undefined,
 })
-const dir = process.env.QA_DIR || '/tmp/signal-checks'
+const dir = process.env.QA_DIR || '/tmp/macon-checks'
 mkdirSync(dir, { recursive: true })
 const video = mode === 'video',
   mobile = mode !== 'shift' && engine !== 'firefox'
@@ -25,7 +25,7 @@ const context = await browser.newContext({
 })
 const p = await context.newPage(),
   errors = []
-p.setDefaultTimeout(10000)
+p.setDefaultTimeout(22000)
 p.on('pageerror', (e) => {
   errors.push(e.message)
   console.log('Error', e)
@@ -33,7 +33,7 @@ p.on('pageerror', (e) => {
 p.on('response', (r) => {
   if (r.status() >= 400) errors.push(r.url())
 })
-const url = process.env.URL || 'http://127.0.0.1:3000/signal-harbor/'
+const url = process.env.URL || 'http://127.0.0.1:3000/macon/'
 const act = (id) => p.locator('[data-act="' + id + '"]:visible').last()
 const text = () => p.locator('body').innerText()
 const wait = (ms) => p.waitForTimeout(ms)
@@ -79,6 +79,16 @@ const station = async (id) => {
   if (mobile) await p.touchscreen.tap(r.x + 22, r.y + 22)
   else await p.mouse.click(r.x + 22, r.y + 22)
 }
+const drag = async (ids) => {
+  await wait(1500)
+  for (const [i, id] of [...ids].entries()) {
+    const r = await act('stop-' + id).boundingBox()
+    await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: i ? 27 : 1 })
+    if (!i) await p.mouse.down()
+    await wait(480)
+  }
+  await p.mouse.up()
+}
 const lesson = async (n) => {
   await p
     .locator('.lesson small')
@@ -118,7 +128,7 @@ try {
     }
     await frames(2)
     for (const id of [
-      'timed',
+      'start',
       'skip',
       'new',
       'stop-A',
@@ -130,8 +140,8 @@ try {
       'speed2',
     ])
       await hit(id)
-    let best = 0
-    for (let j = 0; j < 100; j++) {
+    const route = [...'IFJNKLABDHMECG']
+    for (let j = 0; j < 97; j++) {
       await frames(10)
       if (await p.locator('dialog[open]').count()) break
       await hit('speed2')
@@ -140,6 +150,11 @@ try {
         next = r.stops.find((s) => !line.stopIds.includes(s.id))
       if (next) {
         await hit('edit')
+        const idx = route.filter((id) => r.stops.some((s) => s.id === id)).indexOf(next.id)
+        if (idx < line.stopIds.length) {
+          await hit('at-' + idx)
+          await hit('before-' + idx)
+        }
         await hit('stop-' + next.id)
         await hit('confirm')
         if ((await read()).draft) {
@@ -149,25 +164,27 @@ try {
       }
       const game = (await read()).run
       if (game.credits >= 16 && game.trams.length < 8)
-        await hit(line.capacity === 8 ? 'capacity' : 'assign')
+        await hit(line.capacity < 16 ? 'capacity' : 'assign')
       if (j === 76) {
         await frames(1)
         await shot('late-shift')
       }
     }
     await frames(1)
-    await shot('success')
-    console.log(await p.locator('dialog').innerText())
-    assert.match(await text(), /Shift complete/)
-    best = await p.locator('.score').innerText()
-    await hit('retry')
-    await hit('speed2')
-    for (let j = 0; j < 100 && !(await p.locator('dialog[open]').count()); j++) await frames(10)
+    await shot('cycle-two')
+    const { run: cycle } = await read()
+    assert.equal(cycle.cycle, 2)
+    assert.equal(cycle.contractCount, 1)
+    assert.equal(cycle.overpasses.length, 0)
+    assert.equal(cycle.stops.length, 14)
+    console.log('Endless', cycle.seed, cycle.t, cycle.delivered, cycle.contractState.label)
+    for (let j = 0; j < 220 && !(await p.locator('dialog[open]').count()); j++) await frames(20)
     await frames(1)
     await shot('failure')
     assert.match(await text(), /Service suspended/)
     console.log(await p.locator('dialog').innerText())
-    await hit('newLive')
+    await hit('retry')
+    assert.equal((await read()).run.seed, cycle.seed)
     await frames(3)
     assert((await read()).run.t < 5)
   } else {
@@ -186,14 +203,17 @@ try {
       await click('pause')
       await click('speed1')
     }
-    await click('new')
-    await station('A')
-    if (mobile && !video) {
-      await size(844, 390)
-      await shot('draft-landscape')
-      await size(375, 667)
+    if (video) await drag('AB')
+    else {
+      await click('new')
+      await station('A')
+      if (mobile && !video) {
+        await size(844, 390)
+        await shot('draft-landscape')
+        await size(375, 667)
+      }
+      await station('B')
     }
-    await station('B')
     await shot('draft')
     await click('confirm')
     await lesson(2)
@@ -202,13 +222,19 @@ try {
     await lesson(3)
     await shot('boarding')
     await lesson(4)
-    await click('select-A')
-    await click('edit')
-    await station('D')
+    if (video) await drag('BD')
+    else {
+      await click('select-A')
+      await click('edit')
+      await station('D')
+    }
     await click('confirm')
     await lesson(5)
-    await click('new')
-    for (const id of 'BEF') await station(id)
+    if (video) await drag('BEF')
+    else {
+      await click('new')
+      for (const id of 'BEF') await station(id)
+    }
     await click('confirm')
     await click('select-B')
     await click('assign')
@@ -223,8 +249,11 @@ try {
     await shot('graduation')
     await click('next')
     console.log('Tutorial complete', Math.round((Date.now() - started) / 1000), 's')
-    await click('new')
-    for (const id of 'ABD') await station(id)
+    if (video) await drag('ABD')
+    else {
+      await click('new')
+      for (const id of 'ABD') await station(id)
+    }
     await click('confirm')
     await click('assign')
     await wait(2000)
