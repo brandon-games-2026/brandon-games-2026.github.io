@@ -42,16 +42,16 @@ strong{display:block;font:36px Lilita;color:white}
 .badge{width:auto;font:inherit;gap:8px;padding-right:14px}
 .badgeLabel{font:18px Lilita;border-left:1px solid #ffffff65;padding-left:10px;margin-left:2px}
 .result{gap:clamp(16px,5vw,32px);padding-inline:clamp(16px,5vw,30px)}
-#stats{position:fixed;inset:0;margin:auto;padding:0;background:linear-gradient(165deg,#164945,#082d32 56%);color:#f8fff8;border:2px solid #ffffff91;border-radius:26px;box-shadow:0 18px 58px #001b24ab;overflow:hidden;
+dialog{position:fixed;inset:0;margin:auto;padding:0;background:linear-gradient(165deg,#164945,#082d32 56%);color:#f8fff8;border:2px solid #ffffff91;border-radius:26px;box-shadow:0 18px 58px #001b24ab;overflow:hidden;
  width:min(92vw,460px);height:min(86vh,685px);height:min(calc(100dvh - 42px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),685px);
  font:16px Nunito,sans-serif}
-#stats[open]{display:flex;flex-direction:column}
-#stats::backdrop{background:#011c2587;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#011c2587;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 .sheetHead,.views,.totals,.historyHead,#stats summary,#stats dl div{display:flex;align-items:center}
 .sheetHead{gap:11px;padding:14px 14px 10px 21px}
 .sheetHead>svg{color:#ffd648;width:27px;height:27px;filter:drop-shadow(0 2px #603e00)}
-#stats h2{font:32px Lilita;margin:0;text-shadow:0 3px #0b3131}
-#closeStats{margin-left:auto;width:42px;height:42px;border-color:#ffffff50;background:#021f254d}
+dialog h2{font:32px Lilita;margin:0;text-shadow:0 3px #0b3131}
+#closeStats,#closeBoard{margin-left:auto;width:42px;height:42px;border-color:#ffffff50;background:#021f254d}
 .views{margin:0 16px 6px;padding:4px;background:#021e24a8;border-radius:16px}
 .views button{width:50%;height:39px;font:18px Lilita;background:transparent;color:#cbe4db;box-shadow:none;border:0;border-radius:13px}
 .views button[aria-pressed=true]{background:linear-gradient(#ffe978,#ffc433);color:#103934;box-shadow:0 2px 0 #c87913}
@@ -89,10 +89,83 @@ strong{display:block;font:36px Lilita;color:white}
 #stats details dl div{font-size:14px}
 .empty{text-align:center;padding:8px 0;font-size:15px}
 @media(max-height:520px){
-  #stats{height:calc(100dvh - 18px);width:min(82vw,580px)}
+  dialog{height:calc(100dvh - 18px);width:min(82vw,580px)}
   .sheetHead{padding:6px 12px 5px 18px}
-  #stats h2{font-size:26px}
+  dialog h2{font-size:26px}
   .views button{height:34px}
   #saved{padding:5px}
   .totals{padding:8px 0}
+}
+
+/* Global ranks share the title screen controls and stay out of the flight. */
+.records,#openBoard,#resultBoard,.joinRow,#playerCard,#leaderPages,#editOptions{display:flex;align-items:center;gap:9px}
+#leaderboard [hidden]{display:none!important}
+[data-mode=playing] .records,[data-mode=paused] #resultBoard{display:none}
+#openBoard,#resultBoard{font:18px Lilita;width:auto;padding:0 13px}
+#openBoard svg,#resultBoard svg{color:#8ff3df;width:21px}
+#resultBoard{margin:10px auto 0;height:42px;background:#092d2fef;font-size:17px;border-color:#9be6d8}
+[data-mode=over] #panel{top:34%}
+#boardHeading{font-size:clamp(21px,6vw,29px)}
+#leaderboard .sheetHead{padding-left:16px;gap:9px}
+#leaderboard .sheetHead>svg{color:#86f4db;filter:none}
+#boardView{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:6px 16px 18px;scrollbar-width:thin}
+#boardView,#boardView *{touch-action:pan-y}
+#boardView button{height:40px;width:auto;border:1px solid #75b4ac;background:#092d2e80;box-shadow:none;font:15px Nunito;padding:0 13px}
+#boardView button:disabled{opacity:.55}
+#rankForm,#playerCard,#confirmRemoval{padding:15px;background:#ffffff0f;border:1px solid #ffffff19;border-radius:17px}
+#nameLabel,#playerCount{display:block;margin:0;color:#ffdb56;font:21px Lilita}
+.joinRow{margin:10px 0}
+#playerName{border:2px solid #92ccbf;color:#113535;background:#f5fffa;width:0;flex:1;padding:9px 11px;height:45px;border-radius:11px;min-width:0;outline:none;user-select:text;-webkit-user-select:text;font:17px Nunito;touch-action:manipulation}
+#playerName:focus{border-color:#ffcf43;box-shadow:0 0 0 2px #ffd64b4a}
+#boardView #join{height:45px;min-width:76px;color:#123632;border-radius:12px;font:20px Lilita;background:linear-gradient(#ffe978,#ffc334);box-shadow:0 3px #ce740e;border:1px solid #fff1b5}
+#publicNote,#confirmRemoval p,#rankMessage{font-size:14px;line-height:1.4;color:#d1eae3;margin:0}
+#boardView #editOptions{margin-top:11px;justify-content:space-between;gap:4px}
+#boardView #leaveBoard,#boardView #confirmLeave{color:#ffc9a6;border-color:#ffb58a80}
+#confirmRemoval{margin-top:10px}
+#confirmRemoval p{margin-bottom:10px}
+#confirmLeave{margin-left:10px}
+#rankMessage:not(:empty){padding-top:10px;color:#ffe798}
+#playerCard{background:linear-gradient(125deg,#236c61,#184746);border-color:#8dd7c2;gap:13px}
+#playerCard>div:first-child{padding-right:12px;border-right:1px solid #ffffff42;text-align:center}
+#playerCard>div:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+#playerCard small,#bestLabel{display:block;color:#d3ece7;font-size:14px}
+#myRank{display:block;color:#ffdb57;font:32px Lilita}
+#myName{font:21px Nunito}
+#myScore{color:#fff}
+#boardView .historyHead{margin:16px 0 8px}
+#leaders{padding:0;margin:0;list-style:none}
+#leaders li{display:flex;align-items:center;gap:10px;min-height:48px;border-top:1px solid #ffffff1c;padding:9px 8px}
+#leaders b{overflow-wrap:anywhere;flex:1}
+#leaders small{display:inline-block;margin-left:6px;color:#97efe1;font-size:12px}
+#leaders .mine{background:#71f7ce15;border-radius:12px}
+.place,.points{font:20px Lilita}
+.place{min-width:36px;color:#b9d6d2}
+.place1 .place,.place1 .points{color:#ffdb57}
+.place2 .place{color:#e2efff}
+.place3 .place{color:#ffb783}
+#leaderPages{justify-content:space-between;font-size:13px;margin-top:15px}
+#boardFooter{padding:12px 6px;font-size:12px;color:#c4e1d9;border-top:1px solid #ffffff26;text-align:center}
+@media(max-width:440px),(max-height:520px){
+  .records,.controls{gap:6px}
+  .badge,#openBoard{padding:0 10px;gap:6px;font-size:18px}
+  .badgeLabel{margin:0;font-size:16px;padding-left:6px}
+  #openBoard svg,.badge svg{width:19px}
+}
+@media(max-width:367px){
+  #openBoard{font-size:16px;padding:0 8px}
+  #openBoard svg{display:none}
+  #boardView button{font-size:14px;padding:0 9px}
+  #playerCard,#rankForm{padding:11px}
+  #leaderboard .sheetHead>svg{display:none}
+}
+@media(max-width:345px),(max-height:520px) and (max-width:740px){
+  .badgeLabel{display:none}
+}
+@media(max-height:520px){
+  [data-mode=over] #panel{top:38%}
+  #resultBoard{height:37px;margin-top:6px}
+  #boardFooter{padding:6px}
+  #leaderboard{max-height:calc(100dvh - 18px)}
+  #intro{width:min(73vh,50vw);top:max(23%,100px)}
+  [data-mode=over] #panel{top:max(38%,148px)}
 }

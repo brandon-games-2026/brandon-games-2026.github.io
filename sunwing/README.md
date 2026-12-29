@@ -12,6 +12,14 @@ Upload the extracted files together, keeping `index.html`, `assets/`, `vendor/`,
 
 For local testing of the source, run `python3 -m http.server 3000` in this folder and visit http://localhost:3000. Use a recent browser with WebGL 2 and import maps. The separate standalone HTML edition can also run from a local file.
 
+## Global leaderboard
+
+Open **Ranks** on the [live game](https://brandon-games-2026.github.io/sunwing/#leaderboard) to browse worldwide scores. Enter a nickname of up to 16 characters and tap **Join** to publish your name and current best. New personal bests sync automatically. The rest of your flight history stays private. Ties share a rank. Your rank stays visible above the list even if you are outside the top 25.
+
+Tap **Edit** to rename your entry or leave the leaderboard. Leaving deletes your public entry and keeps your local flight stats. A random key saved in the browser lets you manage your entry. Leave before clearing site data or changing devices, since the key cannot be recovered. Names can repeat and scores are reported by the game on the honor system.
+
+The hosted [ranking service](https://sunwing-ranks.levelferry2048.chatgpt.site) accepts browser submissions from the live GitHub Pages origin. Local and separately hosted copies open the live game for rankings. Their local scores stay separate.
+
 ## Credits
 
 - The uploaded gameplay clip informed the perspective, obstacles, scenery and pacing. The bird, animation, flight simulation, foliage, canyon geometry, water effects, interface and synthesized audio were created for this project.

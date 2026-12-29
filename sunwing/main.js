@@ -1,3 +1,4 @@
+import {setupBoard,reportBest} from './leaderboard.js'
 import * as stats from './stats.js'
 import {flightSpeed} from './course.js'
 import * as THREE from 'three'
@@ -12,6 +13,7 @@ import * as sound from './sound.js?v=3'
 const $=s=>document.querySelector(s)
 const flightsReady=stats.loadFlights()
 const canvas=$('#game')
+const modalOpen=()=>$('#stats').open || $('#leaderboard').open
 const clamp=THREE.MathUtils.clamp
 const get=k=>{try{return localStorage.getItem('sunwing.'+k)}catch{return null}}
 const save=(k,v)=>{try{localStorage.setItem('sunwing.'+k,v)}catch{}}
@@ -102,7 +104,7 @@ function volume(){
 volume()
 $('#best').textContent=best
 $('#openStats').onclick=()=>stats.openStats(best)
-$('#stats').addEventListener('close',()=>{prev=undefined;dirty=2})
+for(const dialog of document.querySelectorAll('dialog'))dialog.addEventListener('close',()=>{prev=undefined;dirty=2})
 $('#sound').onclick=()=>{
   enabled=!enabled
   save('sound',enabled?'on':'off')
@@ -133,6 +135,7 @@ function show(next){
 function pause(){
   if(mode!=='playing')return
   stats.checkpoint()
+  reportBest(best)
   show('paused')
   sound.sleep()
 }
@@ -141,7 +144,7 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){pause();sound.sleep()}
 })
 function tap(){
-  if(!loaded || $('#stats').open || performance.now()-lastHit<480)return
+  if(!loaded || modalOpen() || performance.now()-lastHit<480)return
   sound.unlock(enabled)
   if(mode==='paused'){show('playing');prev=undefined;return}
   if(mode==='over'){
@@ -166,8 +169,8 @@ function tap(){
 $('#go').onclick=tap
 canvas.addEventListener('pointerdown',e=>{if(e.isPrimary && e.button===0)tap()})
 window.addEventListener('keydown',e=>{
-  if(e.repeat || $('#stats').open)return
-  if(e.code==='Space' && e.target=== $('#openStats'))return
+  if(e.repeat || modalOpen())return
+  if(e.code==='Space' && e.target.closest('button'))return
   if(['Space','ArrowUp','KeyW'].includes(e.code)){
     e.preventDefault()
     tap()
@@ -186,6 +189,7 @@ function crash(){
   sound.hit(y<.42)
   navigator.vibrate?.(50)
   show('over')
+  reportBest(best)
 }
 function step(dt){
   age+=dt
@@ -254,7 +258,7 @@ function draw(dt){
 let prev
 function frame(now){
   requestAnimationFrame(frame)
-  if(document.hidden || ($('#stats').open && !dirty))return
+  if(document.hidden || (modalOpen() && !dirty))return
   const dt=(now-prev)/1000||0
   // Save battery on the title and retry screens. Playing always gets
   // every available display refresh, even after a slower idle frame.
@@ -280,6 +284,7 @@ THREE.DefaultLoadingManager.onLoad=async()=>{
   draw(0)
   await new Promise(resolve=>requestAnimationFrame(resolve))
   loaded=true
+  setupBoard(best)
   $('#loading').style.opacity=0
   setTimeout(()=>$('#loading').remove(),300)
   requestAnimationFrame(frame)
