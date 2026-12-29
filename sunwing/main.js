@@ -6,7 +6,7 @@ import {makeCanyon} from './canyon.js'
 import {makeRiver} from './river.js'
 import {makeBird} from './bird.js'
 import {makeGates} from './gates.js'
-import * as sound from './sound.js'
+import * as sound from './sound.js?v=3'
 
 const $=s=>document.querySelector(s)
 const canvas=$('#game')
@@ -15,6 +15,7 @@ const get=k=>{try{return localStorage.getItem('sunwing.'+k)}catch{return null}}
 const save=(k,v)=>{try{localStorage.setItem('sunwing.'+k,v)}catch{}}
 let enabled=get('sound')!=='off', best=Number(get('best'))||0
 let mode='ready',time=0, distance=0, y=5, speed=0, age=Infinity, score=0
+let announced=-1,perfect=false,recordTarget=best
 let lastHit=-Infinity, tilt=0, follow=5, intro=1, loaded=false
 const mobile=matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints>0
 THREE.Cache.enabled=true
@@ -103,7 +104,8 @@ $('#sound').onclick=()=>{
   save('sound',enabled?'on':'off')
   volume()
   sound.unlock(enabled)
-  sound.pass()
+  if(mode!=='paused')sound.confirm()
+  else sound.sleep()
 }
 $('#full').hidden=!document.fullscreenEnabled
 $('#full').onclick=async()=>{
@@ -137,6 +139,9 @@ function tap(){
   sound.unlock(enabled)
   if(mode==='paused'){show('playing');prev=undefined;return}
   if(mode==='over'){
+    recordTarget=best
+    announced=-1
+    perfect=false
     y=follow=5
     tilt=age=distance=score=0
     $('#score').textContent='0'
@@ -145,7 +150,7 @@ function tap(){
   if(mode!=='playing'){show('playing');prev=undefined}
   speed=7.5
   age=0
-  sound.flap()
+  sound.flap(distance===0)
 }
 $('#go').onclick=tap
 canvas.addEventListener('pointerdown',e=>{if(e.isPrimary && e.button===0)tap()})
@@ -166,7 +171,6 @@ function crash(){
   splash.position.set(0,y,-distance+.2)
   splash.material.color.set(y<.42?0xd5f9ff:0xffdb45)
   sound.hit(y<.42)
-  sound.ambience(.026)
   navigator.vibrate?.(50)
   show('over')
 }
@@ -178,6 +182,11 @@ function step(dt){
   distance+=dt*flightSpeed(score)
   const gate=gates.gate(score,distance)
   const dz=distance-gate.at
+  if(announced!==score && dz>=-3.7){
+    announced=score
+    sound.approach(-dz/flightSpeed(score),score,!!gate.amplitude)
+  }
+  if(dz>=0 && dz<flightSpeed(score)*dt)perfect=Math.abs(y-gate.center)<.4
   // Stall at the top of the valley. Only visible obstacles end a flight.
   if(y>10.8){y=10.8;speed=Math.min(speed,0)}
   if(y<.4||(Math.abs(dz)<1.29 && Math.abs(y-gate.center)>gate.half-.35)){
@@ -187,7 +196,8 @@ function step(dt){
   if(dz>=1.29){
     score++
     if(score>best){best=score;save('best',best)}
-    sound.pass()
+    sound.pass(score,perfect,!!gate.amplitude,recordTarget>0 && score===recordTarget+1)
+    perfect=false
     $('#score').textContent=score
     $('#score').animate([{scale:1.36},{scale:1}],{duration:210})
   }
@@ -198,7 +208,7 @@ function draw(dt){
   if(mode==='playing'){
     intro=Math.max(0,intro-dt*1.7)
     for(let left=dt;left>0 && mode==='playing';left-=1/120) step(Math.min(left,1/120))
-    sound.ambience(.043+.14*Math.max(0,1-Math.abs((distance+24.5)%105-52.5)/17))
+    if(mode==='playing')sound.ambience(distance,flightSpeed(score),speed)
   }
   const shake=Math.max(0,1-(performance.now()-lastHit)/320)
   const aspect=cam.aspect
