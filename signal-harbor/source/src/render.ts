@@ -1,0 +1,688 @@
+import { drawBase, drawDetails } from './map'
+import { crosses } from './geo'
+import { COLORS, travelTime, type Run } from './sim'
+
+type Point = { x: number; y: number }
+type Stop = Run['stops'][number]
+type View = {
+  draft?: string[]
+  service: string
+  highlight: string
+  selected: string
+  reduced: boolean
+  alpha: number
+  menu: boolean
+}
+type Ctx = CanvasRenderingContext2D
+type Rect = Point & { w: number; h: number }
+type Rail = {
+  a: string
+  b: string
+  service: string
+  color: string
+  preview: boolean
+  muted: boolean
+  start: Point
+  end: Point
+  angle: number
+  length: number
+}
+const tau = Math.PI * 2
+const ink = '#071723',
+  paper = '#f4fcfb',
+  cyan = '#5de1d4',
+  gold = '#fac567',
+  red = '#ff635c'
+const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+const key = (a: string, b: string) => (a < b ? a + b : b + a)
+const font = (size: number, weight = 800) => weight + ' ' + size + 'px Manrope, system-ui, sans-serif'
+
+function rect(
+  c: Ctx,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  color: string,
+  border?: string,
+  width = 1,
+) {
+  c.beginPath()
+  c.roundRect(x, y, w, h, r)
+  c.fillStyle = color
+  c.fill()
+  if (border) {
+    c.strokeStyle = border
+    c.lineWidth = width
+    c.stroke()
+  }
+}
+function circle(c: Ctx, r: number, color: string, width: number, from = 0, to = tau) {
+  c.beginPath()
+  c.arc(0, 0, r, from, to)
+  c.strokeStyle = color
+  c.lineWidth = width
+  c.stroke()
+}
+function glow(c: Ctx, r: number, color: string) {
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, r)
+  g.addColorStop(0, color)
+  g.addColorStop(1, color.slice(0, 7) + '00')
+  c.fillStyle = g
+  c.fillRect(-r, -r, r * 2, r * 2)
+}
+function rail(c: Ctx, line: Rail, width: number, clock: number, fresh: number) {
+  const { start, angle, color, length, preview, muted } = line
+  c.save()
+  c.translate(start.x, start.y)
+  c.rotate(angle)
+  c.globalAlpha = muted ? 0.34 : 1
+  c.lineCap = 'round'
+  c.beginPath()
+  c.moveTo(0, 0)
+  c.lineTo(length, 0)
+  function stroke(size: number, style: string) {
+    c.lineWidth = size
+    c.strokeStyle = style
+    c.stroke()
+  }
+  if (crosses(line.a, line.b)) {
+    // Bridge deck with parallel parapets and regularly spaced piers.
+    c.lineCap = 'butt'
+    stroke(width + 12, ink)
+    c.setLineDash([3, 10])
+    stroke(width + 12, '#749aa9')
+    c.setLineDash([])
+    stroke(width + 8, '#b8d6d6')
+    stroke(width + 6, '#234052')
+    c.lineCap = 'round'
+  }
+  stroke(width + 5, ink + 'df')
+  if (preview) {
+    stroke(width, color + '30')
+    c.setLineDash([9, 10])
+    c.lineDashOffset = -(clock * 24) % 19
+  } else {
+    stroke(width + 7, color + '22')
+    stroke(width + 2, color + '55')
+  }
+  stroke(width, color)
+  stroke(width * 0.32, '#ffffff48')
+  if (!preview && line.service !== 'A') {
+    c.setLineDash(line.service === 'B' ? [6, 13] : line.service === 'C' ? [0.2, 9] : [2, 5, 2, 11])
+    stroke(width * 0.45, '#08182477')
+    c.setLineDash([])
+  }
+  if (fresh > 0 && !preview && !muted) {
+    c.globalAlpha = fresh * 0.65
+    stroke(width + 4, '#f3fffe')
+  }
+  c.restore()
+}
+
+function tram(c: Ctx, x: number, y: number, angle: number, color: string, size: number, load: number) {
+  c.save()
+  c.translate(x, y)
+  c.rotate(angle)
+  c.scale(size, size)
+  // Light fans and a narrow wake follow the cab, even on return trips.
+  const light = c.createLinearGradient(12, 0, 47, 0)
+  light.addColorStop(0, '#fffdddca')
+  light.addColorStop(1, '#fffddd00')
+  c.beginPath()
+  c.moveTo(12, -4)
+  c.lineTo(47, -13)
+  c.lineTo(47, 13)
+  c.lineTo(12, 4)
+  c.fillStyle = light
+  c.fill()
+  const tail = c.createLinearGradient(-45, 0, -12, 0)
+  tail.addColorStop(0, color + '00')
+  tail.addColorStop(1, '#ffffffbb')
+  c.fillStyle = tail
+  c.fillRect(-45, -2, 34, 4)
+  glow(c, 26, color + '94')
+  rect(c, -16, -8, 32, 16, 6, ink, ink, 2)
+  rect(c, -15, -7, 30, 14, 5, color, paper, 1.5)
+  rect(c, -12, -4.7, 24, 9.4, 3, '#123145')
+  for (let i = 0; i < 4; i++) {
+    rect(c, -10 + i * 5.2, -3, 3.8, 6, 1, i / 4 < load ? paper : color + '8a')
+  }
+  for (const y of [-4, 4]) {
+    rect(c, 13, y - 1.5, 3.5, 3, 1.5, '#fffbe5')
+    rect(c, -16, y - 1, 2, 2, 1, '#ff9574')
+  }
+  c.restore()
+}
+
+function overlaps(p: Rect, q: Rect) {
+  return p.x < q.x + q.w && p.y < q.y + q.h && p.x + p.w > q.x && p.y + p.h > q.y
+}
+
+// Prefer space outside track corridors. Label placement stays fixed as trams
+// pass, and names cede space to station codes and queue counts at small zooms.
+function layout(
+  c: Ctx,
+  stops: Stop[],
+  points: Record<string, Point>,
+  rails: Rail[],
+  box: Rect,
+  radius: number,
+  size: number,
+  menu: boolean,
+) {
+  const pad = radius + 9
+  const taken = stops.map(({ id }) => ({
+    x: points[id].x - pad,
+    y: points[id].y - pad,
+    w: 2 * pad + (menu ? 0 : 10),
+    h: 2 * pad,
+  }))
+  if (!menu) taken.push({ x: box.w - 52, y: box.h - 52, w: 52, h: 52 })
+  const labels: Record<string, Point> = {}
+  c.font = font(size)
+  for (const { id, name } of stops) {
+    const p = points[id],
+      w = c.measureText(name).width + 8,
+      h = size + 7
+    let best = stops.length > 8 ? 10 : Infinity
+    for (const [i, [dx, dy]] of [
+      [0, -1],
+      [0, 1],
+      [-1, 0],
+      [1, 0],
+    ].entries()) {
+      const x = Math.round(
+        dx
+          ? p.x + dx * (w / 2 + pad + 1 + (dx > 0 && !menu ? 10 : 0))
+          : clamp(p.x, box.x + w / 2 + 1, box.x + box.w - w / 2 - 1),
+      )
+      const y = Math.round(p.y + dy * (h / 2 + pad + 1))
+      const r = { x: x - w / 2, y: y - h / 2, w, h }
+      if (
+        r.x < box.x ||
+        r.x + w > box.x + box.w ||
+        r.y < box.y ||
+        r.y + h > box.y + box.h ||
+        taken.some((a) => overlaps(a, r))
+      )
+        continue
+      let score = i
+      for (const rail of rails) {
+        const co = Math.cos(rail.angle),
+          si = Math.sin(rail.angle)
+        const margin = 9
+        if (
+          r.x > Math.max(rail.start.x, rail.end.x) + margin ||
+          r.x + w < Math.min(rail.start.x, rail.end.x) - margin ||
+          r.y > Math.max(rail.start.y, rail.end.y) + margin ||
+          r.y + h < Math.min(rail.start.y, rail.end.y) - margin
+        )
+          continue
+        const off = Math.abs((x - rail.start.x) * si - (y - rail.start.y) * co)
+        if (off < (Math.abs(si) * w + Math.abs(co) * h) / 2 + margin) score += 10
+      }
+      if (score < best) {
+        best = score
+        labels[id] = { x, y }
+      }
+    }
+    if (labels[id]) {
+      const { x, y } = labels[id]
+      taken.push({ x: x - w / 2, y: y - h / 2, w, h })
+    }
+  }
+  return labels
+}
+
+export class Chart {
+  points: Record<string, Point> = {}
+  private canvas: HTMLCanvasElement
+  private c: Ctx
+  private w = 0
+  private h = 0
+  private scale = 1
+  private minScale = 0.4
+  private center: Point = { x: 500, y: 350 }
+  private fit = true
+  private menu = false
+  private hover = ''
+  private signature = ''
+  private layoutKey = ''
+  private labels: Record<string, Point> = {}
+  private previous: Record<string, string> = {}
+  private flash: Record<string, number> = {}
+  private current?: Run
+  private clock = 0
+  private animateFit = false
+  private ground = document.createElement('canvas')
+  private groundKey = ''
+
+  constructor(canvas: HTMLCanvasElement, onStop: (id: string) => void) {
+    this.canvas = canvas
+    this.c = canvas.getContext('2d', { alpha: false })!
+    canvas.style.touchAction = 'none'
+    const local = (e: MouseEvent) => {
+      const { left, top } = canvas.getBoundingClientRect()
+      return { x: e.clientX - left, y: e.clientY - top }
+    }
+    const fingers = new Map<number, Point>()
+    let down: Point = { x: 0, y: 0 }
+    let moved = false
+    canvas.addEventListener('pointerdown', (e) => {
+      if (this.menu || e.button !== 0) return
+      canvas.setPointerCapture(e.pointerId)
+      down = local(e)
+      fingers.set(e.pointerId, down)
+      moved = fingers.size > 1
+    })
+    canvas.addEventListener('pointermove', (e) => {
+      if (this.menu) return
+      const now = local(e),
+        prev = fingers.get(e.pointerId)
+      if (prev) {
+        if (!moved && distance(down, now) < 7) return
+        moved = true
+        fingers.set(e.pointerId, now)
+        const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1]
+        if (other) {
+          this.zoom(distance(now, other) / Math.max(1, distance(prev, other)), other)
+        } else {
+          this.fit = false
+          this.center.x -= (now.x - prev.x) / this.scale
+          this.center.y -= (now.y - prev.y) / this.scale
+          this.bounds()
+        }
+      }
+      this.hover = prev ? '' : this.hit(now)
+      canvas.style.cursor = prev ? 'grabbing' : this.hover ? 'pointer' : 'grab'
+    })
+    canvas.addEventListener('pointerup', (e) => {
+      if (!fingers.delete(e.pointerId)) return
+      if (!moved && !this.menu && distance(local(e), down) < 10) {
+        const id = this.hit(down)
+        if (id) onStop(id)
+      }
+      canvas.style.cursor = 'grab'
+      this.hover = ''
+    })
+    canvas.addEventListener('pointerleave', () => {
+      this.hover = ''
+    })
+    canvas.addEventListener('lostpointercapture', (e) => fingers.delete(e.pointerId))
+    canvas.addEventListener('pointercancel', (e) => fingers.delete(e.pointerId))
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        if (this.menu) return
+        e.preventDefault()
+        this.zoom(e.deltaY > 0 ? 0.86 : 1 / 0.86, local(e))
+      },
+      { passive: false },
+    )
+  }
+
+  private hit(p: Point) {
+    let min = 32,
+      hit = ''
+    for (const id of Object.keys(this.points)) {
+      const q = this.points[id]
+      const d = distance(q, p)
+      if (Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)) <= 23 && d < min) {
+        hit = id
+        min = d
+      }
+    }
+    return hit
+  }
+  private bounds() {
+    this.center.x = clamp(this.center.x, 0, 1000)
+    this.center.y = clamp(this.center.y, 0, 700)
+  }
+  private restored?: { x: number; y: number; scale: number }
+  camera() {
+    return this.fit ? undefined : { ...this.center, scale: this.scale }
+  }
+  restore(camera?: { x: number; y: number; scale: number }) {
+    if (camera && [camera.x, camera.y, camera.scale].every(Number.isFinite)) this.restored = camera
+  }
+  reset() {
+    this.fit = true
+    this.restored = undefined
+  }
+  zoom(factor: number, p: Point = { x: this.w / 2, y: this.h / 2 }) {
+    const next = clamp(this.scale * factor, this.minScale, Math.max(this.minScale, 4))
+    this.fit = false
+    const change = 1 / this.scale - 1 / next
+    this.center.x += (p.x - this.w / 2) * change
+    this.center.y += (p.y - this.h / 2) * change
+    this.scale = next
+    this.bounds()
+  }
+  focus(id: string) {
+    const p = this.points[id]
+    if (p && (p.x < 22 || p.x > this.w - 22 || p.y < 22 || p.y > this.h - 22)) {
+      this.center.x += (p.x - this.w / 2) / this.scale
+      this.center.y += (p.y - this.h / 2) / this.scale
+      this.fit = false
+      this.bounds()
+    }
+  }
+
+  draw(run: Run, o: View) {
+    const canvas = this.canvas,
+      c = this.c,
+      w = canvas.clientWidth,
+      h = canvas.clientHeight
+    if (!w || !h || !run.stops.length) return
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr)
+      canvas.height = Math.round(h * dpr)
+    }
+    const resized = this.w !== w || this.h !== h
+    this.w = w
+    this.h = h
+    const stops = run.stops,
+      menu = (this.menu = o.menu)
+    const now = performance.now() / 1000
+    const dt = clamp(now - this.clock, 0, 0.05)
+    this.clock = now
+    const portrait = w / h < 1.05
+    const area = menu
+      ? portrait
+        ? { x: 0, y: 0, w, h: h * 0.5 }
+        : { x: w * 0.4, y: 0, w: w * 0.6, h }
+      : { x: 0, y: 0, w, h }
+    const signature = [w, h, menu, ...stops.map((s) => s.id)].join()
+    const changed = this.current !== run
+    if (this.signature !== signature || changed) {
+      this.fit = true
+      this.animateFit = !changed && !resized && !menu && !o.reduced
+      this.signature = signature
+    }
+    this.current = run
+    this.minScale = Math.max(w / 2000, h / 2000)
+    if (this.restored) {
+      const { x, y, scale } = this.restored
+      this.restored = undefined
+      this.fit = false
+      this.center = { x, y }
+      this.bounds()
+      this.scale = clamp(scale, this.minScale, 4)
+    }
+    if (this.fit) {
+      const xs = stops.map((s) => s.x),
+        ys = stops.map((s) => s.y)
+      const left = Math.min(...xs),
+        right = Math.max(...xs),
+        top = Math.min(...ys),
+        bottom = Math.max(...ys)
+      const px = clamp(area.w * (stops.length < 5 ? 0.17 : 0.115), 36, 108),
+        py = clamp(area.h * 0.16, 32, 92)
+      // Frame the inlet alongside the first few stops. With a larger network
+      // center the full line diagram, keeping controls off the station signs.
+      const opening = stops.length <= 3 && !menu
+      const target = Math.max(
+        this.minScale,
+        Math.min(
+          menu ? 3 : 1.65,
+          (area.w - px * 2) / Math.max(opening ? 302 : 1, right - left),
+          (area.h - py * 2) / Math.max(1, bottom - top),
+        ),
+      )
+      const centerX = (left + right) / 2 + (opening ? 45 : 0)
+      const centerY = (top + bottom) / 2 - (opening && stops.length === 2 ? 30 : 0)
+      if (
+        Math.abs(this.scale - target) < 0.0001 &&
+        Math.abs(this.center.x - centerX) + Math.abs(this.center.y - centerY) < 0.1
+      )
+        this.animateFit = false
+      const f = this.animateFit ? 1 - Math.exp(-dt * 16) : 1
+      this.scale += (target - this.scale) * f
+      this.center.x += (centerX - this.center.x) * f
+      this.center.y += (centerY - this.center.y) * f
+    }
+    const scale = this.scale,
+      tx = area.x + area.w / 2 - this.center.x * scale,
+      ty = area.y + area.h / 2 - this.center.y * scale
+    // Resample the large geographic rasters once per view, then copy pixel
+    // for pixel. Keep moving harbor lights and vessels outside the cache.
+    const ground = this.ground
+    const viewKey = [canvas.width, canvas.height, scale, tx, ty, dpr].join()
+    if (this.groundKey !== viewKey) {
+      if (ground.width !== canvas.width) ground.width = canvas.width
+      if (ground.height !== canvas.height) ground.height = canvas.height
+      const g = ground.getContext('2d', { alpha: false })!
+      g.resetTransform()
+      g.fillStyle = '#102532'
+      g.fillRect(0, 0, ground.width, ground.height)
+      g.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * tx, dpr * ty)
+      drawBase(g)
+      this.groundKey = viewKey
+    }
+    c.resetTransform()
+    c.drawImage(ground, 0, 0)
+    c.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * tx, dpr * ty)
+    drawDetails(c, o.reduced ? 0 : now)
+    c.setTransform(dpr, 0, 0, dpr, 0, 0)
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    const points = (this.points = {} as Record<string, Point>)
+    for (const s of stops) points[s.id] = { x: s.x * scale + tx, y: s.y * scale + ty }
+    const size = clamp(
+      Math.min(area.w / 680, area.h / 440),
+      stops.length < 6 ? 0.86 : 0.73,
+      menu ? 1.34 : 1.13,
+    )
+    const width = (menu ? 7 : 6) * size
+    const r = Math.round((menu ? 16 : 17) * size)
+    const edges: Rail[] = []
+    const tracks = new Map<string, Rail[]>()
+    const route = (service: string, color: string, ids: string[], preview: boolean, muted: boolean) => {
+      const code = ids.join('')
+      if (!preview && !muted && code !== this.previous[service]) {
+        this.flash[service] = changed ? 0 : now
+        this.previous[service] = code
+      }
+      for (let i = 1; i < ids.length; i++) {
+        const a = ids[i - 1],
+          b = ids[i],
+          start = points[a],
+          end = points[b]
+        if (!start || !end || a === b) continue
+        const edge = {
+          a,
+          b,
+          service,
+          color,
+          preview,
+          muted,
+          start,
+          end,
+          length: distance(start, end),
+          angle: Math.atan2(end.y - start.y, end.x - start.x),
+        }
+        edges.push(edge)
+        const pair = key(a, b)
+        if (!tracks.has(pair)) tracks.set(pair, [])
+        if (!muted) tracks.get(pair)!.push(edge)
+      }
+    }
+    for (const s of run.services)
+      route(s.id, s.color, s.stopIds, false, !!s.retiring || (!!o.draft && s.id === o.service))
+    // While a revised service sends trams back to a retained platform, keep
+    // its former segment on the chart until the last tram has left it.
+    for (const t of run.trams) {
+      const a = t.currentStopId,
+        b = t.targetStopId
+      if (b && !edges.some((e) => e.service === t.serviceId && key(e.a, e.b) === key(a, b))) {
+        route(t.serviceId, COLORS[t.serviceId], [a, b], false, true)
+      }
+    }
+    if (o.draft) route(o.service, COLORS[o.service] || cyan, o.draft, true, false)
+    for (const lines of tracks.values())
+      if (lines.length > 1) {
+        lines.forEach((e, i) => {
+          const d = (i - (lines.length - 1) / 2) * (width + 3) * (e.a < e.b ? 1 : -1)
+          const offset = (p: Point) => ({
+            x: p.x - Math.sin(e.angle) * d,
+            y: p.y + Math.cos(e.angle) * d,
+          })
+          e.start = offset(e.start)
+          e.end = offset(e.end)
+        })
+      }
+    for (const edge of edges)
+      rail(
+        c,
+        edge,
+        width,
+        o.reduced ? 0 : now,
+        o.reduced ? 0 : 1 - (now - this.flash[edge.service]) / 0.48,
+      )
+
+    for (const t of run.trams) {
+      const a = t.currentStopId,
+        b = t.targetStopId
+      if (!b) continue
+      const rail = edges.find(
+        (e) => !e.preview && e.service === t.serviceId && key(e.a, e.b) === key(a, b),
+      )
+      const start = rail ? (rail.a === a ? rail.start : rail.end) : points[a]
+      const end = rail ? (rail.a === a ? rail.end : rail.start) : points[b]
+      if (!start || !end) continue
+      const progress = clamp(t.progress + (o.alpha * 0.1) / travelTime(a, b), 0, 1)
+      const dx = end.x - start.x,
+        dy = end.y - start.y
+      tram(
+        c,
+        start.x + dx * progress,
+        start.y + dy * progress,
+        Math.atan2(dy, dx),
+        COLORS[t.serviceId] || cyan,
+        size,
+        t.riderIds.length / t.capacity,
+      )
+    }
+    const labelSize = Math.round(clamp(14 * size, 11, 17))
+    const layoutKey = [
+      signature,
+      scale.toFixed(3),
+      tx | 0,
+      ty | 0,
+      run.networkRevision,
+      o.draft?.join(''),
+      document.fonts.status,
+    ].join('|')
+    if (this.layoutKey !== layoutKey) {
+      this.layoutKey = layoutKey
+      this.labels = layout(c, stops, points, edges, area, r, labelSize, menu)
+    }
+    for (const s of stops) {
+      const id = s.id,
+        p = points[id],
+        label = this.labels[id]
+      const connections = run.services.filter((t) => !t.retiring && t.stopIds.includes(id))
+      const planned = o.draft?.includes(id)
+      const active = id === o.highlight,
+        selected = id === o.selected || this.hover === id
+      const queue = menu ? 0 : s.waiting.length,
+        alert = queue > s.capacity,
+        warn = queue >= 9
+      const color = alert
+        ? red
+        : warn
+          ? gold
+          : planned
+            ? COLORS[o.service] || cyan
+            : connections[0]?.color || cyan
+      const wave = o.reduced ? 0 : (Math.sin(now * 4) + 1) / 2
+      if (label) {
+        c.font = font(labelSize)
+        c.lineWidth = 5
+        c.strokeStyle = ink + 'ec'
+        c.strokeText(s.name, label.x, label.y)
+        c.fillStyle = warn ? color : paper
+        c.fillText(s.name, label.x, label.y)
+      }
+      c.save()
+      c.translate(p.x, p.y)
+      if (active || warn || selected || menu) glow(c, r * 3.2, color + (active || alert ? '95' : '5e'))
+      if (active || warn || selected) {
+        c.globalAlpha = 0.75 - 0.48 * wave
+        circle(c, r + 9 + wave * 6, color, 2)
+        c.globalAlpha = 1
+      }
+      if (connections.length > 1) {
+        circle(c, r + 7, ink, 6)
+        connections.forEach((t, i) =>
+          circle(
+            c,
+            r + 7,
+            t.color,
+            3,
+            (i * tau) / connections.length - 0.8,
+            ((i + 1) * tau) / connections.length - 0.85,
+          ),
+        )
+      }
+      const fill = active || selected || planned || alert
+      const border = warn || active || planned || selected ? color : paper
+      rect(c, -r, -r + 2, r * 2, r * 2, 6, ink, ink, 4)
+      rect(c, -r, -r, r * 2, r * 2, 6, fill ? border : ink, border, 2.4)
+      c.fillStyle = fill ? ink : paper
+      c.font = font(Math.round(r * 1.12))
+      c.fillText(id, 0, 0.4)
+      if (!menu) {
+        const docked = run.trams.filter((t) => t.currentStopId === id && !t.targetStopId)
+        for (const [i, t] of docked.entries()) {
+          // A platform light for each dwelling vehicle, aligned to the sign.
+          const width = Math.min(r * 1.1, (r * 1.65) / docked.length)
+          const x = width * (i - docked.length / 2)
+          rect(c, x, r - 2, width - 1, 5, 2, COLORS[t.serviceId], ink, 1)
+        }
+      }
+      if (queue) {
+        const n = String(queue)
+        const b = Math.max(r - 1, 12)
+        const length = n.length * 7 + 10
+        rect(c, b - length / 2, -b - 9, length, 18, 9, warn ? color : '#cbe5eb', ink, 1.6)
+        c.fillStyle = ink
+        c.font = font(11)
+        c.fillText(n, b, -b + 0.5)
+      }
+      if (!menu)
+        for (const event of run.events) {
+          if (event.stopId !== id) continue
+          const f = clamp((run.t - event.t) / 1.2, 0, 1)
+          if (event.kind === 'delivery' || event.kind === 'transfer' || event.kind === 'open') {
+            const tone = event.kind === 'transfer' ? gold : cyan
+            c.globalAlpha = 1 - f
+            if (!o.reduced) circle(c, r + 6 + f * 27, tone, 2)
+            const text =
+              event.kind === 'open' ? 'NEW' : (event.kind === 'delivery' ? '+' : '⇄ ') + event.count
+            const y =
+              label && label.y > p.y + r
+                ? -r - 13 - (o.reduced ? 0 : 8 * f)
+                : r + 13 + (o.reduced ? 0 : 8 * f)
+            c.font = font(12)
+            c.lineWidth = 5
+            c.strokeStyle = ink
+            c.strokeText(text, 0, y)
+            c.fillStyle = tone
+            c.fillText(text, 0, y)
+          } else if (!o.reduced && event.kind === 'board') {
+            c.globalAlpha = 1 - f
+            for (let i = 0; i < Math.min(6, event.count); i++) {
+              rect(c, -r - 4 - (1 - f) * 16, -8 + i * 3.4, 3, 3, 1.5, color)
+            }
+          }
+        }
+      c.restore()
+    }
+  }
+}
