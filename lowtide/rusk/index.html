@@ -11,6 +11,15 @@
     <link rel="icon" href="data:," />
     <script type="module" crossorigin src="./assets/index-C4wPBGZv.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-l0vBOhFO.css">
+    <style>
+      #campaign {
+        position:absolute; right:var(--right); bottom:var(--bottom);
+        display:grid; place-items:center; min-height:44px; padding:0 .8em;
+        font-size:max(18px,5cqh); color:var(--cream); background:#193756ed;
+        border:2px solid var(--cream); border-radius:1.5cqh;
+        text-decoration:none; box-shadow:0 .7cqh 0 #141841;
+      }
+    </style>
   </head>
   <body>
     <main id="frame">
@@ -32,6 +41,7 @@
       <section id="chart" hidden></section>
       <section id="battle" hidden></section>
       <section id="title">
+        <a id="campaign" href="../campaign.html">Full campaign</a>
         <div class="mast">
           <canvas
             id="logo"
