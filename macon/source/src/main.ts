@@ -1,4 +1,7 @@
 import './style.css'
+import './header.css'
+import './panel.css'
+import './dialogs.css'
 import {
   validSave,
   validCurves,
@@ -125,8 +128,6 @@ let navigate = false
 const crossingRules =
   'Lines can meet at a station for free. Crossing tracks elsewhere requires a 4-credit overpass. Once built, that crossing is yours to reuse.'
 const starting = () => run.endless && run.tick === 0 && !run.trams.length
-const objective =
-  'Keep reliability above zero. Demand grows and a new contract opens every eight minutes.'
 const timer = (r: Run) => '∞ ' + clock(r.t)
 const chart = new Chart(document.querySelector('canvas')!, pick, drawRoute)
 let run: Run,
@@ -172,6 +173,7 @@ function toast(text: string) {
 }
 function dialog(title: string, body: string, tag = 'Macon', close = true) {
   chart.cancelGesture()
+  modal.scrollTop = 0
   modal.innerHTML = `<div class="row"><small>${tag}</small>${close ? b('close', i('close'), 'plain', 'Close') : ''}</div><h2 id="title">${title}</h2>${body}`
   if (!modal.open) modal.showModal()
 }
@@ -345,10 +347,36 @@ function syncSound() {
 }
 function options() {
   dialog(
-    step ? 'Practice' : 'No Crossings',
-    `<p>${step ? 'Practice is protected.' : objective} Stop numbers count waiting riders. A stop warns at 9 waiting and loses reliability above 12. Keep all queues below 9 to recover.</p>
- <p>Every four deliveries earn 1 credit. Water bridges cost 6 credits per link. Shared stops allow transfers.</p><p>${crossingRules}</p><p>Draw from stop to stop. To reshape a link, select its line and draw between the same two stops again. The arrows unlock pan and zoom.</p>
- ${b('close', 'Back to map', 'primary')}${b('legend', 'What the numbers mean')}${b('settings', 'Settings')}${b('restart', 'Restart ' + (step ? 'practice' : 'this seed'))}${b('home', 'Main menu')}${link}`,
+    step ? 'Practice' : 'Macon',
+    `<div class="route-menu">
+    ${b('close', i('back') + ' Back to map', 'primary')}
+    ${b('legend', i('info') + ' What the numbers mean')}
+    ${b('rules', i('book') + ' How to play')}
+    ${b('settings', i('settings') + ' Settings')}
+    ${b('restart', i('reset') + (step ? ' Restart practice' : ' Restart this map'))}
+    ${b('home', 'Main menu ' + i('arrow'), 'plain')}${link}</div>`,
+    step
+      ? 'Step ' + step + ' of 6'
+      : 'Cycle ' + run.cycle + ' · ' + clock(run.t) + ' · ' + score(run).toLocaleString() + ' pts',
+  )
+}
+function numbers() {
+  const c = run.contractState
+  const item = (symbol: string, name: string, note: string, style = '') =>
+    `<div class="reading"><strong class="${style}">${symbol}</strong><div><b>${name}</b>${note}</div></div>`
+  const stop = run.stops.reduce((a, b) => (b.waiting.length > a.waiting.length ? b : a))
+  const waiting = stop.waiting.length
+  dialog(
+    'What the numbers mean',
+    `<div class="readings">
+      ${item('<span class="stop-sample">' + stop.id + '<sup>' + waiting + '</sup></span>', 'People waiting', waiting ? waiting + (waiting === 1 ? ' person needs' : ' people need') + ' a ride at ' + stop.name + '. Add seats or a tram if the stop turns red.' : 'Nobody is waiting. Numbers appear next to stops as people arrive.', waiting > 12 ? 'danger' : waiting >= 9 ? 'gold' : '')}
+      ${item(gaugeIcon('delivered') + run.delivered, 'Delivered', 'People who reached their destination.', 'mint')}
+      ${item(gaugeIcon('reliability') + Math.ceil(run.reliability) + '%', 'Reliability', 'More than 12 waiting makes this drop. At zero the game ends. Keep every stop below 9 for five seconds to recover.', run.reliability < 60 ? 'danger' : '')}
+      ${item(gaugeIcon('credits') + run.credits, 'Credits', 'Every 4 arrivals earn 1 credit. Spend them on trams, seats and track.', 'gold')}
+      ${item(c.progress + ' / ' + c.target, 'Optional goal', c.label + ' for ' + c.reward + ' extra credits.')}
+      ${item(clock(run.t), 'Time played', '½× slows the trams down. 1× is normal. 2× is twice as fast.')}
+    </div>${b('close', 'Back to map', 'primary')}`,
+    'Macon · Map key',
   )
 }
 function report() {
@@ -484,7 +512,8 @@ function guide() {
         copy += tapped ? ' Or just tap ' + z + '.' : ' Or tap ' + a + ', then ' + z + '.'
     }
   } else if ((step === 2 || step === 5) && !current()?.tramIds.length) {
-    copy = step === 2 ? '3 people are waiting at A. Send them a tram.' : 'Send a tram on the yellow line.'
+    copy =
+      step === 2 ? '3 people are waiting at A. Send them a tram.' : 'Send a tram on the yellow line.'
     primary = b('assign', i('train') + ' Assign tram', 'primary')
     advice = 'Tap Assign tram. Practice trams are free.'
   } else if (step === 2 || step === 3) {
@@ -525,108 +554,172 @@ function practiceHud() {
   paint($('#tools'), '')
 }
 function editor() {
-  const path = draft!,
-    q = quote(run, service, path, curves)
-  const bridge = path.some(
+  const path = draft!
+  const q = quote(run, service, path, curves)
+  const bridges = path.filter(
     (a, j) =>
       j &&
       water(a, path[j - 1], run.macon, curves) &&
       !run.purchasedBridgePairs.includes([a, path[j - 1]].sort().join('')),
-  )
+  ).length
   const count = q.overpasses.length
   const details = [
+    !current() && run.services.length >= run.unlockedSlots ? 'New line · 12 cr' : '',
+    bridges ? bridges + ' bridge' + (bridges > 1 ? 's' : '') + ' · ' + bridges * 6 + ' cr' : '',
     count ? count + ' overpass' + (count > 1 ? 'es' : '') + ' · ' + count * 4 + ' cr' : '',
-    bridge ? 'Water bridge · ' + (step ? 'free' : '6 cr per link') : '',
-    !current() && run.services.length >= run.unlockedSlots ? 'New service · 12 cr' : '',
   ]
     .filter(Boolean)
     .join('  /  ')
-  return `<div class="editor" style="--line:${COLORS[service]}">
- <div class="order"><strong>Line ${service}</strong>${path.map((id, j) => b('at-' + j, id, 'chip', 'Edit stop ' + id)).join('')}
- <span>${insert >= 0 ? 'Insert at ' + (insert + 1) : path.length < 2 ? 'Drag or tap stops' : step ? '' : 'Redraw any link'}</span></div>
- <div class="actions">${b('cancel', i('close'), '', 'Cancel')}${b('undo', i('undo'), '', 'Undo')}
- ${b('confirm', (count ? 'Review crossing' : 'Confirm') + (q.cost ? ' · ' + q.cost + ' cr' : ''), count ? 'permit' : 'primary')}</div></div>
- ${details ? '<div class="note gold">' + details + '</div>' : ''}
- ${q.error && path.length >= 2 ? '<div class="note danger">' + q.error + '</div>' : ''}`
+  const title = count ? 'Review crossing' : current() ? 'Confirm edits' : 'Confirm line'
+  const stops = path
+    .map((id, j) => b('at-' + j, id, 'chip', 'Edit stop ' + id + ' · ' + stopName(id)))
+    .join('')
+  return `<div class="editor live-editor" style="--line:${COLORS[service]}">
+    <div class="order"><strong>Line ${service}</strong>${stops}
+      <span>${insert >= 0 ? 'Insert at ' + (insert + 1) : !path.length ? 'Pick the first stop' : path.length === 1 ? 'Add a second stop' : 'Tap a letter to edit'}</span>
+    </div>
+    <div class="actions">${b('cancel', i('close'), '', 'Cancel')}${b('undo', i('undo'), '', 'Undo')}
+    ${b('confirm', (count ? '' : i('check')) + title + (q.cost ? ' · ' + q.cost + ' cr' : ''), count ? 'permit' : 'primary')}</div></div>
+    ${details ? '<div class="note gold">' + details + '</div>' : ''}
+    ${q.error && path.length >= 2 ? '<div class="note danger">' + q.error + '</div>' : ''}`
 }
+
 function dock() {
   if (draft) return editor()
   const s = current()
   const cards = run.services
-    .map((l) =>
-      b(
+    .map((l) => {
+      const n = l.tramIds.length
+      const stats = l.retiring
+        ? 'Retiring'
+        : n
+          ? l.stopIds.length + ' stops · ' + n + ' tram' + (n === 1 ? '' : 's')
+          : 'Needs a tram'
+      return b(
         'select-' + l.id,
-        `<strong>${l.id}</strong><span>Service ${l.id}<sub>${l.retiring ? 'Retiring' : l.stopIds.length + ' stops · ' + l.tramIds.length + ' tram' + (l.tramIds.length === 1 ? '' : 's')}</sub></span>`,
-        'card line' + l.id + (l === s ? ' active' : ''),
-        'Service ' + l.id,
-      ),
-    )
+        `<strong>${l.id}</strong><span>Line ${l.id}<sub>${stats}</sub></span>
+       <div class="fleet">${i('train')}${l.retiring ? '–' : n}</div>`,
+        'card line' + l.id + (l === s ? ' active' : '') + (!n ? ' idle' : ''),
+        'Service ' + l.id + ' · ' + stats,
+      )
+    })
     .join('')
+  const cost = run.services.length >= run.unlockedSlots ? '12 cr' : 'Free'
   const add =
     run.services.length < 4
       ? b(
           'new',
           i('plus') +
-            '<span>New service' +
-            (run.services.length >= run.unlockedSlots ? '<sub>12 credits</sub>' : '') +
-            '</span>',
+            '<span>New line<sub>' +
+            cost +
+            '</sub></span><div class="fleet">' +
+            cost +
+            '</div>',
           'card add' + (!run.services.length ? ' glow' : ''),
-          'New service',
+          'New service · ' + cost,
         )
       : ''
+  const price = run.trams.length >= 8 ? 'Fleet full' : run.freeTramIds.length ? 'Free' : '10 cr'
   const actions =
     s && !s.retiring
       ? `<div class="actions">
- ${b('edit', i('edit') + ' Edit route')}
- ${b('assign', 'Assign tram · ' + (run.freeTramIds.length ? 'Free' : '10'), !s.tramIds.length ? 'primary' : '')}
- ${s.capacity < 16 ? b('capacity', '+4 seats · 8') : ''}
- ${b('detail', i('info'), '', 'Service details')}</div>`
+    ${b('edit', i('edit') + ' Edit route')}
+    ${b('assign', i('train') + '<span>' + (s.tramIds.length ? 'Add tram' : 'Assign tram') + '<sub>' + price + '</sub></span>', !s.tramIds.length ? 'primary' : '')}
+    ${s.capacity < 16 ? b('capacity', '<span>+4 seats<sub>8 cr</sub></span>', '', 'Add 4 seats per tram for 8 credits') : ''}
+    ${b('detail', i('info'), '', 'Service details')}</div>`
       : ''
-  return `<div class="dock"><div class="cards">${cards + add}</div>${actions}</div>`
+  return `<div class="dock live-dock"><div class="cards">${cards + add}</div>${actions}</div>`
 }
+
 function status() {
-  const c = run.contractState,
-    urgent = run.stops
-      .filter((s) => s.waiting.length >= 9)
-      .sort((a, b) => b.waiting.length - a.waiting.length)[0]
-  const info = starting()
-    ? run.services.length
-      ? 'Assign your first tram to start the clock.'
-      : 'Drag or tap A, B and D to connect them.'
-    : urgent
-      ? `${urgent.name} · ${urgent.waiting.length}/12 waiting ${urgent.overloadSeconds ? ' · ' + Math.floor(urgent.overloadSeconds) + 's over' : ''}`
-      : run.rush
-        ? 'Rush hour · Increased demand'
-        : run.rushIn <= 15
-          ? 'Rush hour in ' + Math.ceil(run.rushIn) + 's'
-          : !run.services.length
-            ? 'Link A, B and D to start.'
-            : run.services.some((s) => !s.tramIds.length)
-              ? 'Select an idle service and assign a tram.'
-              : run.stops.some((t) => !run.services.some((s) => s.stopIds.includes(t.id)))
-                ? 'Unserved · ' +
-                  run.stops
-                    .filter((t) => !run.services.some((s) => s.stopIds.includes(t.id)))
-                    .map((s) => s.id)
-                    .join(' · ')
-                : run.endless
-                  ? 'Cycle ' + run.cycle + ' · ' + score(run).toLocaleString() + ' pts'
-                  : 'All stops linked'
-  return `<div class="summary"><div class="notice ${urgent ? 'danger' : ''}">${info}</div>
- <button class="contract" data-act="contract">${i('task')}${c.complete ? 'Contract complete · +12 cr' : c.label.replace(' riders', '')} <progress max="${c.target}" value="${c.progress}"></progress>${c.progress}/${c.target}</button></div>`
+  const c = run.contractState
+  const urgent = run.stops.reduce((a, b) => (b.waiting.length > a.waiting.length ? b : a))
+  const crowded = urgent.waiting.length >= 9
+  const idle = run.services.find((s) => !s.tramIds.length && !s.retiring)
+  let info = ''
+  if (draft) {
+    info =
+      draft.length < 2
+        ? 'Draw between stops or tap them in order.'
+        : 'Add another stop, redraw a link or confirm.'
+  } else if (crowded) {
+    info = `${urgent.name} · ${urgent.waiting.length}/12 waiting${urgent.overloadSeconds ? ' · ' + Math.floor(urgent.overloadSeconds) + 's over' : ''}`
+  } else if (!run.services.length) {
+    info = 'Draw from A to B to D, or tap them in order.'
+  } else if (idle) {
+    info =
+      idle === current()
+        ? 'Assign a tram to start line ' + idle.id + '.'
+        : 'Select line ' + idle.id + ' to assign a tram.'
+  } else if (run.rush) info = 'Rush hour · More riders are arriving'
+  else if (run.rushIn <= 15) info = 'Rush hour in ' + Math.ceil(run.rushIn) + 's'
+  else {
+    const unserved = run.stops.filter(
+      (t) => !run.services.some((s) => !s.retiring && s.stopIds.includes(t.id)),
+    )
+    if (unserved.length) info = 'Connect ' + unserved.map((t) => t.id).join(', ') + ' to your network.'
+    else if (run.t < 45) info = stopName('E') + ' opens at 00:45.'
+    else info = 'Cycle ' + run.cycle + ' · ' + score(run).toLocaleString() + ' pts'
+  }
+  if (starting()) {
+    const icon = !draft && idle ? 'train' : 'edit'
+    return `<div class="summary live-goal"><div class="notice first-task">${i(icon)}<span>${info}</span></div></div>`
+  }
+  return `<div class="summary live-goal">
+    <div class="notice ${!draft && crowded ? 'danger' : ''}">${info}</div>
+    <button class="contract" data-act="contract" aria-label="Contract · ${c.label} · ${c.progress} of ${c.target} · ${c.reward} credits">
+      ${i(c.complete ? 'check' : 'task')}<span>${c.complete ? 'Contract complete' : c.label.replace(' riders', '')}</span>
+      <strong>${c.progress}/${c.target}</strong>
+      <progress max="${c.target}" value="${c.progress}"></progress>
+      <span class="reward">+${c.reward} cr</span>
+    </button></div>`
+}
+const gaugePaths = {
+  delivered: 'M14 6.8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2.5 20v-1a7.5 6 0 0 1 10-5.7M13 18l3 3 6-7',
+  reliability: 'M2 12h5l2.5-6 4.7 12 2.6-6H22M4 7a9.5 9.5 0 0 1 16 0M4 17a9.5 9.5 0 0 0 16 0',
+  credits:
+    'M20.5 6.5a8.5 3.5 0 1 1-17 0 8.5 3.5 0 1 1 17 0Zm0 0v11a8.5 3.5 0 0 1-17 0v-11M3.5 12a8.5 3.5 0 0 0 17 0',
+  clock: 'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM12 6.5V12l4 2.5',
+  help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9.2c0-4 6-4 6 0 0 2.2-3 2.3-3 4.5M12 17v.2',
+}
+function gaugeIcon(icon: keyof typeof gaugePaths) {
+  return `<svg class="gauge-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${gaugePaths[icon]}"/></svg>`
+}
+function liveHeader() {
+  const reliability = Math.ceil(run.reliability) + '%'
+  const metric = (
+    icon: 'delivered' | 'reliability' | 'credits',
+    label: string,
+    value: string,
+    color: string,
+  ) =>
+    `<span class="metric ${color}">${gaugeIcon(icon)}<span><small>${label}</small><strong>${value}</strong></span></span>`
+  const pace = (id: string, rate: number, label: string) =>
+    `<button data-act="${id}" aria-label="${label}" title="${label}" aria-pressed="${!paused && speed === rate}">${rate === 0.5 ? '½' : rate}×</button>`
+  const state = paused ? 'Paused' : draft ? 'Planning' : starting() ? 'Ready' : ''
+  const help = `Delivered ${run.delivered}, reliability ${reliability}, credits ${run.credits}. Show what the numbers mean.`
+  return `<div class="live-hud">
+    ${b('options', i('menu'), 'plain', 'Shift menu')}
+    <div class="live-brand">${logo}<span>Macon<small>No Crossings · Cycle ${run.cycle}</small></span></div>
+    <button class="metrics" data-act="legend" aria-label="${help}" title="What the numbers mean">
+      ${metric('delivered', 'Delivered', String(run.delivered), 'mint')}
+      ${metric('reliability', 'Reliability', reliability, run.reliability < 60 ? 'danger' : 'safe')}
+      ${metric('credits', 'Credits', String(run.credits), 'gold')}
+      ${gaugeIcon('help')}
+    </button>
+    <div class="time${paused ? ' gold' : ''}" title="${state || 'Time in service'}">
+      ${state || gaugeIcon('clock') + clock(run.t)}
+    </div>
+    <div class="controls" role="group" aria-label="Simulation speed">
+      ${b('pause', i(paused ? 'play' : 'pause'), paused ? 'primary' : '', paused ? 'Resume' : 'Pause')}
+      ${pace('slow', 0.5, 'Half speed')}${pace('speed1', 1, 'Normal speed')}${pace('speed2', 2, 'Double speed')}
+    </div>
+  </div>`
 }
 function hud() {
   if (menu) return
   if (step) return practiceHud()
-  const metric = (name: string, value: string, color = '') =>
-    `<div class="metric ${color}"><small>${name}</small><strong>${value}</strong></div>`
-  paint(
-    header,
-    `${b('options', i('menu'), 'plain', 'Shift menu')}<div class="city">${logo}<div>Macon<small>${step ? 'Practice' : 'No Crossings · ' + run.cycle}</small></div></div>
- <div class="metrics">${metric('Delivered', '' + run.delivered, 'mint')}${metric('Reliability', Math.ceil(run.reliability) + '%', run.reliability < 60 ? 'danger' : '')}${metric('Credits', '' + run.credits, 'gold')}</div>
- <div class="time">${draft ? 'Planning' : paused ? 'Paused' : step ? 'Practice' : starting() ? 'Ready' : timer(run)}</div>
- <div class="controls">${b('pause', i(paused ? 'play' : 'pause'), paused ? 'primary' : '', paused ? 'Resume' : 'Pause')}${b('slow', '½×', !paused && speed === 0.5 ? 'on' : '', 'Half speed')}${[1, 2].map((n) => b('speed' + n, n + '×', !paused && n === speed ? 'on' : '')).join('')}</div>`,
-  )
+  paint(header, liveHeader())
   paint(panel, status() + dock())
   paint(targets, run.stops.map((s) => b('stop-' + s.id, '', 'point', s.id + ' · ' + s.name)).join(''))
   paint(
@@ -822,12 +915,16 @@ function action(id: string) {
   } else
     switch (cmd) {
       case 'legend':
+        numbers()
+        break
+      case 'rules':
         dialog(
-          'What the numbers mean',
-          `<p><strong>Stop badges</strong> count waiting riders. At 9 the stop warns you. Above 12 you lose reliability. Clear queues below 9 for five seconds to recover.</p>
-          <p><strong>Delivered</strong> counts finished journeys. <strong>Reliability</strong> ends the run at 0%. <strong>Credits</strong> pay for construction and trams.</p>
-          <p><strong>${run.contractState.progress} / ${run.contractState.target}</strong> tracks the current contract. Complete it for ${run.contractState.reward} credits.</p>
-          <p><strong>½×, 1× and 2×</strong> change the pace. The clock counts time in service. The small highway shields on the map mark US 36 and US 63.</p>${b('options', 'Back', 'primary')}`,
+          'Keep Macon moving',
+          `<p>Get people to their stops. The city gets busier every eight minutes. If reliability hits zero, the run ends.</p>
+          <p><strong>Draw a line</strong> between stops, confirm it and send a tram. Select a line and trace between two of its stops to change the path.</p>
+          <p><strong>Share a stop</strong> so people can switch trams. ${crossingRules} A bridge over water costs 6 credits.</p>
+          <p><strong>Watch the queues.</strong> At 9 people a stop turns yellow. Above 12 it turns red. Add seats or send a second tram.</p>
+          <p>Use the four arrows to move or zoom the map. The small 36 and 63 signs mark highways.</p>${b('options', 'Back', 'primary')}`,
         )
         break
       case 'start':
@@ -1010,7 +1107,7 @@ function action(id: string) {
           hint = false
         } else if (!step) {
           service = line
-          toast(s ? 'Route updated.' : 'Service ' + line + ' ready. Assign a tram.')
+          if (!starting()) toast(s ? 'Route updated.' : 'Line ' + line + ' ready. Assign a tram.')
         }
         break
       }
@@ -1060,15 +1157,22 @@ function action(id: string) {
         clearEdit()
         break
       }
-      case 'contract':
+      case 'contract': {
+        const c = run.contractState
         dialog(
-          run.contractState.label,
-          `<p>Earn ${run.contractState.reward} credits for finishing this optional contract. ${run.t < 45 ? stopName('E') + ' opens at 00:45.' : ''}</p>
-          <p>${'Cycle ' + run.cycle + ' · Next contract in ' + clock(Math.ceil(DURATION - (run.t % DURATION))) + ' · ' + run.contractCount + ' completed.'}</p>` +
+          c.label,
+          `<div class="goal-meter">
+            <div class="row"><strong>${c.progress} / ${c.target} riders</strong><strong class="gold">+${c.reward} credits</strong></div>
+            <progress max="${c.target}" value="${c.progress}" aria-label="Riders delivered"></progress>
+          </div>
+          <p>${c.complete ? 'Goal reached! Your reward is in your balance.' : run.t < 45 && run.cycle === 1 ? stopName('E') + ' opens at 00:45. Connect it to your line when it appears.' : 'Riders count when they arrive at this stop, even if they change trams.'}</p>
+          <div class="stat">Next goal in<strong>${clock(Math.ceil(DURATION - (run.t % DURATION)))}</strong></div>
+          <div class="stat">Goals reached<strong>${run.contractCount}</strong></div>` +
             b('close', 'Back to map', 'primary'),
-          'Service contract',
+          'Cycle ' + run.cycle + ' · Optional goal',
         )
         break
+      }
     }
   save()
   hud()

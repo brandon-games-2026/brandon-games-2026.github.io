@@ -1,0 +1,279 @@
+/* Live service controls. Keep practice independent of the operating panel. */
+.live-goal {
+  gap: 12px;
+}
+.live-goal .notice {
+  font-weight: 700;
+  color: #d7e6ef;
+  text-wrap: balance;
+}
+.live-goal .notice.danger {
+  color: var(--red);
+}
+.live-goal .contract {
+  position: relative;
+  padding: 0 12px;
+  gap: 12px;
+  border-color: #315368;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.live-goal .contract strong {
+  color: var(--mint);
+}
+.live-goal .reward {
+  color: var(--gold);
+  padding-left: 12px;
+  border-left: 1px solid #426071;
+}
+.live-goal progress {
+  height: 6px;
+  width: clamp(65px, 8vw, 104px);
+}
+.live-dock .cards {
+  min-width: 0;
+}
+.live-dock .card {
+  gap: 10px;
+  padding-inline: 10px;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+.live-dock .card sub {
+  margin-top: 3px;
+}
+.live-dock .card strong {
+  flex: none;
+  color: var(--line);
+  font-size: 17px;
+}
+.live-dock .active strong {
+  color: var(--ink);
+  background: var(--line);
+}
+.live-dock .card.active {
+  background: color-mix(in srgb, var(--line) 13%, var(--ink));
+}
+.live-dock .idle sub,
+.live-dock .idle .fleet {
+  color: var(--gold);
+}
+.live-dock .fleet {
+  display: none;
+  font-size: 13px;
+  color: #c0d6e2;
+  gap: 2px;
+  align-items: center;
+}
+.live-dock .fleet svg {
+  width: 16px;
+  height: 16px;
+}
+.live-dock .actions button {
+  min-height: 52px;
+  line-height: 1.2;
+  padding: 0 14px;
+}
+.live-dock .actions sub {
+  font-weight: 750;
+  margin-top: 4px;
+  color: var(--gold);
+}
+.live-dock .primary sub {
+  color: #0b4a48;
+}
+.live-dock .actions [data-act='detail'] {
+  width: 48px;
+  padding: 0;
+}
+.live-editor .order {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+.live-editor .chip {
+  width: 44px;
+  padding: 0;
+}
+.live-editor .chip + .chip::before {
+  content: '';
+  position: absolute;
+  right: 100%;
+  width: 9px;
+  height: 3px;
+  background: var(--line);
+}
+.live-editor .chip {
+  position: relative;
+}
+.live-editor ~ .note {
+  font-weight: 700;
+}
+@media (min-width: 761px) and (max-width: 1120px) {
+  .live-dock .actions button {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .live-goal .contract {
+    gap: 8px;
+    font-size: 13px;
+  }
+  .live-goal .contract progress {
+    display: none;
+  }
+}
+@media (max-width: 1190px), (max-height: 520px) {
+  .live-dock .cards:has(.card:nth-child(3)) .card {
+    justify-content: center;
+    padding-inline: 2px;
+    gap: 6px;
+  }
+  .live-dock .cards:has(.card:nth-child(3)) .card span {
+    display: none;
+  }
+  .live-dock .cards:has(.card:nth-child(3)) .fleet {
+    display: flex;
+  }
+}
+@media (max-width: 760px), (max-height: 520px) {
+  .live-goal {
+    gap: 5px;
+  }
+  .live-goal .contract {
+    gap: 8px;
+    padding: 0 10px;
+    font-size: 13px;
+    overflow: hidden;
+    justify-content: flex-start;
+  }
+  .live-goal .contract progress {
+    display: block;
+    position: absolute;
+    inset: auto 0 0;
+    width: 100%;
+    height: 4px;
+    border-radius: 0;
+  }
+  .live-goal .contract strong {
+    margin-left: auto;
+  }
+  .live-goal .reward {
+    padding-left: 8px;
+  }
+  .live-dock .cards .card {
+    min-height: 46px;
+    padding: 3px;
+    gap: 7px;
+    line-height: 1.1;
+    font-size: 13px;
+  }
+  .live-dock .card strong {
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--line);
+  }
+  .live-dock .cards .card span {
+    display: block;
+  }
+  .live-dock .card sub {
+    font-size: 11px;
+  }
+  .live-dock .card:only-child span {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .live-dock .actions button {
+    min-height: 44px;
+    padding: 0 4px;
+    font-size: 12px;
+  }
+  .live-dock .actions sub {
+    margin: 4px 0 0;
+    font-size: 11px;
+  }
+  .live-dock .actions [data-act='detail'] {
+    width: 44px;
+  }
+  .live-editor .order {
+    gap: 7px;
+  }
+  .live-editor .actions {
+    display: grid;
+    grid-template-columns: 44px 44px minmax(0, 1fr);
+    width: 100%;
+  }
+  .live-editor .actions [data-act='confirm'] {
+    width: 100%;
+    min-width: 44px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 370px), (max-height: 520px) {
+  .live-dock [data-act='edit'] svg,
+  .live-dock [data-act='assign'] svg,
+  .live-goal .contract svg {
+    display: none;
+  }
+  .live-goal .contract {
+    font-size: 12px;
+    gap: 5px;
+  }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 21/20) {
+  .live-goal .contract {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    justify-items: start;
+    text-align: left;
+    white-space: normal;
+    min-height: 53px;
+    padding: 5px 8px 8px;
+  }
+  .live-goal .contract span:first-of-type {
+    grid-row: 1/3;
+  }
+  .live-goal .reward {
+    font-size: 11px;
+    border: none;
+    padding: 0;
+    justify-self: end;
+  }
+  .live-dock .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .live-dock .actions button {
+    width: 100% !important;
+  }
+  .live-dock .actions button[data-act='detail']::after {
+    content: 'Details';
+  }
+  .live-dock .cards:has(.card:nth-child(3)) .fleet {
+    display: none;
+  }
+  .live-dock .cards:not(:has(.card:nth-child(3))) .card:not(.add) span {
+    display: none;
+  }
+  .live-dock .cards:not(:has(.card:nth-child(3))) .card:not(.add) .fleet {
+    display: flex;
+  }
+  .live-editor .order:has(.chip) span {
+    display: none;
+  }
+  .live-editor .actions button[data-act='confirm'] {
+    font-size: 12px;
+    white-space: normal;
+  }
+  .live-editor .actions button[data-act='confirm'] svg {
+    display: none;
+  }
+}
+@media (max-height: 520px) and (max-width: 600px) {
+  .live-dock .cards {
+    gap: 2px;
+  }
+  .live-dock .cards .card.add span {
+    display: none;
+  }
+}

@@ -10,6 +10,7 @@ The map uses simplified U.S. Census Bureau 2024 TIGER/Line® data for Macon Coun
 * Draw from A to B, or tap A and then B for straight track. In practice, follow the moving dots. You can replay any step or tap the information button for a hint.
 * In a new game, connect A, B and D. Confirm the line, then assign one of your two free trams to start the clock. Trams reverse at each end. They follow your curves and longer detours take longer. To redraw a link, select the line and trace between its two stops again in either direction.
 * Lines can meet at stations for free. Each crossing elsewhere, even on your own line, requires a 4-credit overpass. Curve around existing tracks or water to save construction costs. Review the price before buying. Built overpasses remain yours after edits.
+* Tap Delivered, Reliability or Credits to open a guide with live values. Tap the goal to see its reward and remaining time.
 * Tap a station to see destinations. Transfers require an actual shared station. A crossing alone has no interchange.
 * Select a service and Edit route. Tap stops to extend. Tap a letter in the draft strip to insert, remove or move a stop. Undo affects only the draft. The information button shows riders aboard and retires a service on request.
 * A queue of 9 warns, above 12 costs 0.8 reliability per second. Keep every queue under 9 for five seconds to start recovering 0.4 per second.
@@ -29,6 +30,8 @@ Install Playwright browsers with npx playwright install --with-deps firefox webk
     node tests/browser.mjs tutorial webkit
     node tests/browser.mjs shift chromium
     node tests/browser.mjs video chromium
+    node tests/hud.mjs chromium
+    node tests/hud.mjs webkit
     node tests/drawing.mjs
     node tests/freehand.mjs
     node tests/network.mjs

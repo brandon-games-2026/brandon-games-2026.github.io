@@ -1,0 +1,207 @@
+.live-hud {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 44px auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  gap: clamp(8px, 1.4vw, 22px);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.live-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 20px;
+  font-weight: 800;
+}
+.live-brand small {
+  margin-top: 4px;
+  font-size: 10px;
+  letter-spacing: 0.095em;
+}
+.live-hud .metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) 22px;
+  grid-area: auto;
+  width: 100%;
+  max-width: 625px;
+  min-height: 48px;
+  justify-self: center;
+  gap: 0;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--muted);
+}
+.live-hud .metric {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: left;
+  gap: clamp(6px, 0.8vw, 13px);
+}
+.live-hud .metric + .metric {
+  border-left: 1px solid var(--wire);
+}
+.live-hud .safe {
+  color: #f0f8ff;
+}
+.live-hud .metric small {
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0.015em;
+  font-weight: 700;
+  color: #bad1dd;
+}
+.live-hud .metric strong {
+  font-size: 23px;
+  letter-spacing: -0.02em;
+  margin-top: 4px;
+}
+.live-hud .gauge-icon {
+  width: 23px;
+  height: 23px;
+  stroke-width: 1.85;
+}
+.live-hud .metrics > svg,
+.live-hud .time svg {
+  color: var(--muted);
+  width: 17px;
+  height: 17px;
+}
+.live-hud .time {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 16px;
+  min-width: 76px;
+}
+.live-hud .controls {
+  border: none;
+  box-shadow: inset 0 0 0 1px var(--wire);
+  font-size: 15px;
+  font-weight: 800;
+  padding: 4px;
+  gap: 2px;
+}
+.live-hud .controls button {
+  border-radius: 8px;
+  font-weight: 800;
+  color: #c2d6df;
+}
+.live-hud .controls [aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--mint);
+}
+.live-hud .controls .primary {
+  background: var(--gold);
+  color: var(--ink);
+}
+.live-hud [data-act='pause'] svg {
+  stroke-width: 3;
+}
+@media (hover: hover) {
+  .live-hud .metrics:hover,
+  .live-hud .controls button:not(.primary, [aria-pressed='true']):hover {
+    background: #163141;
+  }
+  .live-hud .metrics:hover > svg {
+    color: var(--mint);
+  }
+}
+@media (max-width: 1080px), (max-height: 520px) {
+  .live-brand img,
+  .live-brand small {
+    display: none;
+  }
+  .live-brand {
+    font-size: 16px;
+  }
+  .live-hud {
+    gap: 6px;
+  }
+  .live-hud .metric strong {
+    font-size: 19px;
+  }
+  .live-hud .metric small {
+    font-size: 11px;
+  }
+  .live-hud .metric svg {
+    width: 18px;
+    height: 18px;
+  }
+  .live-hud .time {
+    font-size: 14px;
+    min-width: 65px;
+  }
+  .live-hud .controls {
+    padding: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 760px) and (min-height: 521px), (max-aspect-ratio: 21/20) and (max-height: 520px) {
+  header:has(.live-hud) {
+    padding-block: max(3px, env(safe-area-inset-top)) 3px;
+  }
+  .live-hud {
+    grid-template-columns: 44px 1fr auto auto;
+    gap: 0 4px;
+  }
+  .live-hud .metrics {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-height: 44px;
+    max-width: 480px;
+  }
+  .live-hud .time {
+    font-size: 13px;
+    min-width: 0;
+  }
+  .live-brand {
+    font-size: 15px;
+  }
+}
+@media (max-width: 410px) {
+  .live-hud .time svg {
+    display: none;
+  }
+  .live-hud .metric {
+    gap: 5px;
+  }
+  .live-hud .metric strong {
+    font-size: 18px;
+  }
+  .live-hud .metrics {
+    grid-template-columns: 1fr 1fr 0.88fr 18px;
+  }
+}
+@media (max-width: 370px), (max-height: 520px) and (min-aspect-ratio: 21/20) and (max-width: 800px) {
+  .live-brand {
+    display: none;
+  }
+  .live-hud .metric svg {
+    display: none;
+  }
+  .live-hud .time svg {
+    display: none;
+  }
+  .live-hud {
+    grid-template-columns: 44px minmax(0, 1fr) auto auto;
+  }
+}
+@media (max-width: 370px) {
+  .live-hud {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+  }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 21/20) {
+  .live-hud .metrics {
+    min-height: 44px;
+  }
+  .live-hud .time {
+    min-width: 0;
+  }
+}
