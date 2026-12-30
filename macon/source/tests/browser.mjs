@@ -81,10 +81,24 @@ const station = async (id) => {
 }
 const drag = async (ids) => {
   await wait(1500)
+  let start
   for (const [i, id] of [...ids].entries()) {
     const r = await act('stop-' + id).boundingBox()
-    await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: i ? 27 : 1 })
-    if (!i) await p.mouse.down()
+    const x = r.x + r.width / 2,
+      y = r.y + r.height / 2
+    if (!i) {
+      await p.mouse.move(x, y)
+      await p.mouse.down()
+    } else {
+      const dx = x - start.x,
+        dy = y - start.y
+      for (let j = 1; j <= 27; j++) {
+        const t = j / 27,
+          bend = (id === 'B' ? -0.23 : 0.17) * Math.sin(Math.PI * t)
+        await p.mouse.move(start.x + dx * t - dy * bend, start.y + dy * t + dx * bend)
+      }
+    }
+    start = { x, y }
     await wait(480)
   }
   await p.mouse.up()

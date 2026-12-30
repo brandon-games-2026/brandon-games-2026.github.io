@@ -1,4 +1,5 @@
-import { activeCrossings, crossingKey } from './crossings'
+import { crossingKey } from './crossings'
+import { intersections, key, length, water, type Curves } from './tracks'
 import { crosses, stops } from './geo'
 import { maconCrosses, maconStops } from './macon'
 import { firstLeg } from './routing'
@@ -27,6 +28,7 @@ export type Service = {
   color: string
   pattern: string
   stopIds: string[]
+  curves?: Curves
   tramIds: string[]
   revision: number
   retiring?: boolean
@@ -43,6 +45,9 @@ export type Tram = {
   riderIds: string[]
   dwellRemaining: number
   rejoin: string[]
+  // A train finishing a previous alignment must not jump to a redrawn line.
+  curves?: Curves
+  rejoinCurves?: Curves
 }
 export type Rider = {
   id: string
@@ -113,7 +118,9 @@ function bridgeRequired(macon: boolean, a: string, b: string) {
   return macon ? maconCrosses(a, b) : crosses(a, b)
 }
 
-export function travelTime(a: string, b: string, macon = false) {
+export function travelTime(a: string, b: string, macon = false, curves?: Curves) {
+  const track = curves?.[key(a, b)]
+  if (track) return length(track) / SPEED
   const points = stations(macon)
   const p = points.get(a)!,
     q = points.get(b)!
@@ -245,12 +252,52 @@ export function spawn(r: Run, from: string, to: string) {
   return ''
 }
 
-function bridges(ids: string[], macon: boolean) {
+export function validCurves(ids: string[], macon: boolean, curves?: Curves): boolean {
+  if (curves === undefined) return true
+  if (!curves || typeof curves !== 'object' || Array.isArray(curves)) return false
+  const allowed = new Set(ids.slice(1).map((b, i) => key(ids[i], b)))
+  const stops = stations(macon)
+  for (const [edge, points] of Object.entries(curves)) {
+    if (!allowed.has(edge) || !Array.isArray(points) || points.length < 2 || points.length > 128)
+      return false
+    const a = stops.get(edge[0]),
+      b = stops.get(edge[1])
+    if (!a || !b || a === b) return false
+    for (const p of points) {
+      if (
+        !p ||
+        !Number.isFinite(p.x) ||
+        !Number.isFinite(p.y) ||
+        Math.abs(p.x) > 10000 ||
+        Math.abs(p.y) > 10000
+      )
+        return false
+    }
+    const first = points[0],
+      last = points[points.length - 1]
+    if (first.x !== a.x || first.y !== a.y || last.x !== b.x || last.y !== b.y) return false
+  }
+  return true
+}
+
+// Missing geometry means an edit of the existing service. Retain shape only
+// where two stops are still adjacent. An explicit empty object straightens it.
+function retained(ids: string[], existing?: Curves): Curves | undefined {
+  if (!existing) return
+  const result: Curves = {}
+  for (let i = 1; i < ids.length; i++) {
+    const edge = key(ids[i - 1], ids[i])
+    if (existing[edge]) result[edge] = existing[edge]
+  }
+  return Object.keys(result).length ? result : undefined
+}
+
+function bridges(ids: string[], macon: boolean, curves?: Curves) {
   const pairs: string[] = []
   for (let i = 1; i < ids.length; i++) {
     const a = ids[i - 1],
       b = ids[i]
-    if (bridgeRequired(macon, a, b)) pairs.push(a < b ? a + b : b + a)
+    if (water(a, b, macon, curves)) pairs.push(key(a, b))
   }
   return pairs
 }
@@ -260,15 +307,20 @@ function purchaseError(r: Run, cost: number) {
   return cost > r.credits ? 'Need ' + (cost - r.credits) + ' more credits' : ''
 }
 
-function missingOverpasses(r: Run, replacing?: string, draft: string[] = []) {
+function missingOverpasses(r: Run, replacing?: string, ids: string[] = [], curves?: Curves) {
   if (!r.noCrossings) return []
-  const paths = r.services.filter((s) => !s.retiring && s.id !== replacing).map((s) => s.stopIds)
-  paths.push(draft)
-  return activeCrossings(paths, r.macon).filter((key) => !r.overpasses.includes(key))
+  const tracks = r.services
+    .filter((s) => !s.retiring && s.id !== replacing)
+    .map((s) => ({ ids: s.stopIds, curves: s.curves }))
+  if (ids.length) tracks.push({ ids, curves })
+  const purchased = new Set(r.overpasses)
+  const required = intersections(tracks, r.macon).map((hit) => hit.key)
+  return [...new Set(required)].filter((id) => !purchased.has(id)).sort()
 }
 
-export function quote(r: Run, id: string, ids: string[]) {
+export function quote(r: Run, id: string, ids: string[], curves?: Curves) {
   const s = r.services.find((s) => s.id === id)
+  if (curves === undefined) curves = retained(ids, s?.curves)
   const error = !Object.hasOwn(COLORS, id)
     ? 'Choose a service'
     : s?.retiring
@@ -283,8 +335,10 @@ export function quote(r: Run, id: string, ids: string[]) {
               ? 'Keep one stop for active trams'
               : ''
   if (error) return { error, cost: 0, overpasses: [] as string[] }
-  const overpasses = missingOverpasses(r, id, ids)
-  const rights = bridges(ids, r.macon).filter((b) => !r.purchasedBridgePairs.includes(b))
+  if (!validCurves(ids, r.macon, curves))
+    return { error: 'Redraw the track between stops', cost: 0, overpasses: [] as string[] }
+  const overpasses = missingOverpasses(r, id, ids, curves)
+  const rights = bridges(ids, r.macon, curves).filter((b) => !r.purchasedBridgePairs.includes(b))
   const slot = !s && r.services.length >= r.unlockedSlots
   const cost = r.practice ? 0 : rights.length * 6 + (slot ? 12 : 0) + overpasses.length * 4
   return { error: purchaseError(r, cost), cost, overpasses }
@@ -292,7 +346,7 @@ export function quote(r: Run, id: string, ids: string[]) {
 
 // If an edit removes a tram's next stop, finish that leg, unload there,
 // then run empty on the previous track to the closest surviving stop.
-function planRejoin(t: Tram, old: string[], ids: string[]) {
+function planRejoin(t: Tram, old: string[], ids: string[], oldCurves?: Curves) {
   let at = t.targetStopId ?? t.currentStopId
   const path: string[] = []
   for (const next of t.rejoin) {
@@ -314,18 +368,23 @@ function planRejoin(t: Tram, old: string[], ids: string[]) {
     if (t.targetStopId && prev >= 0 && prev !== next) t.direction = next > prev ? 1 : -1
   }
   t.rejoin = path
+  t.rejoinCurves = retained([t.targetStopId ?? t.currentStopId, ...path], {
+    ...oldCurves,
+    ...t.rejoinCurves,
+  })
 }
 
-export function commit(r: Run, id: string, ids: string[], buyOverpasses = false) {
-  const { error, cost, overpasses } = quote(r, id, ids)
+export function commit(r: Run, id: string, ids: string[], buyOverpasses = false, curves?: Curves) {
+  let service = r.services.find((s) => s.id === id)
+  if (curves === undefined) curves = retained(ids, service?.curves)
+  const { error, cost, overpasses } = quote(r, id, ids, curves)
   if (error) return error
   if (overpasses.length && buyOverpasses !== true) return 'Build overpasses or reroute the line'
   r.credits -= cost
   r.overpasses.push(...overpasses)
-  for (const pair of bridges(ids, r.macon)) {
+  for (const pair of bridges(ids, r.macon, curves)) {
     if (!r.purchasedBridgePairs.includes(pair)) r.purchasedBridgePairs.push(pair)
   }
-  let service = r.services.find((s) => s.id === id)
   if (!service) {
     service = {
       id,
@@ -340,7 +399,14 @@ export function commit(r: Run, id: string, ids: string[], buyOverpasses = false)
     r.services.push(service)
     r.unlockedSlots = Math.max(r.unlockedSlots, r.services.length)
   }
-  for (const tram of r.trams) if (tram.serviceId === id) planRejoin(tram, service.stopIds, ids)
+  for (const tram of r.trams)
+    if (tram.serviceId === id) planRejoin(tram, service.stopIds, ids, service.curves)
+  // Keep mutable editor samples separate from the live network.
+  service.curves =
+    curves &&
+    Object.fromEntries(
+      Object.entries(curves).map(([edge, pts]) => [edge, pts.map(({ x, y }) => ({ x, y }))]),
+    )
   service.stopIds = [...ids]
   service.revision++
   r.networkRevision++
@@ -352,14 +418,14 @@ function launchPoint(r: Run, s: Service) {
   const ids = s.stopIds
   const offset = [0]
   for (let i = 1; i < ids.length; i++)
-    offset.push(offset[i - 1] + travelTime(ids[i - 1], ids[i], r.macon) + 1.2)
+    offset.push(offset[i - 1] + travelTime(ids[i - 1], ids[i], r.macon, s.curves) + 1.2)
   const cycle = 2 * offset.at(-1)!
   const positions = r.trams
     .filter((t) => t.serviceId === s.id)
     .map((t) => {
       const phase = offset[ids.indexOf(t.currentStopId)] ?? 0
       const passed = t.targetStopId
-        ? 1.2 + t.progress * travelTime(t.currentStopId, t.targetStopId, r.macon)
+        ? 1.2 + t.progress * travelTime(t.currentStopId, t.targetStopId, r.macon, t.curves)
         : 1.2 - t.dwellRemaining
       return ((t.direction === 1 ? phase : cycle - phase) + passed + cycle) % cycle
     })
@@ -561,10 +627,11 @@ function move(r: Run) {
   const dwelling: Tram[] = []
   for (const t of r.trams) {
     if (t.targetStopId) {
-      t.progress += 0.1 / travelTime(t.currentStopId, t.targetStopId, r.macon)
+      t.progress += 0.1 / travelTime(t.currentStopId, t.targetStopId, r.macon, t.curves)
       if (t.progress < 1) continue
       t.currentStopId = t.targetStopId
       t.targetStopId = null
+      t.curves = undefined
       t.progress = 0
       // The boarding pass below subtracts one tick, including on arrival.
       t.dwellRemaining = 1.3
@@ -595,7 +662,10 @@ function move(r: Run) {
     if (!t.rejoin.length) board(r, t, at, riders)
     t.dwellRemaining = Math.max(0, Math.round(t.dwellRemaining * 10 - 1) / 10)
     if (t.dwellRemaining === 0) {
+      const returning = t.rejoin.length > 0
       t.targetStopId = t.rejoin.shift() ?? s.stopIds[s.stopIds.indexOf(at.id) + t.direction]
+      t.curves = retained([at.id, t.targetStopId], returning ? t.rejoinCurves : s.curves)
+      if (returning) t.rejoinCurves = retained([t.targetStopId, ...t.rejoin], t.rejoinCurves)
     }
   }
 }
@@ -651,6 +721,12 @@ export function migrateRun(r: Run) {
     r.contractState.label = contract(r.cycle, true).label
     for (const s of r.stops) Object.assign(s, maconPoints.get(s.id))
     r.overpasses = []
+    // Havenport strokes have different geographical endpoints.
+    for (const s of r.services) delete s.curves
+    for (const t of r.trams) {
+      delete t.curves
+      delete t.rejoinCurves
+    }
     r.purchasedBridgePairs = [
       ...new Set([
         ...r.purchasedBridgePairs.filter(([a, b]) => maconCrosses(a, b)),
@@ -751,12 +827,7 @@ export function validSave(r: Run): boolean {
       !strings(r.purchasedBridgePairs) ||
       !distinct(r.purchasedBridgePairs) ||
       !r.purchasedBridgePairs.every(
-        (p) =>
-          p.length === 2 &&
-          p[0] < p[1] &&
-          ids.includes(p[0]) &&
-          ids.includes(p[1]) &&
-          bridgeRequired(r.macon, p[0], p[1]),
+        (p) => p.length === 2 && p[0] < p[1] && ids.includes(p[0]) && ids.includes(p[1]),
       )
     )
       return false
@@ -778,7 +849,8 @@ export function validSave(r: Run): boolean {
         !distinct(s.stopIds) ||
         s.stopIds.length < 2 ||
         !s.stopIds.every((id) => ids.includes(id)) ||
-        !bridges(s.stopIds, r.macon).every((pair) => r.purchasedBridgePairs.includes(pair)) ||
+        !validCurves(s.stopIds, r.macon, s.curves) ||
+        !bridges(s.stopIds, r.macon, s.curves).every((pair) => r.purchasedBridgePairs.includes(pair)) ||
         s.code !== s.id ||
         s.color !== COLORS[s.id] ||
         !int(s.revision) ||
@@ -789,25 +861,30 @@ export function validSave(r: Run): boolean {
       )
         return false
     }
-    // Purchased permits survive edits and retirement. A historical link over
-    // water must still have its permanent bridge rights as well.
+    // Historic curve permits survive deletion. A link that is dry when
+    // drawn straight may still hold bridge rights from an earlier detour.
+    function validPermit(permit: string) {
+      if (!/^[A-N]{2}:[A-N]{2}(@-?\d{1,5},-?\d{1,5})?$/.test(permit)) return false
+      const [links, coordinates] = permit.split('@')
+      const [first, second] = links.split(':')
+      if (
+        first > second ||
+        ![first, second].every(([a, b]) => a < b && ids.includes(a) && ids.includes(b))
+      )
+        return false
+      if (coordinates) return coordinates.split(',').every((v) => Math.abs(Number(v)) <= 10000)
+      return (
+        permit === crossingKey(first[0], first[1], second[0], second[1], r.macon) &&
+        [first, second].every(
+          ([a, b]) => !bridgeRequired(r.macon, a, b) || r.purchasedBridgePairs.includes(a + b),
+        )
+      )
+    }
     if (
       !strings(r.overpasses) ||
       !distinct(r.overpasses) ||
       (!r.noCrossings && r.overpasses.length > 0) ||
-      !r.overpasses.every(
-        (key) =>
-          key.length === 5 &&
-          key === crossingKey(key[0], key[1], key[3], key[4], r.macon) &&
-          key
-            .split(':')
-            .every(
-              ([a, b]) =>
-                ids.includes(a) &&
-                ids.includes(b) &&
-                (!bridgeRequired(r.macon, a, b) || r.purchasedBridgePairs.includes(a + b)),
-            ),
-      ) ||
+      !r.overpasses.every(validPermit) ||
       missingOverpasses(r).length > 0
     )
       return false
@@ -877,6 +954,8 @@ export function validSave(r: Run): boolean {
         t.dwellRemaining < 0 ||
         !strings(t.rejoin) ||
         !t.rejoin.every((id) => ids.includes(id)) ||
+        !validCurves(t.targetStopId ? [t.currentStopId, t.targetStopId] : [], r.macon, t.curves) ||
+        !validCurves([t.targetStopId ?? t.currentStopId, ...t.rejoin], r.macon, t.rejoinCurves) ||
         !s.stopIds.includes(t.rejoin.at(-1) ?? t.targetStopId ?? t.currentStopId)
       )
         return false

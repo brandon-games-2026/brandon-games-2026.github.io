@@ -14,7 +14,9 @@ function build(r: Run) {
   const stations = new Map<string, Node[]>()
   for (const s of r.services) {
     if (!s.tramIds.length || s.retiring) continue
-    const times = s.stopIds.map((id, i) => (i ? travelTime(s.stopIds[i - 1], id, r.macon) + 1.2 : 0))
+    const times = s.stopIds.map((id, i) =>
+      i ? travelTime(s.stopIds[i - 1], id, r.macon, s.curves) + 1.2 : 0,
+    )
     const wait = times.reduce((sum, t) => sum + t, 0) / s.tramIds.length
     let previous: Node | undefined
     s.stopIds.forEach((stop, i) => {

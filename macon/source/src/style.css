@@ -70,6 +70,7 @@ a,
   padding: 0 9px;
 }
 svg {
+  pointer-events: none;
   width: 20px;
   height: 20px;
   fill: none;

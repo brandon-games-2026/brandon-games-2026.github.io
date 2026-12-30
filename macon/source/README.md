@@ -7,8 +7,8 @@ The map uses simplified U.S. Census Bureau 2024 TIGER/Line® data for Macon Coun
 ## Play
 
 * Choose Start game for six guided steps or skip practice. How to play reopens the tutorial. Enable sound from the title or Settings.
-* Drag through the stops you want. Alternatively choose New service and tap each stop. Confirm the draft, then assign one of your two free trams to start the clock. Trams reverse at each end.
-* Lines can meet at stations for free. Crossing elsewhere requires a 4-credit overpass for each pair of links. Review the price before buying. Built overpasses remain yours after edits.
+* Draw freehand from one station to another. Trams follow your curves and longer detours take longer. To redraw a link, select the line and trace between its two stops again in either direction. Alternatively choose New service and tap each stop for straight track. Confirm the draft, then assign one of your two free trams to start the clock. Trams reverse at each end.
+* Lines can meet at stations for free. Each crossing elsewhere, even on your own line, requires a 4-credit overpass. Curve around existing tracks or water to save construction costs. Review the price before buying. Built overpasses remain yours after edits.
 * Tap a station to see destinations. Transfers require an actual shared station. A crossing alone has no interchange.
 * Select a service and Edit route. Tap stops to extend. Tap a letter in the draft strip to insert, remove or move a stop. Undo affects only the draft. The information button shows riders aboard and retires a service on request.
 * A queue of 9 warns, above 12 costs 0.8 reliability per second. Keep every queue under 9 for five seconds to start recovering 0.4 per second.
@@ -29,6 +29,7 @@ Install Playwright browsers with npx playwright install --with-deps firefox webk
     node tests/browser.mjs shift chromium
     node tests/browser.mjs video chromium
     node tests/drawing.mjs
+    node tests/freehand.mjs
     node tests/network.mjs
     node tests/perf.mjs
     node tests/library.mjs

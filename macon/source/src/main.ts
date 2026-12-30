@@ -1,6 +1,7 @@
 import './style.css'
 import {
   validSave,
+  validCurves,
   migrateRun,
   create,
   quote,
@@ -19,7 +20,9 @@ import {
 } from './sim'
 import { Chart } from './render'
 
-import { maconStops, maconCrosses } from './macon'
+import { maconStops } from './macon'
+import { water, type Curves } from './tracks'
+import { reshape, ink } from './ink'
 import { volume, cue } from './audio'
 import { btn as b, icon as i, clock, link, logo } from './ui'
 
@@ -78,6 +81,7 @@ type Save = {
   run: Run
   service: string
   draft?: string[]
+  curves?: Curves
   chosen: string
   speed: number
 }
@@ -92,6 +96,7 @@ function read(): Save | undefined {
       ![0.5, 1, 2].includes(data.speed) ||
       !['', 'A', 'B', 'C', 'D'].includes(data.service) ||
       !(data.chosen === '' || open(data.chosen)) ||
+      !validCurves(data.draft ?? [], r.macon, data.curves) ||
       (data.draft !== undefined &&
         (!data.service ||
           !Array.isArray(data.draft) ||
@@ -130,7 +135,8 @@ let run: Run,
   service = '',
   chosen = '',
   draft: string[] | undefined,
-  history: string[][] = [],
+  curves: Curves = {},
+  history: { ids: string[]; curves: Curves }[] = [],
   insert = -1,
   step = 0,
   snapshot: Run,
@@ -145,7 +151,15 @@ const station = (id: string) => run.stops.find((s) => s.id === id)!
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase()
 function save() {
   if (menu || run.practice || run.status === 'ended') return
-  saved = { camera: chart.camera(), run, service, draft, chosen, speed }
+  saved = {
+    camera: chart.camera(),
+    run,
+    service,
+    draft,
+    curves: draft ? curves : undefined,
+    chosen,
+    speed,
+  }
   store('live', saved)
 }
 function toast(text: string) {
@@ -170,8 +184,86 @@ function landing() {
 
   run = create('DISPLAY', true, false, false, true)
   for (const id of 'CDEFGHI') openStop(run, id)
+  const displayCurves = {
+    ...ink(
+      'I',
+      'F',
+      [
+        { x: 124, y: 94 },
+        { x: 174, y: 152 },
+        { x: 206, y: 166 },
+      ],
+      0.95,
+    ),
+    ...ink(
+      'F',
+      'D',
+      [
+        { x: 375, y: 203 },
+        { x: 432, y: 205 },
+        { x: 477, y: 223 },
+        { x: 507, y: 259 },
+      ],
+      0.95,
+    ),
+    ...ink(
+      'D',
+      'A',
+      [
+        { x: 531, y: 342 },
+        { x: 498, y: 370 },
+        { x: 466, y: 412 },
+      ],
+      0.95,
+    ),
+    ...ink(
+      'A',
+      'B',
+      [
+        { x: 542, y: 450 },
+        { x: 582, y: 467 },
+      ],
+      0.95,
+    ),
+    ...ink(
+      'H',
+      'D',
+      [
+        { x: 644, y: 214 },
+        { x: 630, y: 239 },
+      ],
+      0.95,
+    ),
+    ...ink(
+      'D',
+      'E',
+      [
+        { x: 612, y: 318 },
+        { x: 671, y: 340 },
+      ],
+      0.95,
+    ),
+    ...ink(
+      'C',
+      'B',
+      [
+        { x: 724, y: 512 },
+        { x: 675, y: 509 },
+      ],
+      0.95,
+    ),
+    ...ink(
+      'B',
+      'G',
+      [
+        { x: 674, y: 529 },
+        { x: 698, y: 579 },
+      ],
+      0.95,
+    ),
+  }
   for (const [id, path] of Object.entries({ A: 'IFDAB', B: 'HDE', C: 'ECBG' })) {
-    commit(run, id, [...path])
+    commit(run, id, [...path], false, reshape([...path], displayCurves))
     assign(run, id)
   }
   for (let n = 0; n < 26; n++) tick(run)
@@ -181,7 +273,7 @@ function landing() {
   home.innerHTML = `<nav>${link}<div>${b('sound', i(prefs.level ? 'sound' : 'mute'), 'plain', 'Toggle sound')}${b('settings', i('settings'), 'plain', 'Settings')}</div></nav>
  <article><div class="brand">${logo}<small>Missouri<br>Transit Authority</small></div>
  <h1>Macon</h1>
- <p>Draw tram lines and keep the city moving.<br>Share stops or buy overpasses to cross.</p>
+ <p>Draw freehand tram lines across Macon.<br>Share stops or buy overpasses to cross.</p>
  <div class="choices">
  ${saved ? b('resume', 'Continue · ' + timer(saved.run) + i('arrow'), 'primary') : ''}
  ${b('start', (saved ? 'New run' : 'Start game') + i('arrow'), saved ? '' : 'primary')}
@@ -193,6 +285,7 @@ function landing() {
 }
 function clearEdit() {
   draft = undefined
+  curves = {}
   history = []
   insert = -1
   chosen = ''
@@ -226,7 +319,7 @@ function live(s = seed()) {
 function welcome() {
   dialog(
     'Keep Macon moving',
-    `<p>Drag from one stop to the next, then send a tram. Numbers on stops count waiting riders. Keep queues short to stay in service.</p>
+    `<p>Draw any path between stops. Trams follow every bend. Numbers on stops count waiting riders. Keep queues short to stay in service.</p>
  <p>Meet at shared stops for free. To cross tracks elsewhere, buy an overpass for 4 credits.</p>
  ${b('practice', 'Begin practice ' + i('arrow'), 'primary')}${b('skip', 'Skip practice', 'plain')}`,
     'No Crossings &nbsp; / &nbsp; 6 practice steps',
@@ -254,7 +347,7 @@ function options() {
   dialog(
     step ? 'Practice' : 'No Crossings',
     `<p>${step ? 'Practice is protected.' : objective} Stop numbers count waiting riders. A stop warns at 9 waiting and loses reliability above 12. Keep all queues below 9 to recover.</p>
- <p>Every four deliveries earn 1 credit. Water bridges cost 6 credits per link. Shared stops allow transfers.</p><p>${crossingRules}</p><p>Drag from a stop to draw. Use the arrows on the map to unlock pan and zoom.</p>
+ <p>Every four deliveries earn 1 credit. Water bridges cost 6 credits per link. Shared stops allow transfers.</p><p>${crossingRules}</p><p>Draw from stop to stop. To reshape a link, select its line and draw between the same two stops again. The arrows unlock pan and zoom.</p>
  ${b('close', 'Back to map', 'primary')}${b('legend', 'What the numbers mean')}${b('settings', 'Settings')}${b('restart', 'Restart ' + (step ? 'practice' : 'this seed'))}${b('home', 'Main menu')}${link}`,
   )
 }
@@ -342,7 +435,7 @@ function guide() {
     '',
     draft?.length === 2
       ? 'Your teal line links A and B. Press Confirm.'
-      : `Drag from A · ${stopName('A')} to B · ${stopName('B')}. Or choose New service and tap both stops.`,
+      : `Draw from A · ${stopName('A')} to B · ${stopName('B')}. Try a curve. The tram will follow it.`,
     run.trams.length
       ? `Your tram is boarding at ${stopName('A')}.`
       : 'Select Service A, then assign your free tram.',
@@ -351,7 +444,7 @@ function guide() {
       ? 'Choose Confirm to extend your line.'
       : `Drag from B to D · ${stopName('D')}, then Confirm. Or choose A → Edit route and tap D.`,
     !f
-      ? `Draw a second line from B through E to F · ${stopName('F')}. Confirm to build the bridge.`
+      ? `Draw a second line from B through E to F · ${stopName('F')}. Bend around the lake or cross free in practice.`
       : !f.tramIds.length
         ? 'Select Service B and assign a free tram to open the interchange.'
         : run.transfers
@@ -368,7 +461,7 @@ function guide() {
       : 'Choose Confirm to open the line.'
     : [
         '',
-        'Start on A, slide to B and lift. Use Confirm to keep your line.',
+        'Start on A and lift at B. Or choose New service and tap both stops.',
         run.trams.length ? 'Press 1× to run.' : 'Tap A in the dock, then Assign tram.',
         'A tram boards only riders going its way.',
         'Use the A card below, then Edit route.',
@@ -384,11 +477,11 @@ function guide() {
 }
 function editor() {
   const path = draft!,
-    q = quote(run, service, path)
+    q = quote(run, service, path, curves)
   const bridge = path.some(
     (a, j) =>
       j &&
-      maconCrosses(a, path[j - 1]) &&
+      water(a, path[j - 1], run.macon, curves) &&
       !run.purchasedBridgePairs.includes([a, path[j - 1]].sort().join('')),
   )
   const count = q.overpasses.length
@@ -401,7 +494,7 @@ function editor() {
     .join('  /  ')
   return `<div class="editor" style="--line:${COLORS[service]}">
  <div class="order"><strong>Line ${service}</strong>${path.map((id, j) => b('at-' + j, id, 'chip', 'Edit stop ' + id)).join('')}
- <span>${insert >= 0 ? 'Insert at ' + (insert + 1) : path.length < 2 ? 'Drag or tap stops' : step ? '' : 'Tap letters to edit'}</span></div>
+ <span>${insert >= 0 ? 'Insert at ' + (insert + 1) : path.length < 2 ? 'Drag or tap stops' : step ? '' : 'Redraw any link'}</span></div>
  <div class="actions">${b('cancel', i('close'), '', 'Cancel')}${b('undo', i('undo'), '', 'Undo')}
  ${b('confirm', (count ? 'Review crossing' : 'Confirm') + (q.cost ? ' · ' + q.cost + ' cr' : ''), count ? 'permit' : 'primary')}</div></div>
  ${details ? '<div class="note gold">' + details + '</div>' : ''}
@@ -461,7 +554,7 @@ function status() {
   const info = starting()
     ? run.services.length
       ? 'Assign your first tram to start the clock.'
-      : 'Drag A → B → D to draw. Take your time.'
+      : 'Draw your own path between stops.'
     : urgent
       ? `${urgent.name} · ${urgent.waiting.length}/12 waiting ${urgent.overloadSeconds ? ' · ' + Math.floor(urgent.overloadSeconds) + 's over' : ''}`
       : run.rush
@@ -505,34 +598,48 @@ function hud() {
       : b('navigate', i('move'), '', 'Unlock pan and zoom'),
   )
 }
+function remember(ids: string[], before: Curves) {
+  history.push({ ids: [...ids], curves: before })
+  if (history.length > 64) history.shift()
+}
 // A gesture changes only the draft. No construction or purchase happens on release.
-function drawRoute(ids: string[]) {
-  if (menu || modal.open || navigate || ids.length < 2 || run.status === 'ended') return
+function drawRoute(ids: string[], drawn: Curves) {
+  if (menu || modal.open || navigate || run.status === 'ended') return
+  if (!ids.length) return toast('Start your line on a station.')
+  if (ids.length === 1) return toast('Finish your stroke on a different station.')
   idle = performance.now()
   const anchor = ids[0]
   const selected = step === 4 ? run.services[0] : current()
+  const previous = draft ?? (selected && !selected.retiring ? selected.stopIds : [])
+  const redraw =
+    ids.length === 2 &&
+    previous.includes(anchor) &&
+    previous.includes(ids[1]) &&
+    Math.abs(previous.indexOf(anchor) - previous.indexOf(ids[1])) === 1
   const extend =
     !draft &&
     selected &&
     !selected.retiring &&
-    (selected.stopIds[0] === anchor || selected.stopIds.at(-1) === anchor)
+    (redraw || previous[0] === anchor || previous.at(-1) === anchor)
   const line = draft
     ? service
     : extend
       ? selected!.id
       : Object.keys(COLORS).find((id) => !run.services.some((s) => s.id === id))
   if (!line) return toast('All lines are in use. Select one to edit it.')
-  const path = draft ?? (extend ? selected!.stopIds : [])
-  if (path.length && insert < 0 && path[0] !== anchor && path.at(-1) !== anchor)
-    return toast('Start at either end of your draft.')
-  if (ids.slice(1).some((id) => path.includes(id)))
-    return toast('Use Undo or tap a letter to edit your route.')
-  const added = ids.filter((id) => !path.includes(id))
-  if (!added.length) return toast('Draw to a new stop to extend this line.')
+  const path = draft ?? (extend ? previous : [])
+  const before = draft ? curves : extend ? (selected!.curves ?? {}) : {}
   const next = [...path]
-  if (insert >= 0) next.splice(insert, 0, ...added)
-  else if (path.length > 1 && path[0] === anchor) next.unshift(...added.reverse())
-  else next.push(...added)
+  if (!redraw) {
+    if (path.length && insert < 0 && path[0] !== anchor && path.at(-1) !== anchor)
+      return toast('Start at either end, or redraw between neighboring stops.')
+    if (ids.slice(1).some((id) => path.includes(id)))
+      return toast('Redraw one link at a time or tap a letter to edit.')
+    const added = ids.filter((id) => !path.includes(id))
+    if (insert >= 0) next.splice(insert, 0, ...added)
+    else if (path.length > 1 && path[0] === anchor) next.unshift(...added.reverse())
+    else next.push(...added)
+  }
   if (step && (![1, 4, 5].includes(step) || line !== expected() || !route().startsWith(next.join('')))) {
     hint = true
     hud()
@@ -543,7 +650,8 @@ function drawRoute(ids: string[]) {
     )
   }
   if (!draft) clearEdit()
-  history.push([...path])
+  remember(path, before)
+  curves = reshape(next, before, ids, drawn)
   draft = next
   insert = -1
   service = line
@@ -567,8 +675,9 @@ function pick(id: string) {
       toast('Already on this line. Tap its letter below to edit.')
       return
     }
-    history.push([...draft])
+    remember(draft, curves)
     draft.splice(insert < 0 ? draft.length : insert, 0, id)
+    curves = reshape(draft, curves)
     insert = -1
     cue()
     hud()
@@ -622,7 +731,8 @@ function rearrange(j: number, move: string) {
   }
   d.splice(j, 1)
   if (move !== 'remove') d.splice(j + (move === 'left' ? -1 : 1), 0, id)
-  history.push(draft)
+  remember(draft, curves)
+  curves = reshape(d, curves)
   draft = d
   insert = -1
 }
@@ -710,6 +820,7 @@ function action(id: string) {
         service = old.service
         chosen = old.chosen
         draft = old.draft
+        curves = old.curves ?? {}
         speed = old.speed
         paused = true
         break
@@ -779,14 +890,18 @@ function action(id: string) {
         break
       case 'edit':
         draft = [...s!.stopIds]
+        curves = s!.curves ?? {}
         break
       case 'cancel':
         clearEdit()
         break
       case 'undo':
         if (insert >= 0) insert = -1
-        else if (history.length) draft = history.pop()
-        else toast('No edits to undo.')
+        else if (history.length) {
+          const undo = history.pop()!
+          draft = undo.ids
+          curves = undo.curves
+        } else toast('No edits to undo.')
         break
       case 'purchase':
       case 'confirm': {
@@ -794,12 +909,13 @@ function action(id: string) {
           toast('Connect ' + [...route()].join(' → ') + ' first.')
           break
         }
-        const q = quote(run, service, draft!)
+        const q = quote(run, service, draft!, curves)
         if (q.overpasses.length && cmd !== 'purchase' && !q.error) {
           const count = q.overpasses.length
           const locations = q.overpasses
             .map((k) =>
               k
+                .split('@')[0]
                 .split(':')
                 .map((pair) => [...pair].join('–'))
                 .join(' × '),
@@ -817,7 +933,7 @@ function action(id: string) {
           return
         }
         if (cmd === 'purchase') modal.close()
-        const err = commit(run, service, draft!, cmd === 'purchase')
+        const err = commit(run, service, draft!, cmd === 'purchase', curves)
         if (err) {
           toast(err)
           break
@@ -892,6 +1008,37 @@ function action(id: string) {
   save()
   hud()
 }
+// Mobile browsers can suppress the first synthetic click after a fast
+// drawing stroke. Handle a stationary editor tap at touchend and cancel
+// that click. Mouse and keyboard still use the normal button action.
+let editorTouch: Touch | undefined
+panel.addEventListener(
+  'touchstart',
+  (e) => {
+    editorTouch =
+      e.touches.length === 1 && (e.target as Element).closest('.editor .actions button')
+        ? e.touches[0]
+        : undefined
+  },
+  { passive: true },
+)
+panel.addEventListener('touchcancel', () => {
+  editorTouch = undefined
+})
+panel.addEventListener(
+  'touchend',
+  (e) => {
+    const down = editorTouch,
+      up = e.changedTouches[0]
+    editorTouch = undefined
+    if (!down || !e.cancelable || up.identifier !== down.identifier || e.touches.length) return
+    e.preventDefault()
+    if (Math.hypot(up.clientX - down.clientX, up.clientY - down.clientY) > 12) return
+    const button = (e.target as Element).closest<HTMLButtonElement>('.editor .actions button')
+    if (button && button.contains(document.elementFromPoint(up.clientX, up.clientY))) button.click()
+  },
+  { passive: false },
+)
 document.addEventListener('click', (e) => {
   const el = (e.target as Element).closest<HTMLElement>('[data-act]')
   if (el) {
@@ -1001,6 +1148,7 @@ function frame(now: number) {
     navigate,
     insert,
     draft,
+    curves,
     service: step === 4 && !draft ? 'A' : service,
     highlight:
       nextStop() ||

@@ -1,21 +1,21 @@
-import { activeCrossings, crossingPoint } from './crossings'
+import { intersections, type Curves, type Point } from './tracks'
 import type { Run } from './sim'
 
-type Point = { x: number; y: number }
 type Pen = CanvasRenderingContext2D
-type Mark = { edge: string; lanes: number; fraction: number; paid: boolean }
+type Mark = { point: Point; angle: number; lanes: number; paid: boolean }
 
 const ink = '#071723'
 const cache = new WeakMap<Run, { revision: string; marks: Mark[] }>()
 
 // The last track painted at an intersection is the elevated one. Keep its
 // service pattern and the spacing of shared tracks visible through the deck.
-function crossings(run: Run, draft: string[] | undefined, service: string) {
+function crossings(run: Run, draft: string[] | undefined, service: string, curves?: Curves) {
   const revision = [
     run.macon,
     run.networkRevision,
     draft && service,
     draft?.join(''),
+    draft && JSON.stringify(curves),
     run.overpasses.length,
   ].join('/')
   const previous = cache.get(run)
@@ -23,32 +23,12 @@ function crossings(run: Run, draft: string[] | undefined, service: string) {
 
   const paths = run.services
     .filter((s) => !s.retiring && !(draft && s.id === service))
-    .map((s) => s.stopIds)
-  if (draft) paths.push(draft)
-  const order = new Map<string, number>()
-  const lanes = new Map<string, number>()
-  let index = 0
-  for (const path of paths) {
-    for (let i = 1; i < path.length; i++) {
-      const a = path[i - 1]
-      const b = path[i]
-      const edge = a < b ? a + b : b + a
-      order.set(edge, ++index)
-      lanes.set(edge, (lanes.get(edge) || 0) + 1)
-    }
-  }
-
-  const survey = new Map(run.stops.map((stop) => [stop.id, stop]))
-  const marks = activeCrossings(paths, run.macon).map((key) => {
-    const [one, two] = key.split(':')
-    const edge = order.get(one)! > order.get(two)! ? one : two
-    const a = survey.get(edge[0])!
-    const b = survey.get(edge[1])!
-    const hit = crossingPoint(key, run.macon)
-    const axis = Math.abs(a.x - b.x) > Math.abs(a.y - b.y) ? 'x' : 'y'
-    const fraction = (hit[axis] - a[axis]) / (b[axis] - a[axis])
-    return { edge, fraction, lanes: lanes.get(edge)!, paid: run.overpasses.includes(key) }
-  })
+    .map((s) => ({ ids: s.stopIds, curves: s.curves }))
+  if (draft) paths.push({ ids: draft, curves })
+  const marks = intersections(paths, run.macon).map((crossing) => ({
+    ...crossing,
+    paid: run.overpasses.includes(crossing.key),
+  }))
   // A warning takes precedence if two crossings are very close.
   marks.sort((a, b) => Number(b.paid) - Number(a.paid))
   cache.set(run, { revision, marks })
@@ -101,22 +81,19 @@ function deck(c: Pen, halfWidth: number) {
 export function drawOverpasses(
   c: Pen,
   run: Run,
-  points: Record<string, Point>,
+  project: (point: Point) => Point,
   draft: string[] | undefined,
   service: string,
   size: number,
+  curves?: Curves,
 ) {
   if (!run.noCrossings) return
-  for (const { edge, fraction, paid, lanes } of crossings(run, draft, service)) {
-    const a = points[edge[0]]
-    const b = points[edge[1]]
-    if (!a || !b) continue
-    const dx = b.x - a.x
-    const dy = b.y - a.y
+  for (const { point, angle, paid, lanes } of crossings(run, draft, service, curves)) {
+    const p = project(point)
     c.save()
-    c.translate(a.x + dx * fraction, a.y + dy * fraction)
+    c.translate(p.x, p.y)
     if (paid) {
-      c.rotate(Math.atan2(dy, dx))
+      c.rotate(angle)
       c.scale(size, size)
       deck(c, 3.5 + ((lanes - 1) * (6 + 3 / size)) / 2)
     } else {
