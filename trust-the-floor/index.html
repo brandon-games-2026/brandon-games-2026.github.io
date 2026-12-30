@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#090e26">
+<title>Trust the Floor · Brandon Games</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{background:#080d22;margin:0;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;color:#fff5cf;font:700 18px Arial,sans-serif}
+body{display:grid;place-items:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{width:min(100%,calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))*1.875));aspect-ratio:1.875;position:relative;container-type:inline-size}
+canvas{display:block;width:100%!important;height:100%!important}
+button{appearance:none;-webkit-appearance:none;cursor:pointer;color:inherit;background:#1a3149;border:solid .21cqw #aed2cc;border-radius:2cqw;font:900 2cqw Arial,sans-serif;min-height:5.9cqw;padding:0 2cqw;letter-spacing:.05em}
+button:active,button.down{color:#0a303a;background:#50ffd2;border-color:white}
+button:focus-visible{outline:3px solid orange}
+[hidden]{display:none!important}
+#move button{position:absolute;bottom:.7%;width:10%;height:10cqw;aspect-ratio:1;border:0;background:none;padding:1.17%;border-radius:50%}
+#move svg{display:block;position:absolute;left:11%;top:11%;width:78%;height:78%;background:#192e46;border:solid .3cqw #b6d8d3;border-radius:50%;box-shadow:0 .4cqw #030818,inset 0 -.65cqw #0e2137}
+#move .down svg{background:#55ffce}
+#left{left:2.4%}#right{left:14%}#jump{right:2.4%}
+#pause{position:absolute;top:0;right:1%;width:7%;height:12%;min-width:44px;min-height:44px;background:transparent;border:none}
+#nexts{position:absolute;display:flex;justify-content:center;bottom:1.9%;width:100%;gap:2cqw}
+.primary{background:#075145;border-color:#4effc2}
+section{position:absolute;inset:0;background:#050b20cb;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1.25cqw}
+h1{font-size:4.7cqw;letter-spacing:-.04em;margin:0;text-shadow:0 .45cqw #ae5719}
+p{font-size:1.65cqw;margin:0;color:#97ded9}
+nav{display:flex;gap:1cqw}a{color:#ffe586;font-size:1.85cqw;padding:1cqw}
+#list{display:grid;grid-template-columns:repeat(8,1fr);gap:.65cqw}
+#list button{font-size:1.8cqw;width:6.4cqw;padding:0;border-radius:1cqw}
+button:disabled{opacity:.35}
+#rotate{display:none}
+@media(orientation:portrait){#rotate{position:fixed;inset:0;background:#090e26;display:grid;align-content:center;justify-items:center;gap:24px}#rotate b{color:#55ffce;font-size:44px}}
+</style>
+  <script type="module" crossorigin src="./assets/index-C_RQXmVf.js"></script>
+</head>
+<body>
+<main>
+<div id="move">
+<button id="left" aria-label="Left"><svg viewBox="0 0 80 80"><path d="M46 24L30 40L46 56" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<button id="right" aria-label="Right"><svg viewBox="0 0 80 80"><path d="M34 24L50 40L34 56" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<button id="jump" aria-label="Jump"><svg viewBox="0 0 80 80"><path d="M23 38L40 21L57 38M40 22V58" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+</div>
+<button id="pause" aria-label="Pause"></button>
+<div id="nexts" hidden><button id="again">↻ REPLAY</button><button id="next" class="primary">NEXT ➜</button></div>
+<section id="menu" hidden>
+<h1>TRUST THE FLOOR</h1>
+<p id="stats"></p>
+<nav><button id="resume" class="primary">RESUME</button><button id="retry">RETRY</button></nav>
+<nav><button id="rooms">ROOMS</button><button id="effects">REDUCED FX</button><button id="sound">SOUND</button></nav>
+<p>Move with ← → or A D · Jump with ↑ or Space · Esc to pause</p>
+<a href="../">Back to Brandon Games</a>
+</section>
+<section id="select" hidden><h1>ROOMS</h1><div id="list"></div><button id="back">BACK</button></section>
+<div id="rotate"><b>↻</b>Rotate to landscape to play</div>
+</main>
+</body>
+</html>
