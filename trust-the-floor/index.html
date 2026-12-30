@@ -35,9 +35,15 @@ nav{display:flex;gap:1cqw}a{color:#ffe586;font-size:1.85cqw;padding:1cqw}
 #list button{font-size:1.8cqw;width:6.4cqw;padding:0;border-radius:1cqw}
 button[aria-pressed=true]{color:#57ffcd;border-color:#57ffcd}button:disabled{opacity:.35}
 #rotate{display:none}
+#mix{display:grid;grid-template-columns:17cqw 31cqw 6cqw;gap:.6cqw 2cqw;align-items:center}
+#mix button{font-size:1.8cqw;padding:0;min-height:max(44px,5cqw)}
+#mix input{width:100%;height:max(38px,4.4cqw);accent-color:#50ffd2;margin:0;cursor:pointer}
+#mix output{font-size:1.9cqw;color:#fff5cf;font-variant-numeric:tabular-nums;text-align:right}
+#menu{gap:1cqw;background:#050b20e6}
+@media(max-height:340px){#menu{gap:.45cqw}#menu p:last-of-type{display:none}}
 @media(orientation:portrait){#rotate{position:fixed;inset:0;background:#090e26;display:grid;align-content:center;justify-items:center;gap:24px}#rotate b{color:#55ffce;font-size:44px}}
 </style>
-  <script type="module" crossorigin src="./assets/index-Bqdx-HpS.js"></script>
+  <script type="module" crossorigin src="./assets/index-D0ur_94k.js"></script>
 </head>
 <body>
 <main>
@@ -52,8 +58,11 @@ button[aria-pressed=true]{color:#57ffcd;border-color:#57ffcd}button:disabled{opa
 <section id="menu" hidden>
 <h1>TRUST THE FLOOR</h1>
 <p id="stats"></p>
-<nav><button id="resume" class="primary">RESUME</button><button id="retry">RETRY</button></nav>
-<nav><button id="rooms">ROOMS</button><button id="effects">REDUCED FX</button><button id="sound">SFX</button><button id="music">MUSIC</button></nav>
+<nav><button id="resume" class="primary">RESUME</button><button id="retry">RETRY</button><button id="rooms">ROOMS</button><button id="effects">REDUCED FX</button></nav>
+<div id="mix">
+<button id="sound">SFX</button><input aria-label="Effects volume" type="range" min="0" max="100" id="fxAmount"><output for="fxAmount" id="fxAmountValue"></output>
+<button id="music">MUSIC</button><input aria-label="Music volume" type="range" min="0" max="100" id="musicAmount"><output for="musicAmount" id="musicAmountValue"></output>
+</div>
 <p>Move with ← → or A D · Jump with ↑ or Space · Esc to pause</p>
 <a href="../">Back to Brandon Games</a>
 </section>
