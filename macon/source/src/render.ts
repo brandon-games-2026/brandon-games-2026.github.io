@@ -1,5 +1,5 @@
 import { drawBase, drawDetails } from './map'
-import { key, path, length, water, type Point, type Curves } from './tracks'
+import { key, path, water, type Point, type Curves } from './tracks'
 import { ink as shapeLink, reshape } from './ink'
 import { drawOverpasses } from './overpass'
 import { COLORS, travelTime, type Run } from './sim'
@@ -15,6 +15,7 @@ type Stroke = {
 }
 type Stop = Run['stops'][number]
 type View = {
+  guidePair?: string
   allowed?: string
   draft?: string[]
   curves?: Curves
@@ -37,6 +38,7 @@ type Rail = {
   preview: boolean
   muted: boolean
   shape: string
+  offsets: number[]
   vertices: Point[]
   bridge: boolean
 }
@@ -114,18 +116,58 @@ function parallel(points: Point[], offset: number) {
   })
 }
 
-function along(vertices: Point[], d: number) {
-  for (let i = 1; i < vertices.length; i++) {
-    const a = vertices[i - 1],
-      b = vertices[i],
-      segment = distance(a, b)
-    if (d <= segment && segment > 0) {
-      const t = Math.max(0, d / segment)
-      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
-    }
-    d -= segment
+// Project once when the map or route changes. The center and two wheels
+// can then sample a bend without measuring every segment three times.
+function along({ vertices, offsets }: Rail, d: number) {
+  let lo = 0,
+    hi = vertices.length - 1
+  if (d <= 0) return vertices[0]
+  if (d >= offsets[hi]) return vertices[hi]
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1
+    if (offsets[mid] <= d) lo = mid
+    else hi = mid
   }
-  return vertices.at(-1)!
+  const a = vertices[lo],
+    b = vertices[hi]
+  const t = (d - offsets[lo]) / (offsets[hi] - offsets[lo])
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
+}
+
+// A short, dotted gesture shows the next pair, never an actual track.
+// Leave room for both station signs and stop drawing it under a finger.
+function guide(c: Ctx, from: Point, to: Point, now: number, reduced: boolean, tint: string) {
+  const span = distance(from, to) - 48
+  if (span < 12) return
+  c.save()
+  c.translate(from.x, from.y)
+  c.rotate(Math.atan2(to.y - from.y, to.x - from.x))
+  c.translate(24, 0)
+  c.lineCap = 'round'
+  c.setLineDash([1, 9])
+  c.beginPath()
+  c.moveTo(0, 0)
+  c.lineTo(span, 0)
+  c.lineWidth = 4
+  c.strokeStyle = ink
+  c.stroke()
+  c.lineWidth = 2.5
+  c.strokeStyle = paper
+  c.stroke()
+  c.setLineDash([])
+  const phase = reduced ? 0.63 : Math.min(1, (now % 2.2) / 1.75)
+  c.translate(4 + (span - 8) * phase, 0)
+  c.beginPath()
+  c.moveTo(-5, -6)
+  c.lineTo(1, 0)
+  c.lineTo(-5, 6)
+  c.lineWidth = 7
+  c.strokeStyle = ink
+  c.stroke()
+  c.lineWidth = 4
+  c.strokeStyle = tint
+  c.stroke()
+  c.restore()
 }
 
 function rail(c: Ctx, line: Rail, width: number, clock: number, fresh: number) {
@@ -350,6 +392,13 @@ export class Chart {
   private animateFit = false
   private ground = document.createElement('canvas')
   private groundKey = ''
+  private networkKey = ''
+  private projected: Rail[] = []
+  private rails = document.createElement('canvas')
+  private painted = false
+  private fitRevision = ''
+  private fitTarget = { x: 0, y: 0, scale: 1 }
+  private pointKey = ''
 
   private navigate = false
   private allowed?: string
@@ -627,6 +676,7 @@ export class Chart {
       this.animateFit = !changed && !resized && !menu && !o.reduced
       this.signature = signature
     }
+    if (changed) this.fitRevision = ''
     this.current = run
     this.minScale = Math.max(w / 2000, h / 2000)
     if (this.restored) {
@@ -638,39 +688,47 @@ export class Chart {
       this.scale = clamp(scale, this.minScale, 4)
     }
     if (this.fit && !this.drawing) {
-      const xs = stops.map((s) => s.x),
-        ys = stops.map((s) => s.y)
-      let left = Math.min(...xs),
-        right = Math.max(...xs),
-        top = Math.min(...ys),
-        bottom = Math.max(...ys)
-      // Fitting only the committed geometry keeps the chart still under
-      // the pencil while plotting a detour beyond the previous bounds.
-      for (const service of run.services) {
-        for (const link of Object.values(service.curves ?? {})) {
-          for (const p of link) {
-            left = Math.min(left, p.x)
-            right = Math.max(right, p.x)
-            top = Math.min(top, p.y)
-            bottom = Math.max(bottom, p.y)
+      const fitRevision = signature + '/' + run.networkRevision + '/' + run.services.length
+      if (changed || fitRevision !== this.fitRevision) {
+        this.fitRevision = fitRevision
+        const xs = stops.map((s) => s.x),
+          ys = stops.map((s) => s.y)
+        let left = Math.min(...xs),
+          right = Math.max(...xs),
+          top = Math.min(...ys),
+          bottom = Math.max(...ys)
+        // Fitting only the committed geometry keeps the chart still under
+        // the pencil while plotting a detour beyond the previous bounds.
+        for (const service of run.services) {
+          for (const link of Object.values(service.curves ?? {})) {
+            for (const p of link) {
+              left = Math.min(left, p.x)
+              right = Math.max(right, p.x)
+              top = Math.min(top, p.y)
+              bottom = Math.max(bottom, p.y)
+            }
           }
         }
+        const px = clamp(area.w * (stops.length < 5 ? 0.17 : 0.115), 36, 108),
+          py = clamp(area.h * 0.16, 32, 92)
+        // Extra world space on both sides gives the first stops context.
+        // As the city grows, preserve separation between nearby touch targets.
+        const margin = menu ? 0 : stops.length < 6 ? 88 : 48
+        const targetScale = Math.max(
+          this.minScale,
+          Math.min(
+            menu ? 3 : 1.15,
+            (area.w - px * 2) / Math.max(1, right - left + margin),
+            (area.h - py * 2) / Math.max(1, bottom - top + margin),
+          ),
+        )
+        this.fitTarget = {
+          x: (left + right) / 2,
+          y: (top + bottom) / 2,
+          scale: targetScale,
+        }
       }
-      const px = clamp(area.w * (stops.length < 5 ? 0.17 : 0.115), 36, 108),
-        py = clamp(area.h * 0.16, 32, 92)
-      // Frame the inlet alongside the first few stops. With a larger network
-      // center the full line diagram, keeping controls off the station signs.
-      const opening = stops.length <= 3 && !menu && !run.macon
-      const target = Math.max(
-        this.minScale,
-        Math.min(
-          menu ? 3 : 1.65,
-          (area.w - px * 2) / Math.max(opening ? 302 : 1, right - left),
-          (area.h - py * 2) / Math.max(1, bottom - top),
-        ),
-      )
-      const centerX = (left + right) / 2 + (opening ? 45 : 0)
-      const centerY = (top + bottom) / 2 - (opening && stops.length === 2 ? 30 : 0)
+      const { x: centerX, y: centerY, scale: target } = this.fitTarget
       if (
         Math.abs(this.scale - target) < 0.0001 &&
         Math.abs(this.center.x - centerX) + Math.abs(this.center.y - centerY) < 0.1
@@ -707,9 +765,14 @@ export class Chart {
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.lineJoin = 'round'
-    const points = (this.points = {} as Record<string, Point>)
     const project = (p: Point) => ({ x: p.x * scale + tx, y: p.y * scale + ty })
-    for (const s of stops) points[s.id] = project(s)
+    const pointKey = viewKey + '|' + signature
+    if (changed || pointKey !== this.pointKey) {
+      this.pointKey = pointKey
+      this.points = {}
+      for (const s of stops) this.points[s.id] = project(s)
+    }
+    const points = this.points
     const size = clamp(
       Math.min(area.w / 680, area.h / 440),
       stops.length < 6 ? 0.86 : 0.73,
@@ -717,93 +780,161 @@ export class Chart {
     )
     const width = (menu ? 7 : 6) * size
     const r = Math.round((menu ? 16 : 17) * size)
-    const edges: Rail[] = []
-    const tracks = new Map<string, Rail[]>()
-    const route = (
-      service: string,
-      color: string,
-      ids: string[],
-      preview: boolean,
-      muted: boolean,
-      curves?: Curves,
-    ) => {
-      const code =
-        ids.join('') +
-        ids
-          .slice(1)
-          .map((b, i) => shapeId(ids[i], b, curves))
-          .join('/')
-      if (!preview && !muted && code !== this.previous[service]) {
-        this.flash[service] = changed ? 0 : now
-        this.previous[service] = code
-      }
-      for (let i = 1; i < ids.length; i++) {
-        const a = ids[i - 1],
-          b = ids[i]
-        if (!points[a] || !points[b] || a === b) continue
-        const shape = shapeId(a, b, curves)
-        const edge: Rail = {
-          a,
-          b,
-          service,
-          color,
-          preview,
-          muted,
-          shape,
-          vertices: path(a, b, run.macon, curves).map(project),
-          bridge: bridge(a, b, run.macon, curves),
-        }
-        edges.push(edge)
-        if (!tracks.has(shape)) tracks.set(shape, [])
-        if (!muted) tracks.get(shape)!.push(edge)
-      }
-    }
-    for (const s of run.services)
-      route(s.id, s.color, s.stopIds, false, !!s.retiring || (!!o.draft && s.id === o.service), s.curves)
-    // Vehicles already in flight finish on the exact old centerline, even
-    // if the new one connects the same two stations.
+    // A tram may still be using a removed link. Include only those links
+    // in the cache key, not every ordinary departure and arrival.
     const moving = run.trams.flatMap((tram) => {
       const a = tram.currentStopId,
         b = tram.targetStopId
       if (!b) return []
       const shape = shapeId(a, b, tram.curves)
-      let rail = edges.find((e) => e.service === tram.serviceId && e.shape === shape)
-      if (!rail) {
-        route(tram.serviceId, COLORS[tram.serviceId], [a, b], false, true, tram.curves)
-        rail = edges.at(-1)!
-      }
-      return [{ tram, rail, a, b }]
+      const line = run.services.find((s) => s.id === tram.serviceId)!
+      const i = line.stopIds.indexOf(a)
+      const detached =
+        i < 0 ||
+        (line.stopIds[i - 1] !== b && line.stopIds[i + 1] !== b) ||
+        shape !== shapeId(a, b, line.curves)
+      return [{ tram, a, b, shape, detached }]
     })
-    if (o.draft) route(o.service, COLORS[o.service] || cyan, o.draft, true, false, o.curves)
-    for (const lines of tracks.values())
-      if (lines.length > 1) {
-        lines.forEach((e, i) => {
-          const d = (i - (lines.length - 1) / 2) * (width + 3) * (e.a < e.b ? 1 : -1)
-          e.vertices = parallel(e.vertices, d)
-        })
+    const detached = moving.filter((m) => m.detached)
+    const draftKey = o.draft
+      ? o.service +
+        o.draft.join('') +
+        o.draft
+          .slice(1)
+          .map((b, i) => shapeId(o.draft![i], b, o.curves))
+          .join('/')
+      : ''
+    const networkKey = [
+      pointKey,
+      run.networkRevision,
+      run.services.length,
+      draftKey,
+      ...detached.map((m) => m.tram.serviceId + m.shape),
+    ].join('|')
+    if (changed || networkKey !== this.networkKey) {
+      this.networkKey = networkKey
+      this.painted = false
+      const edges: Rail[] = []
+      const tracks = new Map<string, Rail[]>()
+      const route = (
+        service: string,
+        color: string,
+        ids: string[],
+        preview: boolean,
+        muted: boolean,
+        curves?: Curves,
+      ) => {
+        const code =
+          ids.join('') +
+          ids
+            .slice(1)
+            .map((b, i) => shapeId(ids[i], b, curves))
+            .join('/')
+        if (!preview && !muted && code !== this.previous[service]) {
+          this.flash[service] = changed ? 0 : now
+          this.previous[service] = code
+        }
+        for (let i = 1; i < ids.length; i++) {
+          const a = ids[i - 1],
+            b = ids[i]
+          if (!points[a] || !points[b] || a === b) continue
+          const shape = shapeId(a, b, curves)
+          const edge: Rail = {
+            a,
+            b,
+            service,
+            color,
+            preview,
+            muted,
+            shape,
+            vertices: path(a, b, run.macon, curves).map(project),
+            offsets: [0],
+            bridge: bridge(a, b, run.macon, curves),
+          }
+          edges.push(edge)
+          if (!tracks.has(shape)) tracks.set(shape, [])
+          if (!muted) tracks.get(shape)!.push(edge)
+        }
       }
-    for (const edge of edges)
-      rail(
-        c,
-        edge,
-        width,
-        o.reduced ? 0 : now,
-        o.reduced ? 0 : 1 - (now - this.flash[edge.service]) / 0.48,
-      )
-
-    drawOverpasses(c, run, project, o.draft, o.service, size, o.curves)
+      for (const s of run.services)
+        route(
+          s.id,
+          s.color,
+          s.stopIds,
+          false,
+          !!s.retiring || (!!o.draft && s.id === o.service),
+          s.curves,
+        )
+      for (const { tram, a, b, shape } of detached) {
+        if (!edges.some((e) => e.service === tram.serviceId && e.shape === shape))
+          route(tram.serviceId, COLORS[tram.serviceId], [a, b], false, true, tram.curves)
+      }
+      if (o.draft) route(o.service, COLORS[o.service] || cyan, o.draft, true, false, o.curves)
+      for (const lines of tracks.values())
+        if (lines.length > 1) {
+          lines.forEach((e, i) => {
+            const d = (i - (lines.length - 1) / 2) * (width + 3) * (e.a < e.b ? 1 : -1)
+            e.vertices = parallel(e.vertices, d)
+          })
+        }
+      for (const e of edges) {
+        for (let i = 1; i < e.vertices.length; i++)
+          e.offsets.push(e.offsets[i - 1] + distance(e.vertices[i - 1], e.vertices[i]))
+      }
+      this.projected = edges
+    }
+    const edges = this.projected
+    // Reuse the transparent track layer above moving traffic. Keep draft
+    // dashes and the brief construction flash live until they settle.
+    if (edges.length) {
+      const live =
+        (this.fit && this.animateFit) ||
+        (!o.reduced && edges.some((e) => !e.preview && !e.muted && now - this.flash[e.service] < 0.48))
+      if (!this.painted || live) {
+        const layer = this.rails
+        const ctx = live ? c : layer.getContext('2d')!
+        if (!live) {
+          if (layer.width !== canvas.width) layer.width = canvas.width
+          if (layer.height !== canvas.height) layer.height = canvas.height
+          ctx.resetTransform()
+          ctx.clearRect(0, 0, layer.width, layer.height)
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          ctx.lineJoin = 'round'
+        }
+        for (const edge of edges)
+          if (!edge.preview)
+            rail(ctx, edge, width, 0, o.reduced ? 0 : 1 - (now - this.flash[edge.service]) / 0.48)
+        if (!o.draft) drawOverpasses(ctx, run, project, undefined, o.service, size)
+        this.painted = !live
+      }
+      if (this.painted) {
+        c.resetTransform()
+        c.drawImage(this.rails, 0, 0)
+        c.setTransform(dpr, 0, 0, dpr, 0, 0)
+      }
+      if (o.draft) {
+        for (const edge of edges) if (edge.preview) rail(c, edge, width, o.reduced ? 0 : now, 0)
+        drawOverpasses(c, run, project, o.draft, o.service, size, o.curves)
+      }
+    }
+    if (o.guidePair && !this.drawing && !o.navigate) {
+      const [a, b] = o.guidePair
+      if (points[a] && points[b])
+        guide(c, points[a], points[b], now, o.reduced, COLORS[o.service] || cyan)
+    }
     if (this.drawing && this.stroke?.moved) {
       const anchor = points[this.stroke.ids.at(-1)!]
       if (anchor) drawTail(c, anchor, this.stroke, COLORS[o.service] || cyan, width)
     }
-    for (const { tram: t, rail, a, b } of moving) {
+    for (const { tram: t, shape, a, b } of moving) {
+      const rail = edges.find((e) => !e.preview && e.service === t.serviceId && e.shape === shape)!
       const progress = clamp(t.progress + (o.alpha * 0.1) / travelTime(a, b, run.macon, t.curves), 0, 1)
       const direction = rail.a === a ? 1 : -1
-      const d = length(rail.vertices) * (direction > 0 ? progress : 1 - progress)
-      const position = along(rail.vertices, d)
+      const d = rail.offsets.at(-1)! * (direction > 0 ? progress : 1 - progress)
+      const position = along(rail, d)
       // Sample both bogies so the car turns smoothly across short bends.
-      const ahead = along(rail.vertices, d + direction * 8 * size)
-      const behind = along(rail.vertices, d - direction * 8 * size)
+      const ahead = along(rail, d + direction * 8 * size)
+      const behind = along(rail, d - direction * 8 * size)
       tram(
         c,
         position.x,
@@ -815,17 +946,8 @@ export class Chart {
       )
     }
     const labelSize = Math.round(clamp(14 * size, 11, 17))
-    const layoutKey = [
-      signature,
-      scale.toFixed(3),
-      tx | 0,
-      ty | 0,
-      run.networkRevision,
-      o.draft?.join(''),
-      edges.map((e) => e.shape).join('/'),
-      document.fonts.status,
-    ].join('|')
-    if (this.layoutKey !== layoutKey) {
+    const layoutKey = networkKey + '|' + document.fonts.status
+    if (changed || this.layoutKey !== layoutKey) {
       this.layoutKey = layoutKey
       this.labels = layout(c, stops, points, edges, area, r, labelSize, menu)
     }

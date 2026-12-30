@@ -22,13 +22,14 @@ try {
   if (process.env.QA_DIR) await p.screenshot({ path: process.env.QA_DIR + '/title.png' })
   await p.click('[data-act="start"]')
   await p.click('[data-act="practice"]')
-  await p.click('[data-act="new"]')
+  assert.equal(await p.locator('.lesson').getAttribute('data-pair'), 'AB')
+  assert.equal(await p.locator('[data-act="new"]').count(), 0)
   for (const id of ['A', 'B']) {
     const r = await p.locator('[data-act="stop-' + id + '"]').boundingBox()
     await p.mouse.click(r.x + 22, r.y + 22)
   }
   await p.click('[data-act="confirm"]')
-  await p.click('[data-act="select-A"]')
+  assert.equal(await p.locator('[data-act="select-A"]').count(), 0)
   await p.click('[data-act="assign"]')
   await p.locator('small').filter({ hasText: '4/6' }).waitFor()
   await p.click('[data-act="options"]')

@@ -7,7 +7,8 @@ The map uses simplified U.S. Census Bureau 2024 TIGER/Line® data for Macon Coun
 ## Play
 
 * Choose Start game for six guided steps or skip practice. How to play reopens the tutorial. Enable sound from the title or Settings.
-* Draw freehand from one station to another. Trams follow your curves and longer detours take longer. To redraw a link, select the line and trace between its two stops again in either direction. Alternatively choose New service and tap each stop for straight track. Confirm the draft, then assign one of your two free trams to start the clock. Trams reverse at each end.
+* Draw from A to B, or tap A and then B for straight track. In practice, follow the moving dots. You can replay any step or tap the information button for a hint.
+* In a new game, connect A, B and D. Confirm the line, then assign one of your two free trams to start the clock. Trams reverse at each end. They follow your curves and longer detours take longer. To redraw a link, select the line and trace between its two stops again in either direction.
 * Lines can meet at stations for free. Each crossing elsewhere, even on your own line, requires a 4-credit overpass. Curve around existing tracks or water to save construction costs. Review the price before buying. Built overpasses remain yours after edits.
 * Tap a station to see destinations. Transfers require an actual shared station. A crossing alone has no interchange.
 * Select a service and Edit route. Tap stops to extend. Tap a letter in the draft strip to insert, remove or move a stop. Undo affects only the draft. The information button shows riders aboard and retires a service on request.
@@ -32,9 +33,10 @@ Install Playwright browsers with npx playwright install --with-deps firefox webk
     node tests/freehand.mjs
     node tests/network.mjs
     node tests/perf.mjs
+    node tests/sim-perf.mjs /path/to/previous/source
     node tests/library.mjs
 
-The shift test accelerates animation timestamps. The network test builds a deterministic run through simulation commands and uses normal save restoration. The performance test excludes HTML and audio. A real phone is still needed to evaluate thermal throttling, Safari chrome, speakers and safe area behavior on hardware.
+The shift test accelerates animation timestamps. The network test builds a deterministic run through simulation commands and uses normal save restoration. The rendering benchmark measures a busy map with four curved lines, eight trams and 200 riders. It excludes HTML and audio. The separate simulation benchmark checks for identical game state against an earlier source tree before reporting timings. A real phone is still needed to evaluate thermal throttling, Safari chrome, speakers and safe area behavior on hardware.
 
 ## Dependencies and rights
 

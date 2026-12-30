@@ -1084,3 +1084,102 @@ header .controls button {
     display: none;
   }
 }
+
+/* Guided practice keeps a single action beside the current instruction.
+   Reserve its height so the chart stays still between taps. */
+header:has([data-act='skip']) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 62px;
+}
+header:has([data-act='skip']) strong {
+  margin-right: auto;
+  font-size: 16px;
+}
+header:has([data-act='skip']) button {
+  padding-inline: 10px;
+}
+#panel .lesson {
+  min-height: 104px;
+  padding: 12px 20px;
+  gap: 24px;
+}
+.lesson .row {
+  gap: 3px;
+}
+.lesson .task {
+  font-size: clamp(16px, 1.45vw, 20px);
+  font-weight: 760;
+  line-height: 1.45;
+  flex: 1;
+}
+.lesson .task em {
+  color: #bfd7de;
+  font-size: 14px;
+  margin-top: 4px;
+  font-weight: 590;
+}
+.lesson button.plain {
+  padding: 0;
+  color: #c0d6e2;
+}
+.lesson .actions button.primary {
+  min-height: 48px;
+  min-width: 146px;
+  padding-inline: 18px;
+  font-size: 16px;
+}
+.lesson .actions button.primary svg {
+  width: 19px;
+}
+.lesson .editor {
+  display: flex;
+  justify-content: end;
+}
+@media (max-width: 760px), (max-height: 520px) {
+  #panel .lesson {
+    grid-template-rows: auto 1fr auto;
+    padding: 0 12px 10px;
+    gap: 2px;
+    min-height: 148px;
+    align-items: start;
+  }
+  .lesson .row {
+    align-items: center;
+  }
+  .lesson .task {
+    font-size: 16px;
+  }
+  .lesson .task em {
+    font-size: 13px;
+  }
+  .lesson .editor {
+    justify-content: stretch;
+  }
+  .lesson .actions {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+  .lesson .actions button.primary {
+    min-width: 0;
+    flex: 1 !important;
+  }
+  header:has([data-act='skip']) {
+    gap: 4px;
+    min-height: 52px;
+  }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 21/20) {
+  #panel .lesson {
+    padding-inline: 8px;
+    gap: 10px;
+    min-height: 212px;
+  }
+  .lesson .row {
+    flex-wrap: wrap;
+  }
+  .lesson .actions button.primary {
+    font-size: 14px;
+  }
+}

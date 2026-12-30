@@ -2,7 +2,7 @@ import { crossingKey } from './crossings'
 import { intersections, key, length, water, type Curves } from './tracks'
 import { crosses, stops } from './geo'
 import { maconCrosses, maconStops } from './macon'
-import { firstLeg } from './routing'
+import { firstLeg, nextLegs } from './routing'
 
 export const DURATION = 480
 export const SPEED = 78
@@ -118,9 +118,19 @@ function bridgeRequired(macon: boolean, a: string, b: string) {
   return macon ? maconCrosses(a, b) : crosses(a, b)
 }
 
+// Committing an edit copies the points, so old alignments held by trams
+// and new ones have distinct identities even when they share a station pair.
+const durations = new WeakMap<Curves[string], number>()
 export function travelTime(a: string, b: string, macon = false, curves?: Curves) {
   const track = curves?.[key(a, b)]
-  if (track) return length(track) / SPEED
+  if (track) {
+    let seconds = durations.get(track)
+    if (seconds === undefined) {
+      seconds = length(track) / SPEED
+      durations.set(track, seconds)
+    }
+    return seconds
+  }
   const points = stations(macon)
   const p = points.get(a)!,
     q = points.get(b)!
@@ -233,12 +243,15 @@ export function openStop(r: Run, id: string) {
   signal(r, 'open', id)
   return ''
 }
+// Keep the rider index outside the serialized state. It is built lazily
+// after a reload or tutorial snapshot, then maintained on spawn and delivery.
+const riderIndexes = new WeakMap<Run, Map<string, Rider>>()
 export function spawn(r: Run, from: string, to: string) {
   const stop = r.stops.find((s) => s.id === from)
   if (!stop || from === to || !r.stops.some((s) => s.id === to) || r.status === 'ended')
     return 'Invalid trip'
   const id = 'R' + ++r.spawned
-  r.riders.push({
+  const rider: Rider = {
     id,
     originId: from,
     destinationId: to,
@@ -247,7 +260,9 @@ export function spawn(r: Run, from: string, to: string) {
     queuedAt: r.t,
     waited: 0,
     itineraryRevision: -1,
-  })
+  }
+  r.riders.push(rider)
+  riderIndexes.get(r)?.set(id, rider)
   stop.waiting.push(id)
   return ''
 }
@@ -599,10 +614,11 @@ function board(r: Run, t: Tram, at: Stop, riders: Map<string, Rider>) {
   let count = 0,
     transfers = 0
   if (!at.waiting.length || t.riderIds.length >= t.capacity) return
+  const routes = nextLegs(r, at.id)
   at.waiting = at.waiting.filter((id) => {
     if (t.riderIds.length >= t.capacity) return true
     const p = riders.get(id)!
-    const leg = firstLeg(r, at.id, p.destinationId)
+    const leg = routes.get(p.destinationId)
     if (!leg || leg.service !== t.serviceId || leg.direction !== t.direction) return true
     if (p.lastServiceId && p.lastServiceId !== leg.service) transfers++
     p.lastServiceId = leg.service
@@ -640,7 +656,11 @@ function move(r: Run) {
     dwelling.push(t)
   }
   if (!dwelling.length) return
-  const riders = new Map(r.riders.map((p) => [p.id, p]))
+  let riders = riderIndexes.get(r)
+  if (!riders) {
+    riders = new Map(r.riders.map((p) => [p.id, p]))
+    riderIndexes.set(r, riders)
+  }
   for (const t of dwelling) {
     const s = r.services.find((x) => x.id === t.serviceId)!
     const at = r.stops.find((x) => x.id === t.currentStopId)!

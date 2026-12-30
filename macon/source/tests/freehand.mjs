@@ -43,8 +43,11 @@ try {
     await wait(550)
     const start = await center(a),
       end = await center(b)
+    const ratio = ((await center('B')).x - (await center('A')).x) / 258
+    assert(ratio > 0.55 && ratio < 0.78, 'Wider starting view')
     await send('touchStart', start)
-    for (const [x, y] of samples) await send('touchMove', { x: start.x + x, y: start.y + y })
+    for (const [x, y] of samples)
+      await send('touchMove', { x: start.x + x * ratio, y: start.y + y * ratio })
     if (shot) await snap(shot)
     await send('touchMove', end)
     await send('touchEnd')

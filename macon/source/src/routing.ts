@@ -74,8 +74,12 @@ function routesFrom(graph: Network, from: string) {
   return paths
 }
 
-export function firstLeg(r: Run, from: string, to: string) {
+export function nextLegs(r: Run, from: string): ReadonlyMap<string, Leg> {
   let graph = cache.get(r)
   if (!graph || graph.revision !== r.networkRevision) graph = build(r)
-  return (graph.paths.get(from) ?? routesFrom(graph, from)).get(to)
+  return graph.paths.get(from) ?? routesFrom(graph, from)
+}
+
+export function firstLeg(r: Run, from: string, to: string) {
+  return nextLegs(r, from).get(to)
 }
