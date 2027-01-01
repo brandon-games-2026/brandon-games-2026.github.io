@@ -18,7 +18,7 @@ Slide down on the little bicycle bell to ring it. You can explore the court to t
 
 ![The bedside clock and Evie’s pickup note at sunrise](morning.jpg)
 
-You can reach for the clock as soon as the alarm sounds. After you silence it, push up on the stick to sit up and stand. Try moving sideways in front of the bathroom mirror and checking the glass after a shower.
+You can reach for the clock as soon as the alarm sounds. After you silence it, you can hold the heart on Evie’s pickup note to make a promise. A blue heart appears beside hers. Push up on the stick whenever you want to stand. On desktop, hold E to promise or use W to get up. Try moving sideways in front of the bathroom mirror and checking the glass after a shower.
 
 Only the keys are required to leave home. For the full routine, open the shower curtain, turn on the water, wash, and turn it off before dressing. Pull the top drawer toward you, lift out the folded shirt and push the drawer shut. Putting the shirt on first skips the shower for this morning.
 
@@ -182,23 +182,29 @@ The photograph starts with your own view from the bench. Hold it until the shutt
 
 Your second morning begins in the same bedroom. Look around before getting up. You can go straight to the front door without fetching keys.
 
-Use the arrows to work your arms loose, then look for the gap in the door. The Night Ward opens beyond the observation corridor. Find the three red calls. You can answer them in any order. Pull each red handle down. If you lose your bearings, approach a wall map and hold the trace control. Follow the little arrows beside your chalk mark on the floor. The trail updates when you finish a room. You can sprint here.
+Use the arrows to work your arms loose, then look for the gap in the door. The Night Ward opens beyond the observation corridor. Find the three red calls. You can answer them in any order. Pull each red handle down. If you lose your bearings, approach a wall map and hold the trace control. Follow the little arrows beside your chalk mark on the floor. The trail updates when you finish a room or answer a phone. You can sprint here.
 
 At the junction beyond the grille you can walk down either hall and turn back to inspect the other. **Opening either door commits you to that route for the rest of the game.** Pausing keeps the choice. To choose again you have to start a new game from the first morning.
 
 <details>
 <summary>Finding Evie and the two endings (spoilers)</summary>
 
-The padded walls borrow your first chalk mark and the address on the transfer. Evie leaves a heart if you never drew anything. Watch the far wall as you enter the corridor. Look back at a door you just passed. The observation windows reuse views from your own game, including the last minutes of the morning and the padded room. The Night Ward has three call points in Sleep Study, Records and the Family Room. The first answer opens a staff shortcut. Check behind you as you leave each room. Stand still for a few seconds and look down. The observation glass starts showing where you were a few seconds ago. The last call raises the grille at the north end. The clock at the junction reads 3:15.
+The padded walls borrow your first chalk mark and the address on the transfer. Evie leaves a heart if you never drew anything. Watch the far wall as you enter the corridor. Look back at a door you just passed. The observation windows reuse views from your own game, including the last minutes of the morning and the padded room. The Night Ward has three call points in Sleep Study, Records and the Family Room. The first answer opens a staff shortcut. Check behind you as you leave each room. Stand still for a few seconds and look down. The observation glass starts showing where you were a few seconds ago. After answering a call, try holding still in front of the observation glass. Check which way the footprints are going when the picture catches up. The last call raises the grille at the north end. The clock at the junction reads 3:15.
 
 - **Exit** takes you back to the stop at 3:15. The bag is gone. Trace the small prints on the pavement and lift the note on the red seat.
-- **Visiting Hours** leads into a waiting room. Look down at the red seat next to Evie’s bag and lift the punched transfer. Check the seats behind you, then read the two boards above the aisle. Go through the far door into the school. Find Room 315 and lift the desk lid marked EVIE. The drawing shows the order you answered the three ward calls. Hold the bells at the pickup gate in that order. A mistake clears the sequence. Check the drawing above the bells and try again. The two ringing phones, one in each maze, are optional. Answering both changes the last note.
+- **Visiting Hours** leads into a waiting room. Look down at the red seat next to Evie’s bag and lift the punched transfer. Watch the windows close. Check the seats behind you, then read the two boards above the aisle. Go through the far door into the school. Find Room 315 and lift the desk lid marked EVIE. Read the board before and after opening the desk and check the chairs when you turn back. The drawing shows the order you answered the three ward calls. Hold the bells at the pickup gate in that order. A mistake clears the sequence. Check the drawing above the bells and try again. The two ringing phones, one in each maze, are optional. Answering both changes the last note.
 
-Beyond the school is a street of identical porches. Stop walking and listen. Try spacing your three knocks unevenly at the last door and watch its windows. At the stop, watch the ground as you walk. Check the time and lift the note.
+Beyond the school is a street of identical porches. The first call you answered determines which way the street twists. Stop at the first crossing, listen and look into the dark houses. Try spacing your three knocks unevenly at the last door. Check the note again when you hear the reply. The promise follows you into the school register and the notes on this route. At the stop, watch the ground as you walk. Check the time and lift the note.
 
 Hold to close your eyes after reading the note. Both endings lead to the title. There is no checkpoint or chapter selector.
 
 </details>
+
+### Motion and mobile performance
+
+The road turns beyond the player’s reach. The camera stays level and the path underfoot stays straight. Turn on Reduce Motion in your device settings before loading the game to disable the twist, the stretching street and the new breathing motion.
+
+Resolution adapts to sustained slow frames and recovers after performance stabilizes. The car mirrors skip scenery outside each view. The street windows reuse a single picture from this playthrough. The game prefers WebP copies of the four Poly Haven surface textures and keeps JPEG fallbacks.
 
 ### Scene transitions
 
@@ -209,6 +215,8 @@ The alarm carries the last view from the bus stop into the bedroom. The game hol
 `crossing-view.js` projects a second 3D view into the door frame while the door opens. The two cameras share the same lens. The second view follows the first until it fills the screen, then the game releases the previous room. The corridor and indoor street change apparent depth beyond arm’s reach. Walking and collision checks stay in the same coordinates.
 
 `ward-drawings.js` prepares the wall textures during the bus ride on browsers with worker canvas support. Other browsers draw the same markings when the room is built.
+
+The long sight lines and reflected light in [POOLS](https://store.steampowered.com/app/2663530/) and [Anemoiapolis](https://store.steampowered.com/app/1522960/) informed the waiting room. [Superliminal](https://store.steampowered.com/app/1049410/) inspired the use of familiar objects to show a change in perspective. [Frictional Games’ lessons on horror](https://frictionalgames.com/2019-10-9-years-9-lessons-on-horror/) informed the use of player choices and uncertainty. The rooms and effects are original. No reference screenshots appear in the game.
 
 Other references include [The Exit 8](https://store.steampowered.com/app/2653790/) for the importance of small changes on a familiar route, [I’m on Observation Duty](https://store.steampowered.com/app/1046820/) for surveillance and visual memory, and [Visage](https://store.steampowered.com/app/594330/) for pacing environmental scares.
 

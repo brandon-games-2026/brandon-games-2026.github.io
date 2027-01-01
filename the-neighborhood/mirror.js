@@ -241,6 +241,7 @@ export function rearMirror({ cabin, bend, glazing, prop, part, crossing }) {
     }
   }
   return {
+    camera: cam,
     capture,
     refreshHall(renderer) {
       crossing.draw(renderer, cam, echo);

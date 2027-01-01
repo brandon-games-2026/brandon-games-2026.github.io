@@ -1,7 +1,7 @@
-import { wings } from "./wings.js?v=45";
+import { wings } from "./wings.js?v=46";
 import { doorwayView } from "./crossing-view.js?v=43";
 import * as T from "./three.js";
-import { studio, drawing, heart, rand, PI, half } from "./ward-art.js?v=44";
+import { studio, drawing, heart, rand, PI, half } from "./ward-art.js?v=46";
 import { restraint } from "./restraint.js?v=43";
 
 const { abs, hypot, cos, sin, min, max } = Math,
@@ -104,6 +104,15 @@ export function visitingHours(options, stage = 0, wrong = false) {
     drawings = [];
   const random = rand(1919);
   const { address, signature, ticket } = memory;
+  const paired = memory.promise;
+  const blinds = [];
+  let windDown = 0,
+    rushStart = -1,
+    doorNote,
+    replyNote;
+  const stillView = globalThis.matchMedia?.(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
 
   const once = (k, fn) => {
     if (!seen.has(k)) {
@@ -168,7 +177,12 @@ export function visitingHours(options, stage = 0, wrong = false) {
     if (n === 3) road();
     // Separate the large batches hidden by the observation door.
     art.flush();
-    if (n !== 0 && n !== 4) return;
+    if (n === 4) buildWing(n);
+  }
+  // Keep the maze construction separate from the padded room and portal.
+  // Build it while the player's arms are still restrained.
+  function buildWing(n) {
+    if (wing) return;
     const start = scene.children.length;
     wing = wings({
       school: n === 4,
@@ -378,6 +392,10 @@ export function visitingHours(options, stage = 0, wrong = false) {
       c.font = "62px Hand, cursive";
       c.fillText("Evie", 389, 339);
       heart(c, 183, 311, 37);
+      if (paired && stage !== 0) {
+        c.fillStyle = "#284b68";
+        heart(c, 116, 313, 31);
+      }
     });
   }
   function cell() {
@@ -679,7 +697,27 @@ export function visitingHours(options, stage = 0, wrong = false) {
     bounds.push([-20.62, 20.62, -41.62, 5.56]);
     floor(0, 0, -18, 42, 48);
     floor(0, 4.6, -18, 42, 48, true);
-    const coating = 0x79948e,
+    // Afternoon sun in a room with no exterior. Narrow reeded panes keep
+    // the wall translucent until the transfer leaves the seat.
+    const glass = art.texture(512, 192, (c, w, h) => {
+      const g = c.createLinearGradient(0, 0, 0, h);
+      for (const [p, col] of [
+        [0, "#958e62"],
+        [0.17, "#ffe6a1"],
+        [0.58, "#ffefb3"],
+        [1, "#b99462"],
+      ])
+        g.addColorStop(p, col);
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += 7) {
+        c.fillStyle = "#4f583939";
+        c.fillRect(x, 0, 2, h);
+        c.fillStyle = "#ffffff69";
+        c.fillRect(x + 2, 0, 2, h);
+      }
+    });
+    const coating = 0x738780,
       closed = sign("NOT IN SERVICE");
     for (const s of [-1, 1]) {
       const a = panel(21 * s, -18, -s * half),
@@ -696,6 +734,10 @@ export function visitingHours(options, stage = 0, wrong = false) {
       for (let j = -3; j <= 3; j++) {
         a.box(j * 6, 2, 0.09, 4.77, 1.88, 0.135, green);
         a.box(j * 6, 2, 0.18, 4.582, 1.68, 0.085, 0x162324);
+        const bank = group(s * 20.77, 2, -18 + s * j * 6, -s * half);
+        plane(0, 0, 0, 4.55, 1.65, glass, 0, "glow", bank);
+        plane(0, 0, 0.06, 8.4, 4.4, art.flare, 0, "halo", bank, 0, 0, 0xf6c571);
+        blinds.push(bank);
         a.box(j * 6, 1.056, 0.282, 5.1, 0.108, 0.65, bone);
         for (let k = -1; k <= 1; k++)
           a.box(j * 6 + 1.17 * k, 2, 0.232, 0.05, 1.698, 0.023, green);
@@ -752,7 +794,7 @@ export function visitingHours(options, stage = 0, wrong = false) {
             bench(a, z - 3.19, 5, PI);
           }
         }
-        box(1.35 * s, 0.006, -18, 0.083, 0.009, 47, green);
+        if (j === 0) box(1.35 * s, 0.006, -18, 0.083, 0.009, 47, green);
       }
     }
     for (const z of [-6, -18, -30]) {
@@ -856,7 +898,9 @@ export function visitingHours(options, stage = 0, wrong = false) {
               ? ["EVIE  •  PICKED UP", "8:00 AM"]
               : j === 4
                 ? ["COLLECTED BY", "DAD"]
-                : ["LAST SERVICE", "315   HOME"],
+                : paired && j === 3
+                  ? ["PICKUP PROMISED", "3:15 PM"]
+                  : ["LAST SERVICE", "315   HOME"],
             "#100d08",
             "#ffae55",
             false,
@@ -908,6 +952,28 @@ export function visitingHours(options, stage = 0, wrong = false) {
       }
     });
     const streetSign = sign("MAIN ROAD");
+    const homeSign = sign("SCHOOL GATE");
+    const reverseSign = sign("VISITING HOURS");
+    // A single child's crossing interrupting a long line of front doors.
+    // The same crossing runs up the far wall as you approach it.
+    for (let j = -3; j <= 3; j++) {
+      box(j * 0.78, 0.018, -36.75, 0.445, 0.01, 2.42, 0xeadcc1);
+      box(j * 0.78, 0.018, -57.12, 0.445, 0.01, 2.42, 0xeadcc1);
+    }
+    for (const j of [-38.27, -35.24, -58.64, -55.6])
+      box(0, 0.014, j, 5.8, 0.009, 0.09, 0xe6cba3);
+    // Recessed utility tracks draw the eye along the ceiling.
+    for (const d of [-1, 1]) {
+      box(d * 2, 5.95, -31, 0.091, 0.085, 70, metal);
+      box(d * 5.38, 5.77, -31, 0.31, 0.29, 70, 0x5a6256);
+      for (let j = 0; j < 9; j++) {
+        const z = -7.5 * j;
+        box(4.767 * d, 0.153, z, 1.14, 0.04, 1.58, 0x7e6747);
+        box(4.762 * d, 0.178, z, 1.03, 0.018, 1.43, 0x42372b);
+        for (let h of [-1, 1])
+          box(5.343 * d, 2.34, z + h * 1.275, 0.167, 2.58, 0.107, 0xd4cab8);
+      }
+    }
     const digits = art.label(["315"], "#191b11", "#eda75c", false, 256, 120);
     for (const s of [-1, 1]) {
       box(4.12 * s, 0.061, -31, 2.38, 0.127, 70, 0xbcb8a3);
@@ -931,6 +997,10 @@ export function visitingHours(options, stage = 0, wrong = false) {
             pane,
             j % 3 ? "normal" : "glow",
           );
+          // All thirty-six windows share one batch and one existing
+          // recording of the player waking up in the ward.
+          const feed = memory.cell || memory.bus;
+          if (feed) p.print(u, 1.662, 0.146, 1.515, 1.69, feed, "witness");
           p.box(u, 1.662, 0.153, 0.056, 1.756, 0.061, white);
           p.box(u, 1.662, 0.153, 1.56, 0.05, 0.061, white);
           p.box(u, 0.764, 0.171, 1.874, 0.077, 0.278, white);
@@ -975,26 +1045,32 @@ export function visitingHours(options, stage = 0, wrong = false) {
       for (const s of [-1, 0, 1])
         lamp(s * 4, 6, -j * 4, half, s === 0 && j % 4 === 0);
     for (let j = 0; j < 21; j++)
-      box(0, 0.012, -j * 3, 0.094, 0.012, 1.17, 0xe9c37e);
+      if (![12, 13, 19].includes(j))
+        box(0, 0.012, -j * 3, 0.094, 0.012, 1.17, 0xe9c37e);
     for (const z of [-11, -30, -46, -59]) {
       box(0, 4.02, z, 2.63, 0.78, 0.123, green);
-      plane(0, 4.02, z + 0.065, 2.44, 0.71, streetSign, 0, "glow");
+      plane(
+        0,
+        4.02,
+        z + 0.065,
+        2.44,
+        0.71,
+        z === -30 ? homeSign : streetSign,
+        0,
+        "glow",
+      );
+      plane(0, 4.02, z - 0.065, 2.44, 0.71, reverseSign, PI, "glow");
       for (const s of [-1, 1]) box(0.967 * s, 5, z, 0.042, 2, 0.042, metal);
     }
+    doorNote = note(
+      paired ? ["Our promise.", "Three taps."] : ["Three taps.", "Like we do."],
+    );
+    replyNote = note(["I’m outside.", "Who’s in there?"]);
     const finish = panel(0, -66, 0);
     finish.print(0, 1.86, 0.007, 7.51, 3.72, pattern);
     finish.box(0, 3.666, 0.23, 7.51, 0.171, 0.73, white);
     gate = seal(0, -66, 0, "315    /    HOME", null, "house");
-    finish.print(
-      -1.38,
-      1.46,
-      0.175,
-      0.87,
-      0.607,
-      note(["Three taps.", "Like we do."]),
-      "glow",
-      0.03,
-    );
+    finish.print(-1.38, 1.46, 0.175, 0.87, 0.607, doorNote, "glow", 0.03);
     finish.print(1.22, 1.51, 0.16, 0.622, 0.622, m, "ink");
     contact("Knock", 0.09, 1.42, -65.671, 1.96, { kind: "knob" });
     for (const d of [-1, 1]) {
@@ -1273,10 +1349,14 @@ export function visitingHours(options, stage = 0, wrong = false) {
       0.257,
       note(
         wrong
-          ? ["I waited.", "I walked home."]
+          ? paired
+            ? ["You promised.", "I walked home."]
+            : ["I waited.", "I walked home."]
           : memory.heard === 2
             ? ["You picked up", "both times."]
-            : ["I found you."],
+            : paired
+              ? ["I knew it was you.", "You kept it."]
+              : ["I found you."],
       ),
       0,
       "normal",
@@ -1417,6 +1497,7 @@ export function visitingHours(options, stage = 0, wrong = false) {
   function tick(dt, x, z, yaw, pitch, grab) {
     time += dt;
     breath += dt;
+    windDown = grab ? 0 : windDown + dt;
     if (leaving) {
       const q = leaving,
         door = q.item,
@@ -1466,7 +1547,8 @@ export function visitingHours(options, stage = 0, wrong = false) {
       }
     }
     if (stage === 0) {
-      mazeLayer.visible = pulls === 3;
+      if (!wing && (time > 0.59 || pulls > 0)) buildWing(0);
+      if (mazeLayer) mazeLayer.visible = pulls === 3;
       padding.visible = slit !== 2;
       if (pulls < 3 && grab?.target.o.fixed) {
         if (grab.value > 0.13 && grab.age > grab.next) {
@@ -1502,7 +1584,7 @@ export function visitingHours(options, stage = 0, wrong = false) {
       if (loop) {
         // The junction retreats for two seconds, even when you stand still.
         art.stretch.value =
-          1.62 *
+          (stillView ? 0 : 1.62) *
           S(breath, 0, 2.05) *
           (1 - S(breath, 2.1, 4.7)) *
           (1 - S(-z, 21, 28));
@@ -1561,12 +1643,28 @@ export function visitingHours(options, stage = 0, wrong = false) {
           noise(0.49, 0.09, 2260);
           shoes.play(10, 0.19, 0.81, undefined, 0.21, 920);
         }
-        lamps.forEach((g, i) => (g.visible = time - push > 0.24 * (5 - i)));
+        const age = time - push;
+        art.shutters.value = 23 * S(age, 0.12, 2.7);
+        for (const bank of blinds) {
+          const slide = S(
+            age,
+            0.12 + (bank.position.z + 37) * 0.038,
+            0.96 + (bank.position.z + 37) * 0.038,
+          );
+          bank.scale.y = max(0.001, 1 - slide);
+          bank.position.y = 2 - 0.83 * slide;
+          bank.visible = slide < 1;
+        }
+        lamps.forEach((g, i) => (g.visible = age > 0.24 * (5 - i)));
         if (time - push > 1.61 && time - push < 1.71)
           once("gate", () => noise(0.38, 0.33, 682));
       }
     }
     if (stage === 2) {
+      // The road turns over beyond arm's reach; our viewpoint stays level.
+      // The direction is set by the player's first visit in the ward.
+      const handedness = memory.calls?.[0] === "C" ? -1 : 1;
+      art.turn.value = handedness * PI * S(-z, 6, 21) * (1 - S(-z, 31, 53));
       // The ceiling darkens in the direction you came from.
       if (z < -25 && !seen.has("return")) {
         once("return", () => {
@@ -1577,7 +1675,7 @@ export function visitingHours(options, stage = 0, wrong = false) {
       }
       if (seen.has("return")) {
         art.stretch.value =
-          1.22 *
+          (stillView ? 0 : 0.28) *
           S(breath, 0, 2.6) *
           (1 - S(breath, 3.6, 7)) *
           (1 - S(-z, 46, 58));
@@ -1594,7 +1692,7 @@ export function visitingHours(options, stage = 0, wrong = false) {
       // stops, then falls silent when you turn to check behind you.
       const distance = lastZ === undefined ? 0 : abs(z - lastZ);
       lastZ = z;
-      if (z < -8 && z > -57 && cos(yaw) > 0.25) {
+      if (z < -10 && z > -49 && cos(yaw) > 0.25) {
         if (distance > 0.003) {
           drift += distance;
           fading = time + 0.81;
@@ -1605,9 +1703,34 @@ export function visitingHours(options, stage = 0, wrong = false) {
           drift = 0;
         }
       } else fading = 0;
-      if (z < -46) once("hear", () => tap(0.07, 0.48));
+      // The blackout starts at the house and races back up the
+      // crossing. Each relay closes once, even if you retreat.
+      if (z < -34.6 && rushStart < 0) rushStart = time;
+      if (rushStart >= 0) {
+        const t = time - rushStart;
+        art.rush.value = -69 + Math.min(82, t * 17 + 6 * t * t);
+        for (let i = 0; i < 6; i++) {
+          if (art.rush.value < -63 + i * 7.5) break;
+          once("relay" + i, () => {
+            shoes.play(
+              11,
+              0.135 + 0.044 * i,
+              1.12 - 0.081 * i,
+              undefined,
+              0,
+              900 + 220 * i,
+            );
+            if (i === 4) {
+              noise(0.34, 0.23, 375);
+              tone(57, 0.43, 0.095);
+            }
+          });
+        }
+        // Linger for one breath, then restore the last few yards.
+        art.release.value = S(t, 2.65, 4.85);
+      }
       if (z < -50) once("know", () => say("listen"));
-      if (z < -61) once("reply", () => tap(0.24, 0.5));
+
       for (const { blind, d } of answerWindows) {
         const when = knockTimes[d < 0 ? 0 : 1];
         if (when === undefined) continue;
@@ -1620,6 +1743,11 @@ export function visitingHours(options, stage = 0, wrong = false) {
       }
       if (knocks === 3) {
         const t = time - push;
+        if (t > 0.52)
+          once("reply", () => {
+            doorNote.image.getContext("2d").drawImage(replyNote.image, 0, 0);
+            doorNote.needsUpdate = true;
+          });
         gate.pivot.rotation.y = S(t - responseAt, 0.18, 1.07) * 1.5;
         if (t > responseAt + 1.07)
           leaving = { t: 0, x, z, yaw, pitch, item: gate };
@@ -1656,6 +1784,13 @@ export function visitingHours(options, stage = 0, wrong = false) {
     }
   }
   function cameraPose(cam, grab) {
+    if (!stillView && released >= 0 && !leaving && !grab && answered < 0) {
+      // A shallow, uneven settling breath after the player lets go.
+      const air = 0.5 + 0.5 * sin(time * 1.81 + 0.34 * sin(time * 0.83));
+      const weight = Math.exp(-windDown * 1.15);
+      cam.position.y += 0.006 * air + 0.012 * weight * sin(windDown * 5.6);
+      cam.position.x += 0.003 * sin(time * 1.47) * cos(cam.rotation.y);
+    }
     if (answered >= 0) {
       // The player can still look around while holding the message.
       const t = S(time - answered, 0, 1.18);

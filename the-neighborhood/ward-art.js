@@ -404,6 +404,16 @@ export function studio(scene, stage) {
   const batch = new Map(),
     materials = new Map(),
     matrices = new T.Object3D();
+  // The street winds around a level centreline. Keep the camera, hand
+  // contacts and physics on the original path, with a flat foreground.
+  const twisting =
+    stage === 2 &&
+    !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const ribbons = new Map();
+  const turn = { value: 0 },
+    shutters = { value: 0 },
+    rush = { value: -69 },
+    release = { value: 0 };
   const band = { value: -100 },
     outage = { value: 0 },
     dread = { value: 0 },
@@ -433,9 +443,19 @@ export function studio(scene, stage) {
     if (kind === "lamp" || kind === "halo") mat.color.multiplyScalar(1.8);
     if (kind === "halo") mat.blending = T.AdditiveBlending;
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { band, outage, zone, stretch, dread });
+      Object.assign(s.uniforms, {
+        band,
+        outage,
+        zone,
+        stretch,
+        dread,
+        turn,
+        shutters,
+        rush,
+        release,
+      });
       s.vertexShader =
-        "varying vec3 surface;uniform float stretch;\n" +
+        "varying vec3 surface;uniform float stretch,turn;\n" +
         s.vertexShader.replace(
           "#include <project_vertex>",
           `
@@ -448,12 +468,22 @@ export function studio(scene, stage) {
         // Only the far end of the passage can recede as you walk.
         vec3 projected=surface;
         projected.z-=stretch*max(0.,cameraPosition.z-surface.z-3.);
+        ${
+          twisting
+            ? `
+        float ahead=cameraPosition.z-surface.z;
+        float angle=turn*smoothstep(4.8,26.,ahead);
+        float sn=sin(angle),cs=cos(angle);
+        projected.xy=mat2(cs,sn,-sn,cs)*(surface.xy-vec2(0.,3.))+vec2(0.,3.);
+        `
+            : ""
+        }
         vec4 mvPosition=viewMatrix*vec4(projected,1.);
         gl_Position=projectionMatrix*mvPosition;
       `,
         );
       s.fragmentShader =
-        "varying vec3 surface;uniform float band,outage,zone,dread;\n" +
+        "varying vec3 surface;uniform float band,outage,zone,dread,shutters,rush,release;\n" +
         s.fragmentShader.replace(
           "#include <opaque_fragment>",
           `
@@ -472,9 +502,25 @@ export function studio(scene, stage) {
         float foot=mix(.59,1.,edge);
         vec3 light=lit*(cell?.75+.54*pool:.34+1.13*pool)*foot;
         if(cell)light*=.72+.28*smoothstep(0.,2.,p.y);
+        if(high){
+          // Window light sweeps across the old, polished tile. The grooves
+          // and sightline to each ceiling panel interrupt its reflection.
+          float apron=smoothstep(2.,20.,abs(p.x));
+          float slats=abs(mod(p.z-p.x*.34+3.,6.)-3.);
+          float shade=(1.-smoothstep(1.96,2.32,slats))*(.47+.53*smoothstep(.02,.16,abs(mod(slats+.59,1.18)-.59)));
+          float shut=smoothstep(-1.,1.,abs(p.x)-shutters);
+          light*=vec3(1.,.94,.77)*(.9+.1*smoothstep(0.,1.,p.y));
+          light+=vec3(.94,.75,.43)*apron*shade*shut*(.36+.64*(1.-edge));
+          light+=vec3(.56,.38,.17)*exp(-.33*dot(uv-vec2(.52,-26.),uv-vec2(.52,-26.)));
+        }
         if(zone>1.5&&zone<2.5){
           float windows=exp(-.24*pow(abs(abs(p.x)-4.8),2.))*exp(-.24*pick.y*pick.y);
-          light=vec3(.108,.151,.187)+vec3(1.,.49,.18)*windows+vec3(.19,.28,.29)*pool;
+          float doors=abs(mod(p.z+3.75,7.5)-3.75);
+          float lampSpill=exp(-.49*pow(abs(doors-1.1),2.))*exp(-.47*pow(abs(abs(p.x)-4.9),2.));
+          float threshold=smoothstep(3.4,4.94,abs(p.x));
+          light=vec3(.092,.137,.156)+vec3(.91,.451,.135)*lampSpill+vec3(.25,.34,.33)*pool;
+          light*=1.-.32*threshold*(1.-edge);
+          if(p.y<.17)light+=vec3(.65,.32,.12)*exp(-2.5*abs(doors-2.36))*smoothstep(1.3,4.6,abs(p.x));
         }
         if(zone>3.5||(zone<.5&&p.z< -30.&&p.z> -98.)){
           vec2 tile=mod(p.xz+2.,4.)-2.;
@@ -497,16 +543,45 @@ export function studio(scene, stage) {
             light*=1.-(.52*(1.-min(post,rail))*shade+.34*roof+.58*trees)*(1.-.59*outage);
           }
         }
+        if(p.y<.08&&(high||zone>3.5||zone<.5&&p.z< -30.)){
+          vec2 reflected=mix(cameraPosition.xz,uv,1.+(high?4.6:3.42)/max(.8,cameraPosition.y));
+          vec2 period=high?vec2(6.):vec2(4.);
+          vec2 delta=abs(mod(reflected+period*.5,period)-period*.5);
+          float fade=1.-smoothstep(2.,10.,d);
+          float sheen=(1.-smoothstep(.35,1.55,delta.x))*(1.-smoothstep(.05,1.05,delta.y));
+          light+=vec3(.36,.40,.33)*fade*sheen;
+        }
         if(p.y<.08&&zone<2.5){
           float glint=exp(-abs(pick.x)*2.-abs(pick.y)*.41);
           light+=vec3(.14,.19,.18)*glint;
         }
         ${kind === "lamp" || kind === "halo" ? "outgoingLight*=mix(dark,1.,.05);" : kind === "glow" ? "" : "outgoingLight*=light*dark;"}
+        ${
+          stage === 2
+            ? `
+        float covered=smoothstep(-1.8,1.8,rush-p.z);
+        float restored=release*(1.-smoothstep(-55.,-41.,p.z));
+        float closed=covered*(1.-restored);
+        ${
+          kind === "witness"
+            ? `
+          if(closed<.49)discard;
+          outgoingLight=vec3(.66,.86,1.)*diffuseColor.rgb*1.45;
+        `
+            : `
+          float keep=smoothstep(59.,65.,-p.z)*(.5+.5*restored);
+          outgoingLight*=mix(vec3(1.),vec3(.042,.081,.11),closed*(1.-keep));
+        `
+        }
+        `
+            : ""
+        }
         #include <opaque_fragment>
       `,
         );
     };
-    mat.customProgramCacheKey = () => kind;
+    mat.customProgramCacheKey = () =>
+      kind + (twisting ? "-twist" : stage === 2 ? "-street" : "");
     materials.set(key, mat);
     own.add(mat);
     return mat;
@@ -531,6 +606,32 @@ export function studio(scene, stage) {
     rz = 0,
     parent = null,
   ) {
+    // Subdivide only the long axis of the street ribbons. A 70 m plane
+    // with four corners would cut straight through the curved side walls.
+    if (twisting && !parent && (geom === basic || geom === panel)) {
+      const flat = geom === panel;
+      const alongX = Math.abs(Math.sin(ry)) > 0.9;
+      const length = alongX ? w : flat ? Math.abs(Math.sin(rx)) * h : d;
+      if (length > 1.01) {
+        const cuts = Math.ceil(length * 2),
+          key = [flat, alongX, cuts].join("-");
+        if (!ribbons.has(key)) {
+          const strip = flat
+            ? new T.PlaneGeometry(1, 1, alongX ? cuts : 1, alongX ? 1 : cuts)
+            : new T.BoxGeometry(
+                1,
+                1,
+                1,
+                alongX ? cuts : 1,
+                1,
+                alongX ? 1 : cuts,
+              );
+          ribbons.set(key, strip);
+          own.add(strip);
+        }
+        geom = ribbons.get(key);
+      }
+    }
     if (parent) {
       const mesh = new T.Mesh(geom, mat.clone());
       mesh.material.onBeforeCompile = mat.onBeforeCompile;
@@ -727,6 +828,9 @@ export function studio(scene, stage) {
         mesh.setMatrixAt(i, m);
         mesh.setColorAt(i, c);
       });
+      // World-space bending can put a wall light in sight even if its
+      // unbent bounding sphere is just beyond the camera.
+      if (twisting) mesh.frustumCulled = false;
       parent.add(mesh);
       own.add(mesh);
     }
@@ -755,6 +859,10 @@ export function studio(scene, stage) {
     flush,
     dispose,
     band,
+    turn,
+    shutters,
+    rush,
+    release,
     outage,
     dread,
     stretch,

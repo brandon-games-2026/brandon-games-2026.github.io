@@ -137,9 +137,36 @@ function letter(c, w, h, late, second = false, mark = null) {
   }
   c.restore();
 }
-export function signedNote(tex, mark) {
+// A second ink heart records the promise. Only the player's deliberate
+// action changes the paper. Starting a new morning restores the print.
+export function pledge(tex, paired) {
+  const c = tex.pickup.image.getContext("2d");
+  if (!paired) {
+    if (tex.pickup.userData.clean)
+      c.putImageData(tex.pickup.userData.clean, 0, 0);
+  } else {
+    tex.pickup.userData.clean ??= c.getImageData(0, 0, 720, 600);
+    addHeart(c);
+  }
+  tex.pickup.needsUpdate = true;
+}
+function addHeart(c) {
+  c.save();
+  c.translate(117, 459);
+  c.rotate(-0.16);
+  c.scale(1.17, 1.17);
+  c.fillStyle = "#234c69";
+  c.beginPath();
+  c.moveTo(0, 56);
+  c.bezierCurveTo(-95, -12, -26, -72, 0, -25);
+  c.bezierCurveTo(32, -72, 81, -11, 0, 56);
+  c.fill();
+  c.restore();
+}
+export function signedNote(tex, mark, paired) {
   const paper = tex.seatNote.image;
   letter(paper.getContext("2d"), paper.width, paper.height, true, true, mark);
+  if (paired) addHeart(paper.getContext("2d"));
   tex.seatNote.needsUpdate = true;
 }
 export async function details(shapes, tex) {
@@ -294,6 +321,7 @@ export function bedside(part, prop, shadow, late, level) {
       );
   }
   const angle = -0.94;
+  let promiseCard;
   if (!level) {
     part(
       -2.575,
@@ -308,7 +336,7 @@ export function bedside(part, prop, shadow, late, level) {
       0,
       angle,
     );
-    prop(-2.565, 0.902, -3.945, () => {
+    promiseCard = prop(-2.565, 0.902, -3.945, () => {
       part(0, 0, 0, 0.302, 0.251, 0.01, 0xc59a60);
       part(
         0,
@@ -335,7 +363,8 @@ export function bedside(part, prop, shadow, late, level) {
         0,
         -0.075,
       );
-    }).rotation.set(-0.24, angle, 0, "YXZ");
+    });
+    promiseCard.rotation.set(-0.24, angle, 0, "YXZ");
     shadow(-2.57, -3.94, 0.68, 0.304, 0.764);
   }
   shadow(-3.033, -4.023, 0.73, 0.415, 0.765);
@@ -383,7 +412,7 @@ export function bedside(part, prop, shadow, late, level) {
     part(-0.057, 0.165, 0.036, 0.165, 0.009, 0.061, 0x191413, "", "soft");
   });
   radio.rotation.y = -0.626;
-  return prop(
+  const button = prop(
     -0.057,
     0.178,
     0.036,
@@ -393,4 +422,6 @@ export function bedside(part, prop, shadow, late, level) {
     },
     radio,
   );
+  button.userData.promiseCard = promiseCard;
+  return button;
 }

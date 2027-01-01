@@ -1,6 +1,6 @@
-import { prepareDrawings } from "./ward-art.js?v=44";
+import { prepareDrawings } from "./ward-art.js?v=46";
 import { doorwayView } from "./crossing-view.js?v=43";
-import { visitingHours, wardActions } from "./ward.js?v=45";
+import { visitingHours, wardActions } from "./ward.js?v=46";
 import { houseNumber } from "./lost.js?v=31";
 import { dialogue } from "./voice.js?v=41";
 import { streetChalk } from "./chalk.js?v=37";
@@ -17,10 +17,10 @@ import { streetMemory, streetShader } from "./street-memory.js?v=38";
 import { visits, visitor } from "./visits.js?v=31";
 import { porches, entry, panelRows } from "./porches.js?v=30";
 import { crossing } from "./crossing.js?v=18";
-import { rearMirror, lamps } from "./mirror.js?v=18";
+import { rearMirror, lamps } from "./mirror.js?v=46";
 import { court, ride } from "./court.js?v=30";
 import { tailor } from "./oxford.js?v=14";
-import { details, bedside, signedNote } from "./keepsake.js?v=35";
+import { details, bedside, signedNote, pledge } from "./keepsake.js?v=46";
 import { weather, mistShader } from "./weather.js?v=18";
 import { pressure, closing } from "./pressure.js?v=30";
 import { playback } from "./echoes.js?v=32";
@@ -53,7 +53,7 @@ import {
 } from "./interior.js?v=24";
 import * as T from "./three.js";
 import { morningRoutine } from "./morning.js?v=24";
-import { makeHands } from "./hands.js?v=41";
+import { makeHands } from "./hands.js?v=46";
 const $ = (id) => document.getElementById(id),
   pi = Math.PI,
   dist = Math.hypot;
@@ -65,8 +65,13 @@ const renderer = new T.WebGLRenderer({
   powerPreference: "high-performance",
 });
 const camera = new T.PerspectiveCamera(68, 1, 0.045, 155);
+const resolutions = [1, 0.86, 0.75, 0.66];
 let quality = 1,
+  level = 0,
   slow = 0,
+  stableFor = 0,
+  retryAfter = 2,
+  sinceRecovery = Infinity,
   dirty = true;
 function resize() {
   dirty = true;
@@ -85,6 +90,32 @@ function resize() {
 }
 resize();
 addEventListener("resize", resize);
+
+function detailLevel(index) {
+  slow = stableFor = 0;
+  level = index;
+  if (quality === resolutions[index]) return;
+  quality = resolutions[index];
+  resize();
+}
+// Ignore transient hitches. A long run with spare time earns back one
+// step. If that fails, back off before trying again to avoid pulsing.
+function adaptDetail(dt) {
+  sinceRecovery += dt;
+  slow = dt > 0.039 ? Math.min(33, slow + 1) : Math.max(0, slow - 1);
+  if (slow > 32 && level < resolutions.length - 1) {
+    retryAfter = sinceRecovery < 5 ? Math.min(16, retryAfter * 2) : 2;
+    sinceRecovery = Infinity;
+    detailLevel(level + 1);
+  } else if (level > 0) {
+    stableFor = dt <= 0.0345 ? stableFor + dt : Math.max(0, stableFor - 0.12);
+    if (stableFor >= retryAfter) {
+      if (sinceRecovery >= 5 && Number.isFinite(sinceRecovery)) retryAfter = 2;
+      sinceRecovery = 0;
+      detailLevel(level - 1);
+    }
+  }
+}
 let seed = 384;
 function rnd() {
   seed = (seed * 16807) % 2147483647;
@@ -165,7 +196,10 @@ await Promise.all(
     floor: "plank_flooring_02",
   }).map(async ([key, file]) => {
     try {
-      const t = await new T.TextureLoader().loadAsync("./" + file + ".jpg");
+      const loader = new T.TextureLoader();
+      const t = await loader
+        .loadAsync("./" + file + ".webp")
+        .catch(() => loader.loadAsync("./" + file + ".jpg"));
       t.colorSpace = T.SRGBColorSpace;
       t.wrapS = t.wrapT = T.RepeatWrapping;
       t.anisotropy = 4;
@@ -1353,31 +1387,28 @@ const doorway = new T.Sphere(new T.Vector3(), 1.85);
 const planes = new T.Frustum(),
   clip = new T.Matrix4(),
   center = new T.Vector3();
+// Layer zero is shared by moving objects, including the approaching sedan.
+// Only the street batches are camera-specific.
+camera.layers.enable(1);
 function neighborhood(enclosed, surrounded) {
   const hidden = enclosed || surrounded;
-  // Mirrors may look straight back through the street behind the player.
-  const mirrors =
-    mode === "car" ||
-    (mode === "walk" && dist(x - home.a + 4.3, z - home.b - 5.05) < 9);
   const next = Math.floor(x / 14) + "," + Math.floor(z / 14);
   const moved = next !== cell;
   if (
     !moved &&
     lastView &&
     lastView.hidden === hidden &&
-    lastView.mirrors === mirrors &&
     (hidden ||
-      mirrors ||
       (camera.aspect === lastView.aspect &&
         dist(x - lastView.x, z - lastView.z) < 3 &&
         Math.abs(yaw - lastView.yaw) + Math.abs(pitch - lastView.pitch) < 0.17))
   )
     return;
-  lastView = { x, z, yaw, pitch, hidden, mirrors, aspect: camera.aspect };
+  lastView = { x, z, yaw, pitch, hidden, aspect: camera.aspect };
   cell = next;
   const warpX = 3.45 * Math.sin(z * 0.045),
     warpZ = 3.45 * Math.sin(x * 0.045);
-  if (!hidden && !mirrors)
+  if (!hidden)
     planes.setFromProjectionMatrix(
       clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     );
@@ -1399,21 +1430,19 @@ function neighborhood(enclosed, surrounded) {
       if (bin.mesh) bin.mesh.visible = false;
       continue;
     }
-    const near = mirrors
-      ? bin.local
-      : bin.local.filter((m) => {
-          const c = m.userData.warped;
-          center.set(c.x - warpX, c.y, c.z - warpZ);
-          // Allow 3 m of motion, eye height changes and a .17 rad turn
-          // between checks. Keep partially visible lots intact.
-          const pad =
-            5 +
-            0.18 * center.distanceTo(camera.position) +
-            1.16 * m.boundingSphere.radius;
-          return planes.planes.every(
-            (plane) => plane.distanceToPoint(center) >= -pad,
-          );
-        });
+    const near = bin.local.filter((m) => {
+      const c = m.userData.warped;
+      center.set(c.x - warpX, c.y, c.z - warpZ);
+      // Allow 3 m of motion, eye height changes and a .17 rad turn
+      // between checks. Keep partially visible lots intact.
+      const pad =
+        5 +
+        0.18 * center.distanceTo(camera.position) +
+        1.16 * m.boundingSphere.radius;
+      return planes.planes.every(
+        (plane) => plane.distanceToPoint(center) >= -pad,
+      );
+    });
     if (bin.mesh) bin.mesh.visible = near.length > 0;
     if (!near.length) continue;
     if (
@@ -1436,6 +1465,7 @@ function neighborhood(enclosed, surrounded) {
       );
       bin.mesh.setColorAt(0, white);
       bin.mesh.frustumCulled = false;
+      bin.mesh.layers.set(1);
       outside.add(bin.mesh);
     }
     const m = bin.mesh;
@@ -1453,6 +1483,70 @@ function neighborhood(enclosed, surrounded) {
     m.instanceColor.needsUpdate = true;
   }
 }
+// Both mirror cameras are fixed on the driveway. Cache their static
+// lots once, clipped down to individual props rather than whole blocks.
+// These still share the live sky, lighting and blackout materials.
+function mirrorLots(view, layer) {
+  view.updateMatrixWorld();
+  const frustum = new T.Frustum().setFromProjectionMatrix(
+    clip.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse),
+  );
+  const eye = view.position;
+  const warpX = 3.45 * Math.sin(eye.z * 0.045);
+  const warpZ = 3.45 * Math.sin(eye.x * 0.045);
+  const sphere = new T.Sphere();
+  const transform = new T.Matrix4();
+  const tint = new T.Color();
+  const group = new T.Group();
+  view.layers.enable(layer);
+  for (const bin of bins.values()) {
+    if (bin.detail) continue; // The distant body mesh suffices in the glass.
+    const first = bin.all[0];
+    const geometry = bin.far || first.geometry;
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+    const sources = [],
+      indices = [];
+    for (const source of bin.all) {
+      const bounds = source.boundingSphere;
+      const range =
+        dist(bounds.center.x - eye.x, bounds.center.z - eye.z) - bounds.radius;
+      if (range > (source.userData.rear ? 24 : geometry.userData.range || 88))
+        continue;
+      sphere.center.copy(source.userData.warped);
+      sphere.center.x -= warpX;
+      sphere.center.z -= warpZ;
+      sphere.radius = 1.16 * bounds.radius;
+      if (!frustum.intersectsSphere(sphere)) continue;
+      for (let i = 0; i < source.count; i++) {
+        source.getMatrixAt(i, transform);
+        sphere.copy(geometry.boundingSphere).applyMatrix4(transform);
+        const c = sphere.center;
+        const offsetZ = 3.45 * Math.sin(c.x * 0.045) - warpZ;
+        c.x += 3.45 * Math.sin(c.z * 0.045) - warpX;
+        c.z += offsetZ;
+        sphere.radius *= 1.16;
+        if (frustum.intersectsSphere(sphere)) {
+          sources.push(source);
+          indices.push(i);
+        }
+      }
+    }
+    if (!sources.length) continue;
+    const mesh = new T.InstancedMesh(geometry, first.material, sources.length);
+    for (let j = 0; j < sources.length; j++) {
+      sources[j].getMatrixAt(indices[j], transform);
+      sources[j].getColorAt(indices[j], tint);
+      mesh.setMatrixAt(j, transform);
+      mesh.setColorAt(j, tint);
+    }
+    mesh.frustumCulled = false;
+    mesh.layers.set(layer);
+    group.add(mesh);
+  }
+  outside.add(group);
+  return group;
+}
+let sideLots, rearLots;
 const daylight = air.reset;
 daylight(false);
 let x = 0,
@@ -2271,6 +2365,7 @@ const lastStop = terminus({
 });
 let ignition, driverDoor, dash, insideMirror, busThought, hall;
 let returnThought = -1;
+let promised = false;
 let ward = null,
   memory = null,
   lateWalk = 0;
@@ -2285,6 +2380,7 @@ function canSprint() {
 }
 let beyondHome, frontView, collectDrawings;
 function prepareWard() {
+  if (beyondHome) return;
   memory.sheets = collectDrawings?.();
   collectDrawings = null;
   beyondHome = visitingHours({
@@ -2518,11 +2614,21 @@ function ending() {
   );
 }
 function wake(loop = false) {
+  if (!loop) {
+    promised = false;
+    pledge(tex, false);
+  }
+  if (!loop) {
+    retryAfter = 2;
+    sinceRecovery = Infinity;
+    detailLevel(0);
+  }
   lateWalk = 0;
   if (loop) {
     carryBusView();
     voice.secondMorning();
     memory = {
+      promise: promised,
       address: houseNumber(visited.at(-1) ?? 0),
       signature: chalk.signature,
       ticket: mats.transfer.map,
@@ -2568,7 +2674,7 @@ function wake(loop = false) {
   mountRoom(0);
   if (loop) {
     dawn.open.value = 1;
-    signedNote(tex, chalk.signature);
+    signedNote(tex, chalk.signature, promised);
     lastStop.bedroom(room);
     // The keys are already gone.
     props.keys.visible = false;
@@ -2623,6 +2729,18 @@ function wake(loop = false) {
   }
   tapes.reset();
   mode = loop ? "wake" : "bed";
+  // Prepare the padded room while the second alarm is playing. If the
+  // idle slot never arrives, standing up still prepares the same room.
+  if (loop) {
+    const morningMemory = memory;
+    const preload = () => {
+      if (mode === "wake" && memory === morningMemory && !motion && !grab)
+        prepareWard();
+    };
+    if (window.requestIdleCallback)
+      window.requestIdleCallback(preload, { timeout: 1800 });
+    else setTimeout(preload, 1250);
+  }
   if (!loop) silenceAlarm();
   stride = travel = elapsed = 0;
   place(home.a - 3.604, home.b - 8.485, -0.888, -0.22, 1.28);
@@ -2670,6 +2788,9 @@ function reach(g) {
   switch (o.label) {
     case "Bell":
       follow(bicycle.lever, -0.043, 0.012, 0.011, "point");
+      break;
+    case "Promise":
+      follow(props.alarm.userData.promiseCard, -0.101, -0.066, 0.013, "point");
       break;
     case "Photo":
       follow(lastStop.photo, 0.139, -0.052, 0.006, "pinch");
@@ -2728,9 +2849,16 @@ const actions = {
   Ignition: ["hold", "Turn & hold", 1.82],
   "Sit and wait": ["down", "Sit", 0.56],
   Photo: ["hold", "inspect", 0.53],
+  Promise: ["hold", "promise Evie", 0.63],
 };
 function contacts() {
   if (mode === "ward") return ward.contacts(x, z);
+  if (mode === "up" && !promised && props.alarm?.userData.promiseCard) {
+    const spot = props.alarm.userData.promiseCard.localToWorld(
+      new T.Vector3(-0.101, -0.066, 0.013),
+    );
+    return [{ a: spot.x, b: spot.z, y: spot.y, label: "Promise" }];
+  }
   if (mode === "wake" && lastStop.stopped && !lastStop.canClose) return [];
   if (mode === "bed" || mode === "wake") {
     const byBed =
@@ -2981,8 +3109,13 @@ function ui() {
     // Keep the touch target centered on the item. Lift the visible cue
     // just enough that it no longer covers the key fob or the alarm.
     const bedside = o.label === "Alarm";
-    const lifted = bedside || o.label === "Take keys" || o.label === "Photo";
+    const lifted =
+      bedside ||
+      o.label === "Promise" ||
+      o.label === "Take keys" ||
+      o.label === "Photo";
     el.classList.toggle("lifted", lifted);
+    el.classList.toggle("promise", o.label === "Promise");
     el.style.left = u + "px";
     el.style.top = v + "px";
     el.style.setProperty("--p", (grab ? grab.value : 0) * 360 + "deg");
@@ -3016,7 +3149,7 @@ function ui() {
     el.lastChild.style.left =
       30 +
       T.MathUtils.clamp(
-        bedside && lastStop.photo ? -19 : 0,
+        o.label === "Promise" ? 67 : bedside && lastStop.photo ? -19 : 0,
         102 - u,
         innerWidth - u - 102,
       ) +
@@ -3040,7 +3173,7 @@ function ui() {
   ) {
     const [kind, label] =
       grab.step?.control ||
-      (grab.target.o.ward
+      (grab.target.o.ward || grab.target.o.label === "Promise"
         ? actions[grab.target.o.label]
         : ["hold", "Starting"]);
     line =
@@ -3222,6 +3355,10 @@ function displayAction(g, t) {
   switch (name) {
     case "Bell":
       bicycle.lever.rotation.z = 0.57 * smooth(t);
+      break;
+    case "Promise":
+      props.alarm.userData.promiseCard.rotation.x =
+        -0.24 - 0.075 * Math.sin(t * pi);
       break;
     case "Photo":
       lastStop.inspect(t, g.from);
@@ -3443,6 +3580,11 @@ function finishAction(g) {
   const restore = (duration) =>
     animate(duration, (t) => displayAction(g, 1 - smooth(t)));
   switch (o.label) {
+    case "Promise":
+      promised = true;
+      pledge(tex, true);
+      noise(0.116, 0.13, 1730);
+      return;
     case "Bell":
       if (!failed) voice.rememberBell();
       bicycle.ringBell(evening.bell, failed);
@@ -3787,7 +3929,13 @@ addEventListener("keydown", (e) => {
   if (e.code === "Escape") pause();
   if (e.code === "KeyE" || e.code === "Space") {
     e.preventDefault();
-    if (getUp() && !grab && targets[0]?.o.label !== "Photo") stand();
+    if (
+      getUp() &&
+      !grab &&
+      targets[0]?.o.label !== "Photo" &&
+      (e.code === "Space" || targets[0]?.o.label !== "Promise")
+    )
+      stand();
     else begin(targets[0], "keyboard");
   }
 });
@@ -3823,6 +3971,7 @@ pad.onpointerdown = (e) => {
           t.o.step ||
           [
             "Photo",
+            "Promise",
             "Alarm",
             "Front door",
             "Driver door",
@@ -4247,6 +4396,9 @@ function render() {
           Math.abs(dusk.value - mirrorDusk) > 0.075 ||
           (immersion.value === 1 && lastReflection < 1))))
   ) {
+    sideLots ??= mirrorLots(sideView, 2);
+    rearLots ??= mirrorLots(insideMirror.camera, 3);
+    rearLots.visible = !air.foreseen;
     const inHall = air.foreseen && failed && crossingLight.value.x > 0.18;
     // The door glass changes when the shadow reaches the side windows.
     if (
@@ -4338,13 +4490,7 @@ function frame(t) {
     return;
   }
   dirty = false;
-  if (active && dt > 0.039) slow++;
-  else slow = Math.max(0, slow - 1);
-  if (slow > 32 && quality > 0.66) {
-    quality *= 0.82;
-    slow = 0;
-    resize();
-  }
+  if (active) adaptDetail(dt);
   if (mode === "title") place(9, 4.35, -pi / 2 + 0.105, 0.1, 1.63);
   if (active) voice.tick();
   if (ward) return wardFrame(dt, t);

@@ -427,6 +427,11 @@ export async function makeHands(world) {
     const keys = name === "Take keys",
       door = kind === "knob" || kind === "handle";
     const progress = g.value;
+    // Keep the fingertips on the moving school lid, call cord,
+    // receiver and door levers until the player lets go.
+    const physicalPull =
+      g.target.o.ward &&
+      ["Phone", "Call", "Desk", "Push", "Pass"].includes(name);
     const swing = door ? smooth((progress - 0.17) / 0.61) : 0;
     // Let the wrist follow the handle. Keep the head near its starting
     // line of sight, with just enough space for the door to swing past.
@@ -631,6 +636,12 @@ export async function makeHands(world) {
       target.addScaledVector(direction.clone().normalize(), -0.03);
       scale = 1.18;
     }
+    if (name === "Promise") {
+      angle = 0.68;
+      roll = -0.86;
+      tilt = -0.27;
+      target.z += 0.032 * (1 - smooth(progress / 0.36));
+    }
     if (name === "Knock") {
       // Draw back, then let the knuckles meet the door just as the knock sounds.
       target.z += 0.045 + 0.114 * Math.sin(Math.PI * progress);
@@ -645,12 +656,25 @@ export async function makeHands(world) {
       angle = 0.74;
       scale = 1.1;
     }
+    if (physicalPull) {
+      if (name === "Desk") {
+        roll -= 0.55 * progress;
+        tilt += 0.69 * progress;
+      }
+      if (name === "Phone") {
+        roll += progress * 0.79;
+        tilt += 0.29 * progress;
+      }
+      if (name === "Call") tilt -= 0.19 * progress;
+    }
     const q = new T.Quaternion().setFromEuler(
       new T.Euler(tilt, turn + angle, roll, "YXZ"),
     );
     const reach =
       amount *
-      (door && name !== "Knock" ? 1 - smooth((g.value - 0.43) / 0.34) : 1);
+      (door && name !== "Knock" && !physicalPull
+        ? 1 - smooth((g.value - 0.43) / 0.34)
+        : 1);
     if (reach <= 0.001) return;
     if (!g.insertKey) target.lerp(rel(0.23, -0.62, -0.28), 1 - reach);
     const arc = g.insertKey ? 0 : Math.sin(reach * Math.PI);

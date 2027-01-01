@@ -111,7 +111,20 @@ export function wings({
   const [sc, sr] = shortcut;
   const circuit = group(X(sc), 0, Z(sr));
   const clear = () => (school ? done.has("D") : done.size === 3);
-  const paint = mark();
+  // One decal per tile, so the two chevrons don't each require a draw call.
+  const stamp = mark();
+  const paint = texture(256, 384, (c) => {
+    c.drawImage(stamp.image, 17, 157, 222, 222);
+    c.strokeStyle = school ? "#fff3c4" : "#a3251d";
+    c.lineWidth = 15;
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(48, 101);
+    c.lineTo(128, 21);
+    c.lineTo(208, 101);
+    c.stroke();
+  });
 
   const sign = (txt, w = 640) =>
     label([txt], "#172f30", "#ffeed4", false, w, 112);
@@ -141,10 +154,13 @@ export function wings({
   }
   // Keep a long way around the shortcut. Both sides of each grille open together.
   function grille(parent, z, width) {
+    // Flush both sides of the batch boundary. Only these bars should rise.
+    art.flush();
     for (let i = -8; i <= 8; i++)
-      box((i * width) / 17, 1.56, z, 0.044, 3.12, 0.064, iron, 0, parent);
+      box((i * width) / 17, 1.56, z, 0.044, 3.12, 0.064, iron);
     for (let y of [0.12, 1.03, 2.14, 3.08])
-      box(0, y, z, width, 0.09, 0.09, iron, 0, parent);
+      box(0, y, z, width, 0.09, 0.09, iron);
+    art.flush(parent);
   }
   circuit.rotation.y = school ? half : 0;
   for (let d of [-1, 1]) {
@@ -228,14 +244,22 @@ export function wings({
       "glow",
     );
     g.visible = false;
-    displays.push({ g, screen, x, z });
+    displays.push({ g, screen, x, z, nx: sin(ry), nz: cos(ry) });
   }
   let nextCopy = 0,
     previous,
     playback,
     slot = 8,
     recording = false;
+  // A single glass panel can hold the last two frames while the rest of
+  // the wing continues to run. Never change UVs on a shared replay texture.
+  let watching,
+    stillSince = 0,
+    anchorX = 0,
+    anchorZ = 0,
+    recalled = false;
   function capture(renderer, frame, remember) {
+    if (watching) return;
     if (!recording || time < nextCopy) return;
     nextCopy = time + 1.85;
     playback = previous;
@@ -243,6 +267,104 @@ export function wings({
     slot = slot === 8 ? 12 : 8;
     if (playback)
       for (const { screen } of displays) screen.material.map = playback;
+  }
+  function observe(x, z, yaw) {
+    if (!recording || !playback) return;
+    if (hypot(x - anchorX, z - anchorZ) > 0.12) {
+      anchorX = x;
+      anchorZ = z;
+      stillSince = time;
+    }
+    const forwardX = sin(yaw),
+      forwardZ = cos(yaw);
+    for (const pane of displays) {
+      const dx = x - pane.x,
+        dz = z - pane.z,
+        d2 = dx * dx + dz * dz;
+      // Reject the backs of screens before testing how close the player is.
+      pane.g.visible = d2 < 13.5 ** 2 && dx * pane.nx + dz * pane.nz > 0.14;
+      if (
+        !pane.g.visible ||
+        school ||
+        recalled ||
+        d2 > 3.45 ** 2 ||
+        d2 < 0.75 ** 2 ||
+        time - stillSince < 1.04 ||
+        time - flash < 2.5
+      )
+        continue;
+      const range = Math.sqrt(d2);
+      if (
+        dx * forwardX + dz * forwardZ < range * 0.94 ||
+        dx * pane.nx + dz * pane.nz < range * 0.8
+      )
+        continue;
+      recalled = true;
+      const geometry = new T.PlaneGeometry(1, 1);
+      art.own.add(geometry);
+      watching = {
+        pane,
+        start: time,
+        turn: 0,
+        original: pane.screen.geometry,
+        range,
+        dx: dx / range,
+        dz: dz / range,
+      };
+      pane.screen.geometry = geometry;
+    }
+    if (!watching) return;
+    const w = watching,
+      { pane, range, dx, dz } = w,
+      mesh = pane.screen;
+    const elapsed = time - w.start;
+    if (elapsed >= 4.7) {
+      mesh.geometry = w.original;
+      mesh.material.map = playback;
+      mesh.material.color.setHex(0xbbccc0);
+      nextCopy = time + 0.16;
+      watching = null;
+      return;
+    }
+    // Rewind the same approach twice. The third run arrives in the sealed
+    // room, and four small soles cross the threshold toward the real player.
+    const beat = Math.floor(elapsed / 0.46);
+    const third = beat >= 4;
+    const last = memory.cell || memory.bus || prints[0];
+    mesh.material.map = beat >= 6 ? last : beat % 2 ? previous : playback;
+    const t = (elapsed % 0.46) / 0.46;
+    const advance = beat >= 6 ? S(elapsed, 2.76, 4.55) : t;
+    const lean = 0.011 * sin(PI * 2 * t);
+    const halfSpan = 0.48 - advance * (beat >= 6 ? 0.23 : 0.066);
+    const uv = mesh.geometry.attributes.uv;
+    for (let i = 0; i < 4; i++)
+      uv.setXY(
+        i,
+        0.5 + halfSpan * (i % 2 ? 1 : -1),
+        0.5 + lean + halfSpan * (i < 2 ? 1 : -1),
+      );
+    uv.needsUpdate = true;
+    const gain = (1 - S(elapsed, 4.23, 4.67)) * (0.93 + 0.04 * cos(time * 72));
+    mesh.material.color.setRGB(0.63 * gain, 0.82 * gain, 0.76 * gain);
+    if (w.turn <= beat) {
+      w.turn = beat + 1;
+      if (beat < 8)
+        shoes.step(8, 0, beat % 2 ? 1 : -1, undefined, third ? 0.27 : 0.125);
+      if (beat >= 4 && beat < 8) {
+        const foot = soles[++beats % soles.length],
+          s = beat % 2 ? 1 : -1;
+        const dist = 0.32 + ((range - 0.51) * (beat - 4)) / 3;
+        foot.position.set(
+          pane.x + dx * dist + 0.085 * s * dz,
+          0.021,
+          pane.z + dz * dist - 0.085 * s * dx,
+        );
+        foot.rotation.y = Math.atan2(-dx, -dz) + 0.093 * s;
+        foot.visible = true;
+        delay = time + 1.8;
+      }
+      if (beat === 8) shoes.play(11, 0.23, 0.55, undefined, 0.1, 910);
+    }
   }
   function wall(c, r, dc, dr, ry) {
     const x = X(c) + 2 * dc,
@@ -340,9 +462,10 @@ export function wings({
     kind = "point",
     node,
     offset = 0,
+    height = 0,
   ) {
     const point = node
-      ? () => node.localToWorld(new T.Vector3(0, 0, offset))
+      ? () => node.localToWorld(new T.Vector3(0, height, offset))
       : null;
     contact(label, x, y, z, label === "Trace" ? 2.95 : 2.02, {
       perform: fn,
@@ -454,20 +577,7 @@ export function wings({
     path.forEach(([c, r], i) => {
       if (!paths[i]) {
         const g = group(0, 0.022, 0);
-        plane(0, 0, 0, 0.6, 0.6, paint, 0, "ink", g, -half);
-        for (const d of [-1, 1])
-          box(
-            d * 0.102,
-            0,
-            -0.55,
-            0.05,
-            0.008,
-            0.31,
-            school ? cream : red,
-            d * 0.78,
-            g,
-            "glow",
-          );
+        plane(0, 0, -0.222, 0.715, 1.07, paint, 0, "ink", g, -half);
         paths.push(g);
       }
       const g = paths[i],
@@ -575,15 +685,17 @@ export function wings({
     shadow(x, z, 2.5, 3.7);
     block(x, z, 1.25, 2.38);
   }
-  function desk(x, z, d) {
+  function desk(x, z, d, movable = false) {
     box(x, 0.73, z, 1.32, 0.091, 0.67, 0xb08b56);
     for (const s of [-1, 1])
       for (const i of [-1, 1])
         box(x + 0.56 * s, 0.37, z + 0.24 * i, 0.045, 0.74, 0.044, iron);
-    box(x, 0.42, z + d * 0.66, 0.5, 0.07, 0.5, tint);
-    box(x, 0.65, z + d * 0.89, 0.52, 0.47, 0.068, tint);
-    for (const s of [-1, 1])
-      box(x + 0.2 * s, 0.21, z + d * 0.66, 0.044, 0.42, 0.4, iron);
+    if (!movable) {
+      box(x, 0.42, z + d * 0.66, 0.5, 0.07, 0.5, tint);
+      box(x, 0.65, z + d * 0.89, 0.52, 0.47, 0.068, tint);
+      for (const s of [-1, 1])
+        box(x + 0.2 * s, 0.21, z + d * 0.66, 0.044, 0.42, 0.4, iron);
+    }
     shadow(x, z, 2.1, 2.4);
     block(x, z + d * 0.27, 1.32, 1.34);
   }
@@ -612,12 +724,16 @@ export function wings({
       pull = group(x, 1.07, wallZ + 0.205);
     box(0, -0.195, 0, 0.033, 0.41, 0.033, cream, 0, cord);
     box(0, 0, 0, 0.34, 0.109, 0.119, red, 0, pull, "glow", round);
+    // Set the shut-off low enough for a hand to clasp, with the cable
+    // attached at the same depth and a real socket on the lower lip.
+    box(x, 1.455, wallZ + 0.186, 0.074, 0.085, 0.064, brass);
+    box(0, 0, 0, 0.052, 0.16, 0.052, red, 0, pull);
     const after = group(x, 0, z);
     after.visible = false;
     const texts = {
-      A: ["He sleeps", "standing up."],
+      A: ["You walked", "in your sleep."],
       B: ["Dad signed", "me out twice."],
-      C: ["I heard you", "in the walls."],
+      C: ["You promised.", "3:15 at the gate."],
     };
     plane(
       1.05,
@@ -676,6 +792,9 @@ export function wings({
               reveal,
             );
         }
+      // An oversized inspection screen at the bedside offers a close look.
+      box(x - 1.16, 1.56, wallZ, 1.38, 0.84, 0.14, iron);
+      monitor(x - 1.16, wallZ, 0, 1.56, 0.083, 1.26, 0.71);
       // A matching call on the empty bed answers after the player leaves.
       for (const d of [-1, 1])
         box(4.99 * d, 1.29, 5.14, 0.52, 0.09, 0.07, red, 0, reveal, "lamp");
@@ -709,6 +828,7 @@ export function wings({
             box(a - d * 0.345, 0.4 + k * 0.5, b, 0.157, 0.08, 1.82, iron);
         }
       }
+      art.flush();
       for (let i = 0; i < 28; i++) {
         const a = sin(i * 42) * 2.36,
           b = 1.72 + i * 0.21;
@@ -721,11 +841,12 @@ export function wings({
           prints[i % prints.length] || tag,
           0,
           "glow",
-          reveal,
+          null,
           -half,
           i * 2,
         );
       }
+      art.flush(reveal);
     }
     if (id === "C") {
       const captions = [
@@ -761,9 +882,10 @@ export function wings({
         );
         desk(a, z + 1, 1);
       }
+      art.flush();
       for (let j = 0; j < 8; j++) {
         const a = (j % 2 ? 1 : -1) * (1.43 + Math.floor(j / 2) * 0.92);
-        box(a, 0.42, 5.84, 0.83, 0.84, 0.74, cream, 0, reveal);
+        box(a, 0.42, 5.84, 0.83, 0.84, 0.74, cream, 0, null);
         for (const d of [-1, 1])
           box(
             a + d * 0.225,
@@ -774,15 +896,16 @@ export function wings({
             0.85,
             red,
             0,
-            reveal,
+            null,
             "normal",
             undefined,
             0,
             -d * 0.53,
           );
-        box(a, 0.87, 5.84, 0.91, 0.12, 0.8, red, 0, reveal);
-        box(a, 0.38, 5.45, 0.23, 0.59, 0.03, iron, 0, reveal);
+        box(a, 0.87, 5.84, 0.91, 0.12, 0.8, red, 0, null);
+        box(a, 0.38, 5.45, 0.23, 0.59, 0.03, iron, 0, null);
       }
+      art.flush(reveal);
     }
     events.push((px, pz, yaw) => {
       if (when < 0) return;
@@ -828,38 +951,79 @@ export function wings({
     const board = z - 1.84;
     box(x, 1.78, board, 6.1, 1.96, 0.132, 0x674526);
     box(x, 1.78, board + 0.08, 5.96, 1.8, 0.054, 0x1b3733);
+    box(x, 0.813, board + 0.161, 6.08, 0.053, 0.173, 0x8c6947);
+    for (let i = 0; i < 4; i++)
+      box(
+        x - 1.63 + i * 0.159,
+        0.848,
+        board + 0.209,
+        0.116,
+        0.018,
+        0.02,
+        i === 2 ? 0xfebda7 : cream,
+        0.25 * i,
+      );
+    const register = texture(1024, 312, () => {});
+    function write(collected) {
+      const c = register.image.getContext("2d");
+      c.clearRect(0, 0, 1024, 312);
+      c.fillStyle = "#f3dfb2";
+      c.textAlign = "center";
+      c.font = "bold 38px sans-serif";
+      c.fillText("MONDAY     /     DISMISSAL", 512, 51);
+      c.strokeStyle = "#f3dfb28a";
+      c.lineWidth = 3;
+      for (const y of [76, 164, 252]) {
+        c.beginPath();
+        c.moveTo(37, y);
+        c.lineTo(987, y + 2);
+        c.stroke();
+      }
+      c.font = "62px Hand, cursive";
+      if (!collected) {
+        c.fillText("Evie      •      Dad at the gate", 512, 145);
+        c.fillText(
+          memory.promise
+            ? "3:15       He promised."
+            : "3:15       Still waiting.",
+          512,
+          234,
+        );
+      } else {
+        c.fillText("Evie      •      Taken home by Dad", 512, 145, 929);
+        c.fillStyle = "#ffc0a5";
+        // The open desk lid sits across the middle of the bottom line.
+        c.fillText(memory.promise ? "Then who" : "I waited", 190, 231, 258);
+        c.fillText(memory.promise ? "took me?" : "until dark.", 832, 231, 258);
+      }
+      register.needsUpdate = true;
+    }
+    write(false);
+    const marks = group(x, 1.78, board + 0.16);
+    plane(0, 0, 0, 5.87, 1.74, register, 0, "ink", marks);
+    shadow(x, z, 2.73, 1.93);
+    const lid = group(x, 0.807, z - 0.51);
+    // The hinged lid uncovers a real compartment, with a second sign-out card.
+    box(x, 0.603, z - 0.18, 1.51, 0.05, 0.74, 0x59422b);
+    box(x, 0.659, z + 0.17, 1.51, 0.09, 0.041, 0x8c5d31);
+    for (const d of [-1, 1]) {
+      box(x + d * 0.731, 0.685, z - 0.174, 0.048, 0.146, 0.71, 0x8c5d31);
+      box(x + d * 0.54, 0.79, z - 0.524, 0.193, 0.072, 0.087, brass);
+    }
     plane(
       x,
-      2.31,
-      board + 0.122,
-      4.38,
-      0.59,
-      label(["TODAY IS MONDAY"], null, "#f5edcb", true, 960, 150),
+      0.631,
+      z - 0.21,
+      0.77,
+      0.392,
+      label(["EVIE", "STILL HERE"], "#ffedba", "#98391c", true, 340, 197),
       0,
-      "ink",
+      "glow",
+      null,
+      -half,
+      0.063,
     );
-    const marks = group(x, 1.66, board + 0.16);
-    for (let j = 0; j < 4; j++)
-      plane(
-        0,
-        0.28 - j * 0.278,
-        0,
-        5.22,
-        0.316,
-        label(
-          [Array(7).fill("ABSENT").join("  ")],
-          null,
-          "#dfd8b5",
-          true,
-          1024,
-          85,
-        ),
-        0,
-        "ink",
-        marks,
-      );
-    const lid = group(x, 0.807, z - 0.51);
-    box(x, 0.7, z - 0.18, 1.51, 0.17, 0.74, 0x59422b);
+    box(0, 0, 0.712, 0.32, 0.059, 0.062, brass, 0, lid);
     for (let d of [-1, 1])
       box(x + d * 0.65, 0.336, z - 0.18, 0.078, 0.67, 0.61, iron);
     box(0, 0, 0.351, 1.54, 0.103, 0.71, 0xbb844e, 0, lid);
@@ -877,8 +1041,29 @@ export function wings({
     );
     plane(0, -0.056, 0.353, 0.91, 0.56, sketch, 0, "glow", lid, half);
     block(x, z - 0.18, 1.54, 0.74);
+    // The chairs pivot about their seats, remaining inside the existing
+    // collision boxes. The ones you catch moving stop when you turn to look.
+    const seats = [];
+    art.flush();
     for (let d of [-1, 1])
-      for (let j = 0; j < 3; j++) desk(x + d * 3.24, z + 1.45 + j * 2.13, 1);
+      for (let j = 0; j < 3; j++) {
+        const a = x + d * 3.24,
+          b = z + 1.45 + j * 2.13;
+        const g = group(a, 0, b + 0.66);
+        box(0, 0.42, 0, 0.5, 0.07, 0.5, tint);
+        box(0, 0.65, 0.23, 0.52, 0.47, 0.068, tint);
+        for (const s of [-1, 1]) box(0.2 * s, 0.21, 0, 0.044, 0.42, 0.4, iron);
+        art.flush(g);
+        seats.push({
+          a,
+          b: b + 0.66,
+          d,
+          g,
+          turn: 0,
+          delay: 0.64 + 0.23 * j + (d > 0 ? 0.11 : 0),
+        });
+      }
+    for (const seat of seats) desk(seat.a, seat.b - 0.66, 1, true);
     let opened = -1;
     action(
       "Desk",
@@ -896,17 +1081,25 @@ export function wings({
       lid,
       0.68,
     );
-    const shadowBoard = group(x, 1.77, board + 0.177);
-    plane(0, 0, 0, 2.13, 1.29, sketch, 0, "glow", shadowBoard);
-    shadowBoard.visible = false;
-    events.push((a, b, yaw) => {
-      if (opened < 0) return;
-      marks.position.y = 1.66 - 2.69 * S(time - opened, 0, 0.56);
-      if (!shadowBoard.visible && time - opened > 0.55) {
-        shadowBoard.visible = true;
-        marks.visible = false;
-        for (let i = 0; i < 6; i++)
-          shoes.play(10, 0.13, 0.68, undefined, 0.074 * i, 782);
+    let amended = false,
+      remaining = seats.length;
+    events.push((a, b, yaw, dt) => {
+      if (opened < 0 || !remaining) return;
+      const age = time - opened;
+      if (!amended && age > 0.56) {
+        amended = true;
+        write(true);
+      }
+      for (const seat of seats) {
+        if (age < seat.delay || seat.turn >= 1) continue;
+        const dx = a - seat.a,
+          dz = b - seat.b;
+        if (dx * sin(yaw) + dz * cos(yaw) > 0.52 * hypot(dx, dz)) continue;
+        if (!seat.turn && hypot(dx, dz) < 11)
+          shoes.play(10, 0.12, 0.68, undefined, 0, 782);
+        seat.turn = min(1, seat.turn + dt * 2.36);
+        seat.g.rotation.y = seat.d * 1.48 * S(seat.turn, 0, 1);
+        if (seat.turn === 1) remaining--;
       }
     });
   }
@@ -962,6 +1155,36 @@ export function wings({
     );
     const receipt = plane(0, 1.87, 0.185, 1.35, 0.83, sketch, 0, "glow", sheet);
     receipt.visible = false;
+    const stubs = group(0, -0.11, 0.19);
+    sheet.add(stubs);
+    stubs.visible = false;
+    for (const d of [-1, 1]) {
+      const image =
+        d < 0
+          ? label(
+              ["3:15 PM", "SIGNED OUT", "BY DAD"],
+              "#eee2c5",
+              "#50332c",
+              false,
+              331,
+              211,
+            )
+          : note(["I’m still", "at the gate."]);
+      plane(
+        d * 1.22,
+        1.88,
+        0,
+        0.903,
+        0.563,
+        image,
+        0,
+        "glow",
+        stubs,
+        0,
+        d * 0.044,
+      );
+      box(d * 1.22, 2.15, 0.01, 0.08, 0.048, 0.02, red, 0, stubs);
+    }
     const locked = plane(
       0,
       1.89,
@@ -1017,10 +1240,11 @@ export function wings({
         "point",
         key,
         0.08,
+        -0.076,
       );
     }
     events.push(() => {
-      receipt.visible = clear();
+      stubs.visible = receipt.visible = clear();
       locked.visible = !clear();
     });
   }
@@ -1102,6 +1326,8 @@ export function wings({
       back + 0.21,
       () => {
         phone = true;
+        // A detour to either phone can take you far from the old trail.
+        if (trail) trace(fx, fz);
         video.visible = strip.visible = true;
         pulse(true);
         memory.heard = (memory.heard || 0) + 1;
@@ -1167,7 +1393,7 @@ export function wings({
       if (history.length > 32) history.shift();
       quiet = 0;
     } else quiet += dt;
-    if (history.length < 12 || time < delay) return;
+    if (watching || history.length < 12 || time < delay) return;
     const distance =
       quiet > 1 ? max(2, 10 - Math.floor(quiet * 3)) : done.size ? 6 : 10;
     const v = history.at(-distance);
@@ -1189,20 +1415,21 @@ export function wings({
   }
   function tick(dt, x, z, yaw) {
     time += dt;
-    if (!school && z > -29.9) {
+    if (!school && z > -29.9 && !watching) {
       recording = false;
       return;
     }
-    if (shortcutRise >= 0)
+    if (shortcutRise >= 0 && circuit.visible) {
       circuit.position.y = 3.56 * S(time - shortcutRise, 0, 1);
-    if (slide >= 0) gateBars.position.y = 3.57 * S(time - slide, 0, 1.47);
-    for (const event of events) event(x, z, yaw);
+      circuit.visible = time - shortcutRise < 1;
+    }
+    if (slide >= 0 && gateBars.visible) {
+      gateBars.position.y = 3.57 * S(time - slide, 0, 1.47);
+      gateBars.visible = time - slide < 1.47;
+    }
+    for (const event of events) event(x, z, yaw, dt);
     recording = school || done.size > 0;
-    if (recording)
-      for (const display of displays) {
-        const d = hypot(x - display.x, z - display.z);
-        display.g.visible = !!playback && d < 13.5;
-      }
+    observe(x, z, yaw);
     if (trail)
       for (const g of paths)
         g.visible =
