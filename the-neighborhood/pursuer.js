@@ -1,3 +1,4 @@
+import { sidelong } from "./glance.js?v=47";
 import * as T from "./three.js";
 import { impression } from "./pressure.js?v=30";
 
@@ -114,6 +115,17 @@ export const shadeShader = `
      float silk=.35+.33*cos(72.*(abs(u)-width))+.13*sin(34.*u);
      vec3 lamp=mix(vec3(1.36,.76,.29),vec3(.54,1.14,1.1),step(.5,fract(pane.x*.271+pane.y*.171)));
      vec3 cloth=vec3(.012,.011,.009)+lamp*(.036+.12*silk)*w.z;
+     // Offset the light behind the gauze. Only a fraction of the occlusion
+     // fits between the two folds. The slats are still in front of it.
+     if(interruption.z>0. && distance(pane.xy,interruption.xy)<.38){
+       float dir=sign(interruption.w);
+       float high=lot.y-abs(interruption.w);
+       float across=u*dir*1.57+.39-.32*interruption.z-.27*high;
+       float curl=length(vec2(across,high*.77));
+       float arc=1.-smoothstep(.107,.183,curl);
+       float shoulder=(1.-smoothstep(-.28,-.12,high))*(1.-smoothstep(.193,.3,across-.28*high));
+       lamp*=1.-.985*max(arc,shoulder);
+     }
      outgoingLight=mix(cloth,lamp*2.5,gap*w.z);
    }
  }
@@ -138,6 +150,10 @@ function windows({ doors, outside, bend, endPanes }) {
       });
   }
   const seams = { value: Array.from({ length: 4 }, () => new T.Vector4()) };
+  const interruption = { value: new T.Vector4() };
+  let shadow,
+    delay,
+    checks = 0;
   const slots = seams.value.map((v) => ({ v }));
   // A strip of light falls from each opening across lawn, concrete
   // and road. Adjust the height at the curb to avoid lighting the air.
@@ -192,10 +208,14 @@ function windows({ doors, outside, bend, endPanes }) {
       s.pane = null;
     }
     wait = silence = 0;
+    interruption.value.set(0, 0, 0, 0);
+    shadow = null;
+    delay = checks ? 5 : 1.2;
     ox = oz = Infinity;
     ribbon.visible = false;
   }
-  function tick(dt, x, z, yaw, pitch, power, shoes, source) {
+  function tick(dt, x, z, yaw, pitch, power, shoes, source, quiet) {
+    delay -= dt;
     const fx = -sin(yaw),
       fz = -cos(yaw);
     wait -= dt;
@@ -249,6 +269,62 @@ function windows({ doors, outside, bend, endPanes }) {
         d = max(0.1, hypot(dx, dz));
       const glance = (-(dx * fx + dz * fz) * cos(pitch)) / d;
       s.age += dt;
+      if (
+        !shadow &&
+        quiet &&
+        delay <= 0 &&
+        s.v.z > 0.68 &&
+        d > 6 &&
+        d < 25 &&
+        !s.shut &&
+        glance > 0.63 &&
+        glance < 0.94 &&
+        abs(pitch) < 0.4
+      ) {
+        const sign = dx * p.nz - dz * p.nx > 0 ? -1 : 1;
+        shadow = { slot: s, time: 0, exit: -1 };
+        interruption.value.set(
+          p.x,
+          p.z,
+          0,
+          sign * (checks % 3 === 1 ? 1.49 : 1.79),
+        );
+      }
+      if (shadow?.slot === s) {
+        const q = shadow,
+          v = interruption.value;
+        q.time += dt;
+        if (
+          q.exit < 0 &&
+          (!quiet ||
+            s.shut ||
+            glance > 0.95 ||
+            glance < 0.45 ||
+            q.time > 1.72 ||
+            d < 5.6)
+        ) {
+          q.exit = q.time;
+          q.start = v.z;
+          if (glance > 0.95 && v.z > 0.58) {
+            checks++;
+            q.checked = true;
+          }
+        }
+        v.z =
+          q.exit < 0
+            ? ease(q.time, 0, 0.48)
+            : q.start * (1 - ease(q.time - q.exit, 0, 0.16));
+        if (
+          glance > 0.991 ||
+          !quiet ||
+          s.shut ||
+          (q.exit >= 0 && q.time - q.exit >= 0.16)
+        ) {
+          v.z = 0;
+          shadow = null;
+          delay = q.checked ? 6 : 17 + Math.random() * 14;
+        }
+      }
       s.stare = glance > 0.954 ? s.stare + dt : 0;
       if (
         !s.shut &&
@@ -288,13 +364,46 @@ function windows({ doors, outside, bend, endPanes }) {
         ribbon.instanceColor.needsUpdate = true;
   }
   reset();
-  return { seams, tick, reset, wake: () => noticed.clear() };
+  return {
+    seams,
+    interruption,
+    tick,
+    reset,
+    wake: () => {
+      noticed.clear();
+      checks = 0;
+    },
+  };
 }
 
 export function pursuer(options) {
   const { evening, clear } = options;
   const trail = tracks(options),
     watch = windows(options);
+  const corners = sidelong({
+    scene: options.outside,
+    bend: options.bend,
+    interval: 21,
+    first: 4,
+  });
+  for (const { a, b, angle } of options.doors) {
+    const nx = sin(angle),
+      nz = cos(angle);
+    for (const side of [-1, 1]) {
+      const tx = side * nz,
+        tz = -side * nx;
+      const front = side === -1 ? 1.21 : 0.11;
+      corners.add(
+        a + tx * 7 + front * nx,
+        b + tz * 7 + front * nz,
+        nx,
+        nz,
+        tx,
+        tz,
+      );
+      corners.add(a + tx * 7 - 10 * nx, b + tz * 7 - 10 * nz, -nx, -nz, tx, tz);
+    }
+  }
   const recoil = { value: new T.Vector4() },
     rush = { value: new T.Vector4() };
   let pass, after, flank;
@@ -328,6 +437,7 @@ export function pursuer(options) {
   }
   function reset() {
     watch.wake();
+    corners.reset();
     after = 48;
     flank = 1;
     time = distance = passes = quiet = 0;
@@ -423,6 +533,16 @@ export function pursuer(options) {
     }
   }
   function tick(dt, x, z, yaw, pitch, moved, outdoors, covered, major, shoes) {
+    const roomForGlance =
+      outdoors && !covered && !major && !pass && recoil.value.w < 0.05;
+    corners.tick(
+      dt,
+      x,
+      z,
+      yaw,
+      pitch,
+      roomForGlance && !watch.interruption.value.z,
+    );
     if (!outdoors) {
       if (path.length) cut();
       return;
@@ -437,7 +557,17 @@ export function pursuer(options) {
     still = moved < 0.001 ? still + dt : 0;
     const close = 1 - exp(-distance / 365);
     const power = ease(time, 0.47, 1.87) * (covered ? 0 : major ? 0.46 : 1);
-    watch.tick(dt, x, z, yaw, pitch, power, shoes, evening.source);
+    watch.tick(
+      dt,
+      x,
+      z,
+      yaw,
+      pitch,
+      power,
+      shoes,
+      evening.source,
+      roomForGlance && !corners.visible,
+    );
     trail.tick(dt, !covered);
     if (path.length < 3) return;
     at = max(at, path[0].at);
@@ -563,5 +693,12 @@ export function pursuer(options) {
     }
   }
   reset();
-  return { tick, reset, recoil, rush, seams: watch.seams };
+  return {
+    tick,
+    reset,
+    recoil,
+    rush,
+    seams: watch.seams,
+    interruption: watch.interruption,
+  };
 }

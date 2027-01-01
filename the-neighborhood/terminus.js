@@ -259,17 +259,18 @@ export function busStop(part, shadow) {
 // clears around the bag. Trace the first chalk drawing, or Evie's heart.
 function glazing(bend, chalk) {
   const clock = { value: -1 };
+  const smudge = { value: new T.Vector3() };
   const group = new T.Mesh(
     new T.PlaneGeometry(10.456, 1.17, 24, 1),
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { clock, bend, handwriting: { value: chalk.ink } },
+      uniforms: { clock, bend, smudge, handwriting: { value: chalk.ink } },
       vertexShader: `uniform float bend; varying vec2 st;
         void main(){st=uv;vec4 p=modelMatrix*vec4(position,1.);
           p.xz+=bend*(sin(.045*p.zx)-sin(.045*cameraPosition.zx));
           gl_Position=projectionMatrix*viewMatrix*p;}`,
-      fragmentShader: `uniform sampler2D handwriting;uniform float clock;varying vec2 st;
+      fragmentShader: `uniform sampler2D handwriting;uniform float clock;uniform vec3 smudge;varying vec2 st;
         float grain(vec2 p){return fract(52.982*fract(dot(floor(p),vec2(.06711,.005837))));}
         void main(){
           vec2 uv=vec2(st.x*8.,st.y);
@@ -287,12 +288,26 @@ function glazing(bend, chalk) {
           vec3 haze=mix(vec3(.112,.165,.16),vec3(.36,.355,.246),edge*.63+damp*.17);
           vec3 color=mix(haze,vec3(.012,.022,.019),line)+glint;
           float mist=(.76+.182*edge)*frost*(1.-.982*gap*smoothstep(3.91,4.65,clock));
+          // An interruption in the reflected light, partly hidden by
+          // a mullion. Condensation clears to reveal the same empty seat.
+          if(smudge.x!=0.){
+            vec2 p=vec2((uv.x-4.)*smudge.x-2.,uv.y-.59);
+            float stain=length((p+vec2(.137,0.))*vec2(.89,1.))+drip;
+            float plume=1.-smoothstep(.17,.47,stain);
+            mist*=1.-.94*smudge.z*plume;
+            float offset=p.x+.045+.092*smudge.y-.23*p.y;
+            float rim=length(vec2(offset,p.y*.8))+drip;
+            float dim=1.-smoothstep(.068,.225,rim);
+            float fold=length(vec2(.78*offset-.078,p.y+.402))+drip;
+            dim=max(dim,1.-smoothstep(.144,.351,fold));
+            color*=1.-dim*.74*smudge.y;
+          }
           gl_FragColor=vec4(color,.056+max(mist,.88*line));}`,
     }),
   );
   group.rotation.y = -PI / 2;
   group.position.set(-1.266, 2.194, -0.012);
-  return { group, clock };
+  return { group, clock, smudge };
 }
 
 export function terminus({
@@ -353,12 +368,15 @@ export function terminus({
   );
   let time = 0,
     slide = 0;
+  let noticed = -1;
   let started = false,
     gap = 0,
     shot = false,
     quiet = -1,
     near = false;
   function reset() {
+    noticed = -1;
+    panes.smudge.value.set(0, 0, 0);
     evidence = bag = null;
     if (print) print.map = tex.still0;
     shade.visible = false;
@@ -410,6 +428,26 @@ export function terminus({
     const a = Math.min(1, t / 3.53);
     coach.bus.position.z = 422.1 - 32 * (1 - a) ** 2;
     panes.clock.value = t;
+    const patch = panes.smudge.value;
+    // Commit to one side of the bus. The patch never follows a turn.
+    if (t >= 3.96 && noticed < 0 && !patch.x) {
+      patch.x = cos(yaw) > 0 ? 1 : -1;
+    }
+    if (patch.x) {
+      const dz = 0.088 + 2.29 * patch.x;
+      const dx =
+        3.414 + bend.value * (sin(0.045 * (422 + dz)) - sin(0.045 * 422));
+      const depth =
+        dz + bend.value * (sin(0.045 * 475.574) - sin(0.045 * 472.16));
+      const aim =
+        (-cos(pitch) * (dx * sin(yaw) + depth * cos(yaw)) + sin(pitch)) /
+        hypot(dx, depth, 1);
+      if (noticed < 0 && (aim > 0.94 || t >= 5.13)) noticed = t;
+      const retreat = noticed < 0 ? 0 : t - noticed;
+      patch.y = S(t, 3.96, 4.54) * (1 - S(retreat, 0, 0.18));
+      patch.z = S(retreat, 0, 0.47) * (1 - S(retreat, 1.52, 2.75));
+      if (retreat > 2.75) patch.x = 0;
+    }
     // Lose the lights once, just long enough for the seat beside you
     // to empty. The same bag is now inside the bus. No door ever opens.
     const dip = S(t, 3.39, 3.59) * (1 - S(t, 3.79, 4.12));

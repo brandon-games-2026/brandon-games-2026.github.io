@@ -1,15 +1,15 @@
 import { prepareDrawings } from "./ward-art.js?v=46";
 import { doorwayView } from "./crossing-view.js?v=43";
-import { visitingHours, wardActions } from "./ward.js?v=46";
+import { visitingHours, wardActions } from "./ward.js?v=47";
 import { houseNumber } from "./lost.js?v=31";
 import { dialogue } from "./voice.js?v=41";
 import { streetChalk } from "./chalk.js?v=37";
 import { privacyFence } from "./boundary.js?v=34";
 import { gardens } from "./yards.js?v=34";
-import { terminus, busStop, stopSign } from "./terminus.js?v=43";
+import { terminus, busStop, stopSign } from "./terminus.js?v=47";
 import { lost } from "./lost.js?v=31";
 import { curbside } from "./curbside.js?v=30";
-import { pursuer, shadeShader, lookBackShader } from "./pursuer.js?v=40";
+import { pursuer, shadeShader, lookBackShader } from "./pursuer.js?v=47";
 import { familyAssets, livedIn } from "./home.js?v=25";
 import { morningLight } from "./morning-light.js?v=24";
 import { traces } from "./traces.js?v=32";
@@ -577,6 +577,7 @@ function blinds(shader) {
   lightMaterial(shader);
   shader.uniforms.watching = watching;
   shader.uniforms.seams = tail.seams;
+  shader.uniforms.interruption = tail.interruption;
   shader.uniforms.recoil = tail.recoil;
   shader.uniforms.vigil = walkStory.windows;
   shader.uniforms.lastPane = walkStory.lastPane;
@@ -591,7 +592,7 @@ function blinds(shader) {
   `,
     );
   shader.fragmentShader =
-    "uniform vec4 watching,vigil,seams[4],recoil; uniform vec3 lastPane; uniform sampler2D waking; varying vec3 pane;\n" +
+    "uniform vec4 watching,vigil,seams[4],recoil,interruption; uniform vec3 lastPane; uniform sampler2D waking; varying vec3 pane;\n" +
     shader.fragmentShader;
   shader.fragmentShader = shader.fragmentShader.replace(
     "#include <opaque_fragment>",

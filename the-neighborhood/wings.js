@@ -1,4 +1,5 @@
 // The directory, walls, route finder and collision use the same four-metre grid.
+import { sidelong } from "./glance.js?v=47";
 import * as T from "./three.js";
 export const wards = [
   "#########.#########",
@@ -88,6 +89,23 @@ export function wings({
     Math.round((z - origin) / 4),
   ];
   const open = (c, r) => grid[r]?.[c] && grid[r][c] !== "#";
+  // Test the short line to the wall edge against the same grid as
+  // movement. A sighting in the next corridor must not spend this one.
+  const corners = sidelong({
+    scene: group(0, 0, 0),
+    own: art.own,
+    interval: school ? 13 : 17,
+    clear(x, z, s) {
+      const endX = s.x + 0.22 * s.tx,
+        endZ = s.z + 0.22 * s.tz;
+      const n = Math.ceil(hypot(endX - x, endZ - z) * 2.5);
+      for (let k = 1; k < n; k++) {
+        const [c, r] = cell(x + ((endX - x) * k) / n, z + ((endZ - z) * k) / n);
+        if (!open(c, r)) return false;
+      }
+      return true;
+    },
+  });
   const tint = school ? 0x38636b : 0x50736b;
   const order = (memory.calls ??= []);
   const mapPoints = [],
@@ -426,6 +444,19 @@ export function wings({
         )
           continue;
         wall(c, r, dc, dr, ry);
+      }
+      // A convex edge where a lit cross-passage joins this corridor.
+      for (const [nx, nz] of dirs) {
+        if (!open(c + nx, r + nz)) continue;
+        for (const side of [-1, 1]) {
+          const tx = nz * side,
+            tz = -nx * side;
+          const u = c + nx - tx,
+            v = r + nz - tz;
+          if (!open(c - tx, r - tz) || open(u, v) || (u === sc && v === sr))
+            continue;
+          corners.add(x + 2 * (nx - tx), z + 2 * (nz - tz), nx, nz, tx, tz);
+        }
       }
       const long = open(c - 1, r) && open(c + 1, r);
       lamp(x, 3.42, z, long ? 0 : half, id === "." && (c * 7 + r) % 8 === 0);
@@ -1413,8 +1444,16 @@ export function wings({
     if (quiet > 0.34 || beats % 3 === 0)
       shoes.step(8, 0, s, undefined, 0.11 + 0.1 * (1 - distance / 10));
   }
-  function tick(dt, x, z, yaw) {
+  function tick(dt, x, z, yaw, pitch, busy) {
     time += dt;
+    corners.tick(
+      dt,
+      x,
+      z,
+      yaw,
+      pitch,
+      !busy && time - flash > 2.2 && !watching && (school || z < -30),
+    );
     if (!school && z > -29.9 && !watching) {
       recording = false;
       return;

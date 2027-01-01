@@ -74,7 +74,7 @@ The faster you run over the chalk, the faster the countdown writes itself. In an
 
 A second set of footfalls follows your path around corners, changes pace and sometimes keeps going when you stop. Look back at the wet pavement. On an uninterrupted stretch the steps can pass you, taking the light with them.
 
-Watch how a gap in the curtains moves as you pass a house. Look directly at it, then turn away. Some old TVs left at the curb replay your walk with a delay. The screens use the same short in-game recording as the houses.
+Watch how a gap in the curtains moves as you pass a house. Sometimes the light behind it catches on something. Look directly at it, then turn away. Some old TVs left at the curb replay your walk with a delay. The screens use the same short in-game recording as the houses.
 
 `pursuer.js` tracks the last 96 samples of the path and draws up to 32 fading prints and four strips of light. `curbside.js` adds furniture, boxes, bins and TVs to the existing street batches. Neither system needs another camera or a second render of the street.
 
@@ -170,7 +170,7 @@ Slide down on the bench to sit. You can look around while you wait. When the ala
 
 The ticket carries the number of the last new house you entered, or 315 if you went straight to the stop. Its punches record which morning tasks you finished. Watch the space beside Evie’s bag as you approach the bench.
 
-The bus pulls up empty. Its doors stay shut. During a dip in the lights, Evie’s bag moves from the bench to a seat on the bus. Watch the condensation on the glass and listen for three knocks. The alarm continues as you wake up. Silence it, then check the time, the note, the window and the other side of the bed.
+The bus pulls up empty. You can turn to check the seats through the fogged glass. Its doors stay shut. During a dip in the lights, Evie’s bag moves from the bench to a seat on the bus. Watch the condensation on the glass and listen for three knocks. The alarm continues as you wake up. Silence it, then check the time, the note, the window and the other side of the bed.
 
 The photograph starts with your own view from the bench. Hold it until the shutter clicks. The next exposure includes the hand holding that very photograph.
 
@@ -199,6 +199,10 @@ Beyond the school is a street of identical porches. The first call you answered 
 Hold to close your eyes after reading the note. Both endings lead to the title. There is no checkpoint or chapter selector.
 
 </details>
+
+### Peripheral vision
+
+After the car fails, a few corners of the neighborhood, ward, waiting room and school can seem occupied for an instant. The outline stays attached to the architecture. It can slip out of sight if you approach, turn to inspect it or just keep walking. A corner gets one chance per playthrough. There is no encounter to fight or action you need to take.
 
 ### Motion and mobile performance
 

@@ -1,4 +1,5 @@
-import { wings } from "./wings.js?v=46";
+import { sidelong } from "./glance.js?v=47";
+import { wings } from "./wings.js?v=47";
 import { doorwayView } from "./crossing-view.js?v=43";
 import * as T from "./three.js";
 import { studio, drawing, heart, rand, PI, half } from "./ward-art.js?v=46";
@@ -33,6 +34,7 @@ export const wardActions = {
 export function visitingHours(options, stage = 0, wrong = false) {
   const { memory, place, tone, noise, shoes, say, remember, close, switchTo } =
     options;
+  let waitingCorners;
   let pending = null,
     wing,
     mazeLayer,
@@ -693,6 +695,12 @@ export function visitingHours(options, stage = 0, wrong = false) {
       );
   }
   function waiting() {
+    waitingCorners = sidelong({
+      scene,
+      own: art.own,
+      first: 0.38,
+      interval: 11,
+    });
     const { box, floor, lamp, plane, label, shadow, round } = art;
     bounds.push([-20.62, 20.62, -41.62, 5.56]);
     floor(0, 0, -18, 42, 48);
@@ -777,6 +785,12 @@ export function visitingHours(options, stage = 0, wrong = false) {
         const x = i * 6;
         lamp(x, 4.6, z, 0, (i + 3 * j) % 5 === 1);
         if (!i) continue;
+        // The two rows closest to the aisle have a blind side. The
+        // second approach can be from behind when checking the seats.
+        if (abs(i) === 1) {
+          for (const face of [-1, 1])
+            waitingCorners.add(x - i * 0.365, z - face * 0.365, 0, face, -i, 0);
+        }
         box(x, 2.3, z, 0.71, 4.6, 0.71, bone);
         box(x, 0.85, z, 0.73, 1.7, 0.73, coating);
         box(x, 0.1, z, 0.76, 0.2, 0.76, green);
@@ -1620,7 +1634,8 @@ export function visitingHours(options, stage = 0, wrong = false) {
           shoes.play(11, 0.41, 0.74, undefined, 0.2, 1070),
         );
     }
-    wing?.tick(dt, x, z, yaw);
+    wing?.tick(dt, x, z, yaw, pitch, !!grab);
+    waitingCorners?.tick(dt, x, z, yaw, pitch, !grab && !art.outage.value);
     if (stage === 1) {
       if (z < -9.6) once("bag", () => say("behind"));
       if (z < -15)
